@@ -6,6 +6,7 @@ import {
   setPolicyHooks,
   type Action,
   type Scope,
+  type ScopedRecord,
 } from "./policy";
 
 // Roles and permissions (FLOW-269): what each role may read or write, area by
@@ -16,7 +17,8 @@ import {
 //   None  — nothing in the area.
 //   Read  — read-only, every record.
 //   Own   — read and write, only the records assigned to them (Leads, Clients,
-//           Proposals, Events, BEOs).
+//           Proposals, Events, BEOs; Tasks: the ones they are assigned to,
+//           oversee or created, FLOW-688).
 //   Write — read and write, every record.
 // Admin is locked to Write everywhere, so no one can lock Admins out.
 
@@ -48,7 +50,9 @@ export type AreaKey =
   | "marketing_photos"
   | "reports"
   | "settings_users"
-  | "live_editing";
+  | "live_editing"
+  | "contacts"
+  | "costs";
 
 export type AreaDef = {
   key: AreaKey;
@@ -69,7 +73,7 @@ export const areas: readonly AreaDef[] = [
   { key: "events", label: "Events", own: true, read: ["events.read", "venues.read"], write: ["events.write", "venues.write", "events.status", "events.production_leads"] },
   { key: "beos", label: "BEOs", own: true, read: ["beos.read"], write: ["beos.approve"] },
   { key: "production", label: "Production", read: ["production.read"], write: ["home.kitchen"] },
-  { key: "tasks", label: "Tasks", read: ["tasks.read"], write: ["tasks.write", "tasks.delegate", "tasks.triage", "tasks.templates"] },
+  { key: "tasks", label: "Tasks", own: true, read: ["tasks.read"], write: ["tasks.write", "tasks.delegate", "tasks.triage", "tasks.templates"] },
   { key: "staff_directory", label: "Staff directory", read: ["staff.read"], write: [] },
   { key: "staff_pay", label: "Staff pay", read: ["staff.pay.read"], write: ["staff.pay.write"] },
   {
@@ -86,6 +90,11 @@ export const areas: readonly AreaDef[] = [
   { key: "reports", label: "Reports", read: ["reports.operations.read", "operations.read"], write: [] },
   { key: "settings_users", label: "Settings and users", read: [], write: ["settings.manage", "users.manage", "jobs.manage", "ingest.manage"] },
   { key: "live_editing", label: "Live editing (wording and layout)", read: [], write: ["copy.edit", "layout.edit"] },
+  // FLOW-688: what used to be "full-time staff and up". Client, venue, vendor
+  // and staff phones and emails (BEOs too), staff addresses, IDs and notes.
+  { key: "contacts", label: "Contact details", read: ["contacts.read"], write: [] },
+  // Consumable unit costs and recipe costs (FLOW-688).
+  { key: "costs", label: "Costs", read: ["costs.read"], write: [] },
 ];
 export const areaKeys = areas.map((area) => area.key);
 export const areaSchema = z.enum(areaKeys as [AreaKey, ...AreaKey[]]);
@@ -115,8 +124,9 @@ export type Matrix = Record<Role, Record<AreaKey, Level>> & Record<string, Recor
 
 // Records whose scope helpers read the matrix; proposals and BEOs follow the
 // event they belong to.
-const scopeRecord = (area: AreaKey): "client" | "lead" | "event" =>
-  area === "clients" ? "client" : area === "leads" ? "lead" : "event";
+const scopeRecord = (area: AreaKey): ScopedRecord =>
+  area === "clients" ? "client" : area === "leads" ? "lead" : area === "tasks" ? "task" : "event";
+const scopeArea: Record<ScopedRecord, AreaKey> = { client: "clients", lead: "leads", event: "events", task: "tasks" };
 
 // The level today's rules give a role in an area. This seeds the matrix.
 function seededLevel(role: Role, area: AreaDef): Level {
@@ -204,9 +214,9 @@ export function matrixCan(matrix: Matrix, actor: Actor, action: Action): boolean
   return true;
 }
 
-export function matrixScope(matrix: Matrix, actor: Actor, record: "client" | "lead" | "event"): Scope | null {
+export function matrixScope(matrix: Matrix, actor: Actor, record: ScopedRecord): Scope | null {
   if (actor.role === "admin") return null;
-  const key: AreaKey = record === "client" ? "clients" : record === "lead" ? "leads" : "events";
+  const key = scopeArea[record];
   const level = levelOf(matrix, roleKeyOf(actor), key);
   if (level === defaultMatrix[actor.role][key]) return null;
   if (level === "none") return "none";
@@ -220,6 +230,20 @@ export function matrixScope(matrix: Matrix, actor: Actor, record: "client" | "le
 let current: Matrix | null = null;
 // The matrix in force (the seeded one until a stored matrix is set).
 export const policyMatrix = (): Matrix => current ?? defaultMatrix;
+
+// Who may be a client's or an event's Salesperson (FLOW-688): the people whose
+// role can own Leads or Events, meaning its Leads or Events level is one of
+// these. Read counts too, so Marketing (Events = Read, FLOW-689) can still own
+// events (FLOW-686).
+export const salespersonLevels: readonly Level[] = ["read", "own", "write"];
+// A role key nobody stored is never offered.
+export const canBeSalesperson = (role: string, matrix: Matrix = policyMatrix()) =>
+  allRoleKeys().includes(role) &&
+  (salespersonLevels.includes(levelOf(matrix, role, "leads")) ||
+    salespersonLevels.includes(levelOf(matrix, role, "events")));
+// Every stored role key whose holders may be picked as Salesperson.
+export const salespersonRoleKeys = (matrix: Matrix = policyMatrix()): string[] =>
+  allRoleKeys().filter((role) => canBeSalesperson(role, matrix));
 
 // Makes the matrix the one `can` and the scope helpers use; null goes back to
 // the built-in rules. The Worker calls it per request after loading the matrix,

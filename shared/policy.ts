@@ -1,4 +1,4 @@
-import { isFtPlus, type Actor, type Role } from "./access";
+import type { Actor, Role } from "./access";
 import type { BeoContact, BeoContent } from "./beo";
 
 // ADR-07: the API and browser share this map. Database queries enforce row
@@ -95,6 +95,10 @@ const adminOnly = [
   // Roles & permissions areas too: Admin only.
   "connections.read",
 ] as const;
+// Contact details and staff notes, and item and recipe costs (FLOW-688): every
+// built-in role but Part Time Staff by default, through the "Contact details"
+// and "Costs" areas, so an Admin can change either for any role.
+const details = ["contacts.read", "costs.read"] as const;
 // Staff pay (FLOW-269 area, FLOW-270 A1): the Payroll tab and every pay field.
 // Admin and Technical read and edit it; other roles only when an Admin grants it.
 const staffPay = ["staff.pay.read", "staff.pay.write"] as const;
@@ -106,14 +110,15 @@ export const actions = [
     ...kitchen,
     ...adminOnly,
     ...staffPay,
+    ...details,
     // Changing a staff member's role from the staff directory, one by one or in
     // bulk (FLOW-270 A5): Admin and Technical. Only an Admin grants or removes Admin.
     "staff.roles",
     "events.status",
     // Naming an event's Production Leads (FLOW-140 Q-40): Admin and Sales Manager.
     "events.production_leads",
-    // Assigning tasks to other people (FLOW-58, from FLOW-60): Admin, Sales
-    // Manager, Kitchen Lead and any FT+ user.
+    // Assigning tasks to other people (FLOW-58, from FLOW-60): every built-in
+    // role but Part Time Staff by default.
     "tasks.delegate",
     // The dashboard's "Needs delegation" section (FLOW-61) and task templates
     // (FLOW-62): Admin, Technical, Sales Manager and Kitchen Lead.
@@ -125,8 +130,9 @@ export const actions = [
     "reports.operations.read",
     "beos.approve",
     "rentals.apply_directly",
-    // Master inventory changes (FLOW-73/74): FT+ staff submit rental and service
-    // item edits as a batch; rentals.apply_directly applies them without approval.
+    // Master inventory changes (FLOW-73/74): staff with this action submit rental
+    // and service item edits as a batch; rentals.apply_directly applies them
+    // without approval.
     "inventory.changes.request",
     // Order lists (FLOW-86): Admin and Kitchen Lead build, edit and submit them;
     // order_lists.approve decides them.
@@ -148,7 +154,7 @@ const grants = (
 export const permissionMap: Record<Role, Partial<Record<Action, Rule>>> = {
   admin: grants(actions),
   technical: {
-    ...grants(common, sales, inventory, staffPay, [
+    ...grants(common, sales, inventory, staffPay, details, [
       "staff.roles",
       "recipes.write",
       "attachments.write",
@@ -162,7 +168,7 @@ export const permissionMap: Record<Role, Partial<Record<Action, Rule>>> = {
     ]),
   },
   sales_manager: {
-    ...grants(common, sales, inventory, [
+    ...grants(common, sales, inventory, details, [
       "recipes.write",
       "attachments.write",
       "sops.write",
@@ -177,16 +183,18 @@ export const permissionMap: Record<Role, Partial<Record<Action, Rule>>> = {
       "reports.operations.read",
     ]),
   },
-  salesperson: {
-    ...grants(common, sales, ["events.status", "attachments.write"]),
-    "inventory.consumables.count": isFtPlus,
-    "inventory.changes.request": isFtPlus,
-    // Recipes: the kitchen and full-time staff edit them (Ash, 2026-10-27).
-    "recipes.write": isFtPlus,
-    "tasks.delegate": isFtPlus,
-  },
-  kitchen_lead: {
-    ...grants(common, inventory, kitchen, [
+  // FLOW-688: the seeded rules that were "full-time or above" are plain grants;
+  // Part Time Staff simply doesn't have them.
+  salesperson: grants(common, sales, details, [
+    "events.status",
+    "attachments.write",
+    "inventory.consumables.count",
+    "inventory.changes.request",
+    // Recipes: the kitchen and staff edit them (Ash, 2026-10-27).
+    "recipes.write",
+    "tasks.delegate",
+  ]),
+  kitchen_lead: grants(common, inventory, kitchen, details, [
       "recipes.write",
       "attachments.write",
       "sops.write",
@@ -195,38 +203,38 @@ export const permissionMap: Record<Role, Partial<Record<Action, Rule>>> = {
       "tasks.templates",
       "order_lists.write",
       "home.kitchen",
-    ]),
-    "inventory.consumables.count": isFtPlus,
-    "inventory.changes.request": isFtPlus,
-  },
-  kitchen_staff: {
-    ...grants(common, kitchen, ["recipes.write", "home.kitchen"]),
-    "inventory.consumables.count": isFtPlus,
-    "inventory.changes.request": isFtPlus,
-    "tasks.delegate": isFtPlus,
-  },
-  staff: {
-    ...grants(common),
-    "recipes.write": isFtPlus,
-    "inventory.count": isFtPlus,
-    "inventory.move": isFtPlus,
-    "inventory.rentals.move": isFtPlus,
-    "inventory.consumables.count": isFtPlus,
-    "inventory.changes.request": isFtPlus,
-    "tasks.delegate": isFtPlus,
-  },
+      "inventory.consumables.count",
+      "inventory.changes.request",
+  ]),
+  kitchen_staff: grants(common, kitchen, details, [
+    "recipes.write",
+    "home.kitchen",
+    "inventory.consumables.count",
+    "inventory.changes.request",
+    "tasks.delegate",
+  ]),
+  staff: grants(common, details, [
+    "recipes.write",
+    "inventory.count",
+    "inventory.move",
+    "inventory.rentals.move",
+    "inventory.consumables.count",
+    "inventory.changes.request",
+    "tasks.delegate",
+  ]),
   part_time_staff: grants(common),
   // FLOW-362: Staff's access plus Marketing editing and assigning tasks; no
   // Leads, Clients, Proposals or Sales.
-  marketing: {
-    ...grants(common, ["marketing.write", "tasks.delegate"]),
-    "recipes.write": isFtPlus,
-    "inventory.count": isFtPlus,
-    "inventory.move": isFtPlus,
-    "inventory.rentals.move": isFtPlus,
-    "inventory.consumables.count": isFtPlus,
-    "inventory.changes.request": isFtPlus,
-  },
+  marketing: grants(common, details, [
+    "marketing.write",
+    "tasks.delegate",
+    "recipes.write",
+    "inventory.count",
+    "inventory.move",
+    "inventory.rentals.move",
+    "inventory.consumables.count",
+    "inventory.changes.request",
+  ]),
 };
 const defaultCan = (actor: Actor, action: Action): boolean =>
   permissionMap[actor.role]?.[action]?.(actor) ?? false;
@@ -237,7 +245,7 @@ const defaultCan = (actor: Actor, action: Action): boolean =>
 // seeded defaults, every answer is the built-in rule below.
 export type PolicyHooks = {
   can: (actor: Actor, action: Action) => boolean | null;
-  scope: (actor: Actor, record: "client" | "lead" | "event") => Scope | null;
+  scope: (actor: Actor, record: ScopedRecord) => Scope | null;
 };
 let hooks: PolicyHooks | null = null;
 export const setPolicyHooks = (next: PolicyHooks | null) => {
@@ -267,17 +275,24 @@ export const canMoveItem = (actor: Actor, item: StockItem) =>
   );
 
 export type Scope = "all" | "own" | "staffed" | "none";
-export const recordScopes: Record<Role, { client: Scope; lead: Scope; event: Scope }> =
+export type ScopedRecord = "client" | "lead" | "event" | "task";
+// Each built-in role's seeded record scopes. They seed the Roles & permissions
+// matrix (Own for "own" and "staffed"); a changed cell replaces them.
+// Tasks (FLOW-688): "own" is the tasks a person is assigned to, oversees or
+// created; "all" adds the communal list.
+export const recordScopes: Record<Role, Record<ScopedRecord, Scope>> =
   {
-    admin: { client: "all", lead: "all", event: "all" },
-    technical: { client: "all", lead: "all", event: "all" },
-    sales_manager: { client: "all", lead: "all", event: "all" },
-    salesperson: { client: "own", lead: "own", event: "own" },
-    kitchen_lead: { client: "none", lead: "none", event: "staffed" },
-    kitchen_staff: { client: "none", lead: "none", event: "staffed" },
-    staff: { client: "none", lead: "none", event: "staffed" },
-    part_time_staff: { client: "none", lead: "none", event: "staffed" },
-    marketing: { client: "none", lead: "none", event: "staffed" },
+    admin: { client: "all", lead: "all", event: "all", task: "all" },
+    technical: { client: "all", lead: "all", event: "all", task: "all" },
+    sales_manager: { client: "all", lead: "all", event: "all", task: "all" },
+    salesperson: { client: "own", lead: "own", event: "own", task: "all" },
+    kitchen_lead: { client: "none", lead: "none", event: "staffed", task: "all" },
+    kitchen_staff: { client: "none", lead: "none", event: "staffed", task: "all" },
+    staff: { client: "none", lead: "none", event: "staffed", task: "all" },
+    part_time_staff: { client: "none", lead: "none", event: "staffed", task: "own" },
+    // FLOW-689: Marketing reads every event (Events = Read), not only the
+    // ones they work.
+    marketing: { client: "none", lead: "none", event: "all", task: "all" },
   };
 export const clientScope = (actor: Actor): Scope =>
   hooks?.scope(actor, "client") ?? recordScopes[actor.role].client;
@@ -288,10 +303,11 @@ export const eventScope = (actor: Actor): Scope =>
   hooks?.scope(actor, "event") ?? recordScopes[actor.role].event;
 export const timeReportScope = (actor: Actor): "all" | "own" =>
   actor.role === "admin" || actor.role === "sales_manager" ? "all" : "own";
-// Tasks (FLOW-58): FT+ see every task (the communal list, FLOW-59); everyone
-// else sees the tasks they are assigned to, oversee or created.
+// Tasks (FLOW-58): the Tasks level decides (FLOW-688). Own sees the tasks a
+// person is assigned to, oversees or created; Read and Write also see every task
+// (the communal list, FLOW-59).
 export const taskScope = (actor: Actor): "all" | "own" =>
-  isFtPlus(actor) ? "all" : "own";
+  (hooks?.scope(actor, "task") ?? recordScopes[actor.role].task) === "own" ? "own" : "all";
 // Changing a task's details, assignees or managers: its creator, a manager, or
 // anyone who may delegate. Assignees who can't still update status, checklist and
 // comments.
@@ -369,12 +385,15 @@ export const canChangeProtectedDocumentType = (actor: Actor) => actor.role === "
 // The BEO as one reader may see it (FLOW-148). The single projection every BEO
 // surface uses: the calendar detail, print and offline copies must call this and
 // never re-derive what a role sees. Client and venue phones and emails are for
-// full-time staff and up; everyone else sees names and roles only. Nothing here
+// roles that read Contact details; everyone else sees names and roles only. Nothing here
 // ever returns a price, cost or payment: the content has no such field, and the
 // projection rebuilds the content from named fields so a field added later is
 // hidden until someone adds it here on purpose.
-export function projectBeo(actor: Actor, content: BeoContent): BeoContent {
-  const seesContacts = isFtPlus(actor);
+export function projectBeo(
+  actor: Actor,
+  content: BeoContent,
+  { seesContacts = can(actor, "contacts.read") }: { seesContacts?: boolean } = {},
+): BeoContent {
   const contact = (c: BeoContact): BeoContact => ({
     name: c.name,
     role: c.role,

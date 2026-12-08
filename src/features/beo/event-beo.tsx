@@ -262,7 +262,7 @@ export function EventBeoSection({
             <Contact contact={content.event.pointOfContact} hidden={hidden} />
           </ul>
         )}
-        {hidden && <p className="muted"><T id="event-beo.event-beo-section.phone-numbers-and-emails-are">Phone numbers and emails are for full-time staff.</T></p>}
+        {hidden && <p className="muted"><T id="event-beo.event-beo-section.phone-numbers-and-emails-are">Your role can't see phone numbers and emails.</T></p>}
         {content.event.clientContacts.length > 0 && (
           <ul className="beo-list" aria-label="Client contacts">
             {content.event.clientContacts.map((c, i) => (

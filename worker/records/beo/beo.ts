@@ -537,7 +537,7 @@ registerApprovalSubject("beo", {
     const fields = beoFields(assembled);
     // A permanent file is readable by everyone who may open this event. Use
     // the least-privileged BEO projection so its bytes reveal no contact data.
-    const documentContent = projectBeo({ ...actor, role: "part_time_staff" }, assembled);
+    const documentContent = projectBeo(actor, assembled, { seesContacts: false });
     const now = new Date();
     await tx
       .update(beos)

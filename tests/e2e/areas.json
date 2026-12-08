@@ -251,6 +251,7 @@
         "shared/audit.ts",
         "shared/copy.ts",
         "shared/deletions.ts",
+        "shared/import-event-owners.ts",
         "shared/import-events.ts",
         "shared/import-file-match.ts",
         "shared/import-recipes.ts",

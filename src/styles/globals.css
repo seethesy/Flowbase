@@ -6543,6 +6543,44 @@ button.layout-delete.layout-delete--words {
   }
 }
 
+/* FLOW-698: a built-in table's header bar (its name), above the table, in a
+   column with the table's card. */
+.layout-table-titled {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+/* It takes the table card's place in the fill rules above: the card fills
+   what the bar leaves, so the bar doesn't make the block taller (FLOW-594). */
+:is(.page-grid-block, .layout-block-body, .organizer-fold__body) > .layout-table-titled:last-child,
+:is(.page-grid-block, .layout-block-body, .organizer-fold__body) > div:has(> .layout-table-titled:only-child):last-child,
+.layout-table-selectable > .layout-table-titled {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
+  min-width: 0;
+}
+.layout-table-titled > .table-card {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+.layout-table-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gap-items);
+  margin-bottom: var(--space-3);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--title-rule);
+}
+.layout-table-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.2px;
+  overflow-wrap: anywhere;
+}
 /* FLOW-694: chips in a card's header (amber "Needs a check", green "N of M
    filled") and an empty card's dashed box. */
 .card-chip {

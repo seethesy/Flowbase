@@ -226,6 +226,23 @@ test("a block hidden from Admin shows dimmed in live edit and not in normal view
   await expect(hidden.getByText("Hidden", { exact: true })).toBeVisible();
 });
 
+test("with no saved icon choice, Sales shows Trending up and Leads the inbox at 1280 × 800 (FLOW-699 AC1)", async ({ page, isMobile }) => {
+  test.skip(isMobile, "The sidebar is the desktop menu.");
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/#/leads");
+  const sales = sidebar(page).getByRole("link", { name: "Sales", exact: true });
+  const leads = sidebar(page).getByRole("link", { name: "Leads", exact: true });
+  await expect(sales.locator("svg.lucide-trending-up")).toBeVisible();
+  await expect(leads.locator("svg.lucide-inbox")).toBeVisible();
+  await expectNoCrowding(sales);
+  await expectNoCrowding(leads);
+  // The sidebar is gone while editing (FLOW-538), so there is no icon to check there.
+  await startEditing(page);
+  await expect(sidebar(page)).toHaveCount(0);
+  await cancelEditing(page);
+  await expect(leads.locator("svg.lucide-inbox")).toBeVisible();
+});
+
 test("hidden from every role with live edit's eye, Settings reads Hidden for everyone; Show there turns it back on in both (FLOW-671 AC1, AC2)", async ({ page }) => {
   await page.goto("/#/sales/overview");
   await startEditing(page);

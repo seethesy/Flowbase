@@ -5,7 +5,6 @@ import { Allowed, usePermissions } from "../../app/permissions";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { FieldCard } from "../../app/live-edit/field-card";
 import { recordFieldEditor, RecordEditing } from "../../app/live-edit/record-editing";
-import { isFtPlus } from "../../../shared/access";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
@@ -110,7 +109,7 @@ export function InventoryDetail() {
   if (!i) return <LoadingSkeleton />;
   const c = i.consumable;
   const ratio = effectiveRatio(i, settings.defaults);
-  const mayEdit = Boolean(actor && (can("inventory.write") || isFtPlus(actor)));
+  const mayEdit = Boolean(actor && (can("inventory.write") || can("inventory.changes.request")));
   const { draft, setDraft } = edit;
   const inputs = draft ? itemFieldInputs(draft, itemFormOf(draft, setDraft)) : {};
   const editor = draft ? recordFieldEditor({ source: "inventory", inputs }) : null;
@@ -134,7 +133,7 @@ export function InventoryDetail() {
             {(pending.data?.length ?? 0) > 0 && <span className="badge warning"><T id="inventory-detail.inventory-detail.pending-changes">Pending changes</T></span>}
         </>}><div className="page-actions">
           {edit.editing ? null : i.archivedAt ? (
-            actor && (can("inventory.write") || isFtPlus(actor)) && (
+            actor && (can("inventory.write") || can("inventory.changes.request")) && (
               <Button
                 variant="outline"
                 onClick={async () => {
@@ -149,7 +148,7 @@ export function InventoryDetail() {
               </Button>
             )
           ) : (
-            actor && (can("inventory.write") || isFtPlus(actor)) && (
+            actor && (can("inventory.write") || can("inventory.changes.request")) && (
               <Button variant="outline" onClick={() => setArchive(true)}>
                 <Archive size={14} />
                 <T id="inventory-detail.inventory-detail.archive">Archive</T>

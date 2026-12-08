@@ -259,7 +259,7 @@ function assertDelegation(
     throw new ApiError(
       403,
       "FORBIDDEN",
-      "Only managers and full-time staff can assign tasks to other people.",
+      "Your role can't assign tasks to other people.",
     );
 }
 

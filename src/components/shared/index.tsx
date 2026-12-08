@@ -65,6 +65,8 @@ import { LabelT, Plural, T, useCopy } from "../../app/copy";
 import { roleLabel } from "../../services/users";
 import { copySlug } from "../../../shared/copy";
 import { usePageLayoutContext } from "../../app/live-edit/layout-context";
+import { CardTitleContext } from "../../app/live-edit/card-title-context";
+import { TableTitled } from "../../app/live-edit/table-title";
 import { layoutTables } from "../../../shared/layout";
 import { filterRows } from "../../../shared/table-filters";
 import { LayoutFilterBar, useTableFilterValues } from "../table-filters";
@@ -470,7 +472,9 @@ export function DataTable<Row>(input: DataTableProps<Row>) {
       const width = personal.widths[key];
       return width ? { ...column, meta: { ...column.meta, width } } : column;
     });
-    return <DataTableView {...props} tableKey={tableKey} columns={columns} onResize={layoutTables[tableKey] ? personal.resize : undefined} />;
+    const view = <DataTableView {...props} tableKey={tableKey} columns={columns} onResize={layoutTables[tableKey] ? personal.resize : undefined} />;
+    // FLOW-698: a page table's header bar, here too when nothing is saved.
+    return layout ? <TableTitled tableKey={tableKey} config={undefined}>{view}</TableTitled> : view;
   }
   return (
     <Suspense fallback={<LoadingSkeleton />}>
@@ -1058,8 +1062,11 @@ export function Section({
       <LayoutHeader headerKey={headerKey} name={`${label} header`}>
         <div className="section-heading"><h2>{title}</h2>{collapsible ? <span className="section-heading-actions">{actions}{arrow}</span> : actions}</div>
       </LayoutHeader>
-      {/* FLOW-530 to 532: a built-in card's parts are layout items. */}
-      <FoldBody fold={fold}><CardParts rowKey={`${headerKey}.parts`} lead={cardAction}>{children}</CardParts></FoldBody>
+      {/* FLOW-530 to 532: a built-in card's parts are layout items. FLOW-698:
+          a table in it takes the heading as its name. */}
+      <CardTitleContext.Provider value={label === "Section" && typeof title !== "string" ? "" : label}>
+        <FoldBody fold={fold}><CardParts rowKey={`${headerKey}.parts`} lead={cardAction}>{children}</CardParts></FoldBody>
+      </CardTitleContext.Provider>
     </section>
   );
 }

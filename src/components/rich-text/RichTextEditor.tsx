@@ -51,6 +51,10 @@ function ToolbarButton({
       title={label}
       aria-pressed={active === undefined ? undefined : active}
       disabled={disabled}
+      // A press keeps the focus (and the selection) in the text, so the
+      // format applies at once and the next keys typed land in the editor
+      // instead of racing the editor's delayed re-focus.
+      onMouseDown={(event) => event.preventDefault()}
       onClick={onClick}
     >
       {children}

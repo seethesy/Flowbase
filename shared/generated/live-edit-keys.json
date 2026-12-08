@@ -2157,6 +2157,9 @@
     "leads.inbox.source-count": [
       "count"
     ],
+    "leads.inbox.source-link": [
+      "source"
+    ],
     "leads.inbox.subtitle": [],
     "leads.inbox.title": [],
     "leads.payment.amount": [],
@@ -3561,6 +3564,7 @@
     "staff.more.deactivated": [],
     "staff.more.invite-sent": [],
     "staff.more.resend-invite": [],
+    "staff.more.sign-in-link-sent": [],
     "staff.more.title": [],
     "staff.proposal-bio.bio": [],
     "staff.proposal-bio.hint": [],

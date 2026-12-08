@@ -1,5 +1,4 @@
 import type { Dispatch, ReactNode, SetStateAction } from "react";
-import { isFtPlus } from "../../../shared/access";
 import { barCategories, ratioBasisLabels, ratioBasisSchema, type InventoryItem, type Section as StockSection } from "../../../shared/inventory";
 import { inventoryCategoryList } from "../../../shared/settings";
 import { unitLabel, unitSchema } from "../../../shared/units";
@@ -84,7 +83,7 @@ export function useItemEdit({
         costHidden: record.consumable?.costHidden ?? false,
       });
       if (draft.kind !== "consumable" && !can("rentals.apply_directly")) {
-        if (!actor || !isFtPlus(actor)) throw new Error("Only full-time staff can propose Master inventory changes.");
+        if (!actor || !can("inventory.changes.request")) throw new Error("Your role can't propose Master inventory changes.");
         await inventoryChangesApi.submit([{ type: "replace", itemId: record.id, item: payload }]);
         onSubmitted();
         return record;

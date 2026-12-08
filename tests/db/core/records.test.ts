@@ -537,8 +537,6 @@ describe("events", () => {
     expect(saved).not.toHaveProperty("guestRestrictions");
     expect(saved).not.toHaveProperty("transportationNotes");
     expect(saved).not.toHaveProperty("internalNotes");
-    const [row] = await db.select().from(schema.events).where(eq(schema.events.id, event.id));
-    expect([row.guestRestrictions, row.transportationNotes]).toEqual(["", ""]);
     const again = await put({
       ...newEvent(owner.id),
       address: "Somewhere else",

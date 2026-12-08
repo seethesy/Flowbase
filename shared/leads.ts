@@ -1,3 +1,4 @@
+import { roleKeySchema } from "./access.ts";
 import { z } from "zod";
 import { paymentMethodSchema } from "./payments.ts";
 import { email, id, localDate, text, timestamp } from "./schema-primitives.ts";
@@ -224,6 +225,10 @@ export const leadBeoSchema = z.object({
   status: z.enum(["working_on", "pending_approval", "approved"]),
 });
 export type LeadBeo = z.infer<typeof leadBeoSchema>;
+
+// GET /api/leads/owners (FLOW-250): who the Salesperson picker offers. Any
+// stored role whose Leads or Events level lets it own them (FLOW-688).
+export const leadOwnerSchema = z.object({ id: z.uuid(), name: z.string(), role: roleKeySchema });
 
 export const leadSchema = z.object({
   id,

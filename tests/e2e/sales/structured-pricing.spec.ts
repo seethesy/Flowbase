@@ -5,6 +5,7 @@ import { fallGala, juniper } from "../fixtures";
 import { browserDb, seedRecords } from "../database";
 import * as s from "../../../worker/db/schema";
 import { insertItems } from "../../fixtures/inventory-tables";
+import { expectNoCrowding } from "../no-crowding";
 
 // FLOW-518 as the seeded Admin on the structured editor (New from template):
 // prices locked by default and skipped by Tab (AC6), the menu item search
@@ -103,7 +104,7 @@ test("searches menu items, adds a custom item and the menu item's associated ren
   await list.getByRole("option", { name: /Create a custom item/ }).click();
   const form = page.getByRole("form", { name: "Custom item" });
   await form.getByLabel("Custom item price").fill("250");
-  await form.getByLabel("Custom item details").fill("marshmallows, whipped cream, crushed peppermint");
+  await form.getByLabel("Custom item notes").fill("marshmallows, whipped cream, crushed peppermint");
   await form.getByRole("button", { name: "Add custom item" }).click();
   await catering.getByRole("button", { name: "Unlock prices in Catering quote" }).click();
   await catering.getByLabel("Price per guest").fill("45");
@@ -136,4 +137,38 @@ test("removing a line updates its total and the breakdown, and saving writes the
     .innerJoin(s.masterInventoryItems, eq(s.masterInventoryItems.id, s.eventInventoryLinks.itemId))
     .where(and(eq(s.eventInventoryLinks.eventId, fallGala().id), isNull(s.eventInventoryLinks.archivedAt))));
   expect(linked).toEqual([{ quantity: 2, name: "Synthetic heat lamp" }]);
+});
+
+test("a custom item needs no price: it adds nothing to the Food total, and its Notes field is named Notes (FLOW-700 AC1, AC3)", async ({ page, isMobile }) => {
+  test.skip(isMobile, "The structured editor is checked on desktop.");
+  await seed();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`/#/proposals/${gala.proposal}/edit?new=template`);
+  const catering = page.getByRole("region", { name: "CATERING QUOTE" });
+  await catering.getByRole("button", { name: "Unlock prices in Catering quote" }).click();
+  await catering.getByLabel("Price per guest").fill("45");
+  await expect(catering.getByLabel("Food total")).toHaveText("$5,400.00");
+
+  const search = catering.getByRole("combobox", { name: "Add item" });
+  const list = page.getByRole("listbox", { name: "Add item" });
+  await search.fill("Late-night sliders");
+  await page.keyboard.press("ArrowDown");
+  await list.getByRole("option", { name: /Create a custom item/ }).click();
+  const form = page.getByRole("form", { name: "Custom item" });
+  await expect(form.getByText("Price (optional)")).toBeVisible();
+  await expect(form.getByText("Notes", { exact: true })).toBeVisible();
+  await expectNoCrowding(form);
+  await form.getByLabel("Custom item notes").fill("Served at 10 PM");
+  await form.getByRole("button", { name: "Add custom item" }).click();
+  await expect(form).toBeHidden();
+  await expect(catering.getByLabel("Custom item 1 notes")).toHaveValue("Served at 10 PM");
+  await expect(catering.getByLabel("Price of Late-night sliders")).toHaveValue("");
+  // AC1: no price adds nothing; AC3: a priced one still adds its price.
+  await expect(catering.getByLabel("Food total")).toHaveText("$5,400.00");
+  await search.fill("Hot Cocoa Bar");
+  await page.keyboard.press("ArrowDown");
+  await list.getByRole("option", { name: /Create a custom item/ }).click();
+  await form.getByLabel("Custom item price").fill("250");
+  await form.getByRole("button", { name: "Add custom item" }).click();
+  await expect(catering.getByLabel("Food total")).toHaveText("$5,650.00");
 });

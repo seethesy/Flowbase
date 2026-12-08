@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   leadDashboardSchema,
   leadDuplicateSchema,
+  leadOwnerSchema,
   leadBeoSchema,
   leadSchema,
   type LeadManualInput,
@@ -49,7 +50,7 @@ export const leadsApi = {
     request(leadSchema, at("leads", id, "status"), "POST", change),
   dashboard: (range: { from?: string; to?: string } = {}) =>
     request(leadDashboardSchema, `/api/leads/dashboard${query(range)}`),
-  owners: () => request(z.array(z.object({ id: z.uuid(), name: z.string(), role: z.enum(["salesperson", "sales_manager", "admin"]) })), "/api/leads/owners"),
+  owners: () => request(leadOwnerSchema.array(), "/api/leads/owners"),
   duplicates: (cursor?: string) =>
     requestPage(leadDuplicateSchema, `/api/leads/duplicates${query({ cursor })}`),
   // Returns the kept lead.

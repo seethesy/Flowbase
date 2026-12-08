@@ -56,6 +56,7 @@ import { FilterItem } from "../../components/table-filters";
 import { MultiFilter, TableActions, paramFilters } from "../../components/filter-row";
 import { FieldLabel, FieldValue } from "../../components/layout-fields";
 import { notesText, sortLeads } from "./lead-sort";
+import { LeadSourceBubble } from "./lead-source-bubble";
 
 // A lead's one-line summary, with its labels editable (FLOW-257).
 export function SummaryLine({ lead }: { lead: LeadSummary }) {
@@ -200,7 +201,7 @@ export function useLeadTable({ heading, statuses, shownByDefault = statuses }: L
       return startsAt ? <DateTimeCell date={startsAt.date} time={startsAt.time} /> : lead.eventDate ? formatBusinessDate(lead.eventDate) : "—";
     } },
     { key: "notes", heading: "Notes", cell: (lead) => notesText(lead.notes) || "—" },
-    { key: "source", heading: "Source", cell: (lead) => lead.source },
+    { key: "source", heading: "Source", cell: (lead) => <LeadSourceBubble source={lead.source} url={lead.sourceLeadUrl} /> },
     { key: "latestProposal", heading: "Proposal", cell: (lead) => lead.latestProposal ? <Link draggable={false} to={proposalPath(lead.latestProposal.id)}>{lead.latestProposal.title}</Link> : "—" },
     { key: "latestBeo", heading: "BEO", cell: (lead) => lead.latestBeo ? <Link draggable={false} to={`/events/${lead.latestBeo.eventId}/beo/${lead.latestBeo.id}`}><T id="leads.inbox.beo-version" values={{ version: lead.latestBeo.version }}>{"BEO v{version}"}</T></Link> : "—" },
   ];
@@ -229,7 +230,7 @@ export function useLeadTable({ heading, statuses, shownByDefault = statuses }: L
       {unsent.alert}
       {selection.bar}
       {leads.error ? <ErrorText message={leads.error} /> : leads.loading && !leads.data ? <LoadingSkeleton /> :
-        <TableLayout tableKey="leads.inbox.table" paged codeColumns={leadColumns.map((column) => ({ key: column.key, header: column.heading }))}>
+        <TableLayout tableKey="leads.inbox.table" title={heading === "sales" ? "Sales" : "Leads"} paged codeColumns={leadColumns.map((column) => ({ key: column.key, header: column.heading }))}>
           {(layout) => {
             // FLOW-425: the Delete column only for a viewer who can delete leads.
             const visible: { key: string; width?: number }[] = (layout.custom ? layout.columns : leadColumns.map((column) => ({ key: column.key })))

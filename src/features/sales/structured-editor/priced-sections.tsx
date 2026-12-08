@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, Lock, LockOpen, Plus, Trash2 } from "lucide-react";
 import {
   adjustmentTypes,
@@ -127,6 +127,12 @@ export function SearchAdd({ label, placeholder, options, disabled, onPick, creat
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
+  // Leaving the box closes the list a moment later (so a click on an option
+  // still lands). Coming back first cancels that close: a quick leave and
+  // return (fill a custom item's form, then search again) keeps the new list open.
+  const closing = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const keepOpen = () => { clearTimeout(closing.current); closing.current = undefined; };
+  useEffect(() => keepOpen, []);
   const typed = query.trim().toLocaleLowerCase();
   const matches = typed
     ? options.filter((option) => option.label.toLocaleLowerCase().includes(typed) || (option.hint ?? "").toLocaleLowerCase().includes(typed)).slice(0, 12)
@@ -148,8 +154,9 @@ export function SearchAdd({ label, placeholder, options, disabled, onPick, creat
       <input role="combobox" aria-label={label} aria-expanded={shown} aria-controls={listId} aria-autocomplete="list"
         aria-activedescendant={shown && entries[active] ? `${listId}-${entries[active].key}` : undefined}
         placeholder={placeholder} value={query} disabled={disabled}
-        onChange={(event) => { setQuery(event.target.value); setOpen(true); setActive(0); }}
-        onKeyDown={keys} onFocus={() => { if (browse) setOpen(true); }} onBlur={() => setTimeout(() => setOpen(false), 150)} />
+        onChange={(event) => { keepOpen(); setQuery(event.target.value); setOpen(true); setActive(0); }}
+        onKeyDown={keys} onFocus={() => { keepOpen(); if (browse) setOpen(true); }}
+        onBlur={() => { keepOpen(); closing.current = setTimeout(() => { closing.current = undefined; setOpen(false); }, 150); }} />
       {shown && (
         <ul id={listId} role="listbox" aria-label={label} className="search-add-list">
           {entries.map((entry, index) => (
@@ -181,7 +188,7 @@ export function CateringEditor({ context, document, editable, onChange, onError 
   const catering = document.catering;
   const guests = context.guestCount ?? 0;
   const perGuestTotal = (catering.perGuestCents ?? 0) * guests;
-  const customTotal = catering.customItems.reduce((sum, item) => sum + item.priceCents, 0);
+  const customTotal = catering.customItems.reduce((sum, item) => sum + (item.priceCents ?? 0), 0);
   const setCatering = (change: Partial<StructuredDocument["catering"]>, next: StructuredDocument = document) =>
     onChange({ ...next, catering: { ...next.catering, ...change } });
 
@@ -208,7 +215,8 @@ export function CateringEditor({ context, document, editable, onChange, onError 
     if (!form) return;
     const price = parseDollars(form.price);
     if (!form.name.trim()) return setFormError("Enter a name.");
-    if (price === null || price === undefined) return setFormError("Enter a price in dollars.");
+    // FLOW-700: the price is optional; a blank one is stored as no price.
+    if (price === undefined) return setFormError("Enter a price in dollars, or leave it empty.");
     setCatering({ customItems: [...catering.customItems, { id: newId("custom-item"), name: form.name.trim(), priceCents: price, details: form.details.trim() }] });
     setForm(null);
     setFormError("");
@@ -247,11 +255,11 @@ export function CateringEditor({ context, document, editable, onChange, onError 
           <label><T id="structured-editor.catering.custom.name">Name</T>
             <input aria-label="Custom item name" required maxLength={200} value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} />
           </label>
-          <label><T id="structured-editor.catering.custom.price">Price</T>
-            <input aria-label="Custom item price" required inputMode="decimal" value={form.price} onChange={(event) => setForm({ ...form, price: event.target.value })} />
+          <label><T id="structured-editor.catering.custom.price">Price (optional)</T>
+            <input aria-label="Custom item price" inputMode="decimal" value={form.price} onChange={(event) => setForm({ ...form, price: event.target.value })} />
           </label>
-          <label><T id="structured-editor.catering.custom.details">Additional details</T>
-            <input aria-label="Custom item details" maxLength={1000} value={form.details} onChange={(event) => setForm({ ...form, details: event.target.value })} />
+          <label><T id="structured-editor.catering.custom.details">Notes</T>
+            <input aria-label="Custom item notes" maxLength={1000} value={form.details} onChange={(event) => setForm({ ...form, details: event.target.value })} />
           </label>
           <ErrorText message={formError} />
           <span className="form-actions">
@@ -268,8 +276,8 @@ export function CateringEditor({ context, document, editable, onChange, onError 
           return (
             <li key={item.id} className="priced-row priced-row-custom">
               <input aria-label={`Custom item ${index + 1} name`} value={item.name} maxLength={200} disabled={!editable} onChange={(event) => update({ name: event.target.value })} />
-              <input aria-label={`Custom item ${index + 1} details`} value={item.details} maxLength={1000} disabled={!editable} onChange={(event) => update({ details: event.target.value })} />
-              <Price label={`Price of ${item.name || `custom item ${index + 1}`}`} cents={item.priceCents} locked={locked} disabled={!editable} onChange={(cents) => update({ priceCents: cents ?? 0 })} />
+              <input aria-label={`Custom item ${index + 1} notes`} value={item.details} maxLength={1000} disabled={!editable} onChange={(event) => update({ details: event.target.value })} />
+              <Price label={`Price of ${item.name || `custom item ${index + 1}`}`} cents={item.priceCents} locked={locked} disabled={!editable} allowEmpty onChange={(priceCents) => update({ priceCents })} />
               <RowTools label={item.name || `custom item ${index + 1}`} index={index} count={catering.customItems.length} editable={editable}
                 onMove={(by) => setCatering({ customItems: move(catering.customItems, index, by) })}
                 onRemove={() => setCatering({ customItems: catering.customItems.filter((_, at) => at !== index) })} />

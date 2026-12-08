@@ -4,7 +4,6 @@ import { Hono } from "hono";
 import { readFileSync, readdirSync } from "node:fs";
 import {
   roles,
-  isFtPlus,
   type Actor,
 } from "../../shared/access";
 import {
@@ -15,6 +14,7 @@ import {
   clientScope,
   leadScope,
   eventScope,
+  taskScope,
   mayOverrideStatus,
   type Action,
 } from "../../shared/policy";
@@ -27,8 +27,9 @@ const actor = (role: Actor["role"]): Actor => ({
   role,
 });
 // Columns: Admin, Technical, Sales Manager, Salesperson, Kitchen Lead,
-// Kitchen Staff, Staff, Marketing (FLOW-362). F = full-time only; absent
-// entries are denied. Part Time Staff reads the Staff column.
+// Kitchen Staff, Staff, Marketing (FLOW-362). F = every role but Part Time
+// Staff (its seeded levels, FLOW-688); absent entries are denied. Part Time
+// Staff reads the Staff column.
 const expected: Record<Action, string> = {
   "auth.read": "11111111",
   "venues.read": "11111111",
@@ -45,6 +46,9 @@ const expected: Record<Action, string> = {
   "tasks.read": "11111111",
   "tasks.write": "11111111",
   "sops.read": "11111111",
+  // FLOW-688: the Contact details and Costs areas.
+  "contacts.read": "FFFFFFFF",
+  "costs.read": "FFFFFFFF",
   "tasks.delegate": "111F1FF1",
   "tasks.triage": "11101000",
   "tasks.templates": "11101000",
@@ -132,9 +136,11 @@ for (const [index, role] of roles.entries()) {
     const all = ["admin", "technical", "sales_manager"].includes(role);
     const owned = role === "salesperson";
     expect([clientScope(who), leadScope(who), eventScope(who)]).toEqual(
-      all ? ["all", "all", "all"] : owned ? ["own", "own", "own"] : ["none", "none", "staffed"],
+      all ? ["all", "all", "all"] : owned ? ["own", "own", "own"]
+        // FLOW-689: Marketing reads every event.
+        : role === "marketing" ? ["none", "none", "all"] : ["none", "none", "staffed"],
     );
-    expect(isFtPlus(who)).toBe(role !== "part_time_staff");
+    expect(taskScope(who)).toBe(role === "part_time_staff" ? "own" : "all");
     expect(canCountItem(who, { kind: "consumable", subtype: "ingredient" })).toBe(
       ["admin", "kitchen_lead", "kitchen_staff"].includes(role),
     );

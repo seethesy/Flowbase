@@ -79,6 +79,8 @@ test("FLOW-578 AC3: a click on empty space between rows, or Esc, clears the sele
   await expect(rowBar(page, 1)).toBeVisible();
   // Between row 1 and row 2 (on row 1's lower edge, not dragged), near the left
   // (clear of the column % labels).
+  // The edge on screen before it is measured and clicked.
+  await editGrid(page, BAR).locator(".grid-row").nth(1).scrollIntoViewIfNeeded();
   const [first, second] = await editGrid(page, BAR).locator(".grid-row").evaluateAll((rows) => rows.slice(0, 2).map((element) => element.getBoundingClientRect().toJSON() as DOMRect));
   await page.mouse.click(first.x + 16, (first.y + first.height + second.y) / 2);
   await expect(page.locator(".page-zoom [data-selected='true']")).toHaveCount(0);

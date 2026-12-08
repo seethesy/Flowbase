@@ -206,7 +206,7 @@ it("leaves hidden contact details out of an edit so the API keeps them", async (
     <ClientForm client={hiddenClient} onClose={() => {}} onSaved={() => {}} />,
   );
   expect(
-    screen.getByText("Email and phone are visible to full-time staff only."),
+    screen.getByText("Your role can't see email and phone."),
   ).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Save client" }));
   await waitFor(() => expect(sent).toBeDefined());

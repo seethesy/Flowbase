@@ -1,4 +1,3 @@
-import { isFtPlus } from "../access";
 import { can } from "../policy";
 import { payTypeLabels } from "../staff-pay";
 import { canSeeField } from "../visibility";
@@ -81,8 +80,8 @@ export const staffFields: SourceDef = {
     // FLOW-513: shown on proposals; readable by everyone, not a column by default.
     { key: "proposalTitle", label: "Proposal title", type: "text" },
     { key: "proposalBio", label: "Proposal bio", type: "text" },
-    // Notes about a staff member: FT+ only.
-    { key: "notes", label: "Notes", type: "text", read: isFtPlus },
+    // Notes about a staff member: the Contact details area (FLOW-688).
+    { key: "notes", label: "Notes", type: "text", read: (actor) => can(actor, "contacts.read") },
     // Staff pay (FLOW-270): unreadable to everyone without the Staff pay area
     // (Admin and Technical by default); the API never sends it to them.
     {

@@ -44,7 +44,7 @@ import "../settings/settings.css";
 import { RoundCheck } from "../../components/ui/round-check";
 import { MultiFilter, useFilterSet } from "../../components/filter-row";
 import { T, useCopy } from "../../app/copy";
-import { userSchema } from "../../../shared/users";
+import { userDeliverySchema, userSchema } from "../../../shared/users";
 import { request } from "../../services/core";
 import { useDeletable } from "../../app/live-edit/deletable";
 import "./staff.css";
@@ -399,6 +399,7 @@ function StaffStatus({ member, manage, onChanged, onError }: {
 function StaffMoreMenu({ member, onDone, onError }: { member: StaffMember; onDone: (message: string) => Promise<void>; onError: (message: string) => void }) {
   const resendSent = useCopy("staff.more.invite-sent", "Invitation email sent.");
   const deactivated = useCopy("staff.more.deactivated", "Account deactivated.");
+  const signInLinkSent = useCopy("staff.more.sign-in-link-sent", "They already have a sign-in. We sent them a sign-in link.");
   const choices = member.status === "pending"
     ? [{ value: "resend", label: <T id="staff.more.resend-invite">Resend invite</T>, text: "Resend invite" }]
     : [{ value: "deactivate", label: <T id="staff.more.deactivate">Deactivate</T>, text: "Deactivate" }];
@@ -406,8 +407,8 @@ function StaffMoreMenu({ member, onDone, onError }: { member: StaffMember; onDon
     onValueChange={async (action) => {
       onError("");
       try {
-        await request(userSchema, `/api/admin/users/${member.id}/${action}`, "POST", {});
-        await onDone(action === "resend" ? resendSent : deactivated);
+        const sent = await request(userDeliverySchema, `/api/admin/users/${member.id}/${action}`, "POST", {});
+        await onDone(sent.delivery === "sign_in_link" ? signInLinkSent : action === "resend" ? resendSent : deactivated);
       } catch (cause) {
         onError((cause as Error).message);
       }

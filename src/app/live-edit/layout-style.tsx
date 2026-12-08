@@ -18,6 +18,7 @@ import { buttonContrastOk, DEFAULT_BUTTON_FILL, readableText } from "../../../sh
 import { cardPresetNames, DEFAULT_ACCENT, presetLook, presetOf, presetStyle, type CardPreset } from "../../../shared/card-presets";
 import type { OrganizerKind } from "../../../shared/organizers";
 import { Choice, ColorField, SizePick, SpacingField, blockSpacing, boxSpacing, inlineSpacing } from "./inspector-controls";
+import { InspectorCheck } from "./inspector-tabs";
 export { Choice, SpacingField as SpacingControl, blockSpacing, boxSpacing, inlineSpacing, hasCustomSpacing } from "./inspector-controls";
 export type { SpacingDefaults } from "./inspector-controls";
 
@@ -178,6 +179,7 @@ export function StylePanel({
   organizer = kind === "card",
   organizerKind = null,
   table = false,
+  header,
 }: {
   style: BlockStyle | undefined;
   onChange: (style: BlockStyle | undefined, reset?: StyleReset) => void;
@@ -194,6 +196,8 @@ export function StylePanel({
   // presets show; absent on a card, Card's.
   organizerKind?: OrganizerKind | null;
   table?: boolean;
+  // FLOW-698: an organizer's header bar (its title) shown or hidden.
+  header?: { shown: boolean; onShown: (shown: boolean) => void };
 }) {
   const label = (text: string, ...keys: (keyof BlockStyle)[]) => (keys.some((key) => mixed?.has(key)) ? `${text} (Mixed)` : text);
   // Bumped by a preset or Default, so the color fields show the new colors.
@@ -227,6 +231,7 @@ export function StylePanel({
       {mixed && mixed.size > 0 && (
         <p className="muted layout-inspector-hint layout-mixed">{`Mixed: ${[...new Set([...mixed].map((key) => styleOptionNames[key] ?? key))].join(", ")} differ between the selected elements. A change you make here applies to all of them.`}</p>
       )}
+      {header && <InspectorCheck label="Show header" checked={header.shown} onChange={header.onShown} />}
       {presets && (
         <>
           <fieldset className="layout-style-choice layout-style-presets">

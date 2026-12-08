@@ -40,6 +40,14 @@ export type ImportModule<Row = unknown> = {
   parse: (values: Record<string, string>) => { row: Row } | { errors: string[] };
   // The key a row upserts by, e.g. the item code.
   externalKey: (row: Row) => string;
+  // FLOW-686: an importer that only changes existing records finds each row's
+  // record itself (e.g. by name and date) instead of through import_keys: the
+  // record, or what is wrong (no match, several). Such a row is never created.
+  target?: (
+    db: DbLike,
+    actor: Actor,
+    row: Row,
+  ) => Promise<{ recordId: string } | { errors: string[] }>;
   // Problems only the database can find (e.g. a section that doesn't exist).
   check?: (
     db: DbLike,
@@ -70,7 +78,8 @@ export type ImportModule<Row = unknown> = {
     row: Row,
   ) => Promise<boolean>;
   // Both run inside the row's own savepoint. Throw an ApiError to fail the row.
-  create: (
+  // An importer with `target` has no `create`.
+  create?: (
     tx: DbLike,
     actor: Actor,
     row: Row,
@@ -130,6 +139,23 @@ async function linkedRecord(db: DbLike, module: string, externalKey: string) {
   return link;
 }
 
+// The record a row updates: the importer's own match (`target`, FLOW-686), else
+// the one its key imported to before. `id` is the import_keys row, when any.
+async function rowRecord(
+  db: DbLike,
+  module: ImportModule,
+  actor: Actor,
+  row: unknown,
+  externalKey: string,
+): Promise<{ recordId: string; id: string | null } | { errors: string[] } | null> {
+  if (module.target) {
+    const found = await module.target(db, actor, row);
+    return "errors" in found ? found : { recordId: found.recordId, id: null };
+  }
+  const link = await linkedRecord(db, module.key, externalKey);
+  return link ? { recordId: link.recordId, id: link.id } : null;
+}
+
 // The dry run: what committing these rows would do, without writing anything.
 export async function planImportRows(
   db: Db,
@@ -148,9 +174,12 @@ export async function planImportRows(
       continue;
     }
     const externalKey = module.externalKey(parsed.row);
-    const link = await linkedRecord(db, module.key, externalKey);
+    const found = await rowRecord(db, module, actor, parsed.row, externalKey);
+    const link = found && "errors" in found ? null : found;
     const errors =
-      (await module.check?.(db, actor, parsed.row, link?.recordId ?? null)) ?? [];
+      found && "errors" in found
+        ? found.errors
+        : ((await module.check?.(db, actor, parsed.row, link?.recordId ?? null)) ?? []);
     if (errors.length) {
       plans.push({ ...base, action: "error", externalKey, errors });
       continue;
@@ -311,10 +340,13 @@ export async function importBatch(
       try {
         results.push(
           await tx.transaction(async (sp): Promise<ImportRowResult> => {
-            const link = await linkedRecord(sp, module.key, externalKey);
+            const found = await rowRecord(sp, module, actor, parsed.row, externalKey);
+            const link = found && "errors" in found ? null : found;
             const errors =
-              (await module.check?.(sp, actor, parsed.row, link?.recordId ?? null)) ??
-              [];
+              found && "errors" in found
+                ? found.errors
+                : ((await module.check?.(sp, actor, parsed.row, link?.recordId ?? null)) ??
+                  []);
             if (errors.length)
               throw new ApiError(400, "INVALID_ROW", errors.join(" "));
             const result = (
@@ -332,12 +364,15 @@ export async function importBatch(
                 true;
               if (!changes) return result("skipped", link.recordId);
               await module.update(sp, actor, link.recordId, parsed.row, context);
-              await sp
-                .update(importKeys)
-                .set({ importId: log.id, updatedBy: actor.userId })
-                .where(eq(importKeys.id, link.id));
+              if (link.id)
+                await sp
+                  .update(importKeys)
+                  .set({ importId: log.id, updatedBy: actor.userId })
+                  .where(eq(importKeys.id, link.id));
               return result("updated", link.recordId);
             }
+            if (!module.create)
+              throw new ApiError(400, "INVALID_ROW", "This importer doesn't create records.");
             const recordId = await module.create(sp, actor, parsed.row, context);
             await sp.insert(importKeys).values({
               module: module.key,

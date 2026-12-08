@@ -84,12 +84,13 @@ test.describe("FLOW-594: organizers fill their row", () => {
     await expectNoCrowding(page.locator('[data-grid-key="page:tasks.dashboard"][data-block-id]').first());
   });
 
-  test("an empty table in a 360 px row is 360 px tall with its message centered (AC2)", async ({ page }) => {
+  test("an empty table in a 450 px row is 450 px tall with its message centered (AC2)", async ({ page }) => {
     await page.setViewportSize(desktop);
     await page.goto("/#/sales/network?view=venues");
     await expect(page.getByRole("heading", { name: "Venues" }).first()).toBeVisible();
-    // 40% of the 900 px reference screen: a 360 px row.
-    expect((await putLayout(page, "venues.list", rowsDoc([row([10000], 4000)], [builtin("list", 0, 0)]))).status).toBe(200);
+    // 50% of the 900 px reference screen: a 450 px row (room for the filter
+    // row, the table's header bar (FLOW-698) and the empty message).
+    expect((await putLayout(page, "venues.list", rowsDoc([row([10000], 5000)], [builtin("list", 0, 0)]))).status).toBe(200);
     await page.reload();
     const block = viewBlock(page, "venues.list", "list");
     const empty = block.locator(".empty");
@@ -98,7 +99,7 @@ test.describe("FLOW-594: organizers fill their row", () => {
     const [box, cardBox, emptyBox, icon, text] = await Promise.all([
       block.boundingBox(), card.boundingBox(), empty.boundingBox(), empty.locator("svg").boundingBox(), empty.locator("p").boundingBox(),
     ]);
-    expect(Math.round(box!.height)).toBe(360);
+    expect(Math.round(box!.height)).toBe(450);
     // The table's card reaches the bottom of the cell (the pager inside it at
     // its foot), and the message sits in the middle of the space it has.
     expect(Math.abs(cardBox!.y + cardBox!.height - (box!.y + box!.height))).toBeLessThanOrEqual(1);

@@ -13,6 +13,7 @@ import {
 } from "drizzle-orm";
 import type { z } from "zod";
 import type { Actor } from "../../../shared/access";
+import { salespersonUsers } from "../sales/salespeople";
 import {
   isOpenLeadStatus,
   leadChannelSchema,
@@ -569,10 +570,9 @@ export async function bulkAssignLeads(
 ): Promise<Lead[]> {
   requireAssign(actor);
   const [owner] = await db.select({ id: users.id }).from(users).where(and(
-    eq(users.id, salespersonId), inArray(users.role, ["salesperson", "sales_manager", "admin"]),
-    eq(users.status, "active"), isNull(users.archivedAt),
+    eq(users.id, salespersonId), salespersonUsers(),
   ));
-  if (!owner) throw new ApiError(400, "INVALID_OWNER", "Choose an active Salesperson, Sales Manager or Admin.");
+  if (!owner) throw new ApiError(400, "INVALID_OWNER", "Choose an active person whose role can own Leads or Events.");
   const ids = [...new Set(leadIds)];
   const updated = await db.transaction(async (tx) => {
     // Locked in id order (FLOW-199), so a status change that commits first is
@@ -623,8 +623,7 @@ export async function bulkAssignLeads(
 
 export async function listLeadOwners(db: DbLike) {
   return db.select({ id: users.id, name: users.name, role: users.role }).from(users)
-    .where(and(inArray(users.role, ["salesperson", "sales_manager", "admin"]),
-      eq(users.status, "active"), isNull(users.archivedAt)))
+    .where(salespersonUsers())
     .orderBy(asc(users.name));
 }
 

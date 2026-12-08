@@ -1,6 +1,5 @@
 import { Dropdown } from "../../components/ui/Dropdown";
 import { useState } from "react";
-import { isFtPlus } from "../../../shared/access";
 import {
   ratioBasisLabels,
   ratioBasisSchema,
@@ -145,7 +144,7 @@ function ItemFormFields({
     setError("");
     try {
       if (kind !== "consumable" && !can("rentals.apply_directly")) {
-        if (!actor || !isFtPlus(actor)) throw new Error("Only full-time staff can propose Master inventory changes.");
+        if (!actor || !can("inventory.changes.request")) throw new Error("Your role can't propose Master inventory changes.");
         await inventoryChangesApi.submit(item
           ? [{ type: "replace", itemId: item.id, item: payload }]
           : [{ type: "create", item: payload }]);

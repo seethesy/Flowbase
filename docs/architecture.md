@@ -56,11 +56,12 @@ Use the business's terms: **Client** (prototype: Customer), **Proposal** (protot
 
 ## ADR-07 enforcement (FLOW-38, FLOW-39)
 
-`shared/policy.ts` owns the role/action map, employment-dependent stock permissions,
-record scopes and event status override rule. `worker/policy.ts` re-exports it;
+`shared/policy.ts` owns the role/action map, stock permissions, record scopes and
+event status override rule. `worker/policy.ts` re-exports it;
 `src/app/permissions.tsx` provides `usePermissions` and `Allowed` to hide actions.
-Role and employment type remain independent stored fields. FT+ means any full-time
-user plus Admin, Technical and Sales Manager.
+Role and employment type remain independent stored fields; employment type never
+changes access (FLOW-688). What was "full-time or above" (FT+) is the Contact details
+and Costs areas of Roles & permissions, seeded Read for every role but Part Time Staff.
 
 Routes own action checks: every concrete staff API endpoint attaches
 `requirePermission(action)` after sign-in. Record modules own row checks, including
@@ -88,20 +89,20 @@ expose the `assignedElsewhere` signal; the compatibility field stays false.
 
 | Group | Visibility |
 | --- | --- |
-| `client_contact`, `venue_contact` | FT+ |
+| `client_contact`, `venue_contact`, `vendor_contact` | Contact details area (`contacts.read`) |
 | `lead_contact` | Anyone with lead access, after record scoping |
-| `internal_cost` | FT+, Kitchen Lead and Kitchen Staff |
+| `internal_cost` | Costs area (`costs.read`) |
 | `financials` | Admin, Technical, Sales Manager and the assigned Salesperson |
-| `staff_contact` | FT+ and the staff member themselves (`subjectUserId`) |
+| `staff_contact` | Contact details area and the staff member themselves (`subjectUserId`) |
 
-Staff notes (`staff_member.notes`) show to FT+ only (FLOW-40).
+Staff notes (`staff_member.notes`) follow the Contact details area only (FLOW-40).
 
 `serializeFields` projects existing API shapes, with null for hidden values as
 required by their schemas. `redactFieldHistory` projects stored before/after values
 through those same field paths and drops changes with identical visible values.
 Search includes sensitive columns in matching only when `canSeeField` allows them.
-Raw lead payloads retain their FT+ restriction because they contain unclassified
-source data. Record modules do not inspect roles or call `isFtPlus` for visibility.
+Raw lead payloads follow the Contact details area because they contain unclassified
+source data. Record modules do not inspect roles for visibility.
 
 Document builders use `serializeFields` and `serializeFieldGroups` with a view
 context, after record authorization. `client_recipe` suppresses internal costs;
