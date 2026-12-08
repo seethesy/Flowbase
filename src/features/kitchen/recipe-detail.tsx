@@ -124,7 +124,7 @@ function IngredientsSection({ recipe, action, form }: { recipe: Recipe; action?:
         </p>
       )}
       {recipe.costHidden && (
-        <p className="muted"><T id="recipes.ingredients-section.costs-are-visible-to-full">Costs are visible to full-time staff only.</T></p>
+        <p className="muted"><T id="recipes.ingredients-section.costs-are-visible-to-full">Your role can't see costs.</T></p>
       )}
       </>}
     </Section>

@@ -76,7 +76,7 @@ export function beoDocModel(view: BeoView, options: { printedAt: string; company
         ? [
             heading("Contacts", 3),
             ...list(contacts.map((contact) => contactLine(contact, hidden))),
-            ...(hidden ? [paragraph("Phone numbers and emails are for full-time staff.")] : []),
+            ...(hidden ? [paragraph("Your role can't see phone numbers and emails.")] : []),
           ]
         : []),
     ],

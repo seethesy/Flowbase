@@ -3,9 +3,10 @@ import { z } from "zod";
 // The built-in roles from the architecture terms. shared/policy.ts owns the
 // role/action matrix. Since FLOW-393 roles are stored records (the `roles`
 // table): these nine are seeded with these keys and labels, and an Admin can add
-// more. Code that hard-wires behavior to a role (who is offered as Salesperson,
-// part-time limits, kitchen screens, record scopes) reads a custom role through
-// the built-in role it is "based on" (FLOW-393 A1).
+// more. Code that hard-wires behavior to a role (kitchen screens, record
+// scopes) reads a custom role through the built-in role it is "based on"
+// (FLOW-393 A1). Part Time Staff is an ordinary role (FLOW-688): what it may do
+// comes from its Roles & permissions levels, like every other role.
 export const builtinRoles = [
   "admin",
   "technical",
@@ -113,7 +114,8 @@ export const actorSchema = z.object({
   roleKey: roleKeySchema.optional(),
 });
 // Older test fixtures still pass the former employment category. Authorization
-// reads only role; the parsed actor and persisted user no longer contain it.
+// reads only role (FLOW-688: employment type is information only); the parsed
+// actor and persisted user no longer contain it.
 export type EmploymentType = "full_time" | "part_time";
 export const employmentTypes = ["full_time", "part_time"] as const;
 export type Actor = z.infer<typeof actorSchema> & { employmentType?: EmploymentType };
@@ -123,11 +125,8 @@ export const roleKeyOf = (actor: Actor): string => actor.roleKey ?? actor.role;
 export const actorFor = (userId: string, roleKey: string): Actor =>
   isBuiltinRole(roleKey) ? { userId, role: roleKey } : { userId, role: baseRole(roleKey), roleKey };
 
-// The former part-time Staff permission boundary is now a dedicated role.
-export const isFtPlus = (actor: Actor) => actor.role !== "part_time_staff";
-
-// Who can be a client's Salesperson (FLOW-372).
-export const salespersonRoles = ["admin", "sales_manager", "salesperson", "marketing"] as const satisfies readonly Role[];
+// Who can be a client's or an event's Salesperson follows the roles' Leads and
+// Events levels (FLOW-688): salespersonRoleKeys in shared/role-permissions.ts.
 // Who the Tasks page's Manager filter lists (FLOW-365).
 export const taskManagerRoles = ["admin", "technical", "sales_manager", "salesperson", "marketing"] as const satisfies readonly Role[];
 // Whether a stored role key's base role is in a list (custom roles included).

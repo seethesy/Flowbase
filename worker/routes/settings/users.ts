@@ -19,8 +19,30 @@ import { changeUser, changeUserEmail, inviteUser, listUsers, toUser } from "../.
 import { users } from "../../db/schema";
 import { eq } from "drizzle-orm";
 import type { Bindings } from "../../bindings";
+import { emailProviderFromEnv, EmailSendError } from "../../notifications/email";
 
-function mailer(env: Bindings) {
+// The sign-in email for someone who already has a sign-in (FLOW-687). Flowbase
+// accepts only Google sessions, so the link opens the app's sign-in page.
+function signInLinkEmail(appUrl: string) {
+  const url = `${appUrl.replace(/\/$/, "")}/`;
+  const body = "You already have a Flowbase sign-in. Open Flowbase and choose Continue with Google with this email address.";
+  return {
+    subject: "Sign in to Flowbase",
+    text: `${body}\n\nSign in: ${url}`,
+    html: `<p>${body}</p><p><a href="${url}">Sign in to Flowbase</a></p>`,
+  };
+}
+
+// What Supabase answered when it couldn't send (FLOW-687). The log line holds
+// the error and the request id, never the address.
+type AuthFailure = { status?: number; code?: string; message?: string };
+const mailSettingsBroken = (error: AuthFailure) =>
+  (error.status ?? 0) >= 500 || /\bsmtp\b|\b535\b|sending .*email/i.test(error.message ?? "");
+const signInExists = (error: AuthFailure) => error.code === "email_exists";
+
+export type InviteDelivery = "invite" | "sign_in_link";
+
+function mailer(env: Bindings, requestId: string) {
   if (!env.SUPABASE_URL || !env.SUPABASE_SECRET_KEY || !env.APP_URL)
     throw new ApiError(
       503,
@@ -30,16 +52,57 @@ function mailer(env: Bindings) {
   const client = createClient(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
-  return async (email: string) => {
-    const { error } = await client.auth.admin.inviteUserByEmail(email, {
-      redirectTo: env.APP_URL,
-    });
-    if (error)
+  const fail = (step: string, error: AuthFailure, settings = mailSettingsBroken(error)): never => {
+    console.error(JSON.stringify({
+      event: "invite_delivery_failed",
+      requestId,
+      step,
+      status: error.status ?? null,
+      code: error.code ?? null,
+      message: error.message ?? null,
+    }));
+    if (settings)
       throw new ApiError(
         502,
-        "INVITE_DELIVERY_FAILED",
-        "The invitation is saved, but its email couldn't be sent. Use Resend invite to retry.",
+        "INVITE_MAIL_SETTINGS",
+        "The invitation is saved, but email sending is set up wrong, so it couldn't be sent. An Admin must fix the mail settings.",
       );
+    throw new ApiError(
+      502,
+      "INVITE_DELIVERY_FAILED",
+      "The invitation is saved, but its email couldn't be sent. Use Resend invite to retry.",
+    );
+  };
+  const appUrl = env.APP_URL;
+  const notifications = emailProviderFromEnv(env);
+  return async (user: { id: string; email: string }): Promise<InviteDelivery> => {
+    const { error } = await client.auth.admin.inviteUserByEmail(user.email, {
+      redirectTo: appUrl,
+    });
+    if (!error) return "invite";
+    if (!signInExists(error)) return fail("invite", error);
+    // They already have a sign-in: send a sign-in link instead, through the
+    // app's own email provider when it is set up, otherwise Supabase's.
+    if (notifications) {
+      try {
+        await notifications.send({
+          to: user.email,
+          ...signInLinkEmail(appUrl),
+          idempotencyKey: `sign-in-link:${user.id}:${requestId}`,
+        });
+      } catch (cause) {
+        // The provider refusing a send is a settings problem (key, sender).
+        const status = cause instanceof EmailSendError ? cause.status : undefined;
+        return fail("sign_in_link", { status, message: (cause as Error).message }, true);
+      }
+      return "sign_in_link";
+    }
+    const link = await client.auth.signInWithOtp({
+      email: user.email,
+      options: { shouldCreateUser: false, emailRedirectTo: appUrl },
+    });
+    if (link.error) return fail("sign_in_link", link.error);
+    return "sign_in_link";
   };
 }
 
@@ -84,10 +147,10 @@ export function userRoutes(options: { withDb?: RunWithDb }) {
   );
   routes.post("/", requirePermission("users.manage"), async (c) => {
     const input = await parseBody(c, inviteInputSchema);
-    const send = mailer(c.env);
+    const send = mailer(c.env, c.get("requestId"));
     const user = await record(c, (db, actor) => inviteUser(db, actor, input));
-    await send(user.email);
-    return c.json(user, 201);
+    const delivery = await send(user);
+    return c.json({ ...user, delivery }, 201);
   });
   routes.put("/:id/email", requirePermission("users.manage"), async (c) => {
     const id = uuid.safeParse(c.req.param("id"));
@@ -100,12 +163,12 @@ export function userRoutes(options: { withDb?: RunWithDb }) {
     const action = userActionSchema.safeParse(c.req.param("action"));
     if (!id.success || !action.success)
       throw new ApiError(400, "INVALID_REQUEST", "Invalid user action.");
-    const send = action.data === "resend" ? mailer(c.env) : null;
+    const send = action.data === "resend" ? mailer(c.env, c.get("requestId")) : null;
     const user = await record(c, (db, actor) =>
       changeUser(db, actor, id.data, action.data),
     );
-    if (send) await send(user.email);
-    return c.json(user);
+    if (!send) return c.json(user);
+    return c.json({ ...user, delivery: await send(user) });
   });
   return routes;
 }

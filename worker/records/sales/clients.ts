@@ -11,7 +11,8 @@ import {
   sql,
   type SQL,
 } from "drizzle-orm";
-import { roleKeysBasedOn, salespersonRoles, type Actor } from "../../../shared/access";
+import type { Actor } from "../../../shared/access";
+import { salespersonUsers } from "./salespeople";
 import {
   clientCreateSchema,
   clientInputSchema,
@@ -404,14 +405,13 @@ export async function updateClient(
     const current = await findVisibleClient(tx, actor, id, "update");
     requireVersion(current.updatedAt, input.updatedAt, "client");
     const before = await clientSnapshot(tx, id);
-    // A new Salesperson must be an active Admin, Sales Manager, Salesperson or
-    // Marketing user (FLOW-372); keeping the current one is always allowed.
+    // A new Salesperson must be someone the Salesperson picker offers (FLOW-372,
+    // FLOW-688); keeping the current one is always allowed.
     const salesperson = input.assignedSalespersonId;
     if (scope === "all" && salesperson && salesperson !== current.assignedSalespersonId) {
       const [owner] = await tx.select({ id: users.id }).from(users).where(and(
-        eq(users.id, salesperson), inArray(users.role, roleKeysBasedOn(salespersonRoles)),
-        eq(users.status, "active"), isNull(users.archivedAt)));
-      if (!owner) throw new ApiError(400, "INVALID_OWNER", "Choose an active Admin, Sales Manager, Salesperson or Marketing user.");
+        eq(users.id, salesperson), salespersonUsers()));
+      if (!owner) throw new ApiError(400, "INVALID_OWNER", "Choose an active person whose role can own Leads or Events.");
     }
     await tx
       .update(clients)

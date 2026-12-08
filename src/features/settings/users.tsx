@@ -6,6 +6,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { Link } from "react-router-dom";
 import {
   inviteInputSchema,
+  userDeliverySchema,
   userSchema,
   type User,
   type UserAction,
@@ -38,6 +39,7 @@ const labels: Record<UserAction, string> = {
 // Settings › Staff (FLOW-471): the Users page's two cards. Both read the same
 // "admin-users" list, so an invite shows in Staff access at once (FLOW-189).
 const adminUsers = () => request(userSchema.array(), "/api/admin/users");
+const signInLinkSent = "They already have a sign-in. We sent them a sign-in link.";
 const messageOf = (err: unknown, fallback: string) => (err instanceof Error ? err.message : fallback);
 
 export function InviteUserCard() {
@@ -66,10 +68,12 @@ export function InviteUserCard() {
           setError("");
           setNotice("");
           try {
-            await request(userSchema, "/api/admin/users", "POST", parsed.data);
+            const sent = await request(userDeliverySchema, "/api/admin/users", "POST", parsed.data);
             form.reset();
             setNotice(
-              "Invitation email sent. The account activates on first Google sign-in.",
+              sent.delivery === "sign_in_link"
+                ? signInLinkSent
+                : "Invitation email sent. The account activates on first Google sign-in.",
             );
           } catch (err) {
             setError(messageOf(err, "Unable to invite user."));
@@ -123,14 +127,15 @@ export function StaffAccessCard() {
     setError("");
     setNotice("");
     try {
-      await request(
-        userSchema,
+      const sent = await request(
+        userDeliverySchema,
         `/api/admin/users/${user.id}/${action}`,
         "POST",
         {},
       );
       setNotice(
-        action === "resend" ? "Invitation email sent." : "User updated.",
+        sent.delivery === "sign_in_link" ? signInLinkSent
+          : action === "resend" ? "Invitation email sent." : "User updated.",
       );
     } catch (err) {
       setError(messageOf(err, "Unable to update user."));

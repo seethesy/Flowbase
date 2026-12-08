@@ -65,6 +65,16 @@ disabled (FLOW-176).
    the supported Supabase confirmation URL in the template. App access is only
    activated after Google OAuth; an emailed invitation token grants no Flowbase
    access. See [Supabase SMTP](https://supabase.com/docs/guides/auth/auth-smtp).
+   When Supabase can't send (FLOW-687), the Worker logs `invite_delivery_failed`
+   with the request id and Supabase's status, code and message (no address). A
+   mail-server refusal (Supabase 5xx or an SMTP error, such as `535 Invalid
+   username` from a wrong SMTP username) answers `INVITE_MAIL_SETTINGS`: the
+   invitation is saved and an Admin must fix the SMTP settings here. When the
+   person already has a sign-in (`email_exists`), invite and Resend invite send
+   a sign-in link to the app instead (through the notification email provider,
+   `EMAIL_API_KEY`/`EMAIL_FROM`, when set; otherwise a Supabase magic link) and
+   say so. Any other error answers
+   `INVITE_DELIVERY_FAILED` with "Use Resend invite to retry".
 7. Bootstrap the first Admin once. In your own shell set `DATABASE_URL` to the
    intended database, `FLOWBASE_ADMIN_EMAIL` to your Google email and
    `FLOWBASE_ADMIN_MOBILE` to your mobile. Run `node scripts/bootstrap-admin.mjs`,

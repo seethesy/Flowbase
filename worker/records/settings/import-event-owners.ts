@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, inArray, isNull, lt } from "drizzle-orm";
+import { and, asc, eq, gte, isNull, lt } from "drizzle-orm";
 import {
   eventOwnerExternalKey,
   eventOwnerImportFields,
@@ -12,7 +12,7 @@ import { events, users } from "../../db/schema";
 import { ApiError } from "../../hono";
 import { emitDomainEvent } from "../../jobs/queue";
 import { auditLead, leadSnapshot } from "../leads/lead-audit";
-import { leadOwnerRoleKeys } from "../leads/leads";
+import { salespersonUsers } from "../sales/salespeople";
 import { defineImportModule } from "./imports";
 
 // The Event owners importer (FLOW-686), in Settings › Imports. Sets only the
@@ -35,10 +35,10 @@ async function matchingEvents(db: DbLike, row: EventOwnerImportRow) {
   return found.filter((event) => event.title.trim() === row.title && utcToBusinessTime(event.startsAt).date === row.date);
 }
 
-// People who can own events (the lead owners), active and not archived.
+// People who can own events: the Salesperson picker's people (FLOW-688).
 const owners = (db: DbLike): Promise<Person[]> =>
   db.select({ id: users.id, name: users.name }).from(users)
-    .where(and(inArray(users.role, leadOwnerRoleKeys()), eq(users.status, "active"), isNull(users.archivedAt)))
+    .where(salespersonUsers())
     .orderBy(asc(users.name));
 
 const firstName = (name: string) => name.trim().split(/\s+/)[0]?.toLowerCase() ?? "";

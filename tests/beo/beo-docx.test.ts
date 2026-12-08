@@ -92,7 +92,7 @@ describe("FLOW-402 BEO as Word", () => {
       printedAt: "", company: { name: "Sample Catering Co." },
     });
     expect(plainText(hidden.body)).not.toContain("pat@example.test");
-    expect(plainText(hidden.body)).toContain("Phone numbers and emails are for full-time staff.");
+    expect(plainText(hidden.body)).toContain("Your role can't see phone numbers and emails.");
   });
 
   it("writes a .docx that opens with every section, tables and the layout photo", async () => {

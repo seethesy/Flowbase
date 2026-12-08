@@ -215,7 +215,7 @@ function VenueContactRows({ contacts, setContacts }: { contacts: VenueContactRow
     <>
         {contacts === null ? (
           <p className="muted">
-            <T id="venues.venue-form-fields.venue-contacts-are-visible-to">Venue contacts are visible to full-time staff only.</T>
+            <T id="venues.venue-form-fields.venue-contacts-are-visible-to">Your role can't see venue contacts.</T>
           </p>
         ) : (
           <>
@@ -664,7 +664,7 @@ export function VenueDetail() {
               setContacts={(change) => setDraft((current) => (current ? { ...current, contacts: change(current.contacts) } : current))} />
           ) : v.contacts === null ? (
             <p className="muted">
-              <T id="venues.venue-detail.venue-contacts-are-visible-to">Venue contacts are visible to full-time staff only.</T>
+              <T id="venues.venue-detail.venue-contacts-are-visible-to">Your role can't see venue contacts.</T>
             </p>
           ) : v.contacts.length ? (
             v.contacts.map((contact) => (

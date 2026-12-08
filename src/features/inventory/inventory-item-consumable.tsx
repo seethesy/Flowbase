@@ -68,7 +68,7 @@ export function ItemConsumableSection({
         />
         {costHidden ? (
           <p className="muted">
-            <T id="inventory-item-form.item-form-fields.costs-are-visible-to-full">Costs are visible to full-time staff only.</T>
+            <T id="inventory-item-form.item-form-fields.costs-are-visible-to-full">Your role can't see costs.</T>
           </p>
         ) : (
           <FormField

@@ -3,7 +3,6 @@ import { Dropdown } from "../../components/ui/Dropdown";
 import { Allowed } from "../../app/permissions";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { usePermissions } from "../../app/permissions";
-import { isFtPlus } from "../../../shared/access";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Plus } from "lucide-react";
@@ -363,7 +362,7 @@ export function InventoryList() {
         <LayoutItem id="inventory-lists.start-count" name="Start count"><Allowed action="inventory.count">
           <StartCount />
         </Allowed></LayoutItem>
-        {actor && (can("inventory.write") || isFtPlus(actor)) && (
+        {actor && (can("inventory.write") || can("inventory.changes.request")) && (
           <Button onClick={() => setCreate(true)}>
             <Plus size={16} />
             <T id="inventory-lists.inventory-list.new-item">New Item</T>
