@@ -63,10 +63,10 @@ export function SystemStatusCard({ resource }: { resource: ReturnType<typeof use
         <Row name={<T id="settings.system.backup">Nightly backup</T>} attention={!status.backup || status.backup.missed}>
           {status.backup?.missed ? <T id="settings.system.missed" values={{ time: date(status.backup.successful?.at) }}>{"Missed: last {time}"}</T> : <T id="settings.system.last-backup" values={{ time: date(status.backup?.successful?.at) }}>{"Last successful run {time}"}</T>}
           {status.backup?.successful && <p><T id="settings.system.backup-detail" values={{ bytes: status.backup.successful.dumpBytes.toLocaleString(), files: status.backup.successful.filesCopied }}>{"{bytes} dump bytes · {files} files · encrypted · copy kept off-site"}</T></p>}
-          <a href="https://github.com/seethesy/flowbase-ops/actions" target="_blank" rel="noreferrer"><T id="settings.system.open-runs">Open runs ↗</T></a>
+          <p><a href="https://github.com/seethesy/flowbase-ops/actions" target="_blank" rel="noreferrer"><T id="settings.system.open-runs">Open runs ↗</T></a></p>
         </Row>
         <Row name={<T id="settings.system.restore">Restore check</T>} attention={status.backup?.restore?.result !== "passed"}>
-          {status.backup?.restore?.result === "passed" ? <T id="settings.system.passed">Passed</T> : status.backup?.restore?.result === "failed" ? <T id="settings.system.failed">Failed</T> : <T id="settings.system.not-checked">Not checked</T>}
+          <span>{status.backup?.restore?.result === "passed" ? <T id="settings.system.passed">Passed</T> : status.backup?.restore?.result === "failed" ? <T id="settings.system.failed">Failed</T> : <T id="settings.system.not-checked">Not checked</T>}</span>
           {status.backup?.restore && <p><T id="settings.system.restore-counts" values={{ tables: status.backup.restore.tables ?? "—", expectedTables: status.backup.restore.expectedTables ?? "—", migrations: status.backup.restore.migrations ?? "—", expectedMigrations: status.backup.restore.expectedMigrations ?? "—" }}>{"{tables}/{expectedTables} tables · {migrations}/{expectedMigrations} migrations"}</T></p>}
         </Row>
         <Row name={<T id="settings.system.email">Email</T>} attention={!status.email.configured}>
