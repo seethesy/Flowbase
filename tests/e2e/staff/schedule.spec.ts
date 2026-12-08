@@ -212,7 +212,7 @@ test("the Grid shows the week; a role is assigned by drag or by picking, and una
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/#/staffing/schedule");
   await page.getByRole("radio", { name: "Grid" }).click();
-  await expect(page.getByRole("heading", { name: "Week" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Week", exact: true })).toBeVisible();
   // Fall gala is three days out: this week or next.
   const open = page.locator('.grid-role.is-open', { hasText: "Fall gala" });
   await expect(page.getByTestId("grid-week")).toBeVisible();
