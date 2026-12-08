@@ -36,8 +36,11 @@ import {
   DateTimeCell,
   fromRowControl,
   ErrorText,
+  EmptyState,
   TableRefreshBar,
+  usePhone,
 } from "../../components/shared";
+import { rowLinkProps } from "../../components/shared/row-link";
 import { useListLabels } from "../common/list-fields";
 import "./leads.css";
 import { NewLeadForm } from "./lead-entry";
@@ -45,6 +48,7 @@ import { confirmLost } from "../events/record-confirm";
 import {
   AssignForm,
   businessDate,
+  LeadStatusBadge,
   leadTitle,
 } from "./lead-shared";
 import { T, useCopy, LabelT } from "../../app/copy";
@@ -82,6 +86,7 @@ type LeadTableOptions = { heading: "leads" | "sales"; statuses: readonly LeadSta
 export function useLeadTable({ heading, statuses, shownByDefault = statuses }: LeadTableOptions) {
   const searchPlaceholder = useCopy("leads.inbox.search-placeholder", "Search leads");
   const navigate = useNavigate();
+  const phone = usePhone();
   const [params, setParams] = useSearchParams();
   const status = params.get("status") ?? "";
   const source = params.get("sources") ?? "";
@@ -229,7 +234,12 @@ export function useLeadTable({ heading, statuses, shownByDefault = statuses }: L
       <ErrorText message={error} />
       {unsent.alert}
       {selection.bar}
-      {leads.error ? <ErrorText message={leads.error} /> : leads.loading && !leads.data ? <LoadingSkeleton /> :
+      {leads.error ? <ErrorText message={leads.error} /> : leads.loading && !leads.data ? <LoadingSkeleton /> : phone ?
+        // FLOW-714: on a phone each lead is a card: name, event, date, owner and status.
+        <div className="table-card" aria-busy={leads.refreshing || undefined}>{leads.refreshing && <TableRefreshBar />}
+          {shown.length ? <ul className="table-phone-cards">{shown.map((lead) => <LeadCard key={lead.id} lead={lead}
+            open={() => navigate(`/events/${lead.id}`)} />)}</ul> : <EmptyState />}
+        </div> :
         <TableLayout tableKey="leads.inbox.table" title={heading === "sales" ? "Sales" : "Leads"} paged codeColumns={leadColumns.map((column) => ({ key: column.key, header: column.heading }))}>
           {(layout) => {
             // FLOW-425: the Delete column only for a viewer who can delete leads.
@@ -279,6 +289,26 @@ export function useLeadTable({ heading, statuses, shownByDefault = statuses }: L
     {selection.toast}
   </>;
   return { table, overlays, reload: leads.reload };
+}
+
+// FLOW-714: a lead as a phone card. The name opens the lead, as does a tap
+// anywhere on the card; the event, its date and the owner sit beneath it.
+function LeadCard({ lead, open }: { lead: Lead; open: () => void }) {
+  const startsAt = lead.latestEvent ? utcToBusinessTime(new Date(lead.latestEvent.startsAt)).date : lead.eventDate;
+  const event = lead.latestEvent?.title ?? lead.eventName;
+  return <li className="table-phone-card table-row-openable lead-phone-card" tabIndex={0} {...rowLinkProps(`/events/${lead.id}`, open)}>
+    <span className="phone-card-main">
+      <Link className="lead-client-link" draggable={false} to={`/events/${lead.id}`}>{leadTitle(lead)}</Link>
+      <span className="phone-card-meta">
+        {event && <span>{event}</span>}
+        {startsAt && <span>{formatBusinessDate(startsAt)}</span>}
+        <span>{lead.assignedSalespersonId
+          ? <FieldValue source="leads" field="assignedSalespersonId" row={lead as unknown as Record<string, unknown>} />
+          : <T id="leads.inbox.owner.unassigned">Unassigned</T>}</span>
+      </span>
+    </span>
+    <LeadStatusBadge status={lead.status} />
+  </li>;
 }
 
 // Leads › Overview (FLOW-328): Inquiry and Pitching only (FLOW-399); every

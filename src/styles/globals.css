@@ -1097,6 +1097,34 @@ strong {
 .table-card table {
   min-width: 900px;
 }
+/* FLOW-714: a list's rows as cards on a phone (DataTable phoneCard, Leads). */
+.table-phone-cards {
+  list-style: none;
+  margin: 0;
+  padding: 8px;
+  display: grid;
+  gap: 8px;
+  background: var(--background);
+}
+.table-phone-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 12px 14px;
+  border: var(--hairline);
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+.table-phone-card.table-row-openable { cursor: pointer; }
+.table-phone-card:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+/* A card's name on the first line, then its facts in a dotted line (M17). */
+.phone-card-main { display: grid; gap: 4px; flex: 1 1 auto; min-width: 0; }
+.phone-card-main > a:first-child, .phone-card-main > :first-child a { font-weight: 600; color: var(--text); }
+.phone-card-meta { display: flex; flex-wrap: wrap; gap: 2px 0; font-size: 12px; color: var(--muted); }
+.phone-card-meta > * + *::before { content: "·"; margin: 0 6px; }
+.phone-card-meta a { color: inherit; }
 /* List export (FLOW-48). */
 .table-toolbar {
   display: flex;
@@ -1323,8 +1351,15 @@ tbody tr.table-row-openable {
   font-size: 19px;
   border-radius: 13px;
 }
+/* FLOW-714: the back arrow is a comfortable target: a 36px tall hit area
+   (44px on a phone) with a larger arrow and label. */
 .back-link {
-  font-size: 11px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  font-size: 13px;
+  font-weight: 500;
   color: var(--muted);
 }
 .back-link:hover {
@@ -1609,9 +1644,14 @@ tbody tr.table-row-openable {
 .fold-all { display: inline-flex; align-items: center; gap: 3px; margin: 0; padding: 0; border: 0; background: none; font: inherit; font-size: 12px; line-height: 1; color: var(--muted); white-space: nowrap; cursor: pointer; }
 .fold-all:hover { color: var(--text); }
 .fold-all:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; border-radius: 3px; }
-.page-top-row { position: relative; }
+/* FLOW-714: room above the back arrow's row and between it and the title. */
+.page-top-row { position: relative; display: flex; flex-wrap: wrap; align-items: center; min-height: 36px; margin: 4px 0 16px; }
+@media (max-width: 640px) {
+  .back-link { min-height: 44px; font-size: 14px; }
+  .page-top-row { min-height: 44px; margin-top: 8px; }
+}
 /* FLOW-601: a link beside the back arrow (Operations, Open event), after a dot. */
-.page-top-row-actions { margin-left: 8px; font-size: 11px; }
+.page-top-row-actions { margin-left: 8px; font-size: 13px; }
 .page-top-row-actions a { color: var(--primary); }
 .page-top-row-actions::before { content: "·"; margin-right: 8px; color: var(--muted); }
 .page-top-row > .fold-all, .fold-all-corner > .fold-all { position: absolute; right: 0; top: 50%; transform: translateY(-50%); }
@@ -2150,6 +2190,30 @@ dl > div > dd,
   .breadcrumbs > .crumb-root,
   .breadcrumbs > .crumb-root + .crumb > .crumb-separator {
     display: none;
+  }
+  /* FLOW-714: a phone's back arrow and page name in place of the trail. */
+  .breadcrumbs.breadcrumbs-phone {
+    flex: 1 1 auto;
+    gap: 10px;
+    font-size: 15px;
+  }
+  .phone-back {
+    display: inline-grid;
+    place-items: center;
+    flex: 0 0 auto;
+    width: 44px;
+    height: 44px;
+    border: 1px solid var(--border-dark);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--text);
+  }
+  .phone-page-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-weight: 600;
+    color: var(--text);
   }
   .sidebar-edge {
     display: none;

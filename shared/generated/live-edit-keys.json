@@ -13,6 +13,7 @@
     "app-shell.sidebar.flowbase": [],
     "app-shell.sidebar.logo-alt": [],
     "app-shell.sidebar.workspace": [],
+    "app-shell.top-header.back": [],
     "app-shell.top-header.employee-profile": [],
     "app-shell.top-header.find-clients-leads-events-venues": [],
     "app-shell.top-header.manage-users": [],
@@ -4098,6 +4099,10 @@
     "task-lists.new-task-drawer.title": [],
     "task-lists.new-task-drawer.type": [],
     "task-lists.new-task-drawer.when-you-assign-someone-else": [],
+    "task-lists.phone-card.due": [
+      "date"
+    ],
+    "task-lists.phone-card.overdue": [],
     "task-lists.quick-assign.assign": [],
     "task-lists.task-actions.claim": [],
     "task-lists.task-actions.delete": [],

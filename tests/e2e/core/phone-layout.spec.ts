@@ -1,0 +1,260 @@
+import type { Locator, Page } from "@playwright/test";
+import { test, expect, signedInUser } from "../auth-fixture";
+import { browserDb, seedLeads, seedRecords } from "../database";
+import { fallGala, juniper, lead } from "../fixtures";
+import { startEditing } from "../live-edit";
+import { expectNoCrowding } from "../no-crowding";
+import { businessDay } from "../business-day";
+import * as s from "../../../worker/db/schema";
+import { baseInvoiceContent } from "../../../shared/document-template";
+import { taskInputSchema, type TaskInput } from "../../../shared/tasks";
+import { createTask } from "../../../worker/records/tasks/tasks";
+
+// The phone layout batch (FLOW-713 to FLOW-715), at 390×844 unless a step says
+// otherwise: At a glance as a label/value list, lists as cards, a back arrow
+// and the page name in the top bar, bigger back arrows, and the calendar's
+// week cards stacked. Desktop keeps its layout; 1280×800 with the editor open
+// checks the changed controls for crowding.
+
+const phone = { width: 390, height: 844 };
+const desktop = { width: 1280, height: 800 };
+const glance = (page: Page) => page.locator('section[aria-label="At a glance"]').first();
+const box = async (locator: Locator) => (await locator.boundingBox())!;
+
+// No sideways scroll: the page is exactly the screen's width. A failure names
+// the elements that stick out past the right edge (outside any scroll box).
+async function expectScreenWide(page: Page) {
+  const { width, wider } = await page.evaluate(() => {
+    const screen = document.documentElement.clientWidth;
+    const clipped = (element: Element) => {
+      for (let parent = element.parentElement; parent; parent = parent.parentElement)
+        if (getComputedStyle(parent).overflowX !== "visible") return true;
+      return false;
+    };
+    const wider = [...document.querySelectorAll("body *")]
+      .filter((element) => element.getBoundingClientRect().right > screen + 1 && !clipped(element))
+      .slice(0, 8)
+      .map((element) => `${element.tagName.toLowerCase()}.${[...element.classList].join(".")} (${Math.round(element.getBoundingClientRect().right)}px)`);
+    return { width: document.documentElement.scrollWidth, wider };
+  });
+  expect(width, `wider than the screen: ${wider.join(", ")}`).toBe(phone.width);
+}
+
+// FLOW-713 AC2: no value breaks inside a word. A word split over two lines
+// has two boxes.
+async function expectWholeWords(scope: Locator) {
+  const broken = await scope.evaluate((root) => {
+    const found: string[] = [];
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const text = node.textContent ?? "";
+      for (const match of text.matchAll(/\S+/g)) {
+        const range = document.createRange();
+        range.setStart(node, match.index);
+        range.setEnd(node, match.index + match[0].length);
+        const lines = new Set([...range.getClientRects()].filter((rect) => rect.width > 0).map((rect) => Math.round(rect.top)));
+        if (lines.size > 1) found.push(match[0]);
+      }
+    }
+    return found;
+  });
+  expect(broken, "words broken over two lines").toEqual([]);
+}
+
+// On a phone each glance fact is a line: its label left of its value.
+async function expectGlanceList(page: Page) {
+  const tiles = glance(page).locator(".glance-tile");
+  await expect(tiles.first()).toBeVisible();
+  for (const tile of await tiles.all()) {
+    const label = await box(tile.locator(".field-label"));
+    const value = await box(tile.locator(".field-value"));
+    expect(label.x + label.width).toBeLessThanOrEqual(value.x);
+    expect(Math.abs(label.y - value.y)).toBeLessThan(12);
+  }
+  await expectWholeWords(glance(page));
+}
+
+const invoiceId = "e6100000-0000-4000-8000-000000000713";
+const proposalId = "c3000000-0000-4000-8000-000000000713";
+const beoId = "b0000000-0000-4000-8000-000000000713";
+async function seedGlancePages() {
+  await seedRecords({ clients: [juniper()], events: [{ ...fallGala(), status: "finished" }] });
+  await browserDb(async (db) => {
+    await db.insert(s.beos).values({ id: beoId, eventId: fallGala().id });
+    await db.insert(s.proposals).values({ id: proposalId, eventId: fallGala().id, clientId: juniper().id, title: "Gala proposal", stage: "p_creation" });
+    await db.insert(s.invoices).values({
+      id: invoiceId, eventId: fallGala().id, number: "INV-1713", amountTotal: 742500, balanceDue: 742500, method: "zelle", documentId: invoiceId,
+      content: { lines: [{ id: "food", section: "Catering quote", description: "Garden salad", amountCents: 742500 }], adjustments: [], paymentText: "Pay Example Catering" },
+      template: baseInvoiceContent(), company: { name: "Example Catering", address: "100 Example Way", logo: null },
+      eventTitle: "Fall gala", eventDate: "2026-11-14", clientName: "Juniper Example", recipient: "juniper@example.com",
+    });
+  });
+}
+const glancePages = [
+  { name: "event", path: `/#/events/${fallGala().id}` },
+  { name: "BEO", path: `/#/events/${fallGala().id}/beo/${beoId}` },
+  { name: "proposal", path: `/#/proposals/${proposalId}` },
+  { name: "client", path: `/#/clients/${juniper().id}` },
+  { name: "invoice", path: `/#/sales/invoices/${invoiceId}` },
+];
+
+test("FLOW-713: At a glance is a label/value list on a phone, with no sideways scroll, and a strip on desktop", async ({ page }) => {
+  await seedGlancePages();
+  for (const { name, path } of glancePages) {
+    await test.step(`${name} page at 390px (AC1, AC2)`, async () => {
+      await page.setViewportSize(phone);
+      await page.goto(path);
+      await expectGlanceList(page);
+      await expectScreenWide(page);
+    });
+    await test.step(`${name} page at 1280px keeps one row of tiles (AC3)`, async () => {
+      await page.setViewportSize(desktop);
+      const tiles = glance(page).locator(".glance-tile");
+      await expect(tiles.first()).toBeVisible();
+      const tops = await Promise.all((await tiles.all()).map(async (tile) => Math.round((await box(tile)).y)));
+      expect(new Set(tops).size).toBe(1);
+    });
+  }
+  // The 1280×800 editor-open check on the event page's glance.
+  await page.goto(glancePages[0].path);
+  await startEditing(page);
+  await expectNoCrowding(glance(page));
+});
+
+test("FLOW-714 AC1: Leads show as cards with the lead's name, event, date, owner and status on a phone", async ({ page }) => {
+  const owned = lead({ name: "Casey Example", eventName: "Harbor gala", status: "pitching", assignedSalespersonId: signedInUser.id });
+  const open = lead({ name: "Robin Example", eventName: "Spring lunch", status: "inquiry" });
+  await seedLeads([owned, open]);
+  await page.setViewportSize(phone);
+  await page.goto("/#/leads");
+  const card = (name: string) => page.locator(".table-phone-card").filter({ hasText: name });
+  await expect(card("Casey Example")).toBeVisible();
+  await expect(page.locator(".lead-pipeline-table")).toHaveCount(0);
+  for (const [name, event] of [["Casey Example", "Harbor gala"], ["Robin Example", "Spring lunch"]]) {
+    for (const text of [name, event]) {
+      const where = await box(card(name).getByText(text, { exact: true }));
+      expect(where.x + where.width).toBeLessThanOrEqual(phone.width);
+    }
+  }
+  await expect(card("Casey Example")).toContainText("Test Admin");
+  await expect(card("Casey Example").locator(".status-pill")).toHaveText("Pitching");
+  await expect(card("Robin Example")).toContainText("Unassigned");
+  await expectScreenWide(page);
+  // A tap on the card opens the lead.
+  await card("Robin Example").locator(".phone-card-meta").click();
+  await expect(page).toHaveURL(new RegExp(`#/events/${open.id}$`));
+  // Wider than a phone, the table is back.
+  await page.setViewportSize(desktop);
+  await page.goto("/#/leads");
+  await expect(page.locator(".lead-pipeline-table")).toBeVisible();
+  await expect(page.locator(".table-phone-card")).toHaveCount(0);
+});
+
+const seedTask = (input: TaskInput) =>
+  browserDb((db) => createTask(db, null, taskInputSchema.parse({ managerIds: [signedInUser.id], ...input })));
+
+test("FLOW-714 AC2: task lists show as cards; an overdue task says Overdue in the warning colour, with no red row", async ({ page }) => {
+  const day = businessDay();
+  await seedRecords({ clients: [juniper()], events: [fallGala()] });
+  await seedTask({ title: "Order dry ice", eventId: fallGala().id, dueAt: day.at("09:00", -2).toISOString() });
+  await seedTask({ title: "Fold napkins", dueAt: day.at("12:00", 3).toISOString() });
+  await page.setViewportSize(phone);
+  await page.goto("/#/tasks");
+  const allTasks = page.getByRole("region", { name: "All Tasks" });
+  const card = (title: string) => allTasks.locator(".table-phone-card").filter({ hasText: title });
+  await expect(card("Order dry ice")).toBeVisible();
+  await expect(allTasks.getByRole("table")).toHaveCount(0);
+  const overdue = card("Order dry ice").locator(".task-card-due");
+  await expect(overdue).toContainText("Overdue");
+  await expect(overdue).toHaveCSS("color", "rgb(146, 64, 14)");
+  await expect(card("Order dry ice")).toContainText("Fall gala");
+  await expect(card("Order dry ice")).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  await expect(card("Order dry ice").getByRole("button", { name: "Pick up Order dry ice" })).toBeVisible();
+  await expect(card("Fold napkins").locator(".task-card-due")).not.toContainText("Overdue");
+  await expectScreenWide(page);
+  // The card opens the task.
+  await card("Fold napkins").locator(".task-card-due").click();
+  await expect(page).toHaveURL(/#\/tasks\/[0-9a-f-]{36}$/);
+});
+
+test("FLOW-714 AC3/AC4: the phone top bar is a back arrow and the page name; back arrows are bigger with room around them", async ({ page }) => {
+  await seedRecords({ clients: [juniper()], events: [fallGala()] });
+  const header = page.locator(".top-header");
+  const trail = header.getByRole("navigation", { name: "Breadcrumb" });
+  const topRow = page.locator(".page-top-row").first();
+  const backLink = topRow.locator(".back-link");
+  const title = page.locator("#main-content h1").first();
+  const roomy = async (minHeight: number) => {
+    const link = await box(backLink);
+    expect(link.height).toBeGreaterThanOrEqual(minHeight);
+    // AC4: it never touches the page title.
+    expect((await box(title)).y - (link.y + link.height)).toBeGreaterThanOrEqual(8);
+  };
+
+  // Desktop keeps FLOW-397's breadcrumb trail; the back arrow is 36px tall.
+  await page.setViewportSize(desktop);
+  await page.goto(`/#/events/${fallGala().id}`);
+  await expect(title).toHaveText("Fall gala");
+  await expect(trail.locator('[aria-current="page"]')).toHaveText("Fall gala");
+  expect(await trail.locator(".crumb").count()).toBeGreaterThan(1);
+  await expect(trail.getByRole("link", { name: "Back", exact: true })).toHaveCount(0);
+  await roomy(36);
+
+  // A phone: a back arrow and the page's name, clear of the search icon.
+  await page.setViewportSize(phone);
+  await expect(trail.locator(".crumb")).toHaveCount(0);
+  await expect(trail.locator('[aria-current="page"]')).toHaveText("Fall gala");
+  const back = trail.getByRole("link", { name: "Back", exact: true });
+  await expect(back).toBeVisible();
+  expect((await box(back)).height).toBeGreaterThanOrEqual(44);
+  const bar = await box(trail);
+  expect(bar.x + bar.width).toBeLessThanOrEqual((await box(header.getByRole("button", { name: "Search anything" }))).x);
+  await roomy(44);
+  await expectScreenWide(page);
+
+  // A heading's first tab is named after its heading.
+  await back.click();
+  await expect(page).toHaveURL(/#\/events\/overview$/);
+  await expect(trail.locator('[aria-current="page"]')).toHaveText("Events");
+
+  // The 1280×800 editor-open check on the back arrow's row.
+  await page.setViewportSize(desktop);
+  await page.goto(`/#/events/${fallGala().id}`);
+  await expect(title).toHaveText("Fall gala");
+  await startEditing(page);
+  await expectNoCrowding(topRow);
+});
+
+test("FLOW-715: the calendar's week cards stack on a phone and their ranges don't overlap", async ({ page }) => {
+  const day = businessDay();
+  await seedRecords({ clients: [juniper()], events: [{ ...fallGala(), date: day.today, startsAt: day.at("18:00").toISOString() }] });
+  await page.setViewportSize(phone);
+  await page.goto("/#/events/overview");
+  const thisWeek = page.getByTestId("calendar-this-week");
+  const nextWeek = page.getByTestId("calendar-next-week");
+  await expect(thisWeek.getByRole("row", { name: /Fall gala/ })).toBeVisible();
+  const first = await box(thisWeek);
+  const second = await box(nextWeek);
+  expect(first.y + first.height).toBeLessThanOrEqual(second.y);
+  for (const [card, frame] of [[thisWeek, first], [nextWeek, second]] as const) {
+    const range = await box(card.locator(".calendar-week-meta"));
+    expect(range.x).toBeGreaterThanOrEqual(frame.x);
+    expect(range.x + range.width).toBeLessThanOrEqual(frame.x + frame.width);
+    // It wraps under the heading.
+    expect(range.y).toBeGreaterThanOrEqual((await box(card.locator(".section-heading h2"))).y + 10);
+  }
+  // Time shows in full, inside the card's table area.
+  const time = thisWeek.getByRole("row", { name: /Fall gala/ }).getByRole("cell").nth(1);
+  await expect(time).toHaveText(/^6:00\s?PM$/);
+  const cell = await box(time);
+  const scroller = await box(thisWeek.locator(".table-scroll"));
+  expect(cell.x + cell.width).toBeLessThanOrEqual(scroller.x + scroller.width);
+  await expectScreenWide(page);
+
+  // Desktop keeps them side by side; the editor-open check on both.
+  await page.setViewportSize(desktop);
+  await expect.poll(async () => Math.round((await box(nextWeek)).y)).toBe(Math.round((await box(thisWeek)).y));
+  await startEditing(page);
+  await expectNoCrowding(thisWeek);
+  await expectNoCrowding(nextWeek);
+});
