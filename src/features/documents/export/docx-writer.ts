@@ -175,7 +175,9 @@ function writeBlocks(blocks: DocBlock[]) {
       ? writeParagraph(block, numbering)
       : block.kind === "table"
         ? writeTable(block, numbering)
-        : new Paragraph({ children: [new PageBreak()] }),
+        : block.kind === "rule"
+          ? new Paragraph({ border: { bottom: { style: BorderStyle.SINGLE, size: Math.round(block.width * 8), color: block.color, space: 1 } }, children: [] })
+          : new Paragraph({ children: [new PageBreak()] }),
   );
 }
 

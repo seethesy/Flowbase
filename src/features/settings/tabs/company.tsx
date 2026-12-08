@@ -71,6 +71,12 @@ function CompanySettings() {
       <textarea rows={2} value={draft.salesContact} maxLength={500} onChange={(e) => set("salesContact", e.target.value)} />
     </FormField> },
     { id: "invoice-address", content: <FormField label={<T id="settings.company-settings.address">Company address</T>}><textarea value={draft.address} onChange={(e) => set("address", e.target.value)} /></FormField> },
+    { id: "company-email", content: <FormField label={<T id="settings.company-settings.company-email">Email</T>}>
+      <input type="email" value={draft.email} maxLength={254} onChange={(e) => set("email", e.target.value)} />
+    </FormField> },
+    { id: "company-phone", content: <FormField label={<T id="settings.company-settings.company-phone">Phone</T>}>
+      <input type="tel" value={draft.phone} maxLength={50} onChange={(e) => set("phone", e.target.value)} />
+    </FormField> },
     { id: "invoice-payment-text", content: <div className="invoice-payment-settings"><h3><T id="settings.company-settings.invoices">Invoices</T></h3>
       {paymentMethods.map((method) => <FormField key={method} label={paymentMethodLabels[method]}><textarea value={draft.invoicePaymentText[method]} onChange={(e) => set("invoicePaymentText", { ...draft.invoicePaymentText, [method]: e.target.value })} maxLength={4000} /></FormField>)}
     </div> },

@@ -57,6 +57,6 @@ export function sampleInvoice(template: import("../../../../shared/document-temp
     amountTotal: 110000, balanceDue: 60000, paidToDate: 50000, method: "zelle", sentAt: null, paidAt: null,
     createdAt: "2026-12-05T12:00:00Z", updatedAt: "2026-12-05T12:00:00Z", needsLines: false, template,
     company: { name: "Example Catering", address: "100 Example Way", logo: null },
-    content: { lines: [{ id: "food", section: "Catering quote", description: "Garden salad\nRoasted vegetables", amountCents: 100000 }], adjustments: [{ label: "Service charge", amountCents: 10000 }], paymentText: "Send payment to the business's Zelle account." },
+    content: { lines: [{ id: "food", section: "Catering quote", description: "Garden salad\nRoasted vegetables", amountCents: 100000 }], adjustments: [{ label: "Service charge", amountCents: 10000, type: "fee" }], paymentText: "Send payment to the business's Zelle account." },
   };
 }

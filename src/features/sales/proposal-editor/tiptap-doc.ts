@@ -81,7 +81,7 @@ function blocksToTiptap(blocks: DocBlock[]): JSONContent[] {
     at += 1;
     if (block.kind === "paragraph") out.push(textBlock(block));
     else if (block.kind === "pageBreak") out.push({ type: "pageBreak" });
-    else out.push(tableToTiptap(block));
+    else if (block.kind === "table") out.push(tableToTiptap(block));
   }
   return out;
 }
