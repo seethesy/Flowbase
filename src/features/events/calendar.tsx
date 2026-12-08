@@ -31,7 +31,7 @@ import { googleCalendarApi } from "../../services/google-calendar";
 import type { GoogleEvent } from "../../../shared/google-calendar";
 import { leadsApi } from "../../services/leads";
 import { useResource } from "../../app/useResource";
-import { usePagedList } from "../../app/paging";
+import { usePagedList, usePagedSearch } from "../../app/paging";
 import { usePermissions } from "../../app/permissions";
 import { Button, FilterBar, ErrorText, Section } from "../../components/shared";
 import type { CodeColumns } from "../../app/live-edit/layout-state";
@@ -661,8 +661,10 @@ function CalendarList({
   const statuses = filter.status.length
     ? filter.status.flatMap((group) => [...calendarGroupStatuses[group]])
     : [...calendarListStatuses];
-  const list = usePagedList(["events", "calendar-list", from, to, statuses.join(",")], (cursor) =>
-    eventsApi.list({ from, to, statuses, heading: "events" }, cursor),
+  // FLOW-703: the Search box searches every event in the range on the server.
+  const { search, term } = usePagedSearch();
+  const list = usePagedList(["events", "calendar-list", from, to, statuses.join(","), term], (cursor) =>
+    eventsApi.list({ from, to, statuses, heading: "events", search: term }, cursor),
   );
   const staffIds = new Map(staffOf.map((event) => [event.id, event.staffIds]));
   const rows = (list.data ?? []).filter((event) =>
@@ -688,6 +690,7 @@ function CalendarList({
         owners={owners}
         exportName="events"
         paging={list}
+        search={search}
         onSaved={() => list.reload()}
       />
     </div>

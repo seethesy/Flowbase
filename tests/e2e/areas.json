@@ -45,6 +45,7 @@
     "src/main.tsx",
     "src/styles/**",
     "src/services/core.ts",
+    "shared/text-search.ts",
     "tests/e2e/*.ts",
     "tests/e2e/wrangler.jsonc",
     "tests/e2e/areas.json",

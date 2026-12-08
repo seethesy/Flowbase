@@ -136,7 +136,7 @@ export function VenueList() {
           ) : venues.loading && !venues.data ? (
             <LoadingSkeleton />
           ) : (
-          <DataTable selection={{ rowId: (row) => row.id, ...deletable }} copyKey="venues.venue-list"
+          <DataTable search={false} selection={{ rowId: (row) => row.id, ...deletable }} copyKey="venues.venue-list"
             data={data}
             columns={columns}
             onRow={(venue) => navigate(`/venues/${venue.id}`)}

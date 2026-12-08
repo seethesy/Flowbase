@@ -620,6 +620,32 @@ describe("events", () => {
     expect(response.status).toBe(400);
   });
 
+  it("FLOW-703: searches what the events table shows, case and accent insensitive, within the viewer's events", async () => {
+    const cafe = await admin.post<Client>("/api/clients", newClient({ name: "Café Lumière" }));
+    const gala = await admin.post<FlowEvent>("/api/events", newEvent(cafe.id, { title: "Zoë's Gala" }));
+    const picnic = await admin.post<FlowEvent>("/api/events", newEvent(cafe.id, { title: "Spring picnic", address: "12 Orchard Lane" }));
+    const birch = await sam.post<Client>("/api/clients", newClient({ name: "Birch Hall" }));
+    await sam.post<FlowEvent>("/api/events", newEvent(birch.id, { title: "Board dinner" }));
+    await db.update(schema.events).set({ status: "negotiation" }).where(eq(schema.events.id, gala.id));
+    const rowan = "a0000000-0000-4000-8000-000000000703";
+    await db.insert(schema.users).values({ id: rowan, email: "rowan@records-search.example", name: "Rowan Ortiz", role: "salesperson", mobile: "2025550703", status: "active" }).onConflictDoNothing();
+    await db.update(schema.events).set({ assignedSalespersonId: rowan }).where(eq(schema.events.id, picnic.id));
+    const titles = async (who: typeof admin, search: string) =>
+      (await who.get<FlowEvent[]>(`/api/events?search=${encodeURIComponent(search)}`)).map((event) => event.title).sort();
+    expect(await titles(admin, "ZOE")).toEqual(["Zoë's Gala"]);
+    expect(await titles(admin, "cafe lumiere")).toEqual(["Spring picnic", "Zoë's Gala"]);
+    expect(await titles(admin, "orchard")).toEqual(["Spring picnic"]);
+    expect(await titles(admin, "rowan")).toEqual(["Spring picnic"]);
+    expect(await titles(admin, "negotiat")).toEqual(["Zoë's Gala"]);
+    expect(await titles(admin, "birch")).toEqual(["Board dinner"]);
+    // What is typed is matched as text: % is no wildcard.
+    expect(await titles(admin, "%")).toEqual([]);
+    expect(await titles(admin, "no such event")).toEqual([]);
+    // A salesperson's search never reaches events they couldn't list anyway.
+    expect(await titles(sam, "a")).toEqual(["Board dinner"]);
+    expect(await titles(sam, "zoe")).toEqual([]);
+  });
+
   it("filters events by New York date range", async () => {
     const owner = await admin.post<Client>("/api/clients", newClient());
     await admin.post<FlowEvent>(

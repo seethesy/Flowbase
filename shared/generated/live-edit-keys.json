@@ -3414,6 +3414,8 @@
       "count"
     ],
     "shared.data-table.items": [],
+    "shared.data-table.no-match": [],
+    "shared.data-table.no-match-description": [],
     "shared.data-table.of": [
       "first",
       "label",
@@ -3437,6 +3439,7 @@
     "shared.data-table.records": [],
     "shared.data-table.rows-per-page": [],
     "shared.data-table.save": [],
+    "shared.data-table.search.placeholder": [],
     "shared.detail-drawer.description": [],
     "shared.discard-changes.discard": [],
     "shared.discard-changes.keep-editing": [],

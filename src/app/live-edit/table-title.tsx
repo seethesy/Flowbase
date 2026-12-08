@@ -1,10 +1,14 @@
-import { useId, type ReactNode } from "react";
+import { createContext, useContext, useId, type ReactNode } from "react";
 import { layoutTables, type TableConfig } from "../../../shared/layout";
 import { useCardTitle } from "./card-title-context";
 
 // FLOW-698: a built-in table's header bar, its name above the table. Kept out
 // of table-layout.tsx so a table with no saved layout draws it without
 // loading the field registry or the Columns editor.
+
+// FLOW-702: the Search box of the DataTable drawn inside, on the bar's right;
+// null when the table shows none.
+export const TableSearchContext = createContext<ReactNode>(null);
 
 // The bar's default name: the table's own (its page's list name), else "Table".
 export const defaultTableTitle = (tableKey: string) => layoutTables[tableKey]?.title ?? "Table";
@@ -20,20 +24,26 @@ export function useTableTitle(tableKey: string, config: TableConfig | undefined,
   const name = config?.title?.trim() || fallback;
   const shownByDefault = cardTitle === null;
   const shown = known && (config?.titleHidden === undefined ? shownByDefault : !config.titleHidden);
+  const search = useContext(TableSearchContext);
+  // With the name hidden (or no name), a Search box still gets a bar of its own.
+  const searchBar = (node: ReactNode) => search
+    ? <><div className="layout-table-bar layout-table-bar--search">{search}</div>{node}</>
+    : node;
   // The bar names the table (a group labelled by it) rather than adding a
   // page heading, so the page's own headings stay the page's outline.
   const titled = (node: ReactNode): ReactNode =>
-    !known ? node : shown ? (
+    known && shown ? (
       <div className="layout-table-titled" role="group" aria-labelledby={id}>
         <div className="layout-table-bar">
           <span className="layout-table-title" id={id}>{name}</span>
+          {search}
         </div>
         {node}
       </div>
-    ) : shownByDefault ? (
+    ) : known && shownByDefault ? (
       // Hidden, the name still labels the table for a screen reader.
-      <div className="layout-table-titled" role="group" aria-label={name}>{node}</div>
-    ) : node;
+      <div className="layout-table-titled" role="group" aria-label={name}>{searchBar(node)}</div>
+    ) : search ? <div className="layout-table-titled">{searchBar(node)}</div> : node;
   return { name, fallback, shown, shownByDefault, titled };
 }
 

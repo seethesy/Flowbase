@@ -206,7 +206,7 @@ export function RecipeList() {
       ) : recipes.loading && !recipes.data ? (
         <LoadingSkeleton />
       ) : (
-        <DataTable selection={{ rowId: (row) => row.id, ...deletable }} copyKey="recipes.recipe-list" exportName="recipes"
+        <DataTable search={false} selection={{ rowId: (row) => row.id, ...deletable }} copyKey="recipes.recipe-list" exportName="recipes"
           data={data}
           columns={columns}
           rowHref={(recipe) => `/recipes/${recipe.id}`}

@@ -54,7 +54,7 @@ export function InvoicesPage() {
       <p><T id="invoices.send-unavailable">Sending is unavailable until email and Square invoice delivery are connected.</T></p>
       <ErrorText message={error || resource.error} />
       {/* FLOW-596: the Data table look, sorting and the pager. */}
-      <DataTable data={rows} columns={invoiceColumns(viewPdf, setPay)} copyKey="invoices.table" label={<T id="invoices.label">invoices</T>}
+      <DataTable search={false} data={rows} columns={invoiceColumns(viewPdf, setPay)} copyKey="invoices.table" label={<T id="invoices.label">invoices</T>}
         empty={<T id="invoices.empty">No invoices match.</T>} />
       {pay && <PayInvoice invoice={pay} onClose={() => setPay(null)} onPaid={() => { setPay(null); resource.reload(); void queryClient.invalidateQueries({ queryKey: ["invoices"] }); void queryClient.invalidateQueries({ queryKey: ["event-payments", pay.eventId] }); }} />}
     </>}

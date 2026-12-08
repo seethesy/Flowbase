@@ -79,7 +79,7 @@ function SettingsHistory() {
         <FilterBar table="settings.settings-history">
           <FilterItem id="settings-history-search" name="Search"><SearchInput value={search} onChange={setSearch} placeholder={searchPlaceholder} copyId="settings.settings-history.search.placeholder" /></FilterItem>
         </FilterBar>
-        <DataTable copyKey="settings.settings-history" data={rows} columns={columns} label={<T id="settings.settings-history.label">changes</T>} />
+        <DataTable search={false} copyKey="settings.settings-history" data={rows} columns={columns} label={<T id="settings.settings-history.label">changes</T>} />
       </>}
     </Section>
   );

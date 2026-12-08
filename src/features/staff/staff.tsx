@@ -227,7 +227,7 @@ export function StaffDirectory() {
       ) : staff.loading && !staff.data ? (
         <LoadingSkeleton />
       ) : (
-        <DataTable copyKey="staff.staff-directory"
+        <DataTable search={false} copyKey="staff.staff-directory"
           data={data}
           columns={columns}
           onRow={(member) => navigate(`/staff/${member.id}`)}

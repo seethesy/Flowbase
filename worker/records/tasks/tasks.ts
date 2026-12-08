@@ -23,6 +23,9 @@ import {
   dueBounds,
   NEEDS_DELEGATION_DAYS,
   taskFilterValues,
+  taskPriorityLabels,
+  taskStatusLabels,
+  taskTypeLabels,
   type ChecklistItemUpdate,
   type Task,
   type TaskDashboard,
@@ -56,6 +59,8 @@ import { approvesEveryTask, can, mayApproveTask, mayManageTask, taskScope } from
 import { addLocalDays, businessTimeToUtc, utcToBusinessTime } from "../../../shared/time";
 import { findVisibleClient } from "../sales/clients";
 import { findVisibleEvent, visibleEvents } from "../events/events";
+import { labelMatches } from "../../../shared/text-search";
+import { contains } from "../core/text-search";
 import { findItem } from "../inventory/inventory-items";
 import { findSop } from "./sops";
 import { groupBy, indexBy, keyset, type Page, type PageRequest } from "../core/paging";
@@ -104,8 +109,33 @@ function dueIn(bucket: TaskDueBucket, now: Date): SQL | undefined {
   return or(isNull(tasks.dueAt), gte(tasks.dueAt, tomorrow));
 }
 
+// FLOW-703: All tasks' Search box, over what its table shows by default: the
+// task, its event (only one the viewer may open), assignees, managers, status,
+// priority, type and position. It only narrows what the viewer sees anyway.
+function searchWhere(actor: Actor, search: string) {
+  const person = (table: typeof taskAssignees | typeof taskManagers) =>
+    sql`exists (select 1 from ${table} inner join ${users} on ${users.id} = ${table.userId} where ${table.taskId} = ${tasks.id} and ${table.archivedAt} is null and ${contains(users.name, search)})`;
+  const statuses = labelMatches(taskStatusLabels, search);
+  const priorities = labelMatches(taskPriorityLabels, search);
+  const types = labelMatches(taskTypeLabels, search);
+  return or(
+    contains(tasks.title, search),
+    contains(sql`coalesce(${tasks.position}, '')`, search),
+    sql`exists (select 1 from ${events} where ${events.id} = ${tasks.eventId} and ${and(visibleEvents(actor), contains(events.title, search))})`,
+    person(taskAssignees),
+    person(taskManagers),
+    statuses.length ? inArray(tasks.status, statuses) : undefined,
+    priorities.length ? inArray(tasks.priority, priorities) : undefined,
+    types.length ? inArray(tasks.type, types) : undefined,
+  );
+}
+
+// A task list's filters and, on GET /api/tasks, its search (FLOW-703).
+export type TaskListFilter = TaskFilter & { search?: string };
+
 // The conditions of a task list: visibility, then every given filter.
-function listWhere(actor: Actor, filter: TaskFilter, now: Date) {
+function listWhere(actor: Actor, filter: TaskListFilter, now: Date) {
+  const search = filter.search?.trim();
   return and(
     isNull(tasks.archivedAt),
     visibleTasks(actor),
@@ -123,6 +153,7 @@ function listWhere(actor: Actor, filter: TaskFilter, now: Date) {
       : undefined,
     filter.overseerId ? or(...taskFilterValues(filter.overseerId).map(managedBy)) : undefined,
     filter.due ? dueIn(filter.due, now) : undefined,
+    search ? searchWhere(actor, search) : undefined,
   );
 }
 
@@ -1007,7 +1038,7 @@ export async function getTask(db: DbLike, actor: Actor, id: string): Promise<Tas
 export async function listTasksPage(
   db: DbLike,
   actor: Actor,
-  filter: TaskFilter,
+  filter: TaskListFilter,
   page: PageRequest = {},
   now = new Date(),
 ): Promise<Page<TaskSummary>> {

@@ -212,7 +212,7 @@ export function VendorList() {
           ) : vendors.loading && !vendors.data ? (
             <LoadingSkeleton />
           ) : (
-          <DataTable selection={{ rowId: (row) => row.id, ...deletable }} copyKey="vendors.vendor-list"
+          <DataTable search={false} selection={{ rowId: (row) => row.id, ...deletable }} copyKey="vendors.vendor-list"
             data={data}
             columns={columns}
             onRow={(vendor) => navigate(`/vendors/${vendor.id}`)}

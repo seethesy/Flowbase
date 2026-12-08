@@ -6,7 +6,7 @@ import { type ColumnDef } from "@tanstack/react-table";
 import { eventStatusLabels, eventStatusSchema, type EventInput, type FlowEvent } from "../../../shared/core-records";
 import { allPages, clientsApi, eventsApi, venuesApi } from "../../services/core";
 import { useResource } from "../../app/useResource";
-import { DataTable, DateTimeCell, dateTimeSortKey, RecordBubble, type TablePaging, type TableSelection, ErrorText } from "../../components/shared";
+import { DataTable, DateTimeCell, dateTimeSortKey, RecordBubble, type TablePaging, type TableSearch, type TableSelection, ErrorText } from "../../components/shared";
 import { date, time } from "./event-format";
 import { calendarWhen, calendarWhenParts } from "./calendar-entries";
 import { LabelT, T } from "../../app/copy";
@@ -64,6 +64,7 @@ export function EventTable({
   owners = [],
   paging,
   allRows,
+  search,
 }: {
   events: FlowEvent[];
   error?: string;
@@ -82,6 +83,8 @@ export function EventTable({
   paging?: TablePaging;
   // On a record page (a client's or venue's events): every row, no pager (FLOW-424 A1).
   allRows?: boolean;
+  // FLOW-703: a paged list's Search box, sent to GET /api/events as `search`.
+  search?: TableSearch;
 }) {
   const navigate = useNavigate();
   const { actor, can } = usePermissions();
@@ -249,6 +252,7 @@ export function EventTable({
       selection={selection}
       paging={paging}
       allRows={allRows}
+      search={search}
     />
     </>
   );

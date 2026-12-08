@@ -110,3 +110,13 @@ export function useDebounced<T>(value: T, delay = 300) {
   }, [value, delay]);
   return settled;
 }
+
+// FLOW-703: a paged table's Search box (DataTable's `search`) and the text to
+// send its list route as `search` once typing pauses (undefined when empty),
+// so the whole list is searched, not only the pages loaded. Not kept between
+// visits (FLOW-702).
+export function usePagedSearch() {
+  const [value, setValue] = useState("");
+  const term = useDebounced(value.trim());
+  return { search: { value, onChange: setValue }, term: term || undefined };
+}

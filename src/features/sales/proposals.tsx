@@ -418,7 +418,7 @@ export function Proposals() {
         </div>
       </FilterBar>
       {view === "table" ? (
-        <DataTable copyKey="proposals.proposals"
+        <DataTable search={false} copyKey="proposals.proposals"
           data={rows}
           columns={columns}
           onRow={(c) => setSelected(c.id)}

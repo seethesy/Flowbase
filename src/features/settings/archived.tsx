@@ -111,7 +111,7 @@ export function DeletedRecordsCard() {
             {deletableEntities.map((entry) => <option key={entry} value={entry}>{deletableLabels[entry]}</option>)}
           </Dropdown></FilterItem>
         </FilterBar>
-        <DataTable copyKey="settings.deleted-records" data={rows} columns={columns} label={<T id="settings.deleted-records.label">deleted records</T>} />
+        <DataTable search={false} copyKey="settings.deleted-records" data={rows} columns={columns} label={<T id="settings.deleted-records.label">deleted records</T>} />
       </>}
       <ConfirmationDialog
         open={!!purging}
