@@ -835,6 +835,15 @@ export const builtinCards: Record<string, CardConfig> = {
     limit: 20,
     display: { type: "table", columns: [{ key: "title" }, { key: "date" }, { key: "status" }, { key: "guestCount" }] },
   },
+  // FLOW-753: Documents › Overview's default card.
+  "documents.overview/recent-documents": {
+    title: "Recent documents",
+    source: { type: "list", list: "documents" },
+    filters: [],
+    sort: { field: "updatedAt", dir: "desc" },
+    limit: 10,
+    display: { type: "table", columns: [{ key: "name" }, { key: "docType" }, { key: "updatedAt" }] },
+  },
 };
 export const builtinCardKey = (pageKey: string, blockId: string) => `${pageKey}/${blockId}`;
 // A built-in card with its saved override applied: the card's own title and

@@ -518,6 +518,13 @@
     "documents.library.all": [],
     "documents.library.cancel-link": [],
     "documents.library.deleted": [],
+    "documents.library.made-beos": [
+      "count"
+    ],
+    "documents.library.made-note": [],
+    "documents.library.made-proposals": [
+      "count"
+    ],
     "documents.library.save-link": [],
     "documents.library.search.placeholder": [],
     "documents.library.subtitle": [],
@@ -549,6 +556,7 @@
     "documents.preview.pages": [
       "count"
     ],
+    "documents.templates.settings-link": [],
     "documents.templates.subtitle": [],
     "documents.templates.title": [],
     "documents.upload.cancel": [],
@@ -1402,6 +1410,9 @@
     "heading-overview.notes.save": [],
     "heading-overview.notes.saved": [],
     "heading-overview.notes.title": [],
+    "heading-overview.recent-documents.empty": [],
+    "heading-overview.recent-documents.title": [],
+    "heading-overview.recent-documents.view-all": [],
     "heading-overview.reports.eyebrow": [],
     "heading-overview.reports.title": [],
     "heading-overview.sales.eyebrow": [],
@@ -4417,6 +4428,7 @@
     "templates.builder.save": [],
     "templates.list.default": [],
     "templates.list.draft": [],
+    "templates.list.files-link": [],
     "templates.list.live": [
       "number"
     ],
@@ -4838,7 +4850,8 @@
     },
     "documents.overview": {
       "blocks": [
-        "pinned-note"
+        "pinned-note",
+        "recent-documents"
       ],
       "fieldCards": []
     },
