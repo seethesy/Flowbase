@@ -56,6 +56,8 @@ export const elementKinds = {
   filters: entry("Filter bar", "inline", inline, ["edit", "hide"]),
   // FLOW-698: its Style tab holds the header bar's Show header switch.
   table: { ...entry("Table", "inline", ["content", "style", "visibility"], ["edit", "hide", "delete"]), styles: [] },
+  // FLOW-766: a table's column, selected by its header: its settings in Content.
+  column: { ...entry("Column", "inline", ["content"], ["left", "right", "hide"]), styles: [] },
   hint: entry("Hint text", "inline", ["content", "visibility"], sized(["words", "delete"]), "label"),
   list: { ...entry("List", "inline", inline, ["edit", "hide"], "body"), page: { ...page, actions: sized(gridActions) }, box: { ...box, actions: sized(box.actions) } },
   row: entry("Row", "inline", [], []),

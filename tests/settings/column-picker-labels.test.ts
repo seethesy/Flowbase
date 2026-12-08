@@ -12,21 +12,23 @@ describe("Columns menu names (FLOW-423)", () => {
     }
   });
 
-  it("qualifies a registry field named like one of the table's own columns", () => {
+  it("offers a field once when a code column shows it, and hints entries that read alike (FLOW-767)", () => {
     const rows = columnPickerRows({
       fields: fieldRegistry.inventory.fields,
       columns: [{ key: "name" }, { key: "onHand" }],
       controls: { onHand: "On hand", categoryId: "Category" },
       extra: ["categoryId"],
+      same: { onHand: "totalQuantity" },
       sourceLabel: "Inventory",
     });
     const labels = rows.map((row) => row.label);
-    expect(new Set(labels.map((label) => label.toLowerCase())).size).toBe(labels.length);
-    expect(labels).toContain("On hand");
-    expect(labels).toContain("On hand (Inventory)");
-    expect(labels).toContain("Category");
-    // FLOW-728: the old free-text category is named Category too.
-    expect(labels).toContain("Category (Inventory)");
+    // On hand shows the registry's totalQuantity: one entry, the table's column.
+    expect(labels.filter((label) => label === "On hand")).toHaveLength(1);
+    expect(rows.some((row) => row.key === "totalQuantity")).toBe(false);
+    // Category (the code column) and the old free-text category read alike:
+    // each says where it comes from, with no "(Inventory)" suffix.
+    expect(rows.filter((row) => row.label === "Category").map((row) => row.hint)).toEqual(["This table's column", "Inventory field"]);
+    expect(labels.some((label) => label.includes("("))).toBe(false);
     expect(labels).not.toContain("Legacy category");
   });
 
@@ -38,9 +40,9 @@ describe("Columns menu names (FLOW-423)", () => {
     expect(layoutTables["inventory-lists.ingredient-list"].hiddenFields).toEqual(["category"]);
   });
 
-  it("numbers two code columns with one header", () => {
+  it("numbers the hints of two code columns with one header", () => {
     const rows = columnPickerRows({ fields: [], columns: [{ key: "a" }, { key: "b" }], controls: { a: "Total", b: "Total" }, extra: [] });
-    expect(rows.map((row) => row.label)).toEqual(["Total", "Total (2)"]);
+    expect(rows.map((row) => [row.label, row.hint])).toEqual([["Total", "This table's column 1"], ["Total", "This table's column 2"]]);
   });
 });
 

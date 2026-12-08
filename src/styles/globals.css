@@ -1314,6 +1314,20 @@ tbody tr:hover {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+/* FLOW-766: a column's own alignment (numbers default to the right). */
+:is(th, td)[data-align="left"] { text-align: left; }
+:is(th, td)[data-align="right"] { text-align: right; }
+/* FLOW-766: a column's long text wraps, or is cut to one line with "…" (the
+   full text in the cell's tooltip), at the column's width when it has one. */
+td[data-long-text="wrap"] { white-space: normal; }
+td[data-long-text="wrap"] .cell-text { max-width: none; overflow: visible; white-space: normal; }
+td[data-long-text="cut"] .cell-cut {
+  max-width: var(--column-width, 260px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+td[data-long-text="cut"] .cell-text { max-width: 100%; }
 tbody tr:last-child td {
   border-bottom: 0;
 }
@@ -4254,6 +4268,25 @@ tbody tr.is-selected:hover td { background: #d7e9dd; }
   gap: 6px;
   flex: 1;
 }
+/* FLOW-767: the Columns list's "Not shown" group, and the hint of entries
+   that read alike. */
+.layout-column-group {
+  margin: 10px 0 4px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.layout-column-hint {
+  color: var(--muted);
+  font-size: 11px;
+}
+/* FLOW-766: a column's inspector. */
+.layout-column-inspector {
+  display: grid;
+  gap: 8px;
+}
 .layout-column-moves button {
   padding: 2px;
   border: 0;
@@ -5932,6 +5965,9 @@ html:has(body.workspace-dock) {
 /* FLOW-480: any element on the page can be selected in edit mode: a heading,
    words, a button, a filter bar or a table. Its outline shows while selected. */
 [data-selectable] { position: relative; }
+/* FLOW-766: a column, selected by its header. */
+.layout-column-selectable { display: inline-flex; align-items: center; max-width: 100%; cursor: pointer; }
+th[data-align="right"] .layout-column-selectable { justify-content: flex-end; }
 [data-selectable]:focus-visible { outline: 2px dashed var(--editor); outline-offset: 2px; }
 [data-selectable][data-selected="true"] {
   outline: 2px solid var(--editor);

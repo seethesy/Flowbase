@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { ColumnDef } from "@tanstack/react-table";
 import { useQuery } from "@tanstack/react-query";
 // The app's client, named so pages render without a QueryClientProvider too (tests mount pages bare).
 import { queryClient } from "../app/queryClient";
@@ -121,4 +122,18 @@ export function fieldText(source: SourceKey, field: string, row: Record<string, 
   if (def.type === "boolean") return value ? "Yes" : "No";
   if (Array.isArray(value)) return value.map(named).join(", ");
   return named(value);
+}
+
+// A table column for a registry field (FLOW-254): its text sorts and exports,
+// its value is drawn by type, sorting only where the field is sortable.
+// FLOW-768: a Table organizer's headers keep their field-label wording keys.
+export function registryColumn<Row>(source: SourceKey, def: FieldDef, headerCopyId?: string): ColumnDef<Row, unknown> {
+  return {
+    id: def.key,
+    header: def.label,
+    accessorFn: (row) => fieldText(source, def.key, row as Record<string, unknown>),
+    cell: ({ row }) => <FieldValue source={source} field={def.key} row={row.original as Record<string, unknown>} />,
+    enableSorting: Boolean(def.sortable),
+    meta: headerCopyId ? { headerCopyId } : {},
+  };
 }

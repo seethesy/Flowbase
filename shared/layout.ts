@@ -344,8 +344,21 @@ export const boxSchema = z
   });
 export type LayoutBox = z.infer<typeof boxSchema>;
 
+// FLOW-766: a column's own settings, chosen in its inspector: its header
+// (absent: the default header), width in px (absent: Auto; S, M and L are
+// COLUMN_WIDTHS), alignment and long text (wrap, or cut to one line with
+// "…"); absent: as the table draws it.
+export const columnAligns = ["left", "right"] as const;
+export const columnLongTexts = ["wrap", "cut"] as const;
+export const COLUMN_WIDTHS = { small: 100, normal: 160, large: 240 } as const;
 export const columnSchema = z
-  .object({ key: z.string().max(60), width: z.number().int().min(40).max(1200).optional() })
+  .object({
+    key: z.string().max(60),
+    width: z.number().int().min(40).max(1200).optional(),
+    header: plainText(60).optional(),
+    align: z.enum(columnAligns).optional(),
+    longText: z.enum(columnLongTexts).optional(),
+  })
   .strict();
 export type ColumnConfig = z.infer<typeof columnSchema>;
 // A table's visible columns in order (FLOW-254); FLOW-460: its rows per page
