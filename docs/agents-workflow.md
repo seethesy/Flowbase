@@ -10,7 +10,7 @@ Single source of truth for Claude Code and Codex when implementing FLOW tickets 
 | Linear workspace | `linear.app/sybertechlabs` |
 | Linear team | Flowbase, key `FLOW` (issue `FLOW-123` is `https://linear.app/sybertechlabs/issue/FLOW-123`) |
 | Developer's Linear user | Sean (user id `6143f8f6-96c2-454d-8f71-2cbcdd415a2d`) |
-| Statuses | Backlog, Todo, In Progress, In Review, Done, Canceled, Duplicate |
+| Statuses | Triage, Backlog, Todo, In Progress, In Review, Done, Canceled, Duplicate |
 | Issue types | Labels: Story, Task, Bug (one per issue; never a sub-issue) |
 | Feature areas | Linear projects (the former Epics, e.g. "E00 Platform Foundation") |
 | Linear access | Linear MCP server `https://mcp.linear.app/mcp`. Claude Code reads it from the repo's `.mcp.json` (server `linear`; no token: each person signs in once with OAuth through `/mcp`). Codex registers the same server in its own config. Cloud sessions use the Claude project's Linear connector. |
@@ -22,7 +22,7 @@ Single source of truth for Claude Code and Codex when implementing FLOW tickets 
 | Claude Code | `Flowbase-Claude` | `Flowbase-Claude` | `claude/` |
 | Codex | `Flowbase-Codex` | `Flowbase-Codex` | `codex/` |
 
-**History**: FLOW tickets were tracked in Jira until FLOW-754 imported every one of them into Linear with the same key (FLOW-1 onwards). The old Jira project is a read-only archive; never write to it.
+**History**: FLOW tickets were tracked in Jira until FLOW-754 imported every one of them into Linear with the same key (FLOW-1 onwards) on 2026-12-08. Imported issues carry the `Migrated` label. The old Jira project is a read-only archive; never write to it.
 
 Worktrees sit beside the main checkout (`Flowbase`) in the same parent folder, on Windows and macOS (`../Flowbase-Claude`). Claude and Codex may run at the same time: work only in your own worktree and branches, never in the other agent's or the main checkout. Read `Flowbase-Data` only when a ticket needs a real source file; never write to it.
 
