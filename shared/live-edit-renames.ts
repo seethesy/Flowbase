@@ -125,6 +125,13 @@ export const liveEditRenames: LiveEditRenames = {
     // links and search box the Inventory screen's tabs, shortcut cards and
     // filters replace.
     copy: [
+      // FLOW-728: the new-item form no longer edits the old free-text category
+      // outside Bar.
+      "inventory-item-form.item-form-fields.legacy-category",
+      // FLOW-729: Kitchen › Menus' empty states are the shared empty state, with
+      // their own title and description.
+      "kitchen-screen.menus.no-menu-documents-yet",
+      "kitchen-screen.menus.no-recipe-books-yet",
       // FLOW-673: time off requests are gone; My availability is the usual week
       // and Unavailable entries, added in a dialog. FLOW-675: the person lists
       // group people by who can work instead of marking "(off)".

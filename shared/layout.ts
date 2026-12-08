@@ -649,6 +649,9 @@ export type LayoutTable = {
   deletable?: DeletableEntity;
   // FLOW-698: the header bar's default name (its page's list name).
   title: string;
+  // FLOW-728: registry fields this table never shows, nor offers as a column
+  // or filter.
+  hiddenFields?: string[];
 };
 // The Delete column's key in a table's saved column set (FLOW-425).
 export const DELETE_COLUMN = "delete";
@@ -676,6 +679,8 @@ export const layoutTables: Record<string, LayoutTable> = {
     code: ["variant", "quantity", "categoryId", "typeId", "par", "stock", "storage", "vendor", "cost",
       "purchase", "packCount", "eachSize", "eachUnit", "lastCounted", "lastCountedBy"],
     deletable: "inventory_item",
+    // FLOW-728: the old free-text category (Category is categoryId).
+    hiddenFields: ["category"],
   },
   // FLOW-279: the inventory pages' other tables.
   "inventory-lists.ingredient-list": {
@@ -684,6 +689,7 @@ export const layoutTables: Record<string, LayoutTable> = {
     locked: [],
     code: ["categoryId", "typeId", "purchase", "recipeUnit", "cost", "vendor", "storage", "onHand"],
     deletable: "inventory_item",
+    hiddenFields: ["category"],
   },
   "inventory-lists.bar-list": {
     title: "Bar",
@@ -723,6 +729,8 @@ export const layoutTables: Record<string, LayoutTable> = {
   // FLOW-404: its columns can be picked; Serving size, Special requests and
   // Allergies left the default set (meta.defaultHidden).
   "kitchen-overview.table": { title: "Kitchen", source: null, locked: [], code: [], codePicker: true },
+  // FLOW-729: Kitchen › Menus' Event menus.
+  "kitchen-screen.event-menus": { title: "Event menus", source: null, locked: [], code: [] },
   "payroll.pay": { title: "Pay", source: null, locked: [], code: [] },
   "payroll.exceptions": { title: "Exceptions", source: null, locked: [], code: [] },
 };
