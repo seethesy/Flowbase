@@ -97,6 +97,17 @@ export const blockParts: Record<string, { tables?: string[]; fieldCards?: string
   "venues.list/list": { tables: ["venues.venue-list"] },
 };
 
+// FLOW-765: the blocks of one page that hold the same layout table (the Tasks
+// dashboard's five cards all show tasks.dashboard.table). Each keeps its own
+// settings, under `<table key>.<block id>`; empty when only one block holds it.
+export function sharedTableBlocks(pageKey: string, tableKey: string): string[] {
+  const prefix = `${pageKey}/`;
+  const ids = Object.entries(blockParts)
+    .filter(([key, held]) => key.startsWith(prefix) && held.tables?.includes(tableKey))
+    .map(([key]) => key.slice(prefix.length));
+  return ids.length > 1 ? ids : [];
+}
+
 const parts = (page: string, kind: PartKind, blocks: string[]) =>
   Object.fromEntries(blocks.map((block) => [`${page}/${block}`, kind])) as Record<string, PartKind>;
 

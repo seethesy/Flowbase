@@ -109,13 +109,14 @@ export function NoteBody({ doc, onSaved, label }: { doc: NoteDoc; onSaved: (doc:
   );
 }
 
-// A doc with its title and a link to its full page.
-export function NoteCardBody({ doc, onSaved, showTitle = true }: { doc: NoteDoc; onSaved: (doc: NoteDoc) => void; showTitle?: boolean }) {
+// A doc with its title and a link to its full page. docTitle false (FLOW-763):
+// the link without the title, where the card around it already names the note.
+export function NoteCardBody({ doc, onSaved, showTitle = true, docTitle = true }: { doc: NoteDoc; onSaved: (doc: NoteDoc) => void; showTitle?: boolean; docTitle?: boolean }) {
   return (
     <div className="note-doc">
       {showTitle && (
         <div className="note-doc-heading">
-          <h3>{doc.title}</h3>
+          {docTitle ? <h3>{doc.title}</h3> : <span />}
           <Link to={`/notes/${doc.id}`} className="muted"><T id="notes.note-card.open">Open</T></Link>
         </div>
       )}
@@ -127,12 +128,12 @@ export function NoteCardBody({ doc, onSaved, showTitle = true }: { doc: NoteDoc;
 // A Note placed in live edit, in normal mode: its notes doc (made from the
 // layout's text on first read). Until it loads, or if it can't, the text the
 // layout holds shows, so nothing is lost.
-export function PageNote({ pageKey, itemId, fallback, className }: { pageKey: string; itemId: string; fallback: string; className: string }) {
+export function PageNote({ pageKey, itemId, fallback, className, docTitle = true }: { pageKey: string; itemId: string; fallback: string; className: string; docTitle?: boolean }) {
   const note = useResource(["notes", "source", pageKey, itemId], () => notesApi.forSource(pageKey, itemId));
   if (!note.data) return <p className={className}>{fallback}</p>;
   return (
     <div className={className} data-note-id={note.data.id}>
-      <NoteCardBody doc={note.data} onSaved={note.replace} />
+      <NoteCardBody doc={note.data} onSaved={note.replace} docTitle={docTitle} />
     </div>
   );
 }

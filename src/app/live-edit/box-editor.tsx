@@ -89,13 +89,16 @@ export const fieldBox = (boxes: LayoutBox[], field: string): LayoutBox => ({
 // shows nothing on the page.
 export const defaultContentText = (kind: (typeof contentBoxKinds)[number]) =>
   kind === "list" ? "First item\nSecond item" : kind === "button" ? variantNames[kind] : "";
-export const contentPlaceholder = (kind: string) => (kind === "heading" || kind === "text" || kind === "note" ? variantNames[kind] : undefined);
+// FLOW-763: an empty Note says how to write in it, so "Note" shows once, in its header.
+export const contentPlaceholder = (kind: string) =>
+  kind === "note" ? "Double-click to write" : kind === "heading" || kind === "text" ? variantNames[kind] : undefined;
 // A note box's id is unique on the page too (FLOW-355: it names its notes doc),
-// so it carries a time stamp; a new Note's doc is titled "Note" and every role
-// may edit it.
+// so it carries a time stamp; every role may edit a new Note. FLOW-763: its
+// doc has no title of its own ("Note" is only the Title field's hint), so the
+// organizer's header is its one name.
 export const textBox = (boxes: LayoutBox[], kind: (typeof contentBoxKinds)[number]): LayoutBox => ({
   id: newBoxId(kind === "note" ? `note-${Date.now().toString(36)}` : kind, boxes.map((box) => box.id)), kind, text: defaultContentText(kind), x: 0, y: 0, w: 1, h: 1,
-  ...(kind === "note" && { noteTitle: "Note", editRoles: [...defaultNoteEditRoles] }),
+  ...(kind === "note" && { editRoles: [...defaultNoteEditRoles] }),
 });
 export const addFieldBox = (container: BoxGrid, field: string, target?: Target) =>
   addBox(container, fieldBox(container.boxes, field), target);

@@ -14,7 +14,7 @@ const CardGridEditor = lazy(() => import("./card-grid-editor"));
 
 // FLOW-533, FLOW-589: an organizer (a Card, Note or Fields organizer, or a
 // built-in card showing boxes) edits its own grid in its inspector's Grid tab
-// ("Inside this organizer"): Rows and Columns (steppers), then the same
+// ("Inside this card", FLOW-763): Rows and Columns (steppers), then the same
 // actions and layout map as the page's Grid tab (GridTab), with the gap
 // between boxes. Adding a row or column never removes a box; taking one away that
 // holds a box is refused and names it. While the organizer or one of its
@@ -64,7 +64,7 @@ export function OrganizerGridTab({ gridKey, container, source, onChange }: { gri
       {shape.cols === null && <p className="muted layout-inspector-hint">Its rows have different columns; Columns sets every row.</p>}
       {grid ? (
         <Suspense fallback={null}>
-          <GridTab grid={grid} gap={{ value: container.gap ?? "fit", onChange: setGap }} />
+          <GridTab grid={grid} heading="Inside this card" gap={{ value: container.gap ?? "fit", onChange: setGap }} />
         </Suspense>
       ) : (
         <p className="muted">Select the organizer on the page to see its grid.</p>

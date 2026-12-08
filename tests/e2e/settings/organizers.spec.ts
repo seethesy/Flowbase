@@ -106,40 +106,40 @@ test("FLOW-581 AC2, AC3: Text dragged onto a Fields organizer goes in at the lin
   await expectNoCrowding(viewBlock(page, KEY, wrapper.id));
 });
 
-test("FLOW-582 AC1–AC3: an empty title refuses Save, a hidden title keeps its name in the editor, and a second Note is Notes 2 and asks for a name", async ({ page }) => {
+test("FLOW-582 AC1–AC3: an empty title refuses Save, a hidden title keeps its name in the editor, and a second Note is Note 2 and asks for a name", async ({ page }) => {
   await seed(page);
   await startEditing(page);
   await (await openPanel(page, "Add")).getByRole("button", { name: "Note", exact: true }).click();
   await emptyCell(page, "row 2, column 1").click();
   const content = inspector(page).getByRole("group", { name: "Card content" });
   const title = content.getByLabel("Title", { exact: true });
-  await expect(title).toHaveValue("Notes");
+  await expect(title).toHaveValue("Note");
   await expectNoCrowding(content.locator(".organizer-title, fieldset").first());
 
   // AC1: empty → an error, and Save is refused.
   await title.fill("");
   await expect(content.getByRole("alert")).toContainText("Enter a title");
   await expect(saveChanges(page)).toBeDisabled();
-  await title.fill("Notes");
+  await title.fill("Note");
   await expect(saveChanges(page)).toBeEnabled();
 
   // AC2: hidden on the page, still named in the editor.
   await content.getByRole("checkbox", { name: "Show header" }).uncheck();
-  await expect(editBlock(page, KEY, await cardId(page))).toHaveAttribute("aria-label", /^Notes, row 2/);
+  await expect(editBlock(page, KEY, await cardId(page))).toHaveAttribute("aria-label", /^Note, row 2/);
 
-  // AC3: a second Note is "Notes 2", and the editor asks for a name.
+  // AC3: a second Note is "Note 2", and the editor asks for a name.
   await page.keyboard.press("Escape");
   await (await openPanel(page, "Add")).getByRole("button", { name: "Note", exact: true }).click();
   await emptyCell(page, "row 2, column 2").click();
-  await expect(editorBar(page).getByRole("status")).toContainText("Another organizer is named Notes, so this one is Notes 2: give it a name in its Title field.");
+  await expect(editorBar(page).getByRole("status")).toContainText("Another organizer is named Note, so this one is Note 2: give it a name in its Title field.");
   const second = inspector(page).getByRole("group", { name: "Card content" }).getByLabel("Title", { exact: true });
-  await expect(second).toHaveValue("Notes 2");
+  await expect(second).toHaveValue("Note 2");
   await expect(second).toBeFocused();
   await saveAndExit(page);
   const titles = cards(await stored()).map((block) => [block.card.title, Boolean(block.style?.titleHidden)]);
-  expect(titles).toEqual([["Notes", true], ["Notes 2", false]]);
-  await expect(page.getByRole("heading", { name: "Notes", exact: true })).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "Notes 2", exact: true })).toBeVisible();
+  expect(titles).toEqual([["Note", true], ["Note 2", false]]);
+  await expect(page.getByRole("heading", { name: "Note", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Note 2", exact: true })).toBeVisible();
 });
 
 test("FLOW-583: a Note is as tall in the editor as in view mode, folded and unfolded, and its row keeps its height", async ({ page }) => {

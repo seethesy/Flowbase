@@ -35,7 +35,7 @@ test("edits My Leads' columns, filter, sort and rows for everyone, then resets i
   // Source and title stay the card's own.
   await expect(builder.getByRole("combobox", { name: "Shows" })).toBeDisabled();
   await expect(builder.getByLabel("Heading")).toHaveCount(0);
-  await expect(builder.getByText(/A built-in card: its heading and what it shows stay as they are/)).toBeVisible();
+  await expect(builder.getByText(/A built-in card: what it shows stays as it is/)).toBeVisible();
   await builder.getByRole("checkbox", { name: "Show Guests" }).check();
   await builder.getByRole("checkbox", { name: "Show Event date" }).uncheck();
   await builder.getByRole("button", { name: "Add filter" }).click();

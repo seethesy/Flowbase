@@ -9,6 +9,7 @@ import { MAX_TABLE_FILTERS, tableFilterItemSchema } from "./table-filters";
 import { conditionProblem, showWhenSchema, type Condition } from "./show-when";
 import { pageDefaultsProblems, pageDefaultsSchema } from "./page-defaults";
 import { glanceFieldsSchema, glancePages } from "./glance";
+import { sharedTableBlocks } from "./layout-editability";
 
 // Saved page layouts (FLOW-253): one LayoutDoc per page, shared by everyone, live
 // on Save through the same live-edit session as wording (FLOW-240). Table column
@@ -103,31 +104,35 @@ export const borderStyleOptions = ["solid", "dashed", "none"] as const;
 // FLOW-534: the Layout tab's spacing quick actions, margin and padding in px on
 // every side. Saved as custom px (`margin`, `paddingPx`), so FLOW-430's older
 // presets (`padding: compact | normal | roomy`) keep rendering as they did.
+// FLOW-763: Fit is no spacing of its own: the element takes the page's card
+// spacing (no margin, the card's own padding), so an organizer lines up with
+// the built-in cards around it. Its numbers here only describe that look.
 export const spacingPresetOptions = ["compact", "fit", "spacious"] as const;
 export type SpacingPreset = (typeof spacingPresetOptions)[number];
 export const spacingPresets: Record<SpacingPreset, { margin: number; padding: number }> = {
   compact: { margin: 4, padding: 8 },
-  fit: { margin: 8, padding: 14 },
+  fit: { margin: 0, padding: 20 },
   spacious: { margin: 16, padding: 24 },
 };
 const evenSides = (px: number) => ({ top: px, right: px, bottom: px, left: px });
-// A quick action's style values; it drops a FLOW-430 preset and any custom border.
+// A quick action's style values; it drops a FLOW-430 preset and any custom
+// border. Fit clears the px spacing.
 export const spacingPresetStyle = (preset: SpacingPreset) => ({
-  paddingPx: evenSides(spacingPresets[preset].padding),
-  margin: evenSides(spacingPresets[preset].margin),
+  paddingPx: preset === "fit" ? undefined : evenSides(spacingPresets[preset].padding),
+  margin: preset === "fit" ? undefined : evenSides(spacingPresets[preset].margin),
   padding: undefined,
   borderWidth: undefined,
   borderStyle: undefined,
 });
-// Which quick action a style matches, "custom" for other px values, or null
-// when the element has no px spacing of its own (its default or a FLOW-430 preset).
-export function spacingPresetOf(style: { paddingPx?: Sides; margin?: Sides; borderWidth?: Sides; borderStyle?: string } | undefined): SpacingPreset | "custom" | null {
-  if (!style?.paddingPx && !style?.margin && !style?.borderWidth && !style?.borderStyle) return null;
+// Which quick action a style matches: Fit with no spacing of its own, "custom"
+// for other px values, or null for a FLOW-430 preset saved earlier.
+export function spacingPresetOf(style: { padding?: string; paddingPx?: Sides; margin?: Sides; borderWidth?: Sides; borderStyle?: string } | undefined): SpacingPreset | "custom" | null {
+  if (!style?.paddingPx && !style?.margin && !style?.borderWidth && !style?.borderStyle) return style?.padding ? null : "fit";
   const even = (sides: Sides | undefined) => (sides && sides.top === sides.right && sides.top === sides.bottom && sides.top === sides.left ? sides.top : null);
   if (style.borderWidth || style.borderStyle) return "custom";
   const pad = even(style.paddingPx);
   const margin = even(style.margin);
-  return spacingPresetOptions.find((preset) => spacingPresets[preset].padding === pad && spacingPresets[preset].margin === margin) ?? "custom";
+  return spacingPresetOptions.find((preset) => preset !== "fit" && spacingPresets[preset].padding === pad && spacingPresets[preset].margin === margin) ?? "custom";
 }
 // FLOW-533: the gap between an organizer's inner rows and columns, in px.
 export const boxGapOptions = ["compact", "fit", "spacious"] as const;
@@ -757,6 +762,37 @@ export const layoutTables: Record<string, LayoutTable> = {
   "payroll.pay": { title: "Pay", source: null, locked: [], code: [] },
   "payroll.exceptions": { title: "Exceptions", source: null, locked: [], code: [] },
 };
+
+// ---- A table several blocks hold (FLOW-765) -----------------------------------
+// Where one page shows the same layout table in several blocks (the Tasks
+// dashboard's cards), each block's table keeps its own settings, saved under
+// `<table key>.<block id>`. Settings saved for the shared key before FLOW-765
+// still apply to every block until one changes; that first change gives every
+// block its own copy (splitSharedTable), so nothing visible moves.
+export const blockTableKey = (pageKey: string, tableKey: string, blockId: string | null) =>
+  blockId && sharedTableBlocks(pageKey, tableKey).includes(blockId) ? `${tableKey}.${blockId}` : tableKey;
+// The layout table a saved key is the settings of: itself, or a shared table
+// for one of its blocks; null for an unknown key.
+export function tableOfKey(pageKey: string, key: string): string | null {
+  if (layoutTables[key]) return key;
+  const dot = key.lastIndexOf(".");
+  const base = key.slice(0, dot);
+  return dot > 0 && layoutTables[base] && sharedTableBlocks(pageKey, base).includes(key.slice(dot + 1)) ? base : null;
+}
+// One block's table settings: its own, else the shared ones saved earlier.
+export const tableConfigOf = (doc: Pick<LayoutDoc, "tables">, pageKey: string, tableKey: string, blockId: string | null): TableConfig | undefined =>
+  doc.tables[blockTableKey(pageKey, tableKey, blockId)] ?? doc.tables[tableKey];
+// Gives each block holding a shared table its own copy of the settings saved
+// for the shared key, and drops that key.
+export function splitSharedTable<D extends Pick<LayoutDoc, "tables">>(doc: D, pageKey: string, tableKey: string): D {
+  const blocks = sharedTableBlocks(pageKey, tableKey);
+  const shared = doc.tables[tableKey];
+  if (!blocks.length || !shared) return doc;
+  const tables = { ...doc.tables };
+  delete tables[tableKey];
+  for (const id of blocks) tables[`${tableKey}.${id}`] ??= shared;
+  return { ...doc, tables };
+}
 // Pseudo-columns a table renders that aren't registry fields (locked controls).
 export const controlColumns = new Set(["actions"]);
 
@@ -1013,7 +1049,8 @@ export function layoutProblems(pageKey: string, doc: LayoutDoc): LayoutProblem[]
   });
   if (cards > MAX_CARDS) problems.push({ path: "blocks", message: `A page holds at most ${MAX_CARDS} custom cards.` });
   for (const [key, table] of Object.entries(doc.tables)) {
-    const target = layoutTables[key];
+    // FLOW-765: a block's own settings of a table several blocks hold.
+    const target = layoutTables[tableOfKey(pageKey, key) ?? ""];
     if (!target) {
       problems.push({ path: `tables.${key}`, message: `Unknown table "${key}".` });
       continue;

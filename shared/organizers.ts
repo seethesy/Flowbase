@@ -17,8 +17,9 @@ export type ContentOrganizerKind = (typeof contentOrganizerKinds)[number];
 // The unused source of a Card or Note organizer.
 export const CONTENT_ORGANIZER_SOURCE = { type: "list", list: "events" } as const;
 
-// Default titles (FLOW-582): "Card", then "Card 2", "Card 3"…
-export const organizerTitleBase: Record<OrganizerKind, string> = { card: "Card", note: "Notes", fields: "Fields", table: "Table" };
+// Default titles (FLOW-582): "Card", then "Card 2", "Card 3"… FLOW-763: a Note
+// is "Note", its one name.
+export const organizerTitleBase: Record<OrganizerKind, string> = { card: "Card", note: "Note", fields: "Fields", table: "Table" };
 
 // The kind of organizer a page block is, or null (a built-in block, a Divider).
 export function organizerKindOf(block: LayoutBlock): OrganizerKind | null {

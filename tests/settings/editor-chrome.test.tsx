@@ -80,7 +80,7 @@ describe("content added to an organizer (FLOW-762)", () => {
     }
     expect(contentPlaceholder("heading")).toBe("Heading");
     expect(contentPlaceholder("text")).toBe("Text");
-    expect(contentPlaceholder("note")).toBe("Note");
+    expect(contentPlaceholder("note")).toBe("Double-click to write");
     // A Button keeps its words (it needs a name to press) and a List its two items.
     expect(defaultContentText("button")).toBe("Button");
     expect(defaultContentText("list")).toBe("First item\nSecond item");

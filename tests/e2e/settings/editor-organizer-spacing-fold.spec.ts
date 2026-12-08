@@ -51,18 +51,19 @@ test("FLOW-534: hovering a card's Spacing shows its margin, border and padding, 
   await addTile(page, "Table");
   const layout = await inspectorTab(page, "Layout");
   const spacing = layout.getByRole("group", { name: "Spacing" });
-  // A new card starts at Fit: margin 8, padding 14.
+  // A new card starts at Fit (FLOW-763: no spacing of its own, so it lines up
+  // with the page's cards): margin 0 and a card's own padding, 20.
   await expect(spacing.getByRole("button", { name: "Fit" })).toHaveAttribute("aria-pressed", "true");
   await spacing.hover();
   const overlay = page.getByTestId("spacing-overlay");
   await expect(overlay).toBeVisible();
-  await expect(overlay.getByText("margin 8")).toBeVisible();
-  await expect(overlay.getByText("padding 14")).toBeVisible();
+  await expect(overlay.getByText("margin 0")).toBeVisible();
+  await expect(overlay.getByText("padding 20")).toBeVisible();
   await spacing.getByRole("button", { name: "Custom" }).click();
   await spacing.getByRole("button", { name: "Increase Padding px" }).click();
-  await expect(overlay.getByText("padding 15")).toBeVisible();
+  await expect(overlay.getByText("padding 21")).toBeVisible();
   await spacing.getByRole("button", { name: "Increase Padding px" }).click();
-  await expect(overlay.getByText("padding 16")).toBeVisible();
+  await expect(overlay.getByText("padding 22")).toBeVisible();
 });
 
 test("FLOW-534: on Settings › Inventory a short card is only as tall as its content; a stretched card says so in edit mode (AC3, AC4)", async ({ page }) => {
