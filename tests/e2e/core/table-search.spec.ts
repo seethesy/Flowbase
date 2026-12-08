@@ -4,7 +4,6 @@ import { browserDb, seedRecords } from "../database";
 import { fallGala, juniper } from "../fixtures";
 import { startEditing } from "../live-edit";
 import { expectNoCrowding } from "../no-crowding";
-import { viewBlock } from "../settings/page-grid-helpers";
 import { seedUsers } from "../../../worker/db/seed";
 import { createTask } from "../../../worker/records/tasks/tasks";
 import { taskInputSchema } from "../../../shared/tasks";
@@ -39,7 +38,7 @@ const pastEvents = (titles: string[]): FlowEvent[] =>
 test("FLOW-702 AC1/AC2: a table gets a Search box at 9 rows; typing narrows its rows and Esc restores them", async ({ page }) => {
   await addTasks(chores);
   await page.goto("/#/tasks");
-  const all = viewBlock(page, "tasks.dashboard", "all-tasks");
+  const all = page.getByRole("region", { name: "All Tasks", exact: true });
   await expect(all.locator("tbody tr")).toHaveCount(8);
   await expect(searchBox(all)).toHaveCount(0);
 
@@ -105,17 +104,21 @@ databaseTest("FLOW-703 AC3: a Salesperson's All tasks search finds only what the
   await expect(page.locator("tbody tr")).toHaveCount(2);
 });
 
-test("FLOW-702/703: the Search box fits its bar at 1280 × 800 with the editor open", async ({ page, isMobile }) => {
+test("FLOW-702: a card's table Search box fits its own bar at 1280 × 800 with the editor open", async ({ page, isMobile }) => {
   test.skip(isMobile, "The editor is desktop.");
   await page.setViewportSize({ width: 1280, height: 800 });
-  // A card's table: the card heading names it, so the box has a bar of its own.
+  // The card heading names the table, so the box has a bar of its own.
   await addTasks([...chores, "Café order"]);
   await page.goto("/#/tasks");
   await startEditing(page);
   const own = page.locator(".layout-table-bar--search").first();
   await expect(searchBox(own)).toBeVisible();
   await expectNoCrowding(own);
-  // A page's table: the box sits beside the table's name.
+});
+
+test("FLOW-703: a page table's Search box fits beside its name at 1280 × 800 with the editor open", async ({ page, isMobile }) => {
+  test.skip(isMobile, "The editor is desktop.");
+  await page.setViewportSize({ width: 1280, height: 800 });
   await seedRecords({ clients: [juniper()], events: pastEvents(Array.from({ length: 9 }, (_, index) => `Past party ${index + 1}`)) });
   await page.goto("/#/sales/past-events");
   await startEditing(page);
