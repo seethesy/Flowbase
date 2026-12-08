@@ -25,7 +25,7 @@ test("FLOW-600: glance fields have a shared saved order and refuse a seventh", a
   await select(page, page.locator('[data-block-id="at-a-glance"]').first(), "At a glance");
   await inspectorTab(page, "Content");
   await expect(inspector(page).getByText("2 of 6", { exact: true })).toBeVisible();
-  for (const name of ["When", "Client", "Address", "Guests"])
+  for (const name of ["Date", "Client", "Address", "Guests"])
     await inspector(page).getByRole("checkbox", { name, exact: true }).check();
   await expect(inspector(page).getByText("6 of 6", { exact: true })).toBeVisible();
   await expect(inspector(page).getByRole("checkbox", { name: "Venue", exact: true })).toBeDisabled();
