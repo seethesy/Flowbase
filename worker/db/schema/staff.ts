@@ -1,8 +1,9 @@
 // Activity sessions and staff pay.
 import { sql } from "drizzle-orm";
-import { check, date, index, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { check, date, index, jsonb, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { payTypes, rateUnitValues } from "../../../shared/staff-pay";
 import { timeOffKinds, timeOffStatuses } from "../../../shared/schedule";
+import type { UsualDay } from "../../../shared/availability";
 import { users } from "./access";
 import { baseColumns, moneyCents, oneOf, timestamptz } from "../conventions";
 
@@ -77,10 +78,13 @@ export const staffPayExceptions = pgTable(
   ],
 ).enableRLS();
 
-// Staff availability and time off (FLOW-619): days a person can't work. An
-// "unavailable" mark counts at once; a "request" goes to the approvals engine
-// (subject staff_time_off) and counts once approved. Dates are New York days,
-// from and to inclusive.
+// Unavailable entries (FLOW-619, FLOW-673): days, or part of each day, a
+// person can't work. Dates are New York days, from and to inclusive; start and
+// end times (HH:mm, New York) make it part of the day, either may be left out
+// ("until 4PM"), neither is all day. An entry counts at once. Time off requests
+// (kind "request") are gone: migration 0161 turned the waiting and approved ones
+// into entries; declined and withdrawn ones stay and count for nothing.
+// created_by is who entered it; changed_by/changed_at who last changed it.
 export const staffTimeOff = pgTable(
   "staff_time_off",
   {
@@ -89,14 +93,34 @@ export const staffTimeOff = pgTable(
     kind: text("kind", { enum: timeOffKinds }).notNull(),
     fromDate: date("from_date", { mode: "string" }).notNull(),
     toDate: date("to_date", { mode: "string" }).notNull(),
+    startTime: text("start_time"),
+    endTime: text("end_time"),
     note: text("note").notNull().default(""),
     status: text("status", { enum: timeOffStatuses }).notNull(),
     approvalId: uuid("approval_id"),
+    changedBy: uuid("changed_by"),
+    changedAt: timestamptz("changed_at"),
   },
   (table) => [
     index("staff_time_off_user_idx").on(table.userId, table.fromDate),
     oneOf("staff_time_off_kind_check", table.kind, timeOffKinds),
     oneOf("staff_time_off_status_check", table.status, timeOffStatuses),
     check("staff_time_off_range_check", sql`${table.toDate} >= ${table.fromDate}`),
+    check("staff_time_off_hours_check",
+      sql`${table.startTime} is null or ${table.endTime} is null or ${table.endTime} > ${table.startTime}`),
   ],
+).enableRLS();
+
+// A person's usual week (FLOW-673): seven days, Monday first, each available
+// all day, between two times, or not. No row: available every day.
+export const staffUsualWeeks = pgTable(
+  "staff_usual_weeks",
+  {
+    ...baseColumns(),
+    userId: uuid("user_id").notNull().references(() => users.id),
+    days: jsonb("days").$type<UsualDay[]>().notNull(),
+    changedBy: uuid("changed_by"),
+    changedAt: timestamptz("changed_at"),
+  },
+  (table) => [uniqueIndex("staff_usual_weeks_user_idx").on(table.userId)],
 ).enableRLS();

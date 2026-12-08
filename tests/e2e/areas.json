@@ -209,6 +209,7 @@
         "shared/staff-pay.ts",
         "shared/staff.ts",
         "shared/schedule.ts",
+        "shared/availability.ts",
         "shared/time-tracking.ts"
       ],
       "specs": [

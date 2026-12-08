@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
 import postgres from "postgres";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import * as schema from "../../../worker/db/schema";
@@ -8,13 +8,14 @@ import { createApp } from "../../../worker/app";
 import { sendScheduleNotices } from "../../../worker/records/staff/schedule";
 import type { RunWithDb } from "../../../worker/hono";
 import type { Actor, Role } from "../../../shared/access";
-import type { ScheduleWeek, SheetEvent, ShiftRow, StaffingSheet, TimeOff } from "../../../shared/schedule";
+import type { ScheduleWeek, SheetEvent, ShiftRow, StaffingSheet } from "../../../shared/schedule";
 import type { EventRoster } from "../../../shared/event-staff";
 import { addLocalDays, businessTimeToUtc, formatBusinessInstant, utcToBusinessTime } from "../../../shared/time";
 
 // Staffing › Schedule against Postgres, through the Worker's routes: My shifts
-// (FLOW-410), the staffing sheet (FLOW-617), the week Grid (FLOW-618), time off
-// (FLOW-619) and the schedule notices that replaced Publish (FLOW-665).
+// (FLOW-410), the staffing sheet (FLOW-617), the week Grid (FLOW-618) and the
+// schedule notices that replaced Publish (FLOW-665). Availability (FLOW-673..675)
+// is in availability.test.ts.
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error("DATABASE_URL must point to the disposable CI Postgres service.");
 const client = postgres(url, { max: 1 });
@@ -311,39 +312,12 @@ it("deleting events from the sheet moves them to Deleted records (FLOW-617 AC6)"
   expect((await sheetOf()).events.map((event) => event.id)).toContain(ids.booked);
 });
 
-it("time off: marks count at once, requests after the Admin approves, and each person sees only their own (FLOW-619 AC1-AC3)", async () => {
+it("assigning someone who is unavailable that day is allowed, with no warning (FLOW-675 AC4)", async () => {
   const day = addLocalDays(today, 3);
-  const marked = await as("lee")<TimeOff>("/api/schedule/time-off", 201, "POST", { kind: "unavailable", from: day, to: day, note: "Exam" });
-  expect(marked).toMatchObject({ status: "approved", userName: "Lee" });
+  await as("lee")("/api/schedule/unavailable", 201, "POST", { from: day, to: day });
   const week = await as("admin")<ScheduleWeek>(`/api/schedule/week?from=${day}`);
-  expect(week.timeOff.map((entry) => [entry.userId, entry.from])).toEqual([[people.lee, day]]);
-  expect((await sheetOf()).timeOff.map((entry) => entry.userId)).toEqual([people.lee]);
-  const request = await as("pat")<TimeOff>("/api/schedule/time-off", 201, "POST",
-    { kind: "request", from: addLocalDays(today, 9), to: addLocalDays(today, 11), note: "" });
-  expect(request.status).toBe("pending");
-  const [approval] = await db.select().from(schema.approvalRequests)
-    .where(and(eq(schema.approvalRequests.subjectType, "staff_time_off"), eq(schema.approvalRequests.subjectId, request.id)));
-  expect(approval).toMatchObject({ status: "pending", approverRole: "admin" });
-  expect((await as("admin")<ScheduleWeek>(`/api/schedule/week?from=${addLocalDays(today, 9)}`)).timeOff.map((entry) => entry.userId)).not.toContain(people.pat);
-  await as("admin")(`/api/approvals/${approval.id}/approve`, 200, "POST", { comment: "" });
-  expect((await as("pat")<TimeOff[]>("/api/schedule/time-off")).map((entry) => entry.status)).toEqual(["approved"]);
-  // Staff see only their own; everyone's is for Admin and Sales Manager.
-  expect((await as("lee")<TimeOff[]>("/api/schedule/time-off")).map((entry) => entry.userId)).toEqual([people.lee]);
-  await as("lee")("/api/schedule/time-off?all=1", 403);
-  expect((await as("manager")<TimeOff[]>("/api/schedule/time-off?all=1"))).toHaveLength(2);
-  await as("pat")(`/api/schedule/time-off/${marked.id}/archive`, 404, "POST");
-  await as("lee")(`/api/schedule/time-off/${marked.id}/archive`, 204, "POST");
-  expect(await as("lee")<TimeOff[]>("/api/schedule/time-off")).toEqual([]);
-});
-
-it("a declined request doesn't count, and the requester sees it (FLOW-619 AC2, AC4)", async () => {
-  const request = await as("pat")<TimeOff>("/api/schedule/time-off", 201, "POST", { kind: "request", from: addLocalDays(today, 3), to: addLocalDays(today, 3) });
-  const [approval] = await db.select().from(schema.approvalRequests).where(eq(schema.approvalRequests.subjectId, request.id));
-  await as("admin")(`/api/approvals/${approval.id}/reject`, 200, "POST", { comment: "Busy week" });
-  expect((await as("pat")<TimeOff[]>("/api/schedule/time-off"))[0].status).toBe("declined");
-  expect((await as("admin")<ScheduleWeek>(`/api/schedule/week?from=${addLocalDays(today, 3)}`)).timeOff).toEqual([]);
-  // Assigning someone who is off is allowed (AC4).
+  expect(week.unavailable.map((entry) => [entry.userId, entry.from])).toEqual([[people.lee, day]]);
   const bartender = rowOf(await sheetOf(), ids.gala).roles[1];
-  await as("lee")("/api/schedule/time-off", 201, "POST", { kind: "unavailable", from: addLocalDays(today, 3), to: addLocalDays(today, 3) });
-  await as("admin")(`/api/schedule/sheet/roles/${bartender.id}`, 200, "PATCH", { person: "Lee" });
+  const row = await as("admin")<SheetEvent>(`/api/schedule/sheet/roles/${bartender.id}`, 200, "PATCH", { person: "Lee" });
+  expect(row.roles[1]).toMatchObject({ assigneeId: people.lee });
 });

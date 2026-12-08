@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { listOptions } from "../../../shared/settings";
 import {
-  isOff,
   roleIsFor,
+  roleWindow,
   type SchedulePerson,
   type SheetEvent,
   type SheetEventUpdate,
   type SheetRole,
   type StaffingSheet as Sheet,
-  type TimeOff,
 } from "../../../shared/schedule";
+import { groupPeople, workState, type AvailabilityData } from "../../../shared/availability";
 import { formatBusinessDate, formatBusinessWeekdayDate, utcToBusinessTime } from "../../../shared/time";
 import { Plural, T, useCopy } from "../../app/copy";
 import { useResource } from "../../app/useResource";
@@ -73,15 +73,38 @@ export function SaveOnBlur({ value, onSave, multiline, grow, fillRow, autoFocus,
       onChange={(event) => setText(event.target.value)} onBlur={save} onKeyDown={onKeyDown} />;
 }
 
-export function PeopleList({ id, staff, timeOff, date }: { id: string; staff: SchedulePerson[]; timeOff: TimeOff[]; date: string }) {
-  const off = useCopy("staffing-sheet.people.off", "(off)");
+// The person field's list. With availability (the staffing sheet, FLOW-675)
+// people come grouped Available, Part of the day (their free hours) and
+// Unavailable for the role's date and time; picking anyone is allowed.
+export function PeopleList({ id, staff, availability, date, time = "" }: {
+  id: string; staff: SchedulePerson[]; availability?: AvailabilityData; date: string; time?: string;
+}) {
+  const groups = {
+    available: useCopy("staffing-sheet.people.available", "Available"),
+    part: useCopy("staffing-sheet.people.part", "Part of the day"),
+    off: useCopy("staffing-sheet.people.unavailable", "Unavailable"),
+  };
+  if (!availability) return <datalist id={id}>{staff.map((person) => <option key={person.id} value={person.name} />)}</datalist>;
   return <datalist id={id}>
-    {staff.map((person) => <option key={person.id} value={person.name} label={isOff(timeOff, person.id, date) ? `${person.name} ${off}` : undefined} />)}
+    {groupPeople(staff, availability, date, roleWindow(time)).map((person) =>
+      <option key={person.id} value={person.name} label={[groups[person.state], person.hint].filter(Boolean).join(" · ")} />)}
   </datalist>;
 }
 
-export function RoleLine({ role, positions, roleChars, listId, highlighted, onSave, onRemove }: {
+// FLOW-675: a role whose person can't work (all or part of) its time.
+export function UnavailableBadge({ availability, role, date }: {
+  availability: AvailabilityData; role: Pick<SheetRole, "assigneeId" | "time">; date: string;
+}) {
+  if (!role.assigneeId) return null;
+  const { state, hint } = workState(availability, role.assigneeId, date, roleWindow(role.time));
+  if (state === "available") return null;
+  return <span className="unavailable-badge" title={hint} data-state={state}><T id="schedule.role.unavailable">unavailable</T></span>;
+}
+
+export function RoleLine({ role, positions, roleChars, listId, highlighted, people, onSave, onRemove }: {
   role: SheetRole;
+  // FLOW-675: the role's own person list, grouped by who can work it.
+  people?: { staff: SchedulePerson[]; availability: AvailabilityData; date: string };
   positions: { value: string; label: string }[];
   // The longest role name, so every role box shows it in full (FLOW-661).
   roleChars: number;
@@ -93,15 +116,18 @@ export function RoleLine({ role, positions, roleChars, listId, highlighted, onSa
   const noOne = useCopy("staffing-sheet.role.no-one", "No one yet");
   const timePlaceholder = useCopy("staffing-sheet.role.time.placeholder", "Time");
   const removeLabel = useCopy("staffing-sheet.role.remove", "Remove role");
+  const list = people ? `${listId}-${role.id}` : listId;
   return (
     <li className={`sheet-role${highlighted ? " is-highlighted" : ""}`} data-role-id={role.id}>
+      {people && <PeopleList id={list} staff={people.staff} availability={people.availability} date={people.date} time={role.time} />}
       <span className="sheet-role-pick" style={{ "--role-chars": Math.max(roleChars, role.position.length) } as CSSProperties}>
         <Dropdown searchable aria-label="Role" value={role.position} onValueChange={(position) => position && onSave({ position })}
           options={[...(positions.some((option) => option.value === role.position) ? [] : [{ value: role.position, label: role.position, text: role.position }]),
             ...positions.map((option) => ({ ...option, text: option.label }))]} />
       </span>
-      <SaveOnBlur aria-label="Person" className="sheet-person" list={listId} value={role.name} placeholder={noOne}
+      <SaveOnBlur aria-label="Person" className="sheet-person" list={list} value={role.name} placeholder={noOne}
         data-copy-id="staffing-sheet.role.no-one" onSave={(person) => onSave({ person })} />
+      {people && <UnavailableBadge availability={people.availability} role={role} date={people.date} />}
       <SaveOnBlur aria-label="Time" className="sheet-time" value={role.time} placeholder={timePlaceholder}
         data-copy-id="staffing-sheet.role.time.placeholder" onSave={(time) => onSave({ time })} />
       <button type="button" className="sheet-remove" aria-label={removeLabel} onClick={onRemove}>×</button>
@@ -109,14 +135,14 @@ export function RoleLine({ role, positions, roleChars, listId, highlighted, onSa
   );
 }
 
-function SheetRow({ event, index, sameDay, selected, focus, staff, timeOff, person, roleChars, onSelect, onDragSelect, onChange }: {
+function SheetRow({ event, index, sameDay, selected, focus, staff, availability, person, roleChars, onSelect, onDragSelect, onChange }: {
   event: SheetEvent;
   index: number;
   sameDay: boolean;
   selected: boolean;
   focus: boolean;
   staff: SchedulePerson[];
-  timeOff: TimeOff[];
+  availability: AvailabilityData;
   person: SchedulePerson | null;
   roleChars: number;
   onSelect: (index: number, event: MouseEvent) => void;
@@ -167,10 +193,10 @@ function SheetRow({ event, index, sameDay, selected, focus, staff, timeOff, pers
         <button type="button" className="link-button" onClick={() => setNewPhase(true)}><T id="staffing-sheet.phase.add">+ Add phase</T></button>
       </td>
       <td className="sheet-staff">
-        <PeopleList id={listId} staff={staff} timeOff={timeOff} date={event.date} />
         <ul className="sheet-roles">
           {event.roles.map((role) => (
             <RoleLine key={role.id} role={role} positions={positions} roleChars={roleChars} listId={listId}
+              people={{ staff, availability, date: event.date }}
               highlighted={person !== null && roleIsFor(role, person)}
               onSave={(input) => onChange(() => scheduleApi.updateRole(role.id, input), (row) => ({
                 ...row,
@@ -213,7 +239,7 @@ export function PersonOnRole({ role }: { role: SheetRole }) {
   return <span className="sheet-no-one"><T id="staffing-sheet.role.no-one">No one yet</T></span>;
 }
 
-function ViewRow({ event, sameDay, focused }: { event: SheetEvent; sameDay: boolean; focused: boolean }) {
+function ViewRow({ event, sameDay, focused, availability }: { event: SheetEvent; sameDay: boolean; focused: boolean; availability: AvailabilityData }) {
   const filled = event.roles.filter((role) => role.name).length;
   return (
     <tr data-event-id={event.id} className={focused ? "is-focused" : undefined}>
@@ -231,7 +257,7 @@ function ViewRow({ event, sameDay, focused }: { event: SheetEvent; sameDay: bool
             {event.roles.map((role) => (
               <li key={role.id} className="sheet-view-role" data-role-id={role.id}>
                 <span className="sheet-view-position">{role.position}</span>
-                <span className="sheet-view-person"><PersonOnRole role={role} /></span>
+                <span className="sheet-view-person"><PersonOnRole role={role} /><UnavailableBadge availability={availability} role={role} date={event.date} /></span>
                 <span className="sheet-view-time">{role.time}</span>
               </li>
             ))}
@@ -246,7 +272,7 @@ function ViewRow({ event, sameDay, focused }: { event: SheetEvent; sameDay: bool
   );
 }
 
-function ViewTable({ rows, focusedId }: { rows: SheetEvent[]; focusedId: string | null }) {
+function ViewTable({ rows, focusedId, availability }: { rows: SheetEvent[]; focusedId: string | null; availability: AvailabilityData }) {
   return (
     <table className="sheet-table sheet-table--view" aria-label="Staffing sheet">
       <thead>
@@ -258,7 +284,7 @@ function ViewTable({ rows, focusedId }: { rows: SheetEvent[]; focusedId: string 
         </tr>
       </thead>
       <tbody>
-        {rows.map((event, index) => <ViewRow key={event.id} event={event} sameDay={index > 0 && rows[index - 1].date === event.date} focused={event.id === focusedId} />)}
+        {rows.map((event, index) => <ViewRow key={event.id} event={event} sameDay={index > 0 && rows[index - 1].date === event.date} focused={event.id === focusedId} availability={availability} />)}
       </tbody>
     </table>
   );
@@ -478,7 +504,7 @@ export function StaffingSheet({ editing = false, focusEventId }: { editing?: boo
       ) : mine ? (
         <PersonTable shifts={mine} />
       ) : !editing ? (
-        <ViewTable rows={rows} focusedId={focusedRow} />
+        <ViewTable rows={rows} focusedId={focusedRow} availability={data} />
       ) : (
         <table className="sheet-table sheet-table--edit">
           <thead>
@@ -492,7 +518,7 @@ export function StaffingSheet({ editing = false, focusEventId }: { editing?: boo
           <tbody>
             {rows.map((event, index) => (
               <SheetRow key={event.id} event={event} index={index} sameDay={index > 0 && rows[index - 1].date === event.date}
-                selected={selected.includes(event.id)} focus={focusId === event.id} staff={data.staff} timeOff={data.timeOff}
+                selected={selected.includes(event.id)} focus={focusId === event.id} staff={data.staff} availability={data}
                 person={person} roleChars={roleChars} onSelect={onSelect} onDragSelect={onDragSelect} onChange={(save, shown) => void change(event.id, save, shown)} />
             ))}
           </tbody>

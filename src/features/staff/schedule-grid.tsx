@@ -1,5 +1,6 @@
 import { useState, type DragEvent } from "react";
-import { isOff, type ScheduleWeek, type WeekRole } from "../../../shared/schedule";
+import { roleWindow, type ScheduleWeek, type WeekRole } from "../../../shared/schedule";
+import { dayState, freeLabel, groupPeople, type AvailabilityData } from "../../../shared/availability";
 import { addLocalDays, formatBusinessWeekdayDate, utcToBusinessTime } from "../../../shared/time";
 import { Plural, T, useCopy } from "../../app/copy";
 import { queryClient } from "../../app/queryClient";
@@ -9,12 +10,15 @@ import { ErrorText, LoadingSkeleton, RecordBubble } from "../../components/share
 import { Button } from "../../components/ui/button";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { scheduleApi } from "../../services/schedule";
+import { UnavailableBadge } from "./staffing-sheet";
 
 // Staffing › Schedule's Grid view (FLOW-618): a week of the same roles as the
 // staffing sheet, one row per active person and one column per day, with Open
 // shifts on top. Drag a role onto a person's cell to assign it, or click it and
 // pick a person; drag it back to Open shifts (or pick Open) to unassign. People
-// who are off that day are greyed (FLOW-619); nothing warns about double-booking.
+// who can't work that day are greyed, and part of the day shows their free hours
+// (FLOW-673/675). The picker groups people by who can work the role; picking
+// anyone is allowed, and a role whose person can't work shows "unavailable".
 
 const ALL = "all";
 const OPEN = "open";
@@ -23,7 +27,7 @@ const today = () => utcToBusinessTime(new Date()).date;
 // A shift card: the event is a bubble that opens it (FLOW-663); a click
 // anywhere else on the card (or Enter on its role line) opens the assign picker.
 // Text wraps inside the card (FLOW-661).
-function RoleChip({ role, onPick }: { role: WeekRole; onPick: (role: WeekRole) => void }) {
+function RoleChip({ role, availability, onPick }: { role: WeekRole; availability: AvailabilityData; onPick: (role: WeekRole) => void }) {
   return (
     <div className={`grid-role${role.assigneeId ? "" : " is-open"}`} draggable data-role-id={role.id}
       onDragStart={(event) => { event.dataTransfer.setData("text/plain", role.id); event.dataTransfer.effectAllowed = "move"; }}
@@ -31,6 +35,7 @@ function RoleChip({ role, onPick }: { role: WeekRole; onPick: (role: WeekRole) =
       <RecordBubble kind="event" id={role.eventId}>{role.eventTitle}</RecordBubble>
       <button type="button" className="grid-role-line">{role.position}{role.time && <> · {role.time}</>}</button>
       {!role.assigneeId && role.personName && <em className="grid-typed">{role.personName}</em>}
+      <UnavailableBadge availability={availability} role={role} date={role.date} />
     </div>
   );
 }
@@ -44,6 +49,11 @@ export function ScheduleGrid() {
   const allRoles = useCopy("schedule-grid.position-filter.all", "All roles");
   const openLabel = useCopy("schedule-grid.pick.open", "Open (no one)");
   const pickLabel = useCopy("schedule-grid.pick.label", "Person");
+  const groupLabels = {
+    available: useCopy("schedule-grid.pick.available", "Available"),
+    part: useCopy("schedule-grid.pick.part", "Part of the day"),
+    off: useCopy("schedule-grid.pick.unavailable", "Unavailable"),
+  };
   if (week.error) return <ErrorText message={week.error} />;
   if (!week.data) return <LoadingSkeleton />;
   const data: ScheduleWeek = week.data;
@@ -103,8 +113,9 @@ export function ScheduleGrid() {
           <Dropdown searchable aria-label={pickLabel} value={picking.assigneeId ?? OPEN}
             onValueChange={(value) => void assign(picking.id, value && value !== OPEN ? value : null)}
             options={[{ value: OPEN, label: openLabel, text: openLabel },
-              ...data.staff.map((person) => ({ value: person.id, text: person.name,
-                label: <>{person.name}{isOff(data.timeOff, person.id, picking.date) && <> <T id="schedule-grid.pick.off">(off)</T></>}</> }))]} />
+              ...groupPeople(data.staff, data, picking.date, roleWindow(picking.time)).map((person) => ({
+                value: person.id, text: person.name, group: groupLabels[person.state],
+                label: <>{person.name}{person.hint && <> <small className="grid-pick-hint">{person.hint}</small></>}</> }))]} />
           <Button variant="outline" onClick={() => setPicking(null)}><T id="schedule-grid.pick.close">Close</T></Button>
         </div>
       )}
@@ -121,7 +132,7 @@ export function ScheduleGrid() {
               <th scope="row"><T id="schedule-grid.open-shifts">Open shifts</T></th>
               {data.days.map((day) => (
                 <td key={day} data-day={day} {...dropOn(null)}>
-                  {cellRoles(null, day).map((role) => <RoleChip key={role.id} role={role} onPick={setPicking} />)}
+                  {cellRoles(null, day).map((role) => <RoleChip key={role.id} role={role} availability={data} onPick={setPicking} />)}
                 </td>
               ))}
             </tr>
@@ -133,12 +144,16 @@ export function ScheduleGrid() {
                     <RecordBubble kind="person" id={person.id}>{person.name}</RecordBubble>{" "}
                     <small className="grid-person-count"><Plural id="schedule-grid.person.roles" count={count} one="{count} role" other="{count} roles" /></small>
                   </th>
-                  {data.days.map((day) => (
-                    <td key={day} data-day={day} className={isOff(data.timeOff, person.id, day) ? "is-off" : undefined} {...dropOn(person.id)}>
-                      {isOff(data.timeOff, person.id, day) && <span className="grid-off"><T id="schedule-grid.off">Off</T></span>}
-                      {cellRoles(person.id, day).map((role) => <RoleChip key={role.id} role={role} onPick={setPicking} />)}
-                    </td>
-                  ))}
+                  {data.days.map((day) => {
+                    const state = dayState(data.unavailable, data.usualWeeks, person.id, day);
+                    return (
+                      <td key={day} data-day={day} className={state.state === "off" ? "is-off" : state.state === "part" ? "is-part" : undefined} {...dropOn(person.id)}>
+                        {state.state === "off" && <span className="grid-off"><T id="schedule-grid.off">Off</T></span>}
+                        {state.state === "part" && <span className="grid-part"><T id="schedule-grid.free" values={{ hours: freeLabel(state.free) }}>{"Free {hours}"}</T></span>}
+                        {cellRoles(person.id, day).map((role) => <RoleChip key={role.id} role={role} availability={data} onPick={setPicking} />)}
+                      </td>
+                    );
+                  })}
                 </tr>
               );
             })}

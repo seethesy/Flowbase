@@ -185,8 +185,8 @@ export const partBlocks: Record<string, PartKind> = {
   // Notes docs (FLOW-355/356): rich text, and the Notes tab's list and controls.
   ...parts("documents.overview", "notes", ["pinned-note"]),
   ...parts("staffing.schedule", "notes", ["pinned-note"]),
-  // FLOW-617/618: the staffing sheet and week Grid are the page's own editor;
-  // FLOW-619: the person's availability form.
+  // FLOW-617/618/675: the staffing sheet, week Grid and Availability view are
+  // the page's own editor; FLOW-673: the person's availability card.
   ...parts("staffing.schedule", "planning", ["staffing"]),
   ...parts("staffing.schedule", "form", ["time-off"]),
   ...parts("notes.doc", "notes", ["note"]),
@@ -259,6 +259,8 @@ export const partBlocks: Record<string, PartKind> = {
   ...parts("staff.detail", "no-source", ["staff-positions"]),
   // FLOW-513: the proposal title and bio card, edited in Edit mode or sent for approval.
   ...parts("staff.detail", "form", ["staff-proposal"]),
+  // FLOW-674: the person's usual week and Unavailable entries.
+  ...parts("staff.detail", "form", ["staff-availability"]),
   ...parts("tasks.detail", "record", ["assignments", "details"]),
   ...parts("tasks.detail", "files", ["attachments"]),
   ...parts("tasks.detail", "notes", ["comments", "notes"]),

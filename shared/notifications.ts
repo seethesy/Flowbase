@@ -28,6 +28,7 @@ export const notificationTypes = [
   "payment_overdue",
   "collector_failure",
   "beo_changed",
+  "availability_conflict",
 ] as const;
 export const notificationTypeSchema = z.enum(notificationTypes);
 export type NotificationType = z.infer<typeof notificationTypeSchema>;
@@ -143,6 +144,11 @@ export const notificationCatalog: Record<NotificationType, NotificationTypeInfo>
     label: "BEO changed after approval",
     description: "An event you're staffing changes on its approved banquet event order.",
     event: "beo.changed_after_approval",
+  },
+  availability_conflict: {
+    label: "Staff unavailable for a shift",
+    description: "Someone became unavailable during a shift they already hold.",
+    event: "staff.unavailable_for_shift",
   },
 };
 

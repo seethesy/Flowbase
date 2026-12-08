@@ -3,17 +3,17 @@ import {
   changeLines,
   changesByPerson,
   defaultRoleTime,
-  isOff,
   matchPerson,
   NOTICE_QUIET_MS,
   peopleToNotify,
   roleChanges,
   roleIsFor,
+  roleWindow,
   type ShiftDetail,
 } from "../../shared/schedule";
 
 // Staffing › Schedule's pure rules: a new role's default time (FLOW-617 AC4),
-// the Person filter (AC5), off days (FLOW-619) and the schedule notices' diff and
+// the Person filter (AC5), a role's time window (FLOW-675) and the schedule notices' diff and
 // quiet period (FLOW-665).
 
 describe("defaultRoleTime (FLOW-617 AC4)", () => {
@@ -64,21 +64,17 @@ describe("the Person filter (FLOW-617 AC3, AC5)", () => {
   });
 });
 
-describe("off days (FLOW-619)", () => {
-  const entries = [
-    { userId: ian.id, from: "2026-12-12", to: "2026-12-14", status: "approved" as const },
-    { userId: john.id, from: "2026-12-12", to: "2026-12-12", status: "pending" as const },
-    { userId: john.id, from: "2026-12-20", to: "2026-12-20", status: "declined" as const },
-  ];
-  it("covers every day of an approved range", () => {
-    expect(isOff(entries, ian.id, "2026-12-11")).toBe(false);
-    expect(isOff(entries, ian.id, "2026-12-12")).toBe(true);
-    expect(isOff(entries, ian.id, "2026-12-14")).toBe(true);
-    expect(isOff(entries, ian.id, "2026-12-15")).toBe(false);
-  });
-  it("ignores pending and declined requests", () => {
-    expect(isOff(entries, john.id, "2026-12-12")).toBe(false);
-    expect(isOff(entries, john.id, "2026-12-20")).toBe(false);
+describe("roleWindow (FLOW-675)", () => {
+  it("reads the stretch of the day a role's typed time covers", () => {
+    expect(roleWindow("3PM–12AM")).toEqual([15 * 60, 24 * 60]);
+    expect(roleWindow("7AM–3PM")).toEqual([7 * 60, 15 * 60]);
+    expect(roleWindow("11–2PM")).toEqual([11 * 60, 14 * 60]);
+    expect(roleWindow("4:30pm-11pm")).toEqual([16 * 60 + 30, 23 * 60]);
+    // One time runs to midnight; past midnight stops there.
+    expect(roleWindow("5PM")).toEqual([17 * 60, 24 * 60]);
+    expect(roleWindow("6PM–1AM")).toEqual([18 * 60, 24 * 60]);
+    expect(roleWindow("")).toBeNull();
+    expect(roleWindow("Set up 2 tables")).toBeNull();
   });
 });
 

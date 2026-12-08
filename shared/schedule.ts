@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Actor } from "./access";
+import { unavailableSchema, usualWeekSchema, DAY, type Span } from "./availability";
 import { eventStatuses } from "./core-records";
 import { id, localDate, text, timestamp } from "./schema-primitives";
 
@@ -30,8 +31,8 @@ export const shiftRowSchema = z.object({
 });
 export type ShiftRow = z.infer<typeof shiftRowSchema>;
 
-// Who edits the schedule (the staffing sheet and the Grid) and sees
-// everyone's time off: Admin and Sales Manager (FLOW-410 A1, FLOW-617 Q3 A).
+// Who edits the schedule (the staffing sheet and the Grid) and sets everyone's
+// availability: Admin and Sales Manager (FLOW-410 A1, FLOW-617 Q3 A, FLOW-673).
 // Everyone else keeps My shifts. A custom role acts as its based-on role (FLOW-393).
 export const SCHEDULE_EDITOR_ROLES = ["admin", "sales_manager"] as const;
 export const editsSchedule = (actor: Pick<Actor, "role"> | null | undefined) =>
@@ -69,16 +70,19 @@ export const sheetEventSchema = z.object({
 });
 export type SheetEvent = z.infer<typeof sheetEventSchema>;
 
-export const schedulePersonSchema = z.object({ id, name: z.string() });
+// positions: the staff_position labels they can work (the Availability view's
+// Role filter, FLOW-675).
+export const schedulePersonSchema = z.object({ id, name: z.string(), positions: z.array(z.string()).optional() });
 export type SchedulePerson = z.infer<typeof schedulePersonSchema>;
 
 export const staffingSheetSchema = z.object({
   canEdit: z.boolean(),
   staff: z.array(schedulePersonSchema),
   events: z.array(sheetEventSchema),
-  // FLOW-619: everyone's approved time off and unavailable days over the rows'
-  // dates, so the person field can mark "(off)".
-  timeOff: z.lazy(() => z.array(timeOffSchema)),
+  // FLOW-673/675: everyone's Unavailable entries over the rows' dates and their
+  // usual weeks, so the person field knows who can work.
+  unavailable: z.array(unavailableSchema),
+  usualWeeks: z.array(usualWeekSchema),
 });
 export type StaffingSheet = z.infer<typeof staffingSheetSchema>;
 
@@ -126,39 +130,20 @@ export const scheduleWeekSchema = z.object({
   days: z.array(localDate),
   staff: z.array(schedulePersonSchema),
   roles: z.array(sheetRoleSchema.extend({ eventTitle: z.string() })),
-  timeOff: z.lazy(() => z.array(timeOffSchema)),
+  unavailable: z.array(unavailableSchema),
+  usualWeeks: z.array(usualWeekSchema),
 });
 export type ScheduleWeek = z.infer<typeof scheduleWeekSchema>;
 export type WeekRole = ScheduleWeek["roles"][number];
 
 // ---------------------------------------------------------------------------
-// Availability and time off (FLOW-619).
+// The staff_time_off table (FLOW-619) holds the Unavailable entries
+// (shared/availability.ts). Time off requests are gone (FLOW-673): every entry
+// is kind "unavailable" and status "approved"; declined and withdrawn requests
+// from before stay as they were and count for nothing.
 export const timeOffKinds = ["unavailable", "request"] as const;
 export const timeOffStatuses = ["pending", "approved", "declined", "withdrawn"] as const;
-export const timeOffSchema = z.object({
-  id,
-  userId: id,
-  userName: z.string(),
-  kind: z.enum(timeOffKinds),
-  from: localDate,
-  to: localDate,
-  note: z.string(),
-  status: z.enum(timeOffStatuses),
-});
-export type TimeOff = z.infer<typeof timeOffSchema>;
-export const timeOffInputSchema = z.object({
-  kind: z.enum(timeOffKinds),
-  from: localDate,
-  to: localDate,
-  note: text(500).default(""),
-}).refine((input) => input.to >= input.from, { message: "End on or after the first day.", path: ["to"] });
-export type TimeOffInput = z.input<typeof timeOffInputSchema>;
 export const TIME_OFF_SUBJECT = "staff_time_off";
-
-// A day counts as off when an unavailable mark or an approved request covers it;
-// pending, declined and withdrawn requests don't.
-export const isOff = (entries: Pick<TimeOff, "userId" | "from" | "to" | "status">[], userId: string, date: string) =>
-  entries.some((entry) => entry.userId === userId && entry.status === "approved" && entry.from <= date && date <= entry.to);
 
 // ---------------------------------------------------------------------------
 // Schedule notices (FLOW-665, replacing FLOW-620's Publish). An assignment is
@@ -288,6 +273,22 @@ export function defaultRoleTime(phases: string[]): string {
   const end = withMeridiem(last[last.length - 1], [...last].reverse().find((time) => time.meridiem), false);
   if (lines.length === 1 && first.length === 1) return formatReadTime(start);
   return `${formatReadTime(start)}–${formatReadTime(end)}`;
+}
+
+// The stretch of the day a role's typed time covers ("3PM–12AM" → 15:00 to
+// midnight; "7AM" → 7AM to midnight), for who can work it (FLOW-675). Null when
+// it has no time.
+export function roleWindow(time: string): Span | null {
+  const times = readTimes(time);
+  if (!times.length) return null;
+  const minutes = (value: ReadTime) => {
+    const hour = value.meridiem ? (value.hour % 12) + (value.meridiem === "PM" ? 12 : 0) : value.hour;
+    return hour * 60 + value.minute;
+  };
+  const start = minutes(withMeridiem(times[0], times.find((each) => each.meridiem), true));
+  if (times.length === 1) return [start, DAY];
+  const end = minutes(withMeridiem(times[times.length - 1], [...times].reverse().find((each) => each.meridiem), false));
+  return [start, end > start ? end : DAY];
 }
 
 // The names in a typed person: "Ian or John", "Seb?", "Ana / Bo".

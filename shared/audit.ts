@@ -22,8 +22,9 @@ export type AuditEntity =
   // The event's staff roster (FLOW-140).
   | "event_shift"
   | "event_staff_slot"
-  // Staff availability and time off (FLOW-619).
+  // Staff availability (FLOW-619, FLOW-673): Unavailable entries and the usual week.
   | "staff_time_off"
+  | "staff_usual_week"
   // The event timeline (FLOW-126), its payment schedule and the payments
   // recorded against it (FLOW-131).
   | "event_timeline_entry"
