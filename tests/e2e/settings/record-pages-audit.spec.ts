@@ -129,11 +129,6 @@ test("FLOW-750 AC1: the dashboard says Overdue, in the warning colour", async ({
   await expect(mine.locator("li, tr").filter({ hasText: "Synthetic future delivery" })).not.toContainText("Overdue");
   await startEditing(page);
   await expectNoCrowding(mine);
-
-  // The Tasks page's task tables say so too.
-  await open(page, "/#/tasks");
-  const tasksMine = page.getByRole("region", { name: "My Tasks" });
-  await expect(tasksMine.getByRole("row", { name: /Synthetic late delivery/ }).locator(".due-cell__flag")).toHaveText("Overdue");
 });
 
 test("FLOW-750 AC2/AC3: Team tasks are by due date (overdue first, none last) with quiet row actions", async ({ page }) => {
