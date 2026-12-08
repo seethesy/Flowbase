@@ -1,19 +1,37 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import { MemoryRouter } from "react-router-dom";
 import { ReadinessQuestions, readinessDue } from "../../src/features/events/readiness-questions";
 import { productionApi } from "../../src/services/production";
 
 const base = { eventId: "e0000000-0000-4000-8000-000000000001", key: "one", kind: "data_gap" as const, signature: "v1", question: "Is the loading bay open?", state: "open" as const, response: null, respondedBy: null, respondedAt: null, askedByName: "Jordan Ellis", askedAt: "2026-12-01T14:00:00Z" };
 describe("readiness question rows (FLOW-603)", () => {
-  it("counts each state and keeps closed groups folded until requested", async () => {
+  it("counts each state and shows one state at a time through the chips only (FLOW-721)", async () => {
     render(<ReadinessQuestions questions={[base, { ...base, key: "two", question: "Who brings ice?" }, { ...base, key: "three", question: "Access confirmed?", state: "answered", response: "Yes" }, { ...base, key: "four", question: "Extra table?", state: "dismissed" }]} eventId={base.eventId} onChanged={() => {}} />);
-    expect(screen.getByRole("button", { name: "Open 2" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Open 2" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("button", { name: "Answered 1" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Dismissed 1" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "All" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^(Show|Hide) / })).not.toBeInTheDocument();
     expect(screen.queryByText("Access confirmed?")).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Show Answered" }));
+    await userEvent.click(screen.getByRole("button", { name: "Answered 1" }));
     expect(screen.getByText("Access confirmed?")).toBeInTheDocument();
     expect(screen.queryByText("Extra table?")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "All" }));
+    expect(screen.getByText("Extra table?")).toBeInTheDocument();
+  });
+  it("groups open staff-slot questions into one line per event with Assign (FLOW-721 AC1)", () => {
+    const slot = (n: number, eventId = base.eventId, eventTitle = "Holiday party") =>
+      ({ ...base, eventId, eventTitle, key: `slot:${n}`, kind: "data_gap" as const, question: `Who fills the Server slot ${n}?` });
+    const other = "e0000000-0000-4000-8000-000000000002";
+    render(<MemoryRouter><ReadinessQuestions questions={[slot(1), slot(2), slot(3, other, "Board dinner"), base]} onChanged={() => {}} /></MemoryRouter>);
+    expect(screen.getByText("Holiday party: 2 open slots")).toBeInTheDocument();
+    expect(screen.getByText("Board dinner: 1 open slot")).toBeInTheDocument();
+    expect(screen.queryByText(/Who fills the Server slot/)).not.toBeInTheDocument();
+    expect(screen.getByText("Is the loading bay open?")).toBeInTheDocument();
+    const assign = screen.getAllByRole("link", { name: /^Assign/ });
+    expect(assign.map((link) => link.getAttribute("href"))).toEqual([`/events/${base.eventId}?tab=staff`, `/events/${other}?tab=staff`]);
   });
   it("saves an answer against the current signature and refreshes only on success", async () => {
     const respond = vi.spyOn(productionApi, "respond").mockResolvedValue([]);

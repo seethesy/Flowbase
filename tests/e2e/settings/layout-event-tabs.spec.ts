@@ -18,7 +18,12 @@ for (const [pageKey, id, name] of sections) {
   test(`FLOW-280: ${pageKey} saves independently for another user`, async ({ page, browser }) => {
     await seedRecords({ clients: [juniper()], events: [fallGala()] });
     await browserDb((db) => db.update(s.events).set({ status: "closed" }).where(eq(s.events.id, fallGala().id)));
-    const path = `/#/events/${fallGala().id}${pageKey === "events.payments" ? "" : "/operations"}`;
+    // FLOW-718: the BEO's blocks are on its own page (the ops page has a tile).
+    const beo = pageKey === "events.beo"
+      ? (await browserDb((db) => db.insert(s.beos).values({ eventId: fallGala().id }).returning()))[0]
+      : null;
+    const path = beo ? `/#/events/${fallGala().id}/beo/${beo.id}/edit`
+      : `/#/events/${fallGala().id}${pageKey === "events.payments" ? "" : "/operations"}`;
     await page.goto(path);
     await startEditing(page);
     // A second column in its row: the block is half width, then moves (FLOW-458).

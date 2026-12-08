@@ -5,6 +5,11 @@
   border-radius: var(--radius);
   background: var(--progress-not_started-bg);
 }
+/* FLOW-723: no notes, no red box. */
+.kitchen-allergies--empty {
+  border: 1px solid var(--border);
+  background: transparent;
+}
 .kitchen-allergies h2 {
   margin: 0 0 6px;
   font-size: 15px;
@@ -50,5 +55,5 @@
   .kitchen-event-document .kitchen-event-table tr { break-inside: avoid; }
   .kitchen-event-document .kitchen-event-table thead { display: table-header-group; }
   .kitchen-event-document a::after { content: none !important; }
-  .kitchen-allergies { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .kitchen-allergies:not(.kitchen-allergies--empty) { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 }

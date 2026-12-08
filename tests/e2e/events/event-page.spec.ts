@@ -14,7 +14,8 @@ const card = (page: Page, title: string) =>
 test("the client's name opens the client's page (AC1)", async ({ page }) => {
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
   await page.goto(`/#/events/${fallGala().id}`);
-  await page.locator(".glance-tiles").getByRole("link", { name: "Juniper & Co." }).click();
+  // FLOW-720: the glance no longer repeats the client; its card links to it.
+  await card(page, "Client").getByRole("link", { name: "Juniper & Co." }).click();
   await expect(page).toHaveURL(new RegExp(`#/clients/${juniper().id}$`));
   await expect(page.locator(".back-link")).toHaveText("← Fall gala");
   await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText("Fall gala");

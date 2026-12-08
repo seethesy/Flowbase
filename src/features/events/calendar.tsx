@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import FullCalendar from "@fullcalendar/react";
@@ -38,7 +38,7 @@ import type { CodeColumns } from "../../app/live-edit/layout-state";
 import { openInNewTab, rowLinkProps } from "../../components/shared/row-link";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { T, LabelT, Plural } from "../../app/copy";
-import { calendarRange, calendarWhenParts, toCalendarEntries, type CalendarView } from "./calendar-entries";
+import { calendarRange, calendarScrollTime, calendarWhenParts, toCalendarEntries, type CalendarView } from "./calendar-entries";
 import { useMonthCells } from "./calendar-month";
 import { useEntryTooltip } from "./calendar-tooltip";
 import { weekRange, type WeekRange } from "./calendar-week";
@@ -308,6 +308,35 @@ export function CalendarPage() {
     if (api.view.type !== fullCalendarViews[view]) api.changeView(fullCalendarViews[view], date);
     else api.gotoDate(date);
   }, [date, view]);
+  // FLOW-722: Week and Day open at the earliest event in range, else 8 AM.
+  const scrollTime = calendarScrollTime(entries, range.table);
+  // The time grid is 640px tall at most, and no taller than the window below
+  // its top, so the hour it opens at is on screen without scrolling the page.
+  const [gridHeight, setGridHeight] = useState(640);
+  useLayoutEffect(() => {
+    if (view === "month") return;
+    const fit = () => {
+      const panel = document.querySelector<HTMLElement>(".calendar-panel");
+      if (!panel) return;
+      const top = panel.getBoundingClientRect().top + window.scrollY;
+      setGridHeight(Math.round(Math.min(640, Math.max(360, window.innerHeight - top - 16))));
+    };
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, [view]);
+  useEffect(() => {
+    if (view === "month") return;
+    calendarRef.current?.getApi().scrollToTime(scrollTime);
+    // FullCalendar may still be laying out the new view or entries: once it
+    // has drawn, put the hour's slot at the top of the grid's own scroller.
+    const frame = requestAnimationFrame(() => {
+      const slot = document.querySelector<HTMLElement>(`.calendar-panel .fc-timegrid-slot-lane[data-time="${scrollTime}"]`);
+      const scroller = slot?.closest<HTMLElement>(".fc-scroller");
+      if (slot && scroller) scroller.scrollTop += slot.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [date, view, scrollTime, calendar.data]);
   // FLOW-614: an event opens its page (Ctrl/Cmd-click a new tab; a
   // middle-click follows the chip's own link).
   const open = (click: EventClickArg) => {
@@ -323,25 +352,26 @@ export function CalendarPage() {
     } else navigate(String(click.event.extendedProps.path));
   };
   // The Admin's role defaults (FLOW-66); personal saved views went with FLOW-613.
+  // FLOW-722: they sit in a Saved views menu, one "Save as default for …" per role.
   const roleDefaults = views.data?.roles ?? null;
   const viewControls = roleDefaults && (
       <div className="calendar-views" data-testid="calendar-views">
         {(
           <Dropdown
             variant="filter"
-            aria-label="Save as role default"
+            aria-label="Saved views"
             data-testid="calendar-role-default"
             value=""
-            placeholder={<T id="calendar.calendar-page.save-role-default">Save as default for a role…</T>}
+            placeholder={<T id="calendar.calendar-page.saved-views">Saved views</T>}
             options={roles.map((role) => ({
               value: role,
               label: (
                 <>
-                  {roleLabel(role)}
+                  <T id="calendar.calendar-page.save-default-for" values={{ role: roleLabel(role) }}>{"Save as default for {role}"}</T>
                   {roleDefaults[role] && <small> <T id="calendar.calendar-page.role-has-default">(has a default)</T></small>}
                 </>
               ),
-              text: roleLabel(role),
+              text: `Save as default for ${roleLabel(role)}`,
             }))}
             onValueChange={(role) => {
               if (!role) return;
@@ -515,7 +545,9 @@ export function CalendarPage() {
           now={nowInNewYork}
           headerToolbar={false}
           eventTimeFormat={eventTimeFormat}
-          height="auto"
+          // Week and Day scroll inside the panel, so they can open at an hour.
+          height={view === "month" ? "auto" : gridHeight}
+          scrollTime={scrollTime}
           fixedWeekCount={false}
           dayMaxEvents={cells.maxEvents}
           moreLinkContent={(arg: { num: number }) => (cells.small ? `+${arg.num}` : `+${arg.num} more`)}

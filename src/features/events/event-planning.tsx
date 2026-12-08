@@ -1,5 +1,5 @@
 import { Dropdown } from "../../components/ui/Dropdown";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Copy, Plus, Printer, Trash2 } from "lucide-react";
 import type { FlowEvent } from "../../../shared/core-records";
 import {
@@ -30,11 +30,11 @@ import "./event-planning.css";
 
 const number = (value: number) => value.toLocaleString("en-US", { maximumFractionDigits: 4 });
 
-// FLOW-452: the Event page's inventory cards are four blocks of their own:
-// Equipment holds, Vendor rental requests and Consumable needs. They
-// sit low on the page, so each loads when it scrolls into view rather than
-// adding requests to every event page that is opened; they share one copy of
-// the event's planning data (the same resource keys).
+// FLOW-452: the Operations page's inventory cards are blocks of their own:
+// Equipment holds, Vendor rental requests and Consumable needs. They share one
+// copy of the event's planning data (the same resource keys). FLOW-719: each
+// loads with the page and shows its rows, None yet or the error, never a
+// spinner once its requests end.
 export type InventoryCard = "holds" | "rentals" | "needs";
 
 const cardTitles: Record<InventoryCard, ReactNode> = {
@@ -44,28 +44,6 @@ const cardTitles: Record<InventoryCard, ReactNode> = {
 };
 
 export function EventInventoryCard(props: { event: FlowEvent; canEdit: boolean; card: InventoryCard }) {
-  const anchor = useRef<HTMLDivElement>(null);
-  const [near, setNear] = useState(typeof IntersectionObserver === "undefined");
-  useEffect(() => {
-    const node = anchor.current;
-    if (near || !node) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) setNear(true);
-      },
-      { rootMargin: "200px" },
-    );
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [near]);
-  if (!near)
-    return (
-      <div ref={anchor}>
-        <Section title={cardTitles[props.card]}>
-          <LoadingSkeleton />
-        </Section>
-      </div>
-    );
   return <PlanningCard {...props} />;
 }
 
@@ -98,19 +76,22 @@ function PlanningCard({
 }) {
   const { holds, conflicts, needs, items, rentals } = usePlanningData(event);
   const [error, setError] = useState("");
-  const failed = holds.error ?? conflicts.error ?? needs.error ?? rentals.error;
+  // FLOW-719: each card waits only for its own data, so one slow or failed
+  // request never leaves another card loading.
+  const own = card === "holds" ? [holds, conflicts] : card === "rentals" ? [rentals] : [needs];
+  const failed = own.map((resource) => resource.error).find(Boolean);
   if (failed)
     return (
       <Section title={cardTitles[card]}>
         <ErrorText message={failed} />
       </Section>
     );
-  if (!holds.data || !conflicts.data || !needs.data || !rentals.data)
+  if (own.some((resource) => !resource.data))
     return <Section title={cardTitles[card]}><LoadingSkeleton /></Section>;
   const rentalItems = (items.data ?? []).filter((item) => item.kind === "rental");
   const consumables = (items.data ?? []).filter((item) => item.kind === "consumable");
   // Bar lines are shown and edited on the Drinks card (FLOW-487).
-  const otherNeeds = needs.data.filter((need) => need.source !== "bar");
+  const otherNeeds = (needs.data ?? []).filter((need) => need.source !== "bar");
   const reloadAll = () => {
     holds.reload();
     conflicts.reload();
@@ -126,7 +107,7 @@ function PlanningCard({
       setError((e as Error).message);
     }
   };
-  const open = conflicts.data.filter((conflict) => conflict.state !== "resolved");
+  const open = (conflicts.data ?? []).filter((conflict) => conflict.state !== "resolved");
   if (card === "holds") return (
       <Section title={<T id="event-planning.planning-sections.equipment-holds">Equipment holds</T>}>
         <ErrorText message={error} />
@@ -142,7 +123,7 @@ function PlanningCard({
           />
         ))}
         <ul className="planning-list">
-          {holds.data.map((hold) => (
+          {(holds.data ?? []).map((hold) => (
             <HoldRow
               key={hold.id}
               hold={hold}
@@ -151,7 +132,7 @@ function PlanningCard({
               onRemove={() => act(() => planningApi.removeHold(hold.id))}
             />
           ))}
-          {!holds.data.length && <li className="muted"><T id="event-planning.planning-sections.no-equipment-held-yet">No equipment held yet.</T></li>}
+          {!holds.data?.length && <li className="muted"><T id="event-planning.planning-sections.no-equipment-held-yet">None yet</T></li>}
         </ul>
         {canEdit && (
           <AddLine
@@ -166,7 +147,7 @@ function PlanningCard({
   );
   if (card === "rentals") return (
       <RentalRequestsSection
-        requests={rentals.data}
+        requests={rentals.data ?? []}
         canEdit={canEdit}
         onSave={async (request, input) => {
           rentals.replace(await preparationApi.updateRentalRequest(event.id, request.vendorId, input));
@@ -195,7 +176,7 @@ function PlanningCard({
               }
             />
           ))}
-          {!otherNeeds.length && <li className="muted"><T id="event-planning.planning-sections.no-consumables-required-yet">No consumables required yet.</T></li>}
+          {!otherNeeds.length && <li className="muted"><T id="event-planning.planning-sections.no-consumables-required-yet">None yet</T></li>}
         </ul>
         {canEdit && (
           <AddLine
@@ -247,7 +228,7 @@ function RentalRequestsSection({ requests, canEdit, onSave }: {
   return (
     <Section title={<T id="event-planning.rental-requests-section.vendor-rental-requests">Vendor rental requests</T>}>
       <ErrorText message={error} />
-      {!requests.length && <p className="muted"><T id="event-planning.rental-requests-section.no-vendor-rentals-are-held">No vendor rentals are held for this event.</T></p>}
+      {!requests.length && <p className="muted"><T id="event-planning.rental-requests-section.no-vendor-rentals-are-held">None yet</T></p>}
       {requests.map((request) => (
         <article key={request.vendorId} className="rental-request-document" data-print={printing === request.vendorId}>
           <h3><T id="event-planning.rental-requests-section.rental-request" values={{ vendorName: request.vendorName }}>{"Rental request: {vendorName}"}</T></h3>

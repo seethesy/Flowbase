@@ -56,9 +56,9 @@ databaseTest("the Menu card is one Dish, Dietary and Servings table a Sales Mana
 
   await choose(menu.getByRole("combobox", { name: "Add a dish from the recipe book" }), { label: "Garden salad" });
   const salad = menu.getByRole("row").filter({ hasText: "Garden salad" });
-  await expect(salad.locator(".prep-added")).toHaveText("Added");
-  await expect(salad.locator(".prep-added")).toHaveAttribute("title", `Added by ${manager().name}`);
-  await expect(menu.getByRole("row").filter({ hasText: "Mushroom risotto" }).locator(".prep-added")).toHaveCount(0);
+  await expect(salad).toBeVisible();
+  // FLOW-720: no "Added" pill on the Menu card.
+  await expect(menu.locator(".prep-added")).toHaveCount(0);
 
   await expectNoCrowding(menu);
 
@@ -66,6 +66,12 @@ databaseTest("the Menu card is one Dish, Dietary and Servings table a Sales Mana
   await expect(menu.getByRole("row").filter({ hasText: "Mushroom risotto" })).toHaveCount(0);
   await expect.poll(() => browserDb(async (db) =>
     (await db.select().from(s.kitchenMenuLines)).filter((line) => line.archivedAt === null).length)).toBe(1);
+  // FLOW-720 AC2: removing a dish shows Undo, which puts it back.
+  const undo = page.getByRole("status").filter({ hasText: "Removed Mushroom risotto." });
+  await undo.getByRole("button", { name: "Undo" }).click();
+  await expect(menu.getByRole("row").filter({ hasText: "Mushroom risotto" })).toBeVisible();
+  await expect.poll(() => browserDb(async (db) =>
+    (await db.select().from(s.kitchenMenuLines)).filter((line) => line.archivedAt === null).length)).toBe(2);
 });
 
 databaseTest("a Sales Manager adds and removes pull list items and Regenerate shows under the lines (FLOW-605 AC3, AC4)", async ({ page }) => {

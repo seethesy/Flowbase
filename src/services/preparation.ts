@@ -69,6 +69,8 @@ export const preparationApi = {
     request(kitchenMenuSchema, kitchen(eventId, `/lines/${encodeURIComponent(lineId)}`), "PATCH", input),
   removeKitchenLine: (eventId: string, lineId: string) =>
     request(kitchenMenuSchema, kitchen(eventId, `/lines/${encodeURIComponent(lineId)}/archive`), "POST", {}),
+  restoreKitchenLine: (eventId: string, lineId: string) =>
+    request(kitchenMenuSchema, kitchen(eventId, `/lines/${encodeURIComponent(lineId)}/restore`), "POST", {}),
   setLeavesKitchen: (eventId: string, leavesKitchenTime: string | null) =>
     request(kitchenMenuSchema, kitchen(eventId, "/times"), "PUT", { leavesKitchenTime }),
   previewKitchen: (eventId: string, discardEdits: boolean) =>

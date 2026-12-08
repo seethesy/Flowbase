@@ -2,7 +2,7 @@ import { TimeInput } from "../../components/shared/time-input";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { Check, Ellipsis, Package, Plus, Printer, RefreshCw, Trash2, TriangleAlert, X } from "lucide-react";
+import { Check, Ellipsis, Package, Plus, Printer, RefreshCw, Trash2, TriangleAlert, Undo2, X } from "lucide-react";
 import type { FlowEvent } from "../../../shared/core-records";
 import type { RegeneratePreview } from "../../../shared/planning";
 import {
@@ -170,9 +170,10 @@ export function AddedTag({ by }: { by: string | null }) {
   );
 }
 
-function RemoveButton({ name, onRemove }: { name: string; onRemove: () => void }) {
+// FLOW-720: quiet (grey, no red) where the removal can be undone.
+function RemoveButton({ name, onRemove, quiet = false }: { name: string; onRemove: () => void; quiet?: boolean }) {
   return (
-    <Button variant="destructive-ghost" className="prep-remove" aria-label={`Remove ${name}`} onClick={onRemove}>
+    <Button variant={quiet ? "ghost" : "destructive-ghost"} className={quiet ? "prep-remove prep-remove--quiet" : "prep-remove"} aria-label={`Remove ${name}`} onClick={onRemove}>
       <X size={14} aria-hidden />
     </Button>
   );
@@ -893,13 +894,20 @@ function KitchenPrintSheet({ event, data }: { event: FlowEvent; data: KitchenMen
 
 // FLOW-605: the Menu card. One table (Dish, Dietary, Servings, ×), an add row
 // that searches the recipe book, and "From proposal vN", Regenerate and Print in
-// the head. Dishes added by hand show Added and Regenerate keeps them.
+// the head. Regenerate keeps dishes added by hand. FLOW-720: no "Added" pill;
+// × is quiet and the removal shows Undo for ten seconds.
 function EventMenuCard({ event }: { event: FlowEvent }) {
   const tbdPlaceholder = useCopy("event-preparation.event-kitchen-menu-section.tbd.placeholder", "TBD");
   const menu = useResource(["event-kitchen-menu", event.id], () => preparationApi.kitchenMenu(event.id));
   const canEdit = menu.data?.canEdit ?? false;
   const dishes = useResource(["recipes", "active"], () => recipesApi.list(), { enabled: canEdit });
   const { error, run } = useAction();
+  const [removed, setRemoved] = useState<{ id: string; name: string } | null>(null);
+  useEffect(() => {
+    if (!removed) return;
+    const timer = setTimeout(() => setRemoved(null), 10_000);
+    return () => clearTimeout(timer);
+  }, [removed]);
   const print = usePrinting("printing-kitchen-sheet");
   const title = <T id="event-preparation.event-kitchen-menu-section.kitchen-menu">Menu</T>;
   if (menu.error)
@@ -955,7 +963,6 @@ function EventMenuCard({ event }: { event: FlowEvent }) {
               <tr key={line.id} data-tbd={line.tbd || undefined}>
                 <td>
                   <Link to={`/recipes/${line.recipeId}`}>{line.name}</Link>
-                  {!line.generated && <AddedTag by={line.addedBy} />}
                 </td>
                 <td>{line.dietaryTags.join(", ")}</td>
                 <td>
@@ -980,7 +987,11 @@ function EventMenuCard({ event }: { event: FlowEvent }) {
                 </td>
                 {data.canEdit && (
                   <td>
-                    <RemoveButton name={line.name} onRemove={() => void run(() => removeKitchenLine(event.id, line.id))} />
+                    <RemoveButton quiet name={line.name} onRemove={() => void run(async () => {
+                      setRemoved(null);
+                      await removeKitchenLine(event.id, line.id);
+                      setRemoved({ id: line.id, name: line.name });
+                    })} />
                   </td>
                 )}
               </tr>
@@ -1000,6 +1011,22 @@ function EventMenuCard({ event }: { event: FlowEvent }) {
             onValueChange={(recipeId) => recipeId && void change(() =>
               preparationApi.addKitchenLine(event.id, { recipeId, plannedQuantity: data.servings }))}
           />
+        </div>
+      )}
+      {removed && (
+        <div role="status" className="toast undo-toast">
+          <span><T id="event-preparation.event-menu-card.removed" values={{ name: removed.name }}>{"Removed {name}."}</T></span>
+          <button type="button" className="undo-toast__undo" onClick={() => {
+            const line = removed;
+            setRemoved(null);
+            void change(() => preparationApi.restoreKitchenLine(event.id, line.id));
+          }}>
+            <Undo2 size={14} aria-hidden />
+            <T id="event-preparation.event-menu-card.undo">Undo</T>
+          </button>
+          <button type="button" aria-label="Dismiss" className="undo-toast__close" onClick={() => setRemoved(null)}>
+            <X size={14} aria-hidden />
+          </button>
         </div>
       )}
     </Section>

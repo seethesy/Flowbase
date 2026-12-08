@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { calendarRange, calendarWhen, entryTooltip, toCalendarEntries } from "../../src/features/events/calendar-entries";
+import { calendarRange, calendarScrollTime, calendarWhen, entryTooltip, toCalendarEntries } from "../../src/features/events/calendar-entries";
 import { eventStatuses } from "../../shared/core-records";
 import { entriesThatFit, maxEntries, monthCellHeight } from "../../src/features/events/calendar-month";
 import {
@@ -284,6 +284,26 @@ describe("the range the calendar and its events table show (FLOW-348, FLOW-438)"
 });
 
 // FLOW-354: the calendar's four statuses group the pipeline statuses it shows.
+describe("where Week and Day open (FLOW-722)", () => {
+  const week = { from: "2026-12-06", to: "2026-12-12" };
+  it("opens at the hour of the earliest timed entry in the days shown (AC1)", () => {
+    expect(calendarScrollTime([
+      { title: "Holiday party", start: "2026-12-10T18:30:00", end: "2026-12-10T22:00:00" },
+      { title: "Task: Call venue", start: "2026-12-11T19:00:00" },
+    ], week)).toBe("18:00:00");
+  });
+  it("skips all-day entries and entries outside the range", () => {
+    expect(calendarScrollTime([
+      { title: "All day", start: "2026-12-10", allDay: true },
+      { title: "Last week", start: "2026-12-01T06:00:00" },
+      { title: "Lunch", start: "2026-12-09T11:15:00" },
+    ], week)).toBe("11:00:00");
+  });
+  it("opens at 8 AM when nothing is timed", () => {
+    expect(calendarScrollTime([], week)).toBe("08:00:00");
+  });
+});
+
 describe("calendar statuses (FLOW-354, FLOW-373)", () => {
   it("are Pending, Confirmed, Done and Lost, in that order (FLOW-373 AC1, FLOW-692)", () => {
     expect(calendarStatusGroups.map((group) => calendarStatusGroupLabels[group])).toEqual([

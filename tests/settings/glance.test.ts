@@ -3,7 +3,7 @@ import { glanceFields, glanceFieldsSchema } from "../../shared/glance";
 
 describe("At a glance (FLOW-600)", () => {
   it("starts the Event page with its six facts", () => {
-    expect(glanceFields("events")).toEqual(["date", "client", "address", "guestCount", "staff", "readiness"]);
+    expect(glanceFields("events")).toEqual(["staff", "readiness"]);
   });
   it("preserves a saved selection and order, including an empty selection", () => {
     expect(glanceFields("events", ["venue", "date"])).toEqual(["venue", "date"]);

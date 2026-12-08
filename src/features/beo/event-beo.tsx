@@ -88,6 +88,63 @@ function Contact({ contact, hidden }: { contact: BeoContact; hidden: boolean }) 
   );
 }
 
+// FLOW-718: the event's BEO on its Operations page as a summary tile: its
+// status, guests and where it came from, with Open BEO; the document itself is
+// on the BEO's own page. Before there is a BEO the tile makes or imports one.
+export function EventBeoTile({ event }: { event: FlowEvent }) {
+  const beo = useResource(["event-beo", event.id], () => beoApi.get(event.id));
+  const [error, setError] = useState("");
+  const title = <T id="event-beo.event-beo-tile.beo">BEO</T>;
+  if (beo.error)
+    return (
+      <Section title={title}>
+        <ErrorText message={beo.error} />
+      </Section>
+    );
+  if (!beo.data) return <LoadingSkeleton />;
+  const data: BeoView = beo.data;
+  const generate = async () => {
+    setError("");
+    try {
+      beo.replace(await beoApi.generate(event.id));
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+  const guests = data.content.summary.guestCount;
+  return (
+    <Section
+      title={title}
+      action={
+        <span className="page-actions">
+          {data.exists && data.id ? (
+            <Button variant="outline" asChild>
+              <Link to={`/events/${event.id}/beo/${data.id}`}><T id="event-beo.event-beo-tile.open-beo">Open BEO</T></Link>
+            </Button>
+          ) : data.canEdit && (
+            <>
+              <ImportBeoButton event={event} onImported={() => beo.reload()} />
+              <Button onClick={() => void generate()}><T id="event-beo.event-beo-section.generate-beo">Generate BEO</T></Button>
+            </>
+          )}
+        </span>
+      }
+    >
+      <ErrorText message={error} />
+      {data.exists ? (
+        <p className="beo-tile-summary">
+          {data.status && <span className={`badge ${data.status === "approved" ? "success" : "neutral"}`}><LabelT id="labels.beo-status" value={data.status}>{beoStatusLabels[data.status]}</LabelT></span>}
+          {data.source?.version != null && <span><T id="event-beo.event-beo-tile.version" values={{ version: data.source.version }}>{"From proposal v{version}"}</T></span>}
+          {guests != null && <span><T id="event-beo.event-beo-tile.guests" values={{ count: guests }}>{"{count} guests"}</T></span>}
+          {data.approvedAt && <span><T id="event-beo.event-beo-tile.approved" values={{ when: when(data.approvedAt) }}>{"Approved {when}"}</T></span>}
+        </p>
+      ) : (
+        <p className="muted"><T id="event-beo.event-beo-tile.none-yet">None yet</T></p>
+      )}
+    </Section>
+  );
+}
+
 // standalone: shown on the BEO's own page (/events/<id>/beo/<beo id>, FLOW-221),
 // where time is credited to the BEO; the hub's copy links to that page.
 export function EventBeoSection({

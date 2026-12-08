@@ -110,9 +110,10 @@ test("event created at a venue picks up its address and areas, then edits", asyn
   await lost.getByRole("button", { name: "Mark lost", exact: true }).click();
   await expect(status).toHaveAttribute("data-value", "lost");
   await expect(page.getByRole("heading", { name: "Status", exact: true })).toHaveCount(0);
-  // The areas and the History card (FLOW-350 A1) are on Operations (FLOW-601).
-  await page.goto(`${page.url().split("?")[0]}/operations`);
+  // The History card (FLOW-350 A1) is on Operations (FLOW-601).
+  // FLOW-718: the areas are in the event page's Event details.
   await expect(page.getByText("Inside Tent, Outside Tent", { exact: true })).toBeVisible();
+  await page.goto(`${page.url().split("?")[0]}/operations`);
   const history = page.getByRole("list", { name: "Status history" });
   await expect(history.getByText("Closed → Lost")).toBeVisible();
 });

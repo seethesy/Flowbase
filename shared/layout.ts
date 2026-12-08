@@ -704,6 +704,8 @@ export const layoutTables: Record<string, LayoutTable> = {
   // The Done check, the title and the Pick up / Drop and Delete buttons always
   // show (locked), whatever columns are saved; Managers is a code column.
   "tasks.dashboard.table": { title: "Tasks", source: "tasks", locked: ["done", "title", "actions"], code: ["done", "managers"] },
+  // FLOW-719: an event's Tasks card on its Operations page.
+  "events.operations.tasks": { title: "Tasks", source: "tasks", locked: ["done", "title", "actions"], code: ["done", "managers"] },
   // Owner and Updated are Staffing › SOPs columns from code (FLOW-270).
   "sops.library": { title: "SOPs", source: "sops", locked: [], code: ["owner", "updated"], deletable: "sop" },
   "recipes.recipe-list": { title: "Recipes", source: "recipes", locked: [], code: ["yield", "dietary", "perServing", "updated", "flags"], deletable: "recipe" },

@@ -1,13 +1,16 @@
 import { useState } from "react";
 import type { ReadinessCheck } from "../../../shared/readiness";
 import { businessTimeToUtc, formatBusinessWeekdayDate, formatBusinessDateTime, utcToBusinessTime } from "../../../shared/time";
-import { T } from "../../app/copy";
+import { Plural, T } from "../../app/copy";
+import { Link } from "react-router-dom";
 import { Button, ErrorText, FormField } from "../../components/shared";
 import { productionApi } from "../../services/production";
 import { Dropdown } from "../../components/ui/Dropdown";
 import "./readiness-questions.css";
 
 type Question = ReadinessCheck & { eventId: string; eventTitle?: string };
+// The system's question for an open staff slot (worker/readiness/data-gaps.ts).
+const isSlot = (check: Question) => check.key.startsWith("slot:");
 const states = ["open", "answered", "dismissed"] as const;
 export function readinessDue(dueAt: string | null | undefined, now = new Date()) {
   if (!dueAt) return null;
@@ -20,8 +23,8 @@ export function readinessDue(dueAt: string | null | undefined, now = new Date())
 export function ReadinessQuestions({ questions, eventId, events = [], onChanged }: {
   questions: Question[]; eventId?: string; events?: { id: string; title: string }[]; onChanged: () => void;
 }) {
-  const [filter, setFilter] = useState<"all" | Question["state"]>("all");
-  const [showClosed, setShowClosed] = useState<Record<string, boolean>>({});
+  // FLOW-721: one set of chips, Open first; All shows every state.
+  const [filter, setFilter] = useState<"all" | Question["state"]>("open");
   const [editing, setEditing] = useState<{ key: string; state: "answered" | "dismissed" } | null>(null);
   const [response, setResponse] = useState("");
   const [asking, setAsking] = useState(false);
@@ -31,6 +34,13 @@ export function ReadinessQuestions({ questions, eventId, events = [], onChanged 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const keyOf = (check: Question) => `${check.eventId}:${check.key}`;
+  // FLOW-721: the open "Who fills the … slot?" questions are one line per
+  // event, with Assign opening the event's Staffing card.
+  const openSlots = [...questions.filter((check) => check.state === "open" && isSlot(check)).reduce((events, check) => {
+    const current = events.get(check.eventId);
+    events.set(check.eventId, [current?.[0] ?? { id: check.eventId, title: check.eventTitle }, (current?.[1] ?? 0) + 1]);
+    return events;
+  }, new Map<string, [{ id: string; title?: string }, number]>()).values()];
   const counts = Object.fromEntries(states.map((state) => [state, questions.filter((check) => check.state === state).length]));
   const overdue = questions.filter((check) => check.state === "open" && readinessDue(check.dueAt)?.overdue).length;
   const run = async (action: () => Promise<unknown>) => {
@@ -58,8 +68,13 @@ export function ReadinessQuestions({ questions, eventId, events = [], onChanged 
       <div className="page-actions"><Button type="button" variant="outline" onClick={() => setAsking(false)}><T id="readiness.cancel">Cancel</T></Button><Button type="submit" disabled={busy || !target || !question.trim()}><T id="readiness.save-question">Save question</T></Button></div>
     </form>}
     {states.filter((state) => filter === "all" || filter === state).map((state) => <div key={state} data-question-group={state}>
-      {state !== "open" && filter === "all" && <Button variant="ghost" onClick={() => setShowClosed((current) => ({ ...current, [state]: !current[state] }))}><T id={showClosed[state] ? "readiness.hide-closed" : "readiness.show-closed"}>{showClosed[state] ? "Hide" : "Show"}</T> <T id={`readiness.group.${state}`}>{state === "answered" ? "Answered" : "Dismissed"}</T></Button>}
-      {(state === "open" || filter !== "all" || showClosed[state]) && questions.filter((check) => check.state === state).map((check) => {
+      {state === "open" && openSlots.map(([event, count]) => <div key={`slots:${event.id}`} className="readiness-slots" data-slots-event={event.id}>
+        <span>{event.title
+          ? <Plural id="readiness.open-slots" count={count} values={{ event: event.title }} one="{event}: {count} open slot" other="{event}: {count} open slots" />
+          : <Plural id="readiness.open-slots-here" count={count} one="{count} open staff slot" other="{count} open staff slots" />}</span>
+        <Button variant="outline" asChild><Link to={`/events/${event.id}?tab=staff`} aria-label={`Assign ${event.title ?? "staff"}`}><T id="readiness.assign">Assign</T></Link></Button>
+      </div>)}
+      {questions.filter((check) => check.state === state && !(state === "open" && isSlot(check))).map((check) => {
         const key = keyOf(check); const date = readinessDue(check.dueAt);
         return <article key={key} className="readiness-question">
           <span className="badge"><T id={`readiness.state.${state}`}>{state[0].toUpperCase() + state.slice(1)}</T></span>

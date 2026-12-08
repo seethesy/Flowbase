@@ -95,9 +95,28 @@ test("the overview lists upcoming events and opens one's kitchen menu page (FLOW
   await dish.getByRole("link", { name: "Recipe for Synthetic short rib" }).click();
   await expect(page).toHaveURL(new RegExp(`#/recipes/${rib.id}$`));
 
-  // AC3: an event without notes shows "No notes yet" (FLOW-678).
+  // AC3: an event without notes shows a grey "No notes", no red box (FLOW-723 AC1).
   await page.goto(`/#/kitchen/events/${later.id}`);
-  await expect(page.locator(".kitchen-allergies-text").first()).toHaveText("No notes yet");
+  await expect(page.locator(".kitchen-allergies-text").first()).toHaveText("No notes");
+  await expect(page.locator(".kitchen-allergies").first()).toHaveClass(/kitchen-allergies--empty/);
+});
+
+// FLOW-723 AC2: a column no dish fills is left out, on the page and the printout.
+test("the Menu leaves out columns no dish fills (FLOW-723)", async ({ page, isMobile }) => {
+  test.skip(isMobile, "One viewport is enough.");
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await seedRecords({ clients: [juniper()], events: [{ ...fallGala(), date: today }] });
+  await browserDb(async (db) => {
+    const [salad] = await db.insert(s.recipes).values({ name: "Synthetic green salad", category: "Salads" }).returning();
+    const [menu] = await db.insert(s.kitchenMenus).values({ eventId: fallGala().id, leavesKitchenAt: businessTimeToUtc(today, "16:30") }).returning();
+    await db.insert(s.kitchenMenuLines).values({ menuId: menu.id, recipeId: salad.id, course: "Salads", plannedQuantity: 40 });
+  });
+  await page.goto(`/#/kitchen/events/${fallGala().id}`);
+  await expect(page.getByRole("table", { name: "Menu" }).getByRole("columnheader")).toHaveText(["Dish", "Recipe"]);
+  await startEditing(page);
+  await expectNoCrowding(page.locator(".page-header-right").first());
+  await page.goto(`/#/print/kitchen/events/${fallGala().id}`);
+  await expect(page.getByRole("table", { name: "Menu" }).getByRole("columnheader")).toHaveText(["Dish"]);
 });
 
 test("notes edited on the event show read-only on the kitchen page (FLOW-678 AC4)", async ({ page, isMobile }) => {

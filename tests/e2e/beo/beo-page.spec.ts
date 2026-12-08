@@ -18,12 +18,12 @@ test("the hub links to the BEO page, which refuses another BEO's id", async ({
   );
   // FLOW-601: the event's BEO card is on its Operations page.
   await page.goto(`/#/events/${fallGala().id}/operations`);
-  await page.getByRole("link", { name: "Open BEO page" }).click();
+  await page.getByRole("link", { name: "Open BEO", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/events/${fallGala().id}/beo/${beo.id}$`));
   await expect(
     page.getByRole("heading", { name: "Fall gala · BEO", level: 1 }),
   ).toBeVisible();
-  await expect(page.getByRole("link", { name: "Open BEO page" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Open BEO", exact: true })).toHaveCount(0);
 
   await page.goto(
     `/#/events/${fallGala().id}/beo/b0000000-0000-4000-8000-0000000000ff`,
@@ -44,7 +44,7 @@ test("the BEO page follows the team's layout and saves components and times (FLO
   });
   // FLOW-601: the event's BEO card is on its Operations page.
   await page.goto(`/#/events/${fallGala().id}/operations`);
-  await page.getByRole("link", { name: "Open BEO page" }).click();
+  await page.getByRole("link", { name: "Open BEO", exact: true }).click();
   await page.getByRole("link", { name: "Open BEO editor" }).click();
   const parts = page.locator(".beo-section > h3");
   await expect(parts).toHaveText(["BEO", "Event summary", "Menu", "Drinks", "Staff", "Schedule", "Layout",

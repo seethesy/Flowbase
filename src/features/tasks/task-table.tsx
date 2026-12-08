@@ -156,6 +156,7 @@ export function TaskTable({
   now = new Date(),
   paging,
   search,
+  hidden = [],
 }: {
   tasks: TaskSummary[];
   // Active staff, for the assignee (anyone, with or without an account) and
@@ -171,6 +172,9 @@ export function TaskTable({
   paging?: TablePaging;
   // FLOW-703: All tasks searches on the server.
   search?: TableSearch;
+  // FLOW-719: columns left out until an Admin adds them (an event's Tasks card
+  // has no Event column).
+  hidden?: readonly string[];
 }) {
   const navigate = useNavigate();
   const { actor } = usePermissions();
@@ -330,7 +334,7 @@ export function TaskTable({
       data={tasks}
       paging={paging}
       search={search}
-      columns={columns}
+      columns={hidden.length ? columns.map((column) => column.id && hidden.includes(column.id) ? { ...column, meta: { ...column.meta, defaultHidden: true } } : column) : columns}
       onRow={(task) => navigate(`/tasks/${task.id}`)}
       label={<T id="task-lists.dashboard-table.tasks">tasks</T>}
       phoneCard={(task) => <TaskCard task={task} overdue={taskRowState(task, now) === "overdue"} action={

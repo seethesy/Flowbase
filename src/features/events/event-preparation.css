@@ -371,3 +371,6 @@
   align-items: center;
   gap: 8px;
 }
+/* FLOW-720: the Menu card's × is quiet; Undo brings the dish back. */
+.prep-remove--quiet { color: var(--muted); }
+.prep-remove--quiet:hover { color: var(--text); }

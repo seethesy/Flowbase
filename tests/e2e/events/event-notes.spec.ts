@@ -66,7 +66,7 @@ test("the page's Edit turns Notes into one editor; a heading, bold, underline an
   await expect(view.locator("ul > li")).toHaveText("Linens");
 });
 
-test("the carried-over notes show with their bold lines, and the Operations page edits the same block (FLOW-678 AC2)", async ({ page, isMobile }) => {
+test("the carried-over notes show with their bold lines, and Operations shows the same block (FLOW-678 AC2, FLOW-718)", async ({ page, isMobile }) => {
   test.skip(isMobile, "One viewport is enough.");
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
   // The block the migration builds from Internal, Transportation and Guest allergies.
@@ -86,16 +86,19 @@ test("the carried-over notes show with their bold lines, and the Operations page
   await expect(view.locator("strong")).toHaveText(["Transportation", "Guest allergies & dietary restrictions"]);
   for (const text of ["Menu tasting on Tuesday", "Confirm linens", "Van leaves at 3", "Two vegan guests"]) await expect(view).toContainText(text);
 
-  await page.goto(`/#/events/${fallGala().id}/operations`);
-  await page.getByRole("button", { name: "Edit", exact: true }).first().click();
+  // The event page edits the block; FLOW-718: Operations shows the same block
+  // read-only, as its first card.
+  await editEvent(page);
   const editor = notesCard(page).getByRole("textbox", { name: "Event notes" });
   await expect(editor).toContainText("Van leaves at 3");
   await editor.click();
   await page.keyboard.press("ControlOrMeta+End");
   await page.keyboard.press("Enter");
   await page.keyboard.type("Ramp at the back");
-  await page.getByRole("button", { name: "Save", exact: true }).first().click();
+  await saveEvent(page);
+  await page.goto(`/#/events/${fallGala().id}/operations`);
   await expect(notesCard(page).locator(".event-notes-text")).toContainText("Ramp at the back");
+  await expect(notesCard(page).getByRole("textbox")).toHaveCount(0);
 });
 
 test("Transportation and Guest allergies are no longer fields (FLOW-678 AC3)", async ({ page, isMobile }) => {

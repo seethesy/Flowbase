@@ -67,3 +67,19 @@
 /* An empty value. */
 .not-set { color: var(--muted); font-weight: 400; }
 .event-header-readonly { min-height: 36px; display: inline-flex; align-items: center; }
+
+/* FLOW-718: a booked event's lead cards, folded into one Lead card on its
+   Operations page. */
+.operations-lead-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+.operations-lead-cards > .panel { margin: 0; }
+
+/* FLOW-720: the name and Edit / Documents / More share one row at desktop
+   widths; the line under the name stays under the name. */
+.event-page-heading .page-heading.fixed-page-header { flex-wrap: nowrap; align-items: flex-start; }
+.event-page-heading .fixed-page-header .page-header-title { flex: 1 1 auto; }
+.event-page-heading .fixed-page-header .page-header-right { flex: 0 0 auto; flex-wrap: nowrap; padding-top: 14px; }
+.event-page-heading .page-header-link { font-weight: 500; white-space: nowrap; }
+@media (max-width: 760px) {
+  .event-page-heading .page-heading.fixed-page-header { flex-wrap: wrap; }
+  .event-page-heading .fixed-page-header .page-header-right { flex-wrap: wrap; padding-top: 0; }
+}

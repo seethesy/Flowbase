@@ -26,7 +26,8 @@ test("an unavailable field leaves the Event page and Edit mode, and comes back w
   await page.goto(`/#/events/${seeded.id}/operations`);
   await expect(card(page, "Lead contact")).toBeVisible();
   await expect(card(page, "Lead contact")).not.toContainText("Budget");
-  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  // FLOW-718: the ops page's Edit lead edits the lead cards.
+  await page.getByRole("button", { name: "Edit lead", exact: true }).click();
   await expect(card(page, "Lead contact").getByRole("textbox", { name: "Budget" })).toHaveCount(0);
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
 
