@@ -2,7 +2,9 @@ import { eq } from "drizzle-orm";
 import { databaseTest, expect, mockBrowserAuth, test, type Page } from "../auth-fixture";
 import { browserDb } from "../database";
 import { expectNoCrowding } from "../no-crowding";
+import { cancelEvent, editEvent, eventHeader } from "../event-page";
 import { select, startEditing } from "../live-edit";
+import { choose } from "../dropdown";
 import { builtin, putLayout, row, rowsDoc } from "../settings/page-grid-helpers";
 import * as s from "../../../worker/db/schema";
 import { seedUsers } from "../../../worker/db/seed";
@@ -10,8 +12,8 @@ import { addLocalDays, businessTimeToUtc, formatBusinessWeekdayDate, utcToBusine
 
 // FLOW-668: the event page's Staffing card in the Schedule's look, on the real
 // Worker and database: Staff (role, person bubble or "No one yet", time) and
-// Notes, one Staff block per shift day, the card's own Edit with the
-// Schedule's role rows, the round trip with Staffing › Schedule, Open in
+// Notes, one Staff block per shift day, the page's Edit (FLOW-694) with the
+// Schedule's role rows, the add row without Edit, the round trip with Staffing › Schedule, Open in
 // Schedule, and no Edit without events.write.
 
 const staffUser = seedUsers.find((user) => user.role === "staff")!;
@@ -52,7 +54,7 @@ test("FLOW-668 AC1, AC4, AC5: the card shows Staff and Notes, one block per day,
   await page.goto(`/#/events/${dinner}`);
   const staffing = card(page);
   await expect(staffing.getByRole("heading", { name: "Staffing", exact: true })).toBeVisible();
-  await expect(staffing.getByTestId("staffing-filled")).toHaveText("1 of 3 roles filled");
+  await expect(staffing.getByTestId("staffing-filled")).toHaveText("1 of 3 filled");
   // AC4: the setup day and the event day, each under its date.
   const days = staffing.locator(".event-staffing-day");
   await expect(days).toHaveCount(2);
@@ -75,20 +77,22 @@ test("FLOW-668 AC2: a person changed in the card shows on the Schedule, and the 
   await seedDinner();
   await page.goto(`/#/events/${dinner}`);
   const staffing = card(page);
-  await staffing.getByRole("button", { name: "Edit", exact: true }).click();
+  // FLOW-694: the page's one Edit shows the card's role rows.
+  await editEvent(page);
   await expect(staffing.getByText("Every change saves on its own.")).toBeVisible();
   const saved = page.waitForResponse((response) => /\/staffing\/roles\/[^/]+$/.test(response.url()) && response.request().method() === "PATCH");
   await roleRow(page, "Bartender").getByLabel("Person", { exact: true }).fill(staffUser.name);
   await roleRow(page, "Bartender").getByLabel("Person", { exact: true }).press("Enter");
   expect((await saved).status()).toBe(200);
-  await expect(staffing.getByTestId("staffing-filled")).toHaveText("2 of 3 roles filled");
+  await expect(staffing.getByTestId("staffing-filled")).toHaveText("2 of 3 filled");
   // Notes grow and save on their own too.
   const notesSaved = page.waitForResponse((response) => response.url().endsWith("/staffing/notes"));
-  await staffing.getByRole("textbox", { name: "Notes" }).fill(`${NOTES}\nCall the florist.`);
-  await staffing.getByRole("button", { name: "Done", exact: true }).focus();
+  await staffing.getByRole("textbox", { name: "Notes", exact: true }).fill(`${NOTES}\nCall the florist.`);
+  await page.keyboard.press("Tab");
   expect((await notesSaved).status()).toBe(200);
-  await staffing.getByRole("button", { name: "Done", exact: true }).click();
-  await expect(staffing.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
+  // Nothing else changed, so Cancel leaves Edit without asking.
+  await cancelEvent(page);
+  await expect(eventHeader(page).getByRole("button", { name: "Edit", exact: true })).toBeVisible();
 
   await page.goto("/#/staffing/schedule?event=" + dinner);
   const sheetRow = page.locator(`tr[data-event-id="${dinner}"]`);
@@ -104,7 +108,7 @@ test("FLOW-668 AC2: a person changed in the card shows on the Schedule, and the 
   expect((await sheetSaved).status()).toBe(200);
   await page.goto(`/#/events/${dinner}`);
   await expect(card(page).locator(".event-staffing-day").nth(0)).toContainText("Ian from the farm");
-  await expect(card(page).getByTestId("staffing-filled")).toHaveText("3 of 3 roles filled");
+  await expect(card(page).getByTestId("staffing-filled")).toHaveText("3 of 3 filled");
 });
 
 test("FLOW-668 AC3: Open in Schedule opens the Schedule list with the event's row in view", async ({ page }) => {
@@ -118,14 +122,15 @@ test("FLOW-668 AC3: Open in Schedule opens the Schedule list with the event's ro
   await expect(sheetRow).toBeInViewport();
 });
 
-databaseTest("FLOW-668 AC7: someone without events.write sees the card with no Edit", async ({ page }) => {
+databaseTest("FLOW-668 AC7: someone without events.write sees the card with no Edit and no add row", async ({ page }) => {
   await seedDinner();
   await mockBrowserAuth(page, { userId: staffUser.id });
   await page.goto(`/#/events/${dinner}`);
   const staffing = card(page);
-  await expect(staffing.getByTestId("staffing-filled")).toHaveText("1 of 3 roles filled");
+  await expect(staffing.getByTestId("staffing-filled")).toHaveText("1 of 3 filled");
   await expect(staffing.getByRole("region", { name: "Notes" })).toContainText(NOTES);
   await expect(staffing.getByRole("button", { name: "Edit", exact: true })).toHaveCount(0);
+  await expect(staffing.getByRole("form", { name: "Add a role" })).toHaveCount(0);
   // The Schedule list is Admin and Sales Manager only.
   await expect(staffing.getByRole("link", { name: "Open in Schedule ↗" })).toHaveCount(0);
 });
@@ -148,10 +153,10 @@ test("FLOW-668 AC6: the card doesn't crowd or truncate in the rail or the wide c
     elements.filter((element) => element.scrollWidth > element.clientWidth + 1).map((element) => element.textContent));
   expect(truncated).toEqual([]);
   await expectNoCrowding(staffing);
-  await staffing.getByRole("button", { name: "Edit", exact: true }).click();
-  await expect(staffing.getByRole("textbox", { name: "Notes" })).toBeVisible();
+  await editEvent(page);
+  await expect(staffing.getByRole("textbox", { name: "Notes", exact: true })).toBeVisible();
   await expectNoCrowding(staffing);
-  await staffing.getByRole("button", { name: "Done", exact: true }).click();
+  await cancelEvent(page);
   await startEditing(page);
   await select(page, staffing, "Staffing");
   await expectNoCrowding(staffing);
@@ -169,12 +174,41 @@ test("FLOW-668 AC6: the card doesn't crowd or truncate in the rail or the wide c
   ]);
   expect(wideNotes!.x).toBeGreaterThan(wideStaff!.x + wideStaff!.width - 2);
   await expectNoCrowding(wide);
-  await wide.getByRole("button", { name: "Edit", exact: true }).click();
-  await expect(wide.getByRole("textbox", { name: "Notes" })).toBeVisible();
+  await editEvent(page);
+  await expect(wide.getByRole("textbox", { name: "Notes", exact: true })).toBeVisible();
   await expectNoCrowding(wide);
-  await wide.getByRole("button", { name: "Done", exact: true }).click();
+  await cancelEvent(page);
   await startEditing(page);
   await select(page, wide, "Staffing");
   await expectNoCrowding(wide);
   expect((await browserDb((db) => db.select().from(s.events).where(eq(s.events.id, dinner))))[0].staffingNotes).toBe(NOTES);
+});
+
+// FLOW-694 AC3: without pressing Edit, the add row adds a role with a person
+// and notes at once, and the status dropdown changes the status; both persist.
+test("FLOW-694 AC3: the Staffing add row and the status dropdown work without Edit", async ({ page }) => {
+  await seedDinner();
+  await page.goto(`/#/events/${dinner}`);
+  const staffing = card(page);
+  const add = staffing.getByRole("form", { name: "Add a role" });
+  await choose(add.getByRole("combobox", { name: "Role", exact: true }), { label: "Bartender" });
+  await add.getByRole("combobox", { name: "Person (optional)" }).fill(staffUser.name);
+  await add.getByRole("textbox", { name: "Role notes" }).fill("Bring the ice");
+  const added = page.waitForResponse((response) => response.url().endsWith(`/api/events/${dinner}/staffing/roles`) && response.request().method() === "POST");
+  await add.getByRole("button", { name: "Add", exact: true }).click();
+  expect((await added).status()).toBe(201);
+  await expect(staffing.getByTestId("staffing-filled")).toHaveText("2 of 4 filled");
+  await expect(add.getByRole("textbox", { name: "Role notes" })).toHaveValue("");
+  const status = page.locator(".record-heading").getByRole("combobox", { name: "Event status" });
+  await choose(status, "finished");
+  await expect(status).toHaveAttribute("data-value", "finished");
+  // Neither needed the page's Edit.
+  await expect(eventHeader(page).getByRole("button", { name: "Edit", exact: true })).toBeVisible();
+  await page.reload();
+  await expect(card(page).locator(".event-staffing-day").nth(1)).toContainText("Bring the ice");
+  await expect(card(page).getByTestId("staffing-filled")).toHaveText("2 of 4 filled");
+  await expect(page.locator(".record-heading").getByRole("combobox", { name: "Event status" })).toHaveAttribute("data-value", "finished");
+  const slots = await browserDb((db) => db.select().from(s.eventStaffSlots));
+  expect(slots.filter((slot) => slot.position === "Bartender").map((slot) => [slot.assigneeId, slot.timeText]))
+    .toContainEqual([staffUser.id, "Bring the ice"]);
 });

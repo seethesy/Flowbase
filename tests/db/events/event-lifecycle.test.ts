@@ -247,6 +247,12 @@ describe("manual changes", () => {
     expect(response.status).toBe(400);
   });
 
+  it("refuses Preparation, which is no longer a status (FLOW-692 AC2)", async () => {
+    const event = await newEvent("closed");
+    const response = await sam.call("POST", `/api/events/${event.id}/status`, { status: "preparation" });
+    expect(response.status).toBe(400);
+  });
+
   it("leaves booked_at unset through Negotiation, Closing and Closed (FLOW-208)", async () => {
     const event = await newEvent();
     for (const status of ["negotiation", "closing", "closed"] as const) {
@@ -266,7 +272,7 @@ describe("manual changes", () => {
     const changed = await sam.json<FlowEvent>(
       "POST",
       `/api/events/${event.id}/status`,
-      { status: "preparation" },
+      { status: "finished" },
     );
     expect(changed.bookedAt).toBe(bookedAt.toISOString());
   });
@@ -419,7 +425,7 @@ describe("existing events (A5)", () => {
     // Converted from the FLOW-55 booked status; its history came later.
     const old = await insert("old", signed);
     await client`insert into event_status_history (event_id, from_status, to_status, created_at)
-      values (${old}, 'closed', 'preparation', ${stamped.toISOString()}::timestamptz)`;
+      values (${old}, 'closed', 'finished', ${stamped.toISOString()}::timestamptz)`;
     await insert("none", null);
     await client.unsafe(
       readFileSync("drizzle/0016_booked_at_first_contract.sql", "utf8"),

@@ -398,9 +398,11 @@ in cards.
   included (FLOW-431): the card's edit form then doesn't show it and saving
   keeps its value, while New forms still ask for it. A box's label hides with
   "Show the field's label" (`labelHidden`).
-- **Card edit** (FLOW-601 on the event page; FLOW-607 to 610 on the client,
-  venue, vendor, inventory item, recipe, SOP, staff, task and invoice pages):
-  a record page has no page-wide Edit in its header. Each fact card has its
+- **Card edit** (FLOW-607 to 610 on the client, venue, vendor, inventory
+  item, recipe, SOP, staff, task and invoice pages; the event page had it
+  from FLOW-601 until FLOW-694 gave it one page-wide **Edit** left of
+  Documents, see core-records.md): these record pages have no page-wide
+  Edit in their header. Each fact card has its
   own **Edit** in its heading (shown only to whoever may change that card);
   it turns only that card into a form, with **Cancel** and **Save** in the
   card's heading (`CardEditActions`; the recipe, SOP and invoice cards put
@@ -413,7 +415,7 @@ in cards.
   `useRecordEdit` (`start(card)`, `editingCard(card)`), and so do the
   proposal facts: a stale save reloads and says so, Cancel asks before
   dropping changes, and leaving the page with unsaved changes asks first
-  (`UnsavedLeaveGuard`). The event, recipe, SOP and invoice pages keep their
+  (`UnsavedLeaveGuard`). The event (one draft for its page Edit), recipe, SOP and invoice pages keep their
   own form state (the invoice asks the same way and refuses a stale save
   with 409). On the item page, Item facts' Edit also shows the kind's details in "More details" under the card, and
   Purchasing's Edit its buying facts; a non-Admin's change to a Master item

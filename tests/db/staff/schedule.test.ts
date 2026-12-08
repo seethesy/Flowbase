@@ -200,6 +200,21 @@ it("the event's Staffing card edits the same roles and Notes as the sheet (FLOW-
   }
 });
 
+it("the Staffing card's add row saves the role, its person and its notes in one call (FLOW-694 AC3)", async () => {
+  const admin = as("admin");
+  const roster = await admin<EventRoster>(`/api/events/${ids.gala}/staffing/roles`, 201, "POST",
+    { position: "Bartender", person: "Lee", time: "Bring the ice" });
+  const added = roster.shifts.flatMap((shift) => shift.slots).at(-1)!;
+  expect(added).toMatchObject({ position: "Bartender", assignee: { id: people.lee, name: "Lee" }, time: "Bring the ice" });
+  // Left empty, the person is No one yet and the role keeps its default text.
+  const open = await admin<EventRoster>(`/api/events/${ids.gala}/staffing/roles`, 201, "POST", { position: "Server", person: "", time: "" });
+  expect(open.shifts.flatMap((shift) => shift.slots).at(-1)).toMatchObject({ position: "Server", assignee: null, personName: "" });
+  // A role that isn't on the Staff positions list is refused, with nothing added.
+  await admin(`/api/events/${ids.gala}/staffing/roles`, 400, "POST", { position: "Juggler", person: "Lee" });
+  const after = await admin<EventRoster>(`/api/events/${ids.gala}/roster`);
+  expect(after.shifts.flatMap((shift) => shift.slots)).toHaveLength(open.shifts.flatMap((shift) => shift.slots).length);
+});
+
 it("adds a booked event, internal when asked, and moves its roles with a new date (FLOW-617 AC7)", async () => {
   const admin = as("admin");
   const created = await admin<SheetEvent>("/api/schedule/sheet/events", 201, "POST", { title: "Prep day", date: addLocalDays(today, 4), internal: true });

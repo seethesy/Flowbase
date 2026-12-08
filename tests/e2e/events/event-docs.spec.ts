@@ -57,7 +57,7 @@ test("an event with no documents: Contract and Payment are None yet, Proposal, B
   for (const type of ["proposal", "beo", "invoice"]) {
     await expect(button(page, type)).not.toHaveAttribute("aria-disabled", "true");
     await expect(button(page, type)).toContainText("Not created yet");
-    await expect(button(page, type)).toContainText("Click to create");
+    await expect(button(page, type).locator(".event-doc-create-button")).toHaveText("Create");
   }
 });
 
@@ -209,16 +209,81 @@ test("the event's History shows who made the document from the Documents menu (F
   await expect(page.getByRole("list", { name: "Event history" })).toContainText("Invoice: — → Created from the Documents menu");
 });
 
-test("the Documents menu's Not created yet rows at 1280×800 are uncrowded, and so is the Documents control with the page editor open (FLOW-681)", async ({ page, isMobile }) => {
+test("the Documents menu's one-line rows at 1280×800 are uncrowded, and so is the Documents control with the page editor open (FLOW-681, FLOW-695)", async ({ page, isMobile }) => {
   test.skip(isMobile, "The editor is desktop.");
   await page.setViewportSize({ width: 1280, height: 800 });
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
   await page.goto(`/#/events/${fallGala().id}`);
   await openDocs(page);
-  for (const type of ["proposal", "beo", "invoice"]) await expectNoCrowding(button(page, type).locator(".event-doc-create"));
+  for (const type of ["proposal", "beo", "invoice", "contract", "payment"]) await expectNoCrowding(button(page, type).locator(".event-doc-row"));
   await page.keyboard.press("Escape");
   // In the page editor a click on the header selects it (FLOW-587), so the
   // menu stays shut; the control itself must still fit beside the editor panel.
   await startEditing(page);
   await expectNoCrowding(page.getByRole("combobox", { name: "Documents", exact: true }));
+});
+
+// FLOW-695: each row is one line - name, state and, for a document the
+// viewer can make, a small "+ Create" button. Rows that can open or be made
+// come first; Contract and Payment ("None yet") sit below a divider.
+const lineHeight = async (row: import("@playwright/test").Locator) => {
+  const box = await row.locator(".event-doc-row").boundingBox();
+  const size = await row.locator(".event-doc-name").evaluate((el) => parseFloat(getComputedStyle(el).lineHeight) || parseFloat(getComputedStyle(el).fontSize) * 1.4);
+  return { height: box!.height, line: size };
+};
+
+test("FLOW-695 AC1: Proposal, BEO and Invoice rows are one line with + Create, hovered or not", async ({ page, isMobile }) => {
+  test.skip(isMobile, "Hover is a desktop check.");
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await seedRecords({ clients: [juniper()], events: [fallGala()] });
+  await page.goto(`/#/events/${fallGala().id}`);
+  await openDocs(page);
+  for (const type of ["proposal", "beo", "invoice"]) {
+    const row = button(page, type);
+    await expect(row.locator(".event-doc-create-button")).toBeVisible();
+    await expect(row.locator(".event-doc-create-button")).toHaveText("Create");
+    const before = await lineHeight(row);
+    expect(before.height).toBeLessThan(before.line * 2);
+    await row.hover();
+    const after = await lineHeight(row);
+    expect(after.height).toBe(before.height);
+    await expect(row.locator(".event-doc-create-button")).toBeVisible();
+  }
+});
+
+test("FLOW-695 AC2: Contract and Payment show None yet with no button, below the divider", async ({ page }) => {
+  await seedRecords({ clients: [juniper()], events: [fallGala()] });
+  await page.goto(`/#/events/${fallGala().id}`);
+  await openDocs(page);
+  for (const type of ["contract", "payment"]) {
+    await expect(button(page, type)).toContainText("None yet");
+    await expect(button(page, type).locator(".event-doc-create-button")).toHaveCount(0);
+  }
+  const names = await page.getByRole("option").locator(".event-doc-name").allTextContents();
+  expect(names).toEqual(["Active proposal", "BEO", "Invoice", "Contract", "Payment"]);
+  await expect(button(page, "contract").locator(".event-doc-row--divider")).toHaveCount(1);
+  await expect(page.locator(".event-doc-row--divider")).toHaveCount(1);
+});
+
+test("FLOW-695 AC3: + Create on BEO makes it, and the row then shows the date it last changed", async ({ page }) => {
+  await seedRecords({ clients: [juniper()], events: [fallGala()] });
+  await page.goto(`/#/events/${fallGala().id}`);
+  await openDocs(page);
+  await button(page, "beo").locator(".event-doc-create-button").click();
+  await expect(page).toHaveURL(new RegExp(`#/events/${fallGala().id}/beo/[0-9a-f-]+$`));
+  await page.goto(`/#/events/${fallGala().id}`);
+  await openDocs(page);
+  const row = button(page, "beo");
+  await expect(row).not.toContainText("Not created yet");
+  await expect(row.locator(".event-doc-create-button")).toHaveCount(0);
+  // A BEO has no versions: its state is the date, like "Dec 7, 2026".
+  await expect(row.locator(".event-doc-state")).toHaveText(/[A-Z][a-z]{2} \d{1,2}, \d{4}/);
+});
+
+test("FLOW-695: an existing proposal's row shows its version and date", async ({ page }) => {
+  await seedRecords({ clients: [juniper()], events: [fallGala()] });
+  await seedDocuments();
+  await page.goto(`/#/events/${fallGala().id}`);
+  await openDocs(page);
+  await expect(button(page, "proposal").locator(".event-doc-state")).toHaveText(/^v1 · [A-Z][a-z]{2} \d{1,2}, \d{4}$/);
 });

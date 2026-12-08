@@ -26,7 +26,7 @@ beforeEach(async () => {
 });
 afterAll(async () => { await db.execute(sql`truncate events, users, document_templates, settings, jobs, attachments cascade`); await client.end(); });
 async function event(structured = true) {
-  const [row] = await db.insert(schema.events).values({ title: "Example gala", startsAt: new Date("2026-12-31T18:00:00Z"), status: "preparation", contactName: "Alex Example", contactEmail: "alex@example.com", paymentMethod: "zelle", guestCount: 10 }).returning();
+  const [row] = await db.insert(schema.events).values({ title: "Example gala", startsAt: new Date("2026-12-31T18:00:00Z"), status: "closed", contactName: "Alex Example", contactEmail: "alex@example.com", paymentMethod: "zelle", guestCount: 10 }).returning();
   const [proposal] = await db.insert(schema.proposals).values({ eventId: row.id, title: "Example quote", active: true }).returning();
   const template = await defaultPublishedTemplate(db, "proposal");
   const document = structured ? structuredDocumentSchema.parse({ templateId: template.templateId, templateVersionId: template.id, templateVersion: template.number, values: { guestCount: "10" }, catering: { perGuestCents: 10000, menuItems: [{ id: "menu", name: "Garden salad" }] }, adjustments: [{ id: "fee", label: "Service charge", type: "fee", mode: "percent", amount: 10, appliesTo: "all" }] }) : null;
@@ -51,7 +51,7 @@ it("creates from closeout with proposal totals and deposit, and queues a PDF", a
 it("manual finish and re-finish create only one; dates collide with numbered suffixes; imported Word needs lines", async () => {
   const first = await event(); const second = await event(false);
   await overrideEventStatus(db, actor, first.id, { status: "finished", reason: "Complete" });
-  await overrideEventStatus(db, actor, first.id, { status: "preparation", reason: "Reopen" });
+  await overrideEventStatus(db, actor, first.id, { status: "closed", reason: "Reopen" });
   await overrideEventStatus(db, actor, first.id, { status: "finished", reason: "Complete" });
   await overrideEventStatus(db, actor, second.id, { status: "finished", reason: "Complete" });
   const rows = await listInvoices(db, actor);

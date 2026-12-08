@@ -36,6 +36,9 @@ import "./event-staff.css";
 // its own. An event with more than one shift (a prep day) has one Staff block
 // per day, under its date. No phases, Production Leads (Event details has them,
 // FLOW-666), department breakdown or double-booking warnings.
+// FLOW-694: the card has no Edit of its own: the page's Edit shows the role
+// rows (each change still saves on its own), and the add row under the roles
+// (Role, Person, Notes, Add) works without Edit.
 
 // The roster's slot as the Schedule's role, so the card uses the sheet's parts.
 const asRole = (eventId: string, shift: EventShift, slot: StaffSlot): SheetRole => ({
@@ -49,10 +52,9 @@ const asRole = (eventId: string, shift: EventShift, slot: StaffSlot): SheetRole 
   date: shift.date,
 });
 
-export function EventStaffSection({ event }: { event: FlowEvent }) {
+export function EventStaffSection({ event, editing = false }: { event: FlowEvent; editing?: boolean }) {
   const roster = useResource(["event-staff", event.id], () => eventStaffApi.roster(event.id));
   const { actor } = usePermissions();
-  const [editing, setEditing] = useState(false);
   const [error, setError] = useState("");
   const [shiftForm, setShiftForm] = useState<EventShift | "new" | null>(null);
   const title = <T id="event-staffing.title">Staffing</T>;
@@ -68,8 +70,10 @@ export function EventStaffSection({ event }: { event: FlowEvent }) {
     try {
       roster.replace(await run());
       void queryClient.invalidateQueries({ queryKey: ["schedule"] });
+      return true;
     } catch (cause) {
       setError((cause as Error).message);
+      return false;
     }
   };
   // Two shifts on one day say which is which.
@@ -90,17 +94,14 @@ export function EventStaffSection({ event }: { event: FlowEvent }) {
       title={title}
       action={
         <div className="page-actions event-staffing-actions">
-          <span className="event-staffing-filled" data-testid="staffing-filled">
-            <T id="event-staffing.filled" values={{ filled, total: roles.length }}>{"{filled} of {total} roles filled"}</T>
+          <span className="card-chip card-chip--good event-staffing-filled" data-testid="staffing-filled">
+            <T id="event-staffing.filled" values={{ filled, total: roles.length }}>{"{filled} of {total} filled"}</T>
           </span>
           {actor && editsSchedule(actor) && (
             <Link className="event-staffing-open" to={`/staffing/schedule?event=${encodeURIComponent(event.id)}`}>
               <T id="event-staffing.open-in-schedule">Open in Schedule ↗</T>
             </Link>
           )}
-          {data.canEdit && (editing
-            ? <Button onClick={() => setEditing(false)}><T id="event-staffing.done">Done</T></Button>
-            : <Button variant="outline" onClick={() => setEditing(true)}><T id="event-staffing.edit">Edit</T></Button>)}
         </div>
       }
     >
@@ -126,10 +127,6 @@ export function EventStaffSection({ event }: { event: FlowEvent }) {
               onRemoveDay={() => void removeDay(shift)}
             />
           ))}
-          {/* An event with no shift yet: the first role makes its event-day shift, as on the Schedule. */}
-          {editable && data.shifts.length === 0 && (
-            <AddRole label={null} onAdd={(position) => void change(() => eventStaffApi.addRole(event.id, { position }))} />
-          )}
           {editable && (
             <button type="button" className="link-button event-staffing-add-day" onClick={() => setShiftForm("new")}>
               <Plus size={12} /> <T id="event-staffing.add-day">Add day</T>
@@ -140,9 +137,18 @@ export function EventStaffSection({ event }: { event: FlowEvent }) {
           <p className="event-staffing-label"><T id="event-staffing.notes">Notes</T></p>
           {editable
             ? <NotesBox value={data.notes} onSave={(notes) => void change(() => eventStaffApi.setNotes(event.id, notes))} />
-            : <p className="event-staffing-notes-text">{data.notes || <span className="muted">—</span>}</p>}
+            : <p className="event-staffing-notes-text">{data.notes || <span className="not-set"><T id="events.event-detail.not-set">Not set</T></span>}</p>}
         </section>
       </div></div>
+      {/* FLOW-694: adds at once, without the page's Edit. An event with no
+          shift yet gets its event-day shift from the first role, as on the
+          Schedule; with several days the role goes on the event day. */}
+      {data.canEdit && (
+        <StaffAddRow onAdd={(input) => change(() => eventStaffApi.addRole(event.id, {
+          ...input,
+          shiftId: data.shifts.find((shift) => shift.kind === "event_day")?.id ?? data.shifts[0]?.id,
+        }))} />
+      )}
       {shiftForm && (
         <ShiftForm
           event={event}
@@ -166,6 +172,53 @@ function NotesBox({ value, onSave }: { value: string; onSave: (notes: string) =>
   const placeholder = useCopy("staffing-sheet.notes.placeholder", "Notes");
   return <SaveOnBlur multiline grow aria-label="Notes" value={value} placeholder={placeholder}
     data-copy-id="staffing-sheet.notes.placeholder" onSave={onSave} />;
+}
+
+// FLOW-694: the add row under the roles, like the pull list's: Role (from the
+// Staff positions list), Person (optional; a staff member's exact name links
+// them, anything else is kept as typed) and Notes (the role's text beside it,
+// as on the Schedule), then Add.
+function StaffAddRow({ onAdd }: { onAdd: (input: { position: string; person: string; time: string }) => Promise<boolean> }) {
+  const settings = useBusinessSettings();
+  const staff = useResource(["staff"], () => staffApi.list(), { reference: true });
+  const rolePlaceholder = useCopy("event-staffing.add-row.role", "Role");
+  const personPlaceholder = useCopy("event-staffing.add-row.person", "Person (optional)");
+  const notesPlaceholder = useCopy("event-staffing.add-row.notes", "Notes");
+  const [position, setPosition] = useState("");
+  const [person, setPerson] = useState("");
+  const [notes, setNotes] = useState("");
+  const [adding, setAdding] = useState(false);
+  const [problem, setProblem] = useState("");
+  const positions = listOptions(settings.lists.staff_position).map((option) => ({ value: option.label, label: option.label, text: option.label }));
+  const listId = "event-staffing-add-people";
+  const add = async () => {
+    if (!position) return setProblem("Choose a role.");
+    setProblem("");
+    setAdding(true);
+    try {
+      if (!(await onAdd({ position, person: person.trim(), time: notes.trim() }))) return;
+      setPosition("");
+      setPerson("");
+      setNotes("");
+    } finally {
+      setAdding(false);
+    }
+  };
+  return (
+    <form className="event-staffing-add" aria-label="Add a role" onSubmit={(event) => { event.preventDefault(); void add(); }}>
+      <Dropdown searchable variant="field" aria-label="Role" value={position} placeholder={rolePlaceholder}
+        options={positions} onValueChange={setPosition} />
+      <input aria-label="Person (optional)" list={listId} value={person} placeholder={personPlaceholder}
+        data-copy-id="event-staffing.add-row.person" onChange={(event) => setPerson(event.target.value)} />
+      <datalist id={listId}>
+        {(staff.data ?? []).filter((member) => member.active).map((member) => <option key={member.id} value={member.name} />)}
+      </datalist>
+      <input aria-label="Role notes" value={notes} maxLength={100} placeholder={notesPlaceholder}
+        data-copy-id="event-staffing.add-row.notes" onChange={(event) => setNotes(event.target.value)} />
+      <Button type="submit" disabled={adding}><Plus size={14} /><T id="event-staffing.add-row.add">Add</T></Button>
+      <ErrorText message={problem} />
+    </form>
+  );
 }
 
 function AddRole({ label, shiftId, onAdd }: { label: string | null; shiftId?: string; onAdd: (position: string, shiftId?: string) => void }) {

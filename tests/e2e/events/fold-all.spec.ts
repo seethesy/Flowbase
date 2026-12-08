@@ -14,8 +14,9 @@ const collapse = (page: Page) => page.getByRole("button", { name: "Collapse", ex
 async function openEvent(page: Page) {
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
   await page.goto(`/#/events/${fallGala().id}`);
-  for (const title of ["Notes", "Venue"])
-    await expect(page.getByRole("button", { name: `Unfold ${title}`, exact: true })).toBeVisible();
+  // FLOW-694: Notes starts open, so it shows Fold.
+  await expect(page.getByRole("button", { name: "Fold Notes", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Unfold Venue", exact: true })).toBeVisible();
   await page.waitForLoadState("networkidle");
 }
 

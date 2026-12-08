@@ -103,7 +103,7 @@ export async function generateProposalVersion(
     });
     if (number > 1) {
       const [event] = await tx.select({ status: events.status }).from(events).where(eq(events.id, current.eventId));
-      if (event && ["closed", "preparation", "finished"].includes(event.status))
+      if (event && ["closed", "finished"].includes(event.status))
         await markPlanningStale(tx, actor, current.eventId, `Proposal version ${number} saved`);
     }
     await writeAudit(tx, actor, {

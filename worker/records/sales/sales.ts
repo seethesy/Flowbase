@@ -172,7 +172,7 @@ export async function salesClient(db: DbLike, actor: Actor, clientId: string) {
     })),
   }));
   return { clientId, events: eventList, eventCount: eventList.length,
-    lifetimeBookedCents: eventList.filter((event) => ["closed", "preparation", "finished"].includes(event.status))
+    lifetimeBookedCents: eventList.filter((event) => ["closed", "finished"].includes(event.status))
       .reduce((sum, event) => sum + (event.totalCents ?? 0), 0) };
 }
 
@@ -180,7 +180,7 @@ export async function salesReport(db: DbLike, actor: Actor, range: { from?: stri
   const data = await salesDataset(db, actor);
   const within = (date: string) => (!range.from || date >= range.from) && (!range.to || date <= range.to);
   const proposalRows = data.rows.filter((row) => row.kind === "proposal" && row.eventDate && within(row.eventDate));
-  const eventRows = data.rows.filter((row) => row.kind === "event" && row.eventDate && within(row.eventDate) && ["closed", "preparation", "finished"].includes(row.eventStatus ?? ""));
+  const eventRows = data.rows.filter((row) => row.kind === "event" && row.eventDate && within(row.eventDate) && ["closed", "finished"].includes(row.eventStatus ?? ""));
   const pipeline = [...new Set(proposalRows.map((row) => row.proposalStage!))].sort().map((stage) => {
     const rows = proposalRows.filter((row) => row.proposalStage === stage);
     return { stage, count: rows.length, totalCents: rows.reduce((sum, row) => sum + (row.totalCents ?? 0), 0) };

@@ -1,4 +1,4 @@
-import { setTime } from "../time-input";
+import { setTime, shownTime } from "../time-input";
 import { choose } from "../dropdown";
 import { test, expect, databaseTest, mockBrowserAuth } from "../auth-fixture";
 import { browserDb, seedRecords } from "../database";
@@ -118,7 +118,7 @@ test("FLOW-366: new tasks default to me, then FLOW-324's saved managers for othe
   await expect(drawer.getByLabel("Type")).toHaveAttribute("data-value", "none");
   await expect(drawer.getByLabel("Event")).toHaveAttribute("data-value", "");
   await expect(drawer.getByLabel("Due date")).toHaveValue("");
-  await expect(drawer.getByRole("combobox", { name: "Due time", exact: true })).toHaveValue("");
+  expect(await shownTime(drawer, "Due time")).toBe("");
   await expect(drawer.getByLabel("SOP")).toHaveCount(0);
   await drawer.getByRole("button", { name: "Cancel" }).click();
 
@@ -245,7 +245,7 @@ test("builds a task template and applies it to an event once (FLOW-62)", async (
   await editor.getByRole("button", { name: "Add another task" }).click();
   const second = editor.getByRole("listitem", { name: "Task 2" });
   await second.getByLabel("Task", { exact: true }).fill("Inflate and build the frame");
-  await setTime(second, "Time", "16:00");
+  await setTime(second, "Time for step 2", "16:00");
   await expect(second).toContainText("Day before 4:00 PM");
   await editor.getByRole("button", { name: "Save template" }).click();
   await expect(editor).toBeHidden();

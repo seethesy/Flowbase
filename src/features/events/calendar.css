@@ -23,10 +23,9 @@
   color: var(--status-fg, var(--text));
 }
 /* Calendar statuses (FLOW-354): Pending in Negotiation's color, Confirmed in
-   Closed's, Preparation its own, Done a darker Finished (white text, 7:1). */
+   Closed's, Done a darker Finished (white text, 7:1). */
 .calendar-panel .calendar-group-pending { --status-bg: var(--status-negotiation-bg); --status-fg: var(--status-negotiation-fg); --status-dot: #d9a514; }
 .calendar-panel .calendar-group-confirmed { --status-bg: var(--status-closed-bg); --status-fg: var(--status-closed-fg); }
-.calendar-panel .calendar-group-preparation { --status-bg: #edf3ee; --status-fg: #20543f; }
 .calendar-panel .calendar-group-done { --status-bg: var(--calendar-done-bg); --status-fg: var(--calendar-done-fg); }
 /* Pending events (FLOW-294): no fill, a dot in the status color before the
    time and name, as Google Calendar shows them. Confirmed ones keep the fill. */

@@ -146,7 +146,8 @@ describe("Events importer (FLOW-299)", () => {
     const wedding = await leadOf("Sample Wedding");
     expect(wedding.lead).toMatchObject({ status: "closed", clientId: null });
     expect(utcToBusinessTime(wedding.event.startsAt).time).toBe("12:00");
-    expect((await leadOf("Sample Retreat")).lead).toMatchObject({ status: "preparation", clientId: null });
+    // FLOW-692: a sheet's "Preparation" imports as Closed.
+    expect((await leadOf("Sample Retreat")).lead).toMatchObject({ status: "closed", clientId: null });
 
     const reunion = await leadOf("Sample Reunion");
     expect(reunion.lead.status).toBe("finished");

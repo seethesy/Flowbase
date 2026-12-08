@@ -35,7 +35,7 @@ afterAll(async () => {
 
 async function event(values: Partial<typeof schema.events.$inferInsert> = {}) {
   const [row] = await db.insert(schema.events).values({
-    title: "Docs gala", startsAt: new Date("2026-12-31T18:00:00Z"), status: "preparation",
+    title: "Docs gala", startsAt: new Date("2026-12-31T18:00:00Z"), status: "closed",
     contactName: "Alex Example", contactEmail: "alex@example.com", paymentMethod: "zelle", guestCount: 40, ...values,
   }).returning();
   return row;
@@ -72,6 +72,12 @@ it("opens the made documents at their pages", async () => {
   // The menu now opens each one.
   const docs = await getEventDocs(db, admin, row.id);
   for (const type of creatableEventDocTypes) expect(docs[type].url).toBeTruthy();
+  // FLOW-695 AC3: each row's grey state: a BEO has no version, only when it
+  // last changed; the invoice shows its number; a proposal with no version yet none.
+  for (const type of creatableEventDocTypes) expect(Date.parse(docs[type].at ?? "")).not.toBeNaN();
+  expect(docs.beo.version).toBeNull();
+  expect(docs.invoice.version).toMatch(/\S/);
+  expect(docs.proposal.version).toBeNull();
 });
 
 it("follows each type's permission: a missing permission makes nothing", async () => {

@@ -108,9 +108,10 @@ test("FLOW-282: independent table, section header and optional field deletion pr
   const record = lead({ name: "Unchanged lead", phone: "555-0100" }); await seedLeads([record]);
   const before = await browserDb((db) => db.select().from(events));
   await page.goto(`/#/events/${record.id}`); await edit(page);
-  await remove(page, "Guests");
+  // FLOW-694: Guests is in the line under the name, so an Event details box.
+  await remove(page, "Service type");
   await save(page);
-  expect((await saved("events.detail")).fieldBoxes["event-facts"].boxes.find((b) => b.field === "guestCount")?.deleted).toBeTruthy();
+  expect((await saved("events.detail")).fieldBoxes["event-facts"].boxes.find((b) => b.field === "serviceType")?.deleted).toBeTruthy();
   expect(await browserDb((db) => db.select().from(events))).toEqual(before);
   await page.goto("/#/staff"); await edit(page);
   await remove(page, "staff.staff-directory table"); await save(page);

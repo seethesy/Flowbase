@@ -234,7 +234,7 @@ export async function recomputeItem(tx: DbLike, itemId: string, now = new Date()
           archivedAt: null,
         },
       });
-  // Events that no longer need it, or are no longer Closed or Preparation.
+  // Events that no longer need it, or are no longer Closed.
   const current = results.map((result) => result.eventId);
   await tx
     .update(consumableAllocations)

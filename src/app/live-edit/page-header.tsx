@@ -14,6 +14,10 @@ export type PageHeaderProps = {
   titleAside?: ReactNode;
   subtitle?: ReactNode;
   eyebrow?: ReactNode;
+  // FLOW-694: after the eyebrow's page name ("Event · Editing"), and a line
+  // under the title (the event's date, time, venue, guests and salesperson).
+  eyebrowAside?: ReactNode;
+  belowTitle?: ReactNode;
   children?: ReactNode;
   pageKey?: string;
 };
@@ -45,7 +49,7 @@ function KeyedHeader(props: PageHeaderProps & { pageKey: string }) {
   const layout = usePageLayout(props.pageKey, [], null);
   return <HeaderView {...props} layout={layout} />;
 }
-function HeaderView({ title, titleAside, subtitle, eyebrow, children, layout }: PageHeaderProps & { layout: PageLayout | null }) {
+function HeaderView({ title, titleAside, subtitle, eyebrow, eyebrowAside, belowTitle, children, layout }: PageHeaderProps & { layout: PageLayout | null }) {
   const permissions = usePermissions();
   const state = layout?.doc?.pageHeader;
   const recordNames: Record<string, string> = {
@@ -66,7 +70,8 @@ function HeaderView({ title, titleAside, subtitle, eyebrow, children, layout }: 
   const actions = (side: "left" | "right") => placed.filter((entry) => (state?.buttons?.[entry.id]?.side ?? "right") === side).map((entry) =>
     <span key={entry.id} className="page-header-action" data-header-action={entry.id} data-variant={state?.buttons?.[entry.id]?.variant}>{entry.child}</span>);
   const body = state?.hidden ? <span className="page-header-placeholder">Header hidden · {entries.length} {entries.length === 1 ? "button hidden" : "buttons hidden"} with it</span> : <>
-    <div className="page-header-title"><span className="eyebrow">{pageName}</span><div className="record-title-line"><h1>{title}</h1>{titleAside}</div>
+    <div className="page-header-title"><span className="eyebrow">{pageName}{eyebrowAside}</span><div className="record-title-line"><h1>{title}</h1>{titleAside}</div>
+      {belowTitle}
       {state?.subheadingShown && <p className="page-header-subheading">{subtitle ?? (layout && <T id={`page-header.${layout.pageKey}.subheading`}>{""}</T>)}</p>}
     </div>
     <div className="page-header-left">{actions("left")}</div>

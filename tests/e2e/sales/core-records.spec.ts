@@ -5,6 +5,7 @@ import { juniper } from "../fixtures";
 import { seedRecords } from "../database";
 import { seedUsers } from "../../../worker/db/seed";
 import type { Page } from "@playwright/test";
+import { editEvent, eventBasics, saveEvent } from "../event-page";
 
 // FLOW-607: no page-wide Edit; each fact card has its own Edit, Cancel and Save.
 const card = (page: Page, id: string) => page.locator(`[data-block-id="${id}"]`);
@@ -75,32 +76,29 @@ test("event created at a venue picks up its address and areas, then edits", asyn
   await page.goto("/#/events/overview");
   await page.getByRole("button", { name: "New event", exact: true }).click();
   dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Title *", { exact: true }).fill("Fall gala");
-  await dialog.getByLabel("Date *", { exact: true }).fill("2026-11-14");
-  await setTime(dialog, "Start time *", "18:00");
-  // A label that wraps a <select> also contains its option text, so match the
-  // start of the label instead of the whole string.
-  await choose(dialog
-    .getByLabel(/^Client(?! (name|type|email|phone)$)/), { label: "Juniper & Co." });
-  await choose(dialog.getByLabel(/^Venue/), { label: "The Glasshouse" });
-  await dialog.getByRole("button", { name: "Save event" }).click();
+  await dialog.getByRole("textbox", { name: "Title" }).fill("Fall gala");
+  await dialog.getByLabel("Date", { exact: true }).fill("2026-11-14");
+  await setTime(dialog, "Start time", "18:00");
+  await choose(dialog.getByRole("combobox", { name: "Client" }), { label: "Juniper & Co." });
+  await choose(dialog.getByRole("combobox", { name: "Venue" }), { label: "The Glasshouse" });
+  await dialog.getByRole("button", { name: "Create event" }).click();
   await expect(
     page.getByRole("heading", { name: "Fall gala", level: 1 }),
   ).toBeVisible();
-  // FLOW-601: Event details edits as its own card; areas live on Operations.
+  // FLOW-694: the venue's address is in the line under the name; areas live on Operations.
   const details = page.locator('[data-block-id="event-details"]');
-  await expect(details.getByText("100 Garden Way, Arlington, VA", { exact: true })).toBeVisible();
+  await expect(eventBasics(page)).toContainText("100 Garden Way, Arlington, VA");
 
-  // Card edit edits the event in place (FLOW-335, FLOW-601), not in a drawer.
-  await details.getByRole("button", { name: "Edit", exact: true }).click();
+  // The page's one Edit edits the event in place (FLOW-335, FLOW-694), not in a drawer.
+  await editEvent(page);
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await details.getByRole("spinbutton", { name: "Guests" }).fill("120");
-  // Status changes in the dropdown under the title, not in Edit mode (FLOW-56,
+  await eventBasics(page).getByRole("spinbutton", { name: "Guests" }).fill("120");
+  // Status changes in the dropdown beside the name, not in Edit mode (FLOW-56,
   // FLOW-350).
   await expect(details.getByRole("combobox", { name: "Event status" })).toHaveCount(0);
-  await details.getByRole("button", { name: "Save", exact: true }).click();
+  await saveEvent(page);
   await expect(page.getByRole("spinbutton", { name: "Guests" })).toHaveCount(0);
-  await expect(details.getByText("120", { exact: true })).toBeVisible();
+  await expect(eventBasics(page)).toContainText("120 guests");
 
   // The status is a pill picker (FLOW-251) under the title (FLOW-350).
   const status = page.locator("#main-content").getByRole("combobox", { name: "Event status" });
@@ -116,7 +114,7 @@ test("event created at a venue picks up its address and areas, then edits", asyn
   await page.goto(`${page.url().split("?")[0]}/operations`);
   await expect(page.getByText("Inside Tent, Outside Tent", { exact: true })).toBeVisible();
   const history = page.getByRole("list", { name: "Status history" });
-  await expect(history.getByText("Inquiry → Lost")).toBeVisible();
+  await expect(history.getByText("Closed → Lost")).toBeVisible();
 });
 
 // FLOW-186: a save made from a copy another page has since changed is refused,

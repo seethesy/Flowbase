@@ -22,7 +22,7 @@ describe("heading status sets (FLOW-399)", () => {
     expect([...salesHeadingDefaultStatuses]).toEqual(salesHeadingStatuses.filter((status) => status !== "lost"));
   });
   it("the Events heading is Negotiation onward", () => {
-    expect([...eventsHeadingStatuses]).toEqual(["negotiation", "closing", "closed", "preparation", "finished"]);
+    expect([...eventsHeadingStatuses]).toEqual(["negotiation", "closing", "closed", "finished"]);
   });
   it("Leads and Sales between them cover every status once", () => {
     expect([...leadsHeadingStatuses, ...salesHeadingStatuses].sort()).toEqual([...eventStatuses].sort());

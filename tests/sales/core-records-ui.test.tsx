@@ -214,7 +214,9 @@ it("leaves hidden contact details out of an edit so the API keeps them", async (
   expect(sent?.contacts[0]).not.toHaveProperty("phone");
 });
 
-it("creates an event from just a title, date, time and client", async () => {
+// FLOW-693: the New event form asks only for Title, Date and Start time; the
+// rest is optional and a new event starts Closed.
+it("creates a Closed event from just a title, date, time and client (FLOW-693 AC1, AC2)", async () => {
   let sent: Record<string, unknown> | undefined;
   mockApi({
     "GET /api/clients": () => Response.json([client()]),
@@ -227,112 +229,59 @@ it("creates an event from just a title, date, time and client", async () => {
   const user = userEvent.setup();
   mount(<EventForm onClose={() => {}} onSaved={() => {}} />);
   const dialog = screen.getByRole("dialog");
-  await user.click(within(dialog).getByRole("button", { name: "Save event" }));
-  expect(within(dialog).getByRole("alert")).toHaveTextContent(
-    "Title, date and start time are required.",
-  );
-  await user.type(within(dialog).getByLabelText("Title *"), "Fall gala");
-  await user.type(within(dialog).getByLabelText("Date *"), "2026-11-14");
-  // The typed time box (FLOW-434): 6:00 PM.
-  await user.type(within(dialog).getByRole("combobox", { name: "Start time *" }), "6pm");
-  await choose(user, within(dialog).getByLabelText("Client"), client().id);
-  await user.click(within(dialog).getByRole("button", { name: "Save event" }));
+  // AC1: exactly these fields, no status, point of contact or event details.
+  expect(within(dialog).getByRole("textbox", { name: "Title" })).toBeInTheDocument();
+  expect(within(dialog).getByLabelText("Date")).toBeInTheDocument();
+  expect(within(dialog).getByRole("group", { name: "Start time" })).toBeInTheDocument();
+  expect(within(dialog).getByRole("combobox", { name: "Client" })).toBeInTheDocument();
+  expect(within(dialog).getByRole("group", { name: "End time" })).toBeInTheDocument();
+  expect(within(dialog).getByRole("combobox", { name: "Venue" })).toBeInTheDocument();
+  expect(within(dialog).getByRole("textbox", { name: "Address" })).toBeInTheDocument();
+  for (const gone of ["Status", "Point of contact", "Arrival time at venue", "Event type", "Guest count", "Areas"])
+    expect(within(dialog).queryByLabelText(gone)).not.toBeInTheDocument();
+  expect(within(dialog).getByText("Fill in 3 required fields")).toBeInTheDocument();
+
+  await user.type(within(dialog).getByRole("textbox", { name: "Title" }), "Fall gala");
+  await user.type(within(dialog).getByLabelText("Date"), "2026-11-14");
+  await user.type(within(dialog).getByRole("combobox", { name: "Start time hour" }), "6");
+  await user.type(within(dialog).getByRole("combobox", { name: "Start time minute" }), "00");
+  await user.click(within(within(dialog).getByRole("group", { name: "Start time" })).getByRole("button", { name: "PM" }));
+  expect(within(dialog).getByText("Required fields filled")).toBeInTheDocument();
+  await choose(user, within(dialog).getByRole("combobox", { name: "Client" }), client().id);
+  await user.click(within(dialog).getByRole("button", { name: "Create event" }));
   await waitFor(() => expect(sent).toBeDefined());
   expect(sent).toMatchObject({
     title: "Fall gala",
     date: "2026-11-14",
     startTime: "18:00",
     clientId: client().id,
+    status: "closed",
     guestCount: null,
   });
-  // Untouched areas are left to the API, which copies the venue's.
   expect(sent).not.toHaveProperty("areas");
 });
 
-it("offers every status when creating an event, and none when editing it", async () => {
-  let sent: Record<string, unknown> | undefined;
+it("marks each empty required field, shows the banner, creates nothing and focuses Title (FLOW-693 AC3)", async () => {
+  const create = vi.fn(() => new Response(null, { status: 500 }));
   mockApi({
     "GET /api/clients": () => Response.json([client()]),
     "GET /api/venues": () => Response.json([]),
-    "POST /api/events": (init) => {
-      sent = bodyOf(init);
-      return new Response(null, { status: 500 });
-    },
+    "POST /api/events": create,
   });
   const user = userEvent.setup();
-  const { unmount } = mount(
-    <EventForm onClose={() => {}} onSaved={() => {}} />,
-  );
+  mount(<EventForm onClose={() => {}} onSaved={() => {}} />);
   const dialog = screen.getByRole("dialog");
-  const status = within(dialog).getByRole("combobox", { name: "Status" });
-  expect(status).toHaveTextContent("Inquiry");
-  await user.click(status);
-  expect(
-    within(within(dialog).getByRole("listbox", { name: "Status" }))
-      .getAllByRole("option")
-      .map((option) => option.textContent),
-  ).toEqual([
-    "Inquiry",
-    "Pitching",
-    "P Creation",
-    "P Sent",
-    "Negotiation",
-    "Closing",
-    "Closed",
-    "Preparation",
-    "Finished",
-    "Lost",
-  ]);
-  await user.click(within(dialog).getByRole("option", { name: "Negotiation" }));
-  await user.type(within(dialog).getByLabelText("Title *"), "Fall gala");
-  await user.type(within(dialog).getByLabelText("Date *"), "2026-11-14");
-  // The typed time box (FLOW-434): 6:00 PM.
-  await user.type(within(dialog).getByRole("combobox", { name: "Start time *" }), "6pm");
-  await choose(user, within(dialog).getByLabelText("Client"), client().id);
-  await user.click(within(dialog).getByRole("button", { name: "Save event" }));
-  await waitFor(() => expect(sent).toMatchObject({ status: "negotiation" }));
-  unmount();
-
-  mount(
-    <EventForm
-      event={{
-        id: "6b1f4c3e-2d5a-4e7b-8c9d-0a1b2c3d4e5f",
-        title: "Fall gala",
-        date: "2026-11-14",
-        startTime: "18:00",
-        endTime: null,
-        startsAt: "2026-11-14T23:00:00.000Z",
-        endsAt: null,
-        client: { id: client().id, name: "Juniper & Co." },
-        pocContactId: null,
-        venue: null,
-        address: "",
-        areas: [],
-        eventType: "",
-        serviceType: "",
-        foodServiceStyle: "",
-        guestCount: null,
-        servingsCount: null,
-        assignedSalespersonId: null,
-        productionLeadId: null,
-        assistantLeadIds: [],
-        dressCode: "",
-        arrivalTime: null,
-        eventNotes: null,
-        status: "closing",
-        bookedAt: null,
-        planningStaleAt: null,
-        archivedAt: null,
-        createdAt: now,
-        updatedAt: now,
-      }}
-      onClose={() => {}}
-      onSaved={() => {}}
-    />,
-  );
-  expect(
-    within(screen.getByRole("dialog")).queryByLabelText("Status"),
-  ).not.toBeInTheDocument();
+  await user.type(within(dialog).getByRole("combobox", { name: "Start time hour" }), "6");
+  await user.type(within(dialog).getByRole("combobox", { name: "Start time minute" }), "00");
+  await user.click(within(within(dialog).getByRole("group", { name: "Start time" })).getByRole("button", { name: "PM" }));
+  await user.click(within(dialog).getByRole("button", { name: "Create event" }));
+  expect(within(dialog).getByText("Give the event a title.")).toBeInTheDocument();
+  expect(within(dialog).getByText("Pick a date.")).toBeInTheDocument();
+  expect(within(dialog).queryByText("Pick a start time.")).not.toBeInTheDocument();
+  expect(within(dialog).getByRole("alert")).toHaveTextContent("2 required fields are empty. Fill in Title and Date to create the event.");
+  expect(within(dialog).getByRole("textbox", { name: "Title" })).toHaveFocus();
+  expect(within(dialog).getByRole("textbox", { name: "Title" })).toHaveAttribute("aria-invalid", "true");
+  expect(create).not.toHaveBeenCalled();
 });
 
 // FLOW-186: a save made from a stale copy is refused (409 STALE); the form says

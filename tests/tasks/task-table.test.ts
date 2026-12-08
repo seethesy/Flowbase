@@ -44,7 +44,7 @@ describe("FLOW-345/346 Pick up and Drop", () => {
 describe("FLOW-340 Past Events (A2)", () => {
   const today = "2026-11-27";
   it("calls an event before today Past once it reached Closed", () => {
-    for (const status of ["closed", "preparation", "finished"] as const)
+    for (const status of ["closed", "finished"] as const)
       expect(pastEventPeriod({ date: "2026-11-26", status }, today)).toBe("past");
   });
   it("calls an event before today Lost when it never reached Closed or was marked Lost", () => {

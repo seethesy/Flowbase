@@ -185,7 +185,7 @@ describe("calendar (FLOW-63)", () => {
       await db.update(schema.events).set({ status }).where(eq(schema.events.id, brunch.id));
       expect(await shown(), status).toEqual([gala.id, late.id]);
     }
-    for (const status of ["closing", "closed", "preparation", "finished"] as const) {
+    for (const status of ["closing", "closed", "finished"] as const) {
       await db.update(schema.events).set({ status }).where(eq(schema.events.id, brunch.id));
       expect(await shown(), status).toEqual([gala.id, brunch.id, late.id]);
     }
@@ -581,7 +581,7 @@ describe("calendar default views (FLOW-66)", () => {
   it("opens a new Kitchen Staff user with the kitchen default (AC3)", async () => {
     expect(await views(kit)).toEqual({ view: view({ layers: ["kitchen", "tasks"] }), source: "built_in", roles: null });
     // The Admin's default for the role wins over the built-in one.
-    const kitchenDefault = view({ status: ["confirmed", "preparation"], layers: ["kitchen"] });
+    const kitchenDefault = view({ status: ["confirmed", "done"], layers: ["kitchen"] });
     const saved = await admin.send<CalendarViews>("PUT", "/api/calendar/views/roles/kitchen_staff", { filter: kitchenDefault });
     expect(saved.roles?.kitchen_staff).toEqual(kitchenDefault);
     expect(await views(kit)).toMatchObject({ view: kitchenDefault, source: "role" });
@@ -591,6 +591,15 @@ describe("calendar default views (FLOW-66)", () => {
     // Clearing it brings the built-in default back.
     await admin.send("PUT", "/api/calendar/views/roles/kitchen_staff", { filter: null });
     expect((await views(kit)).source).toBe("built_in");
+  });
+
+  it("reads a role default saved with the old Prep group as Confirmed (FLOW-692 AC5)", async () => {
+    // Written as an older version stored it, before the Prep group went.
+    await db.insert(schema.calendarViews).values({ role: "kitchen_staff",
+      filter: { ...view({ layers: ["kitchen"] }), status: ["preparation", "confirmed"] } as unknown as ReturnType<typeof view>,
+      createdBy: people.admin, updatedBy: people.admin });
+    expect(await views(kit)).toMatchObject({ view: view({ status: ["confirmed"], layers: ["kitchen"] }), source: "role" });
+    await admin.send("PUT", "/api/calendar/views/roles/kitchen_staff", { filter: null });
   });
 
   it("has no personal saved views: an older one is ignored and the role default applies (FLOW-613 AC1)", async () => {
