@@ -74,7 +74,7 @@ export function Selectable({ selectionKey, kind, label, as = "span", className, 
       data-selected={selected ? "true" : undefined}
       tabIndex={0}
       role="group"
-      aria-label={label}
+      aria-label={selection.label}
       onPointerDown={onPointerDown}
       onKeyDown={onKeyDown}
     >

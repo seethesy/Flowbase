@@ -376,7 +376,11 @@ in cards.
   permissions. A heading's button has **Move into card**
   (`rows["<heading key>.actions"].items[id].inCard`) and **Move to heading**.
   The Content tab says what the card does and lists its parts
-  (`card-parts.tsx`). Saved in `LayoutDoc.rows`; tests
+  (`card-parts.tsx`). FLOW-751: every part is named in words, never by its
+  wording key: its own name or label, else a component's `partName`
+  (SearchInput is "Search box"), else its kind ("Button", "Text box",
+  "Table"); the selection toolbar's label follows the same rule
+  (`elementName`, `isCopyKey` in `element-kinds.ts`). Saved in `LayoutDoc.rows`; tests
   `tests/settings/card-parts.test.tsx`, `tests/e2e/settings/card-parts.spec.ts`.
 - **Card grids** (FLOW-390): a card's boxes (a field card's `fieldBoxes[key]`, a
   Boxes display) carry their own grid with the page grid's model, rows and

@@ -53,6 +53,7 @@ export { ErrorText };
 export { NoAccess, RecordLoadError } from "./no-access";
 export { InfoItem, UnsavedLeaveGuard } from "./record-edit";
 export { EmptyBox } from "./empty-box";
+export { EmailText } from "./email-text";
 export { UploadDropZone, UploadField } from "./upload-drop-zone";
 import { Dialog as AppDialog } from "./dialog";
 export { Dialog as AppDialog, confirmDialog, discardChanges, type ConfirmOptions, type DialogSize, type DialogTone } from "./dialog";
@@ -328,6 +329,8 @@ export function SearchInput({
     </div>
   );
 }
+// FLOW-751: its name in live edit's Parts list and toolbar (layout-row.tsx).
+SearchInput.partName = "Search box";
 // `table`: the layout key of the table it filters (FLOW-391), so the Admin can
 // add, hide and reorder its filters in live edit; its <FilterItem>s are the
 // built-in filters that can be hidden and moved.

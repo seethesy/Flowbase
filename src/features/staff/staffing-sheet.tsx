@@ -521,7 +521,8 @@ export function StaffingSheet({ editing = false, focusEventId }: { editing?: boo
       ) : !editing ? (
         <ViewTable rows={rows} focusedId={focusedRow} availability={data} />
       ) : (
-        <table className="sheet-table sheet-table--edit">
+        // FLOW-751: named Staffing sheet in Edit too, as in View.
+        <table className="sheet-table sheet-table--edit" aria-label="Staffing sheet">
           <thead>
             <tr>
               <th><T id="staffing-sheet.column.date">Date</T></th>
