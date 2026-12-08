@@ -19,10 +19,14 @@ test("FLOW-600: glance fields have a shared saved order and refuse a seventh", a
   await page.setViewportSize({ width: 1280, height: 800 });
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
   await page.goto(`/#/events/${fallGala().id}`);
-  await expect(page.locator(".glance-tile")).toHaveCount(6);
+  // FLOW-720: At a glance keeps Staff and Readiness; the header line has the rest.
+  await expect(page.locator(".glance-tile small")).toHaveText(["Staff", "Readiness"]);
   await startEditing(page);
   await select(page, page.locator('[data-block-id="at-a-glance"]').first(), "At a glance");
   await inspectorTab(page, "Content");
+  await expect(inspector(page).getByText("2 of 6", { exact: true })).toBeVisible();
+  for (const name of ["When", "Client", "Address", "Guests"])
+    await inspector(page).getByRole("checkbox", { name, exact: true }).check();
   await expect(inspector(page).getByText("6 of 6", { exact: true })).toBeVisible();
   await expect(inspector(page).getByRole("checkbox", { name: "Venue", exact: true })).toBeDisabled();
   await inspector(page).getByRole("button", { name: "Remove readiness", exact: true }).click();
@@ -32,12 +36,12 @@ test("FLOW-600: glance fields have a shared saved order and refuse a seventh", a
   await expectNoCrowding(inspector(page).locator(".glance-content"));
   await saveAndExit(page);
   await page.reload();
-  await expect(page.locator(".glance-tile small")).toHaveText(["When", "Client", "Address", "Guests", "Venue", "Staff"]);
+  await expect(page.locator(".glance-tile small")).toHaveText(["Staff", "When", "Client", "Address", "Venue", "Guests"]);
   const context = await browser.newContext();
   const viewer = await context.newPage();
   await mockBrowserAuth(viewer, { userId: seedUsers.find((user) => user.role === "sales_manager")!.id });
   await viewer.goto(`/#/events/${fallGala().id}`);
-  await expect(viewer.locator(".glance-tile small")).toHaveText(["When", "Client", "Address", "Guests", "Venue", "Staff"]);
+  await expect(viewer.locator(".glance-tile small")).toHaveText(["Staff", "When", "Client", "Address", "Venue", "Guests"]);
   await context.close();
 });
 

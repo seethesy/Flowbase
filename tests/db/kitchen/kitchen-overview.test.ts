@@ -187,6 +187,21 @@ describe("FLOW-293, FLOW-621: Kitchen › Overview", () => {
     expect((await admin<KitchenEventMenu>("GET", `/api/kitchen/events/${event.id}`)).dishes[0].display).toBe("");
   });
 
+  it("FLOW-720 AC2: Undo puts a removed dish back on the menu, once", async () => {
+    const rib = await dish("Short rib");
+    const { event, menu } = await eventWithMenu("Gala", 4);
+    const [line] = await db.insert(schema.kitchenMenuLines).values({ menuId: menu.id, recipeId: rib.id, course: "Mains" }).returning();
+    const lines = async () => (await db.select().from(schema.kitchenMenuLines).where(eq(schema.kitchenMenuLines.id, line.id)))[0];
+    await admin("POST", `/api/events/${event.id}/kitchen-menu/lines/${line.id}/archive`, {});
+    expect((await lines()).archivedAt).not.toBeNull();
+    await admin("POST", `/api/events/${event.id}/kitchen-menu/lines/${line.id}/restore`, {});
+    expect((await lines()).archivedAt).toBeNull();
+    // A second Undo changes nothing; another event's line is not found.
+    await admin("POST", `/api/events/${event.id}/kitchen-menu/lines/${line.id}/restore`, {});
+    const other = await eventWithMenu("Picnic", 5);
+    await admin("POST", `/api/events/${other.event.id}/kitchen-menu/lines/${line.id}/restore`, {}, 404);
+  });
+
   it("FLOW-404 AC2: saves several kitchen staff in Who, and keeps them", async () => {
     const rib = await dish("Short rib");
     const { menu } = await eventWithMenu("Gala", 4);
