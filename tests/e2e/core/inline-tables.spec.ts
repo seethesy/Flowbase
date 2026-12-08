@@ -303,10 +303,16 @@ test("an event's Tasks section changes a task's status in place", async ({ page 
   await drawer.getByLabel("Title").fill("Fold napkins");
   await drawer.getByRole("button", { name: "Add task" }).click();
   await expect(drawer).toHaveCount(0);
-  const row = () => page.getByRole("list", { name: "Event tasks" }).getByRole("listitem").filter({ hasText: "Fold napkins" });
-  await pickInline(page, row().getByTitle("Status"), "In progress", "/api/tasks/");
+  // FLOW-719: the Tasks card is the shared task table.
+  const tasks = page.getByRole("region", { name: "Event tasks" });
+  const status = async () => {
+    await expect(tasks.getByRole("row", { name: /Fold napkins/ })).toBeVisible();
+    const headers = (await tasks.locator("thead th").allTextContents()).map((text) => text.replace(/[↑↓]/g, "").trim());
+    return tasks.getByRole("row", { name: /Fold napkins/ }).getByRole("cell").nth(headers.indexOf("Status"));
+  };
+  await pickInline(page, (await status()).getByRole("button"), "In progress", "/api/tasks/");
   await page.reload();
-  await expect(row().getByTitle("Status")).toHaveText("In progress");
+  await expect(await status()).toHaveText("In progress");
 });
 
 test("Documents table saves an inline name after reload", async ({ page }) => {

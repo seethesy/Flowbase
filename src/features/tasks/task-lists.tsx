@@ -1,206 +1,30 @@
 import { TrailBackLink } from "../../app/navigation-trail";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
-import { useState, type FormEvent, type ReactNode } from "react";
-import { Link, useSearchParams } from "react-router-dom";
-import { taskDueBucketLabels, taskDueBuckets, taskFilterSchema, taskFilterValues, taskPriorities, taskPriorityLabels, taskPrioritySchema, taskStatuses, taskStatusLabels, taskStatusSchema, taskTypeLabels, taskTypeSchema, taskTypes, type TaskFilter, type TaskSummary, type TaskUpdate } from "../../../shared/tasks";
+import { useState, type FormEvent } from "react";
+import { useSearchParams } from "react-router-dom";
+import { taskDueBucketLabels, taskDueBuckets, taskFilterSchema, taskFilterValues, taskStatuses, taskStatusLabels, taskTypeLabels, taskTypes, type TaskFilter } from "../../../shared/tasks";
 import { type FlowEvent } from "../../../shared/core-records";
-import { mayManageTask, taskScope } from "../../../shared/policy";
-import { businessTimeToUtc, formatBusinessDate, isBusinessTime, utcToBusinessTime } from "../../../shared/time";
-import { LoadMore, usePagedList, usePagedSearch } from "../../app/paging";
+import { taskScope } from "../../../shared/policy";
+import { formatBusinessDate } from "../../../shared/time";
+import { usePagedList, usePagedSearch } from "../../app/paging";
 import { usePermissions } from "../../app/permissions";
 import { useResource } from "../../app/useResource";
-import { Button, EditableCell, EmptyState, FilterBar, LoadingSkeleton, PageHeader, Section, ErrorText } from "../../components/shared";
+import { Button, EmptyState, FilterBar, LoadingSkeleton, PageHeader, Section, ErrorText } from "../../components/shared";
 import { tasksApi } from "../../services/tasks";
 import { preparationApi } from "../../services/preparation";
-import { dateTimeLabel } from "../inventory/inventory-labels";
-import { T, useCopy, LabelT, joined } from "../../app/copy";
-import { NewTaskDrawer, names, useActiveStaff, useUpcomingEvents } from "./task-form";
+import { T, useCopy } from "../../app/copy";
+import { NewTaskDrawer, useActiveStaff, useUpcomingEvents } from "./task-form";
 import { TaskTable } from "./task-table";
-import { saveTask } from "./task-writes";
 import { MultiFilter, type FilterState } from "../../components/filter-row";
 import { RoundCheck } from "../../components/ui/round-check";
 import "./tasks.css";
 
 // Task lists (FLOW-59/60/61): the communal list at /tasks/all with filters and
 // saved views (its rows are the shared task table, FLOW-345), and the event
-// hub's Tasks section (still one line per task). The dashboard at /tasks is in
+// hub's Tasks section (the same table, FLOW-719). The dashboard at /tasks is in
 // task-dashboard.tsx and the new-task form in task-form.tsx. The API enforces
 // who sees what; these screens only hide what a person can't use.
-
-// One task in a list. On All tasks (onChanged given) every stored field shown is
-// edited in place (FLOW-261/275): the status by anyone who sees the task, the
-// rest by whoever may manage it (mayManageTask). The API checks the same rules.
-// The title is a link to the task and is renamed only on its Task details page
-// (FLOW-441).
-function TaskLine({
-  task,
-  children,
-  onChanged,
-  staff = [],
-  events = [],
-}: {
-  task: TaskSummary;
-  children?: ReactNode;
-  onChanged?: () => void;
-  staff?: { id: string; name: string }[];
-  events?: FlowEvent[];
-}) {
-  const { actor } = usePermissions();
-  const editable = Boolean(onChanged && actor && mayManageTask(actor, {
-    createdBy: task.creator?.id ?? null, managerIds: task.managers.map((person) => person.id) }));
-  // FLOW-669: shown at once; the lists on view load once more after the save.
-  const patch = async (change: TaskUpdate) => {
-    await saveTask(task, change);
-  };
-  // A due date keeps the task's time of day (5 PM when it had none).
-  const due = task.dueAt ? utcToBusinessTime(new Date(task.dueAt)) : null;
-  // FLOW-275: the Due field reads as it does elsewhere ("Due 2026-09-03 18:00").
-  const dueText = useCopy("task-lists.task-line.due", "Due {date}", { date: task.dueAt ? dateTimeLabel(task.dueAt) : "" });
-  const noDueText = useCopy("task-lists.task-line.no-due-date", "No due date");
-  const managersLabel = useCopy("task-lists.task-line.managers", "Managers");
-  const people = [
-    ...staff,
-    ...[...task.assignees, ...task.managers]
-      .filter((person) => !staff.some((member) => member.id === person.id)),
-  ].map((person) => ({ value: person.id, label: person.name }));
-  const eventOptions = [
-    { value: "", label: "No event" },
-    ...(task.eventId && !events.some((event) => event.id === task.eventId)
-      ? [{ value: task.eventId, label: task.eventTitle ?? "Linked event" }] : []),
-    ...events.map((event) => ({ value: event.id, label: `${event.title} (${formatBusinessDate(event.date)})` })),
-  ];
-  const fields = onChanged && actor ? (
-    <div className="task-line-fields">
-      <EditableCell label="Status" row={task} edit="select" value={task.status}
-        options={taskStatuses.map((value) => ({ value, label: taskStatusLabels[value] }))}
-        save={(_row, value) => patch({ status: taskStatusSchema.parse(value) })} />
-      {editable ? <>
-        <EditableCell label="Type" row={task} edit="select" value={task.type}
-          options={taskTypes.map((value) => ({ value, label: taskTypeLabels[value] }))}
-          save={(_row, value) => patch({ type: taskTypeSchema.parse(value) })} />
-        <EditableCell label="Priority" row={task} edit="select" value={task.priority}
-          options={taskPriorities.map((value) => ({ value, label: taskPriorityLabels[value] }))}
-          save={(_row, value) => patch({ priority: taskPrioritySchema.parse(value) })} />
-        <EditableCell label="Due" row={task} edit="date" value={due?.date ?? ""}
-          displayText={task.dueAt ? dueText : noDueText}
-          save={(_row, value) => {
-            if (value && !isBusinessTime(value, due?.time ?? "17:00"))
-              return Promise.reject(new Error("Pick a due date that exists in New York time."));
-            return patch({ dueAt: value ? businessTimeToUtc(value, due?.time ?? "17:00").toISOString() : null });
-          }} />
-        <EditableCell label="Assignees" row={task} edit="select" multiple options={people}
-          value={task.assignees.map((person) => person.id).join(",")}
-          save={(_row, value) => patch({ assigneeIds: value.split(",").filter(Boolean) })} />
-        <EditableCell label={managersLabel} row={task} edit="select" multiple value={task.managers.map((person) => person.id).join(",")}
-          options={people}
-          save={(_row, value) => patch({ managerIds: value.split(",").filter(Boolean) })} />
-        <EditableCell label="Position" row={task} edit="text" value={task.position ?? ""}
-          save={(_row, value) => patch({ position: value.trim() || null })} />
-        <EditableCell label="Event" row={task} edit="select" value={task.eventId ?? ""} options={eventOptions}
-          save={(_row, value) => patch({ eventId: value || null })} />
-      </> : <small>
-        {joined([
-          <LabelT id="labels.task-type" value={task.type}>{taskTypeLabels[task.type]}</LabelT>,
-          task.dueAt
-            ? <T id="task-lists.task-line.due" values={{ date: dateTimeLabel(task.dueAt) }}>{"Due {date}"}</T>
-            : <T id="task-lists.task-line.no-due-date">No due date</T>,
-          task.assignees.length ? names(task.assignees) : <T id="task-lists.task-line.unassigned">Unassigned</T>,
-          task.position,
-          task.eventTitle,
-        ])}
-      </small>}
-    </div>
-  ) : null;
-  return (
-    <li className="task-line">
-      <div>
-        <Link to={`/tasks/${task.id}`}>{task.title}</Link>
-        {fields ?? <small>
-          {joined([
-            <LabelT id="labels.task-type" value={task.type}>{taskTypeLabels[task.type]}</LabelT>,
-            <LabelT id="labels.task-status" value={task.status}>{taskStatusLabels[task.status]}</LabelT>,
-            task.dueAt
-              ? <T id="task-lists.task-line.due" values={{ date: dateTimeLabel(task.dueAt) }}>{"Due {date}"}</T>
-              : <T id="task-lists.task-line.no-due-date">No due date</T>,
-            task.assignees.length ? names(task.assignees) : <T id="task-lists.task-line.unassigned">Unassigned</T>,
-            task.position,
-            task.eventTitle,
-          ])}
-        </small>}
-      </div>
-      {children && <div className="task-line-actions">{children}</div>}
-    </li>
-  );
-}
-
-// Claim and complete, where they apply. onChanged reloads the list.
-export function TaskActions({
-  task,
-  onChanged,
-  onError,
-}: {
-  task: TaskSummary;
-  onChanged: () => void;
-  onError: (message: string) => void;
-}) {
-  const { actor, can } = usePermissions();
-  const [busy, setBusy] = useState(false);
-  if (!actor || task.status === "done") return null;
-  const run = async (change: () => Promise<unknown>) => {
-    setBusy(true);
-    onError("");
-    try {
-      await change();
-      onChanged();
-    } catch (e) {
-      onError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
-  const mine = task.assignees.some((person) => person.id === actor.userId);
-  const open = task.assignees.length === 0;
-  return (
-    <>
-      {!mine && open && (
-        <Button
-          variant="outline"
-          disabled={busy}
-          aria-label={`Pick up ${task.title}`}
-          onClick={() =>
-            void run(() => tasksApi.claim(task.id, { unassignedOnly: true }))
-          }
-        >
-          <T id="task-lists.task-actions.pick-up">Pick up</T>
-        </Button>
-      )}
-      {!mine && !open && can("tasks.delegate") && (
-        <Button
-          variant="outline"
-          disabled={busy}
-          aria-label={`Claim ${task.title}`}
-          onClick={() => void run(() => tasksApi.claim(task.id))}
-        >
-          <T id="task-lists.task-actions.claim">Claim</T>
-        </Button>
-      )}
-      <Button
-        variant="outline"
-       
-        disabled={busy}
-        aria-label={`Complete ${task.title}`}
-        onClick={() => {
-          // FLOW-669: done at once; no reload after it (task-writes.ts).
-          onError("");
-          saveTask(task, { status: "done" }).catch((e: unknown) => onError((e as Error).message));
-        }}
-      >
-        <T id="task-lists.task-actions.done">Done</T>
-      </Button>
-    </>
-  );
-}
 
 const filterKeys = [
   "type",
@@ -499,17 +323,15 @@ export function EventTasksSection({ event }: { event: FlowEvent }) {
       ) : !list.data ? (
         <LoadingSkeleton />
       ) : list.data.length ? (
-        <ul className="task-lines" aria-label="Event tasks">
-          {list.data.map((task) => (
-            <TaskLine key={task.id} task={task} onChanged={list.reload} staff={staff} events={[event]}>
-              <TaskActions task={task} onChanged={list.reload} onError={setError} />
-            </TaskLine>
-          ))}
-        </ul>
+        // FLOW-719: the shared task table (FLOW-345) with its column headers;
+        // the event's own column is left out.
+        <div role="region" aria-label="Event tasks">
+          <TaskTable tasks={list.data} staff={staff} copyKey="events.operations.tasks" onChanged={list.reload} onError={setError}
+            paging={list} hidden={["eventTitle", "priority", "managers", "type", "position"]} />
+        </div>
       ) : (
         <p className="task-empty"><T id="task-lists.event-tasks-section.no-tasks-on-this-event">No tasks on this event yet.</T></p>
       )}
-      <LoadMore list={list} />
       {/* Mounted only when open: its staff and event pickers load nothing until then. */}
       {adding && (
         <NewTaskDrawer
