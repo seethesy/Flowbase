@@ -1,23 +1,29 @@
-import { useEffect, useId, useMemo, useRef, useState, type ChangeEvent, type ComponentProps } from "react";
-import { T, useCopy } from "../../app/copy";
-import { formatBusinessTime, parseTimeText, timeSuggestions } from "../../../shared/time";
+import { useEffect, useId, useMemo, useRef, useState, type ChangeEvent, type ComponentProps, type FocusEvent, type KeyboardEvent } from "react";
+import { T } from "../../app/copy";
+import { badTimePart, joinTime, minuteSuggestions, parseTimeText, splitTime, type TimeParts } from "../../../shared/time";
 import { useBusinessSettings } from "../../services/settings";
 
-type TimeProps = Omit<ComponentProps<"input">, "type" | "value" | "onChange"> & {
+type TimeProps = Omit<ComponentProps<"input">, "type" | "value" | "onChange" | "onBlur"> & {
   value?: string | null;
   onChange?: (event: ChangeEvent<HTMLInputElement>) => void;
+  // Runs when focus leaves the whole time (hour, minute and AM/PM), not each box.
+  onBlur?: () => void;
 };
 
-// FLOW-434: a time box showing "Use a time like 7:30 PM" blocks Save. Returns
-// true (and focuses the first such box) when root holds one.
+const HOURS = Array.from({ length: 12 }, (_, index) => String(index + 1));
+
+// FLOW-434/691: a time with a missing or wrong part blocks Save. Returns true
+// (and focuses the first missing part, showing its message) when root holds one.
 export function focusInvalidTime(root: ParentNode = document): boolean {
-  const box = root.querySelector<HTMLInputElement>('.time-input input[aria-invalid="true"]');
-  box?.focus();
-  return Boolean(box);
+  const time = root.querySelector<HTMLElement>('.time-input[data-invalid="true"]');
+  if (!time) return false;
+  time.dispatchEvent(new CustomEvent("time-input-check"));
+  time.querySelector<HTMLElement>("[data-missing]")?.focus();
+  return true;
 }
 
-// Every form (most skip the browser's own validation) stops at an unreadable
-// time box before its own submit handler runs.
+// Every form (most skip the browser's own validation) stops at an incomplete
+// time before its own submit handler runs.
 if (typeof document !== "undefined" && !(globalThis as { __timeInputGuard?: boolean }).__timeInputGuard) {
   (globalThis as { __timeInputGuard?: boolean }).__timeInputGuard = true;
   document.addEventListener("submit", (event) => {
@@ -32,57 +38,101 @@ function emit(onChange: TimeProps["onChange"], value: string) {
   onChange?.({ target: { value }, currentTarget: { value } } as ChangeEvent<HTMLInputElement>);
 }
 
-// A time typed as text (FLOW-434, A1: C): "7pm", "7:30 PM" or "19:30". The
-// parent still receives the stored HH:mm value the calendar, Google Calendar
-// sync and DST conversion use. Text it can't read is refused: the box says how
-// to write a time, is marked invalid, and the field keeps its last good time.
-// Leaving the box shows the time back as "7:30 PM". An empty box clears it.
-export function TimeInput({ value = "", onChange, "aria-label": label = "Time", disabled, required, className, id }: TimeProps) {
-  const shown = formatBusinessTime(value ?? "");
-  const [text, setText] = useState(shown);
-  const [invalid, setInvalid] = useState(false);
-  const focused = useRef(false);
-  const input = useRef<HTMLInputElement>(null);
-  const hint = useCopy("shared.time-input.use-a-time-like", "Use a time like 7:30 PM");
-  const placeholder = useCopy("shared.time-input.placeholder", "7:30 PM");
-  // FLOW-453: suggested times at the business's interval (Admin settings ›
-  // Defaults); any other typed time still works.
+// FLOW-691: an hour box (1-12, a short list), a colon, a minute box (any
+// minute 00-59; suggests the business's interval, FLOW-453) and an AM | PM
+// toggle. Typing works without the mouse: "7", Tab, "30", Tab, "P" ("A" or
+// "P" picks AM or PM from any part). Pasting "7:30 PM" into the hour box fills
+// all three. The parent still receives the stored HH:mm value; a time with a
+// missing or wrong part keeps its last good value, says what is missing and
+// blocks Save (focusInvalidTime). An empty time shows "--" and clears it.
+export function TimeInput({ value = "", onChange, onBlur, onKeyDown, "aria-label": label = "Time", disabled, required, className, id }: TimeProps) {
+  const [parts, setParts] = useState<TimeParts>(() => splitTime(value));
+  const [checked, setChecked] = useState(false);
+  const within = useRef(false);
+  const root = useRef<HTMLSpanElement>(null);
   const interval = useBusinessSettings().defaults.timeIntervalMinutes;
-  const suggestions = useMemo(() => timeSuggestions(interval).map(formatBusinessTime), [interval]);
-  const listId = `time-suggestions-${useId()}`;
+  const minutes = useMemo(() => minuteSuggestions(interval), [interval]);
+  const listId = useId();
   // A new value from outside (a reset, another field's change) shows unless
   // the person is typing here.
   useEffect(() => {
-    if (!focused.current) {
-      setText(shown);
-      setInvalid(false);
+    if (!within.current) {
+      setParts(splitTime(value));
+      setChecked(false);
     }
-  }, [shown]);
+  }, [value]);
   useEffect(() => {
-    input.current?.setCustomValidity(invalid ? hint : "");
-  }, [invalid, hint]);
-  const change = (next: string) => {
-    setText(next);
-    if (!next.trim()) {
-      setInvalid(false);
-      if (value) emit(onChange, "");
-      return;
-    }
-    const parsed = parseTimeText(next);
-    setInvalid(parsed === null);
-    if (parsed !== null && parsed !== value) emit(onChange, parsed);
+    const element = root.current;
+    const check = () => setChecked(true);
+    element?.addEventListener("time-input-check", check);
+    return () => element?.removeEventListener("time-input-check", check);
+  }, []);
+
+  const joined = joinTime(parts);
+  const bad = badTimePart(parts);
+  const missing = joined !== null ? null
+    : bad ?? (!parts.hour.trim() ? "hour" : !parts.minute.trim() ? "minute" : "period");
+  const showError = Boolean(missing) && (checked || bad !== null);
+
+  const update = (next: TimeParts) => {
+    setParts(next);
+    const stored = joinTime(next);
+    if (stored !== null && stored !== (value ?? "")) emit(onChange, stored);
   };
-  return <span className={`time-input ${className ?? ""}`}>
-    <input ref={input} id={id} type="text" autoComplete="off" aria-label={label} list={listId}
-      placeholder={placeholder} data-copy-id="shared.time-input.placeholder" value={text} disabled={disabled} required={required} aria-invalid={invalid || undefined}
-      onFocus={() => { focused.current = true; }}
-      onChange={(event) => change(event.target.value)}
-      onBlur={() => {
-        focused.current = false;
-        if (!invalid) setText(formatBusinessTime(value ?? ""));
-      }} />
-    <datalist id={listId} data-interval={interval}>{suggestions.map((time) => <option key={time} value={time} />)}</datalist>
-    {invalid && <small className="time-input__error" role="alert"><T id="shared.time-input.use-a-time-like">Use a time like 7:30 PM</T></small>}
+  const keys = (event: KeyboardEvent<HTMLElement>) => {
+    const key = event.key.toLowerCase();
+    if (!event.ctrlKey && !event.metaKey && !event.altKey && (key === "a" || key === "p")) {
+      event.preventDefault();
+      update({ ...parts, period: key === "a" ? "AM" : "PM" });
+    }
+    onKeyDown?.(event as KeyboardEvent<HTMLInputElement>);
+  };
+  const hourChange = (text: string) => {
+    // A whole time typed or pasted into the hour box ("7:30 PM", "730pm").
+    if (/[:\sapm]/i.test(text.trim()) && /\d/.test(text)) {
+      const parsed = parseTimeText(text);
+      if (parsed) return update(splitTime(parsed));
+    }
+    update({ ...parts, hour: text.replace(/\D/g, "").slice(0, 2) });
+  };
+  const leave = (event: FocusEvent<HTMLSpanElement>) => {
+    if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+    within.current = false;
+    if (missing && joined !== "") setChecked(true);
+    onBlur?.();
+  };
+  const isMissing = (part: string) => (missing === part ? "true" : undefined);
+
+  return <span ref={root} className={`time-input ${className ?? ""}`} role="group" aria-label={label}
+    data-invalid={missing ? "true" : undefined}
+    onFocus={() => { within.current = true; }} onBlur={leave}>
+    <input id={id} className="time-input__hour" type="text" inputMode="numeric" autoComplete="off" list={`${listId}-hours`}
+      aria-label={`${label} hour`} placeholder="--" value={parts.hour} disabled={disabled} required={required}
+      aria-invalid={(showError && missing === "hour") || undefined} data-missing={isMissing("hour")}
+      onChange={(event) => hourChange(event.target.value)} onKeyDown={keys} />
+    <span className="time-input__colon" aria-hidden="true">:</span>
+    <input className="time-input__minute" type="text" inputMode="numeric" autoComplete="off" list={`${listId}-minutes`}
+      aria-label={`${label} minute`} placeholder="--" value={parts.minute} disabled={disabled} required={required}
+      aria-invalid={(showError && missing === "minute") || undefined} data-missing={isMissing("minute")}
+      onChange={(event) => update({ ...parts, minute: event.target.value.replace(/\D/g, "").slice(0, 2) })} onKeyDown={keys}
+      // A one-digit minute is padded on leaving the box: 5 → 05.
+      onBlur={() => { if (/^\d$/.test(parts.minute)) setParts({ ...parts, minute: parts.minute.padStart(2, "0") }); }} />
+    <span className="time-input__period" role="group" aria-label={`${label} AM or PM`} data-joined="">
+      {(["AM", "PM"] as const).map((period) => <button key={period} type="button" disabled={disabled}
+        aria-pressed={parts.period === period} data-missing={period === "AM" ? isMissing("period") : undefined}
+        onClick={() => update({ ...parts, period })} onKeyDown={keys}>{period}</button>)}
+    </span>
+    {!required && joined !== "" && !disabled && <button type="button" className="time-input__clear"
+      aria-label={`Clear ${label}`} onClick={() => update({ hour: "", minute: "", period: "" })}>
+      <T id="shared.time-input.clear">Clear</T>
+    </button>}
+    <datalist id={`${listId}-hours`}>{HOURS.map((hour) => <option key={hour} value={hour} />)}</datalist>
+    <datalist id={`${listId}-minutes`} data-interval={interval}>{minutes.map((minute) => <option key={minute} value={minute} />)}</datalist>
+    {showError && <small className="time-input__error" role="alert">
+      {bad === "hour" ? <T id="shared.time-input.hour-range">Use an hour from 1 to 12</T>
+        : bad === "minute" ? <T id="shared.time-input.minute-range">Use a minute from 00 to 59</T>
+        : <T id="shared.time-input.pick-all-parts">Pick the hour, minute and AM or PM</T>}
+    </small>}
   </span>;
 }
 

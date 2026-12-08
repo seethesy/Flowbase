@@ -8,6 +8,7 @@ import {
   builtInCalendarView,
   calendarEventStatuses,
   calendarFilterFromParams,
+  calendarFilterSchema,
   calendarFilterToParams,
   emptyCalendarFilter,
   hasCalendarFilterParams,
@@ -284,18 +285,21 @@ describe("the range the calendar and its events table show (FLOW-348, FLOW-438)"
 
 // FLOW-354: the calendar's four statuses group the pipeline statuses it shows.
 describe("calendar statuses (FLOW-354, FLOW-373)", () => {
-  it("are Pending, Confirmed, Prep, Done and Lost, in that order (FLOW-373 AC1)", () => {
+  it("are Pending, Confirmed, Done and Lost, in that order (FLOW-373 AC1, FLOW-692)", () => {
     expect(calendarStatusGroups.map((group) => calendarStatusGroupLabels[group])).toEqual([
-      "Pending", "Confirmed", "Prep", "Done", "Lost",
+      "Pending", "Confirmed", "Done", "Lost",
     ]);
   });
 
-  it("groups Negotiation and Closing as Pending, then Confirmed, Prep, Done and Lost (FLOW-380)", () => {
+  it("groups Negotiation and Closing as Pending, then Confirmed, Done and Lost (FLOW-380)", () => {
     for (const status of ["negotiation", "closing"])
       expect(calendarStatusGroup(status), status).toBe("pending");
     expect(calendarGroupStatuses.pending).toEqual(["negotiation", "closing"]);
     expect(calendarStatusGroup("closed")).toBe("confirmed");
-    expect(calendarStatusGroup("preparation")).toBe("preparation");
+    expect(calendarStatusGroup("preparation")).toBeNull();
+    // FLOW-692 AC5: a link or saved view with the old Prep group shows Confirmed.
+    expect(calendarFilterFromParams(new URLSearchParams("status=preparation,done")).status).toEqual(["confirmed", "done"]);
+    expect(calendarFilterSchema.parse({ status: ["preparation", "confirmed"] }).status).toEqual(["confirmed"]);
     expect(calendarStatusGroup("finished")).toBe("done");
     expect(calendarStatusGroup("lost")).toBe("lost");
   });

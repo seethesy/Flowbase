@@ -16,8 +16,8 @@ const automatic: Record<EventStatus, EventStatus[]> = {
   p_sent: ["negotiation", "lost"],
   negotiation: ["closing", "lost"],
   closing: ["closed", "lost"],
-  closed: ["preparation", "lost"],
-  preparation: ["finished", "lost"],
+  // FLOW-692: no Preparation; closeout moves a Closed event to Finished.
+  closed: ["finished", "lost"],
   finished: [],
   lost: [],
 };

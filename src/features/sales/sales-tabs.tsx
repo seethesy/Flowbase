@@ -20,7 +20,7 @@ import { SalesReports, SalesTracker } from "./sales";
 // layouts and wording of those pages still apply.
 
 // Events dated before today, newest first, split as Ash defined (FLOW-340 A2):
-// Past reached Closed (Closed, Preparation or Finished); Lost never did or was
+// Past reached Closed (Closed or Finished); Lost never did or was
 // marked Lost. The API applies the rule and the viewer's event scope
 // (`?period=`). Each view has its own page key (the generator needs it literal).
 function PeriodEvents({ period }: { period: EventPeriod }) {

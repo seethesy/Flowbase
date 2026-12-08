@@ -158,7 +158,7 @@ export function useLeadTable({ heading, statuses, shownByDefault = statuses }: L
     });
   };
   // FLOW-260 selection: drag, Shift+click and Ctrl/Cmd+click select rows instead
-  // of opening them. Preparation and Finished aren't offered (the event moves
+  // of opening them. Finished isn't offered (the event moves
   // there on its own, FLOW-56), nor Closed (it follows Closing).
   const deletable = useDeletable("lead", () => leads.reload());
   const selection = useTableSelection({
@@ -173,7 +173,7 @@ export function useLeadTable({ heading, statuses, shownByDefault = statuses }: L
         if (reason === null) return;
         try { await Promise.all(ids.map((id) => leadsApi.setStatus(id, { status: next, reason }))); clear(); leads.reload(); }
         catch (cause) { setError((cause as Error).message); }
-      }}><option value="">Change status</option>{leadStatusSchema.options.filter((value) => value !== "closed" && value !== "preparation" && value !== "finished")
+      }}><option value="">Change status</option>{leadStatusSchema.options.filter((value) => value !== "closed" && value !== "finished")
         .map((value) => <option key={value} value={value}>{leadStatusLabels[value]}</option>)}</Dropdown>
     </>,
   }, shown.map((lead) => lead.id));

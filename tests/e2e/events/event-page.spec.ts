@@ -25,13 +25,20 @@ test("the client's name opens the client's page (AC1)", async ({ page }) => {
   await expect(page).toHaveURL(new RegExp(`#/clients/${juniper().id}$`));
 });
 
-test("the event heading has no date or time; Event details keeps them", async ({ page }) => {
+// FLOW-694: the date, time, address and guests are in one line under the
+// name; Event details no longer repeats them.
+test("the line under the event's name has its date, time, address and guests; Event details doesn't repeat them", async ({ page }) => {
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
   await page.goto(`/#/events/${fallGala().id}`);
   await expect(page.locator(".back-link")).toHaveText("← All events");
-  await expect(page.locator(".record-heading-meta")).not.toContainText(fallGala().date);
-  await expect(page.locator(".record-heading-meta")).not.toContainText("2:30 PM");
-  await expect(card(page, "Event details")).toContainText("Date & time");
+  await expect(page.locator(".record-heading-meta")).not.toContainText("6:00 PM");
+  const basics = page.locator(".record-heading").getByRole("list", { name: "Event basics" });
+  await expect(basics).toContainText("Nov 14, 2026");
+  await expect(basics).toContainText("6:00 PM");
+  await expect(basics).toContainText("100 Garden Way, Arlington, VA");
+  await expect(basics).toContainText("120 guests");
+  await expect(card(page, "Event details")).not.toContainText("Date & time");
+  await expect(card(page, "Event details")).not.toContainText("100 Garden Way");
 });
 
 test("the status changes in the dropdown under the title; the Status card is gone (AC2)", async ({ page }) => {
@@ -43,15 +50,17 @@ test("the status changes in the dropdown under the title; the Status card is gon
   const saved = page.waitForResponse((response) =>
     response.url().endsWith(`/api/events/${fallGala().id}/status`) && response.request().method() === "POST");
   await status.click();
-  await page.getByRole("listbox").last().getByRole("option", { name: "Preparation", exact: true }).click();
+  // FLOW-692 AC2: Preparation is no longer offered.
+  await expect(page.getByRole("listbox").last().getByRole("option", { name: "Preparation", exact: true })).toHaveCount(0);
+  await page.getByRole("listbox").last().getByRole("option", { name: "Finished", exact: true }).click();
   expect((await saved).ok()).toBeTruthy();
-  await expect(status).toHaveAttribute("data-value", "preparation");
+  await expect(status).toHaveAttribute("data-value", "finished");
   await page.reload();
-  await expect(status).toHaveAttribute("data-value", "preparation");
+  await expect(status).toHaveAttribute("data-value", "finished");
   // Event history remains reachable on Operations.
   await page.goto(`/#/events/${fallGala().id}/operations`);
   await card(page, "History").getByRole("button", { name: "Unfold History" }).click();
-  await expect(page.getByRole("list", { name: "Status history" }).getByText("Closed → Preparation")).toBeVisible();
+  await expect(page.getByRole("list", { name: "Status history" }).getByText("Closed → Finished")).toBeVisible();
 });
 
 databaseTest("a viewer who may not change the status sees the plain pill (AC2)", async ({ page }) => {
@@ -68,14 +77,14 @@ databaseTest("a viewer who may not change the status sees the plain pill (AC2)",
 test("Event details, Notes, Client and Proposals start open; the other cards start folded (AC3)", async ({ page }) => {
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
   await page.goto(`/#/events/${fallGala().id}`);
-  for (const title of ["Event details", "Client", "Proposals", "Payments"])
+  // FLOW-694: Notes starts open, so its empty box says what to do.
+  for (const title of ["Event details", "Notes", "Client", "Proposals", "Payments"])
     await expect(card(page, title).getByRole("button", { name: `Fold ${title}` })).toHaveAttribute("aria-expanded", "true");
-  for (const title of ["Notes", "Venue"])
-    await expect(card(page, title).getByRole("button", { name: `Unfold ${title}` })).toHaveAttribute("aria-expanded", "false");
+  await expect(card(page, "Venue").getByRole("button", { name: "Unfold Venue" })).toHaveAttribute("aria-expanded", "false");
   // Each folds and unfolds with its arrow.
-  await card(page, "Notes").getByRole("button", { name: "Unfold Notes" }).click();
   await card(page, "Notes").getByRole("button", { name: "Fold Notes" }).click();
-  await expect(card(page, "Notes").getByText("Internal")).toBeHidden();
+  await expect(card(page, "Notes").getByText("No notes yet")).toBeHidden();
+  await card(page, "Notes").getByRole("button", { name: "Unfold Notes" }).click();
   await card(page, "Venue").getByRole("button", { name: "Unfold Venue" }).click();
   await expect(card(page, "Venue").getByRole("button", { name: "Fold Venue" })).toHaveAttribute("aria-expanded", "true");
 });

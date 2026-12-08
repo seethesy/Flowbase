@@ -54,12 +54,14 @@ const pad = (value: number) => String(value).padStart(2, "0");
 // FLOW-417: only a Finished row creates a client (when none matches).
 export const createsClient = (status: EventStatus) => status === "finished";
 
-const statusByName = new Map<string, EventStatus>(
-  eventStatuses.flatMap((status) => [
+// FLOW-692: an older sheet's "Preparation" imports as Closed.
+const statusByName = new Map<string, EventStatus>([
+  ...eventStatuses.flatMap((status): [string, EventStatus][] => [
     [key(eventStatusLabels[status]), status],
     [key(status.replace("_", " ")), status],
   ]),
-);
+  ["preparation", "closed"],
+]);
 
 // 2026-06-13, 6/13/2026 (US order) or a spreadsheet date serial (an .xlsx date
 // cell, days since 1899-12-30).

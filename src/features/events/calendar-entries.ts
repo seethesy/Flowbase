@@ -8,7 +8,7 @@ import { addLocalDays, formatBusinessDate, formatBusinessMonth, formatBusinessTi
 // them unchanged. Each entry carries the page it opens.
 
 // Negotiation and Closing aren't confirmed yet (FLOW-294): the calendar shows
-// both as Pending (FLOW-354). Closed, Preparation and Finished are.
+// both as Pending (FLOW-354). Closed and Finished are.
 export const isPendingStatus = (status: string) => calendarStatusGroup(status) === "pending";
 
 const plural = (count: number, one: string, many = `${one}s`) =>
@@ -110,7 +110,7 @@ export function toCalendarEntries(
       // A chip in the status color (FLOW-251), with its time and name (FLOW-265):
       // filled when confirmed, a dot and no fill while pending (FLOW-294). The
       // color is the calendar status's (FLOW-354: Pending, Confirmed,
-      // Preparation, Done).
+      // Done).
       display: "block",
       classNames: [
         "calendar-event",

@@ -391,7 +391,7 @@ export async function mergeLeadDuplicate(
     throw new ApiError(400, "INVALID_REQUEST", "Keep one of the two leads.");
   // A booked record (Closing or later) is an event being sold or produced: it
   // can only be the one kept, and two of them aren't merged.
-  const booked = (row: LeadRow) => ["closing", "closed", "preparation", "finished"].includes(row.status);
+  const booked = (row: LeadRow) => ["closing", "closed", "finished"].includes(row.status);
   if (booked(other))
     throw new ApiError(
       409,

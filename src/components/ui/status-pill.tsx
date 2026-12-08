@@ -4,8 +4,8 @@ import { pipelineLabels, pipelineOptions, type PipelineStatus } from "../../../s
 import type { EventStatus } from "../../../shared/core-records";
 import { LabelT } from "../../app/copy";
 
-type DisplayStatus = PipelineStatus | Extract<EventStatus, "preparation" | "finished">;
-const extraLabels = { preparation: "Preparation", finished: "Finished" } as const;
+type DisplayStatus = PipelineStatus | Extract<EventStatus, "finished">;
+const extraLabels = { finished: "Finished" } as const;
 
 export function StatusPill({ status, ...props }: HTMLAttributes<HTMLSpanElement> & { status: DisplayStatus }) {
   const label = statusLabel(status);
@@ -26,7 +26,7 @@ export function StatusSelect({ value, onChange, includeEventStages = false, opti
   label?: string;
 }) {
   const choices = options ?? (includeEventStages
-    ? [...pipelineOptions().slice(0, -1).map((option) => option.value), "preparation", "finished", "lost"] as DisplayStatus[]
+    ? [...pipelineOptions().slice(0, -1).map((option) => option.value), "finished", "lost"] as DisplayStatus[]
     : pipelineOptions().map((option) => option.value));
   // The current value always shows, even when it isn't one of the choices.
   const all = choices.includes(value) ? choices : [value, ...choices];

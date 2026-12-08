@@ -526,8 +526,19 @@ export async function createEvent(
   db: Db,
   actor: Actor,
   input: EventInput,
+  options: { book?: boolean } = {},
 ): Promise<FlowEvent> {
-  const id = await db.transaction((tx) => insertEvent(tx, actor, input));
+  const id = await db.transaction(async (tx) => {
+    const id = await insertEvent(tx, actor, input);
+    // FLOW-693: an event made Closed from New event is booked: its preparation
+    // steps run once, as a change to Closed does (FLOW-606). Imports and the
+    // Schedule's + Add event don't run them.
+    if (options.book && input.status === "closed") {
+      const { startEventPreparation } = await import("./planning");
+      await startEventPreparation(tx, id, actor);
+    }
+    return id;
+  });
   return getEvent(db, actor, id);
 }
 

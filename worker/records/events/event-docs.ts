@@ -13,6 +13,7 @@ import {
   paymentScheduleItems,
   payments,
   proposals,
+  proposalVersions,
 } from "../../db/schema";
 import { writeAudit } from "../../audit/log";
 import { ApiError, forbidden } from "../../hono";
@@ -54,14 +55,23 @@ export async function getEventDocs(db: Db, actor: Actor, eventId: string): Promi
     // FLOW-447 AC4: the Active proposal's page (FLOW-443; the newest proposal
     // for an event that has none marked).
     const [active] = await db
-      .select({ id: proposals.id })
+      .select({ id: proposals.id, updatedAt: proposals.updatedAt })
       .from(proposals)
       .where(and(eq(proposals.eventId, eventId), isNull(proposals.archivedAt)))
       .orderBy(desc(proposals.active), desc(proposals.createdAt), desc(proposals.id))
       .limit(1);
     const [proposalCount] = await db.select({ total: count() }).from(proposals)
       .where(and(eq(proposals.eventId, eventId), isNull(proposals.archivedAt)));
-    if (active) proposal = { allowed: true, url: proposalPath(active.id), external: false, more: Math.max(0, proposalCount.total - 1) };
+    if (active) {
+      // FLOW-695: its newest version and when it was made.
+      const [latest] = await db.select({ number: proposalVersions.number, createdAt: proposalVersions.createdAt }).from(proposalVersions)
+        .where(and(eq(proposalVersions.proposalId, active.id), isNull(proposalVersions.archivedAt), isNotNull(proposalVersions.number)))
+        .orderBy(desc(proposalVersions.number)).limit(1);
+      proposal = {
+        allowed: true, url: proposalPath(active.id), external: false, more: Math.max(0, proposalCount.total - 1),
+        version: latest ? `v${latest.number}` : null, at: (latest?.createdAt ?? active.updatedAt).toISOString(),
+      };
+    }
     // FLOW-447 AC2: the latest signed contract's file in the full-page
     // document view (FLOW-448), which shows it inline and never downloads.
     const [signedContract] = await db
@@ -93,19 +103,20 @@ export async function getEventDocs(db: Db, actor: Actor, eventId: string): Promi
   const beoAllowed = can(actor, "beos.read");
   let beo = none(beoAllowed, mayCreate.beo(actor, event));
   if (beoAllowed) {
-    const [row] = await db.select({ id: beos.id }).from(beos)
+    const [row] = await db.select({ id: beos.id, updatedAt: beos.updatedAt }).from(beos)
       .where(and(eq(beos.eventId, eventId), isNull(beos.archivedAt)))
       .orderBy(desc(beos.createdAt)).limit(1);
-    if (row) beo = { allowed: true, url: beoUrl(eventId, row.id), external: false };
+    // A BEO has no versions: its state is when it last changed (FLOW-695).
+    if (row) beo = { allowed: true, url: beoUrl(eventId, row.id), external: false, version: null, at: row.updatedAt.toISOString() };
   }
 
   // FLOW-681: the event's invoice (one per event), for those who see invoices.
   const invoiceVisible = invoiceAllowed(actor, event);
   let invoice = none(invoiceVisible, invoiceVisible);
   if (invoiceVisible) {
-    const [row] = await db.select({ id: invoices.id, archivedAt: invoices.archivedAt }).from(invoices)
+    const [row] = await db.select({ id: invoices.id, archivedAt: invoices.archivedAt, number: invoices.number, updatedAt: invoices.updatedAt }).from(invoices)
       .where(eq(invoices.eventId, eventId)).limit(1);
-    if (row && !row.archivedAt) invoice = { allowed: true, url: invoiceUrl(row.id), external: false };
+    if (row && !row.archivedAt) invoice = { allowed: true, url: invoiceUrl(row.id), external: false, version: row.number, at: row.updatedAt.toISOString() };
     // An archived invoice still holds the event's one invoice: nothing to make.
     else if (row) invoice = none(true);
   }

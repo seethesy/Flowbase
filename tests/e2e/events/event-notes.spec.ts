@@ -6,6 +6,7 @@ import * as s from "../../../worker/db/schema";
 import { paragraphsDoc } from "../../../shared/rich-text-plain";
 import { startEditing } from "../live-edit";
 import { expectNoCrowding } from "../no-crowding";
+import { cancelEvent, editEvent, saveEvent } from "../event-page";
 
 // FLOW-678: the event's Notes card is one rich-text block with no built-in
 // headings, on the event page and its Operations page. Transportation and Guest
@@ -14,13 +15,16 @@ import { expectNoCrowding } from "../no-crowding";
 const notesCard = (page: import("@playwright/test").Page) =>
   page.locator("section.panel", { has: page.getByRole("heading", { name: "Notes", exact: true }) }).first();
 
-test("Notes → Edit is one editor; a heading, bold, underline and a list show after a reload (FLOW-678 AC1)", async ({ page, isMobile }) => {
+test("the page's Edit turns Notes into one editor; a heading, bold, underline and a list show after a reload (FLOW-678 AC1, FLOW-694)", async ({ page, isMobile }) => {
   test.skip(isMobile, "One viewport is enough.");
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
   await page.goto(`/#/events/${fallGala().id}`);
   const notes = notesCard(page);
-  await expect(notes).toContainText("No notes yet");
-  await notes.getByRole("button", { name: "Edit", exact: true }).click();
+  // FLOW-694 AC4: the empty card's dashed box.
+  await expect(notes.locator(".empty-box")).toContainText("No notes yet");
+  await expect(notes.locator(".empty-box")).toContainText("Press Edit to add some.");
+  await expect(notes.getByRole("button", { name: "Edit", exact: true })).toHaveCount(0);
+  await editEvent(page);
   // One editor, no field labels inside the card.
   await expect(notes.getByRole("textbox")).toHaveCount(1);
   for (const label of ["Transportation", "Internal", "Guest allergies & dietary restrictions"])
@@ -41,7 +45,7 @@ test("Notes → Edit is one editor; a heading, bold, underline and a list show a
   await page.keyboard.press("Enter");
   await toolbar.getByRole("button", { name: "Bulleted list" }).click();
   await page.keyboard.type("Linens");
-  await notes.getByRole("button", { name: "Save", exact: true }).click();
+  await saveEvent(page);
   await expect(notes.getByRole("textbox")).toHaveCount(0);
 
   await page.reload();
@@ -88,15 +92,14 @@ test("Transportation and Guest allergies are no longer fields (FLOW-678 AC3)", a
   test.skip(isMobile, "One viewport is enough.");
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
   await page.goto(`/#/events/${fallGala().id}`);
-  const details = page.locator("section.panel", { has: page.getByRole("heading", { name: "Event details", exact: true }) }).first();
-  await details.getByRole("button", { name: "Edit", exact: true }).click();
+  await editEvent(page);
   for (const name of [/Transportation/, /Guest allergies/, /^Internal/]) await expect(page.getByRole("textbox", { name })).toHaveCount(0);
-  await details.getByRole("button", { name: "Cancel", exact: true }).click();
+  await cancelEvent(page);
 
   await page.goto("/#/events/overview");
   await page.getByRole("button", { name: "New event" }).click();
   const form = page.getByRole("dialog", { name: "New event" });
-  await expect(form.getByLabel("Title *", { exact: true })).toBeVisible();
+  await expect(form.getByRole("textbox", { name: "Title", exact: true })).toBeVisible();
   for (const text of ["Transportation notes", "Internal notes", "Guest allergies & dietary restrictions"]) await expect(form.getByText(text)).toHaveCount(0);
 });
 
@@ -115,13 +118,13 @@ test("the Notes card's editor at 1280×800 with the page editor open is uncrowde
   await page.setViewportSize({ width: 1280, height: 800 });
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
   await page.goto(`/#/events/${fallGala().id}`);
-  await notesCard(page).getByRole("button", { name: "Edit", exact: true }).click();
+  await editEvent(page);
   // The toolbar's new Underline button fits beside the others (the toolbar's
   // own spacing is 2px between buttons).
   const toolbar = notesCard(page).getByRole("toolbar", { name: "Event notes formatting" });
   await expect(toolbar.getByRole("button", { name: "Underline" })).toBeVisible();
   await expectNoCrowding(toolbar, 2);
-  await notesCard(page).getByRole("button", { name: "Cancel", exact: true }).click();
+  await cancelEvent(page);
   await startEditing(page);
   await expect(notesCard(page)).toBeVisible();
   await expectNoCrowding(notesCard(page).locator(".event-notes-body"));

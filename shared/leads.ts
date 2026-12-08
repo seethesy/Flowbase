@@ -50,15 +50,15 @@ export const leadsHeadingStatuses: readonly LeadStatus[] = ["inquiry", "pitching
 export const leadsHeadingDefaultStatuses: readonly LeadStatus[] = leadsHeadingStatuses;
 export const salesHeadingStatuses: readonly LeadStatus[] = eventStatuses.filter((status) => !leadsHeadingStatuses.includes(status));
 export const salesHeadingDefaultStatuses: readonly LeadStatus[] = salesHeadingStatuses.filter((status) => status !== "lost");
-export const eventsHeadingStatuses: readonly LeadStatus[] = ["negotiation", "closing", "closed", "preparation", "finished"];
+export const eventsHeadingStatuses: readonly LeadStatus[] = ["negotiation", "closing", "closed", "finished"];
 
 // Moves from the Leads and Sales tables: any status to any other, except that
-// Closed comes only from Closing, Preparation and Finished belong to the event's
+// Closed comes only from Closing, Finished belong to the event's
 // own lifecycle, and Closed or later and Lost are changed on the record's page.
-const finalForLeads: readonly LeadStatus[] = ["closed", "preparation", "finished", "lost"];
+const finalForLeads: readonly LeadStatus[] = ["closed", "finished", "lost"];
 export const leadStatusTransitions: Record<LeadStatus, readonly LeadStatus[]> = Object.fromEntries(
   eventStatuses.map((from) => [from, finalForLeads.includes(from) ? [] :
-    eventStatuses.filter((to) => to !== from && to !== "preparation" && to !== "finished" && (to !== "closed" || from === "closing"))]),
+    eventStatuses.filter((to) => to !== from && to !== "finished" && (to !== "closed" || from === "closing"))]),
 ) as unknown as Record<LeadStatus, readonly LeadStatus[]>;
 
 // FLOW-435: the longest budget text kept.

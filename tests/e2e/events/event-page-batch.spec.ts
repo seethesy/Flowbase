@@ -7,6 +7,7 @@ import { fallGala, juniper } from "../fixtures";
 import { startEditing, select, inspector, inspectorTab, saveAndExit } from "../live-edit";
 import { expectNoCrowding } from "../no-crowding";
 import { choose } from "../dropdown";
+import { cancelEvent, editEvent, eventBasics, saveEvent } from "../event-page";
 import { addLocalDays, businessTimeToUtc, utcToBusinessTime } from "../../../shared/time";
 import * as s from "../../../worker/db/schema";
 import { createTask } from "../../../worker/records/tasks/tasks";
@@ -40,7 +41,7 @@ test("FLOW-600: glance fields have a shared saved order and refuse a seventh", a
   await context.close();
 });
 
-test("FLOW-601/604: the Event layout removes old tools, keeps card edit scoped, and has no page Print", async ({ page }) => {
+test("FLOW-601/604/694: the Event layout removes old tools, edits from the page's one Edit, and has no page Print", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
   await page.goto(`/#/events/${fallGala().id}`);
@@ -50,18 +51,20 @@ test("FLOW-601/604: the Event layout removes old tools, keeps card edit scoped, 
     await expect(page.locator(`[data-block-id="${removed}"]`)).toHaveCount(0);
   await expect(page.locator('[data-block-id="drinks"]')).toHaveCount(0);
   await expect(page.locator(".record-page-heading").getByRole("button", { name: /Print/ })).toHaveCount(0);
-  await details.getByRole("button", { name: "Edit", exact: true }).click();
-  await expect(details.getByRole("spinbutton", { name: "Guests" })).toBeVisible();
+  // FLOW-694: no card has its own Edit; Guests is in the line under the name.
+  await expect(details.getByRole("button", { name: "Edit", exact: true })).toHaveCount(0);
+  await editEvent(page);
+  await expect(eventBasics(page).getByRole("spinbutton", { name: "Guests" })).toBeVisible();
   await expect(page.locator('[data-block-id="event-notes"] textarea')).toHaveCount(0);
-  await details.getByRole("spinbutton", { name: "Guests" }).fill("155");
-  await details.getByRole("button", { name: "Save", exact: true }).click();
+  await eventBasics(page).getByRole("spinbutton", { name: "Guests" }).fill("155");
+  await saveEvent(page);
   await page.reload();
-  await expect(details).toContainText("155");
-  await details.getByRole("button", { name: "Edit", exact: true }).click();
-  await details.getByRole("spinbutton", { name: "Guests" }).fill("999");
-  await details.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(eventBasics(page)).toContainText("155 guests");
+  await editEvent(page);
+  await eventBasics(page).getByRole("spinbutton", { name: "Guests" }).fill("999");
+  await cancelEvent(page);
   await page.getByRole("alertdialog").getByRole("button", { name: "Discard", exact: true }).click();
-  await expect(details).toContainText("155");
+  await expect(eventBasics(page)).toContainText("155 guests");
   await startEditing(page);
   await select(page, page.locator('[data-block-id="at-a-glance"]').first(), "At a glance");
   await inspectorTab(page, "Content");
@@ -108,7 +111,7 @@ test("FLOW-603: answers, overdue dates and closed groups are shared with Product
 });
 
 
-test("FLOW-602/666: Event details' Edit searches and saves the salesperson with audit history, and clears it", async ({ page }) => {
+test("FLOW-602/666/694: the page's Edit searches and saves the salesperson with audit history, and clears it", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   const salesperson = seedUsers.find((user) => user.role === "salesperson")!;
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
@@ -118,17 +121,17 @@ test("FLOW-602/666: Event details' Edit searches and saves the salesperson with 
   });
   await page.goto(`/#/events/${fallGala().id}`);
   const details = page.locator('[data-block-id="event-details"]').first();
-  // FLOW-666: no Change button outside Edit; Edit is the one way.
+  // FLOW-666: no Change button outside Edit; Edit is the one way. FLOW-694:
+  // the salesperson is in the line under the name.
   await expect(details.getByRole("button", { name: "Change", exact: true })).toHaveCount(0);
-  await details.getByRole("button", { name: "Edit", exact: true }).click();
-  await details.getByRole("combobox", { name: "Choose salesperson" }).click();
+  await editEvent(page);
+  await eventBasics(page).getByRole("combobox", { name: "Choose salesperson" }).click();
   await page.getByRole("searchbox", { name: "Search options" }).fill("jor");
   await page.getByRole("option", { name: "Jordan Ellis", exact: true }).click();
-  await details.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(details.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
-  await expect(details.locator(".event-salesperson-name").first()).toContainText("Jordan Ellis");
+  await saveEvent(page);
+  await expect(eventBasics(page).locator(".event-salesperson-name").first()).toContainText("Jordan Ellis");
   // FLOW-662: the salesperson is a person bubble to their staff page.
-  await expect(details.locator('.event-salesperson-name .record-bubble[data-record-kind="person"]').first())
+  await expect(eventBasics(page).locator('.event-salesperson-name .record-bubble[data-record-kind="person"]').first())
     .toHaveAttribute("href", new RegExp(`/staff/${salesperson.id}$`));
   await expect.poll(() => browserDb(async (db) => (await db.select().from(s.events).where(eq(s.events.id, fallGala().id)))[0].assignedSalespersonId)).toBe(salesperson.id);
   // The proposals follow the record's salesperson (migration 0106).
@@ -137,10 +140,10 @@ test("FLOW-602/666: Event details' Edit searches and saves the salesperson with 
   const history = await browserDb((db) => db.select().from(s.auditLog).where(eq(s.auditLog.entityId, fallGala().id)));
   expect(history.some((entry) => JSON.stringify(entry.changes).includes(salesperson.id))).toBe(true);
   // AC4: clearing it saves "no salesperson".
-  await details.getByRole("button", { name: "Edit", exact: true }).click();
-  await choose(details.getByRole("combobox", { name: "Choose salesperson" }), { label: "No salesperson" });
-  await details.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(details.locator(".event-salesperson-name").first()).toContainText("Unassigned");
+  await editEvent(page);
+  await choose(eventBasics(page).getByRole("combobox", { name: "Choose salesperson" }), { label: "No salesperson" });
+  await saveEvent(page);
+  await expect(eventBasics(page).locator(".event-salesperson-name")).toHaveCount(0);
   await expect.poll(() => browserDb(async (db) => (await db.select().from(s.events).where(eq(s.events.id, fallGala().id)))[0].assignedSalespersonId)).toBeNull();
   await startEditing(page);
   await select(page, page.locator('[data-block-id="event-details"]').first(), "Event details");

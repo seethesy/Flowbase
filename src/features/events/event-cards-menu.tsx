@@ -7,27 +7,36 @@ import { eventsApi } from "../../services/core";
 
 const ALL = "__all__";
 
-// FLOW-483: the "Cards" dropdown beside the event's title. Lists the cards this
+// FLOW-483: the "Cards" dropdown (FLOW-694: opened from the page's More menu). Lists the cards this
 // viewer could see on the page (Event details is always shown and isn't
 // listed), by section; ticking or unticking one saves at once on the event, for
 // everyone who opens it. Only shown to users with events.write (the API refuses
 // others).
+// FLOW-694: the menu sits in the page's More menu; its "Cards · 4 of 4" item
+// opens it (onClose: it closes again with its list).
+export function cardCounts(state: EventCardState, visibleIds: readonly string[]) {
+  const cards = eventCards.filter((card) => visibleIds.includes(card.id));
+  const hidden = new Set(state.hidden);
+  return { cards, hidden, shown: cards.filter((card) => !hidden.has(card.id)).map((card) => card.id) };
+}
+
 export function EventCardsMenu({
   eventId,
   state,
   visibleIds,
   onChange,
+  onClose,
 }: {
   eventId: string;
   state: EventCardState;
   visibleIds: readonly string[];
   onChange: (state: EventCardState) => void;
+  // Given: the list opens at once and onClose runs when it closes.
+  onClose?: () => void;
 }) {
   const [error, setError] = useState("");
-  const cards = eventCards.filter((card) => visibleIds.includes(card.id));
+  const { cards, hidden, shown } = cardCounts(state, visibleIds);
   if (!state.canEdit || !cards.length) return null;
-  const hidden = new Set(state.hidden);
-  const shown = cards.filter((card) => !hidden.has(card.id)).map((card) => card.id);
   const save = async (changes: Record<string, boolean>) => {
     if (!Object.keys(changes).length) return;
     setError("");
@@ -47,6 +56,8 @@ export function EventCardsMenu({
         variant="filter"
         aria-label="Cards"
         value={shown}
+        openOnMount={onClose !== undefined}
+        onOpenChange={onClose && ((open) => { if (!open) onClose(); })}
         summary={<T id="events.event-cards-menu.summary" values={{ shown: shown.length, total: cards.length }}>{"Cards · {shown} of {total}"}</T>}
         options={[
           { value: ALL, label: allShown ? <T id="events.event-cards-menu.deselect-all">Deselect all</T> : <T id="events.event-cards-menu.select-all">Select all</T>, text: allShown ? "Deselect all" : "Select all" },

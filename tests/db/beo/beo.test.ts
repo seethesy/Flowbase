@@ -1041,14 +1041,14 @@ describe("FLOW-511: creating the record a file is for", () => {
     return row;
   };
 
-  it("creates a BEO's event at Preparation with a new client from the file (AC6)", async () => {
+  it("creates a BEO's event at Closed with a new client from the file (AC6, FLOW-692)", async () => {
     const result = await sam.send<Result>("POST", "/api/beos/import", {
       newEvent: { title: "Sample Cedar Anniversary", date: later, startTime: "15:00", endTime: "21:00", guestCount: 65, address: "88 Example Pier",
-        status: "preparation", client: { name: "Cedar Sample Family", email: "cedar@example.test" } },
+        status: "closed", client: { name: "Cedar Sample Family", email: "cedar@example.test" } },
       ...values,
     });
     const event = await sam.send<FlowEvent>("GET", `/api/events/${result.eventId}`);
-    expect(event).toMatchObject({ status: "preparation", guestCount: 65, endTime: "21:00" });
+    expect(event).toMatchObject({ status: "closed", guestCount: 65, endTime: "21:00" });
     const [made] = await db.select().from(schema.clients).where(eq(schema.clients.id, event.client!.id));
     expect(made.name).toBe("Cedar Sample Family");
     expect(await db.select().from(schema.beos).where(eq(schema.beos.eventId, result.eventId))).toHaveLength(1);

@@ -146,7 +146,6 @@ export const eventStatuses = [
   "negotiation",
   "closing",
   "closed",
-  "preparation",
   "finished",
   "lost",
 ] as const;
@@ -162,16 +161,15 @@ export const eventStatusLabels: Record<EventStatus, string> = {
   closing: "Closing",
   // Paid and signed.
   closed: "Closed",
-  preparation: "Preparation",
   finished: "Finished",
   lost: "Lost",
 };
 export const eventStatusDetailLabels = eventStatusLabels;
 // Sales › Past Events (FLOW-340 A2): an event dated before today (New York) is
-// Past once it reached Closed (Closed, Preparation or Finished), and Lost when it
+// Past once it reached Closed (Closed or Finished), and Lost when it
 // never did or was marked Lost. The API applies the same rule
 // (`GET /api/events?period=past|lost`).
-export const pastEventStatuses = ["closed", "preparation", "finished"] as const satisfies readonly EventStatus[];
+export const pastEventStatuses = ["closed", "finished"] as const satisfies readonly EventStatus[];
 export const eventPeriods = ["past", "lost"] as const;
 export const eventPeriodSchema = z.enum(eventPeriods);
 export type EventPeriod = z.infer<typeof eventPeriodSchema>;

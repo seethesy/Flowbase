@@ -60,6 +60,11 @@ export const eventDocLinkSchema = z.object({
   more: z.number().int().nonnegative().optional(),
   // FLOW-681: nothing yet, and the viewer may create it from the menu.
   creatable: z.boolean().optional(),
+  // FLOW-695: the Documents menu's grey state for one that exists: its version
+  // (a proposal's "v3", an invoice's number; a BEO has none) and when it last
+  // changed.
+  version: z.string().nullable().optional(),
+  at: z.string().nullable().optional(),
 });
 export type EventDocLink = z.infer<typeof eventDocLinkSchema>;
 export const eventDocsSchema = z.object({

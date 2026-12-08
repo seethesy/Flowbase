@@ -30,7 +30,7 @@ beforeEach(async () => {
     const owner = i === 2 ? salespeople[1].id : salespeople[0].id;
     await db.insert(s.events).values({ id: ids.events[i], title: `Event ${i + 1}`, clientId: ids.client,
       startsAt: new Date(`2026-${i === 2 ? "12" : "11"}-${String(12 + i).padStart(2, "0")}T23:00:00Z`),
-      status: i === 2 ? "preparation" : "finished", assignedSalespersonId: owner });
+      status: i === 2 ? "closed" : "finished", assignedSalespersonId: owner });
     await db.insert(s.proposals).values({ id: ids.proposals[i], eventId: ids.events[i], clientId: ids.client,
       title: `Proposal ${i + 1}`, stage: i === 2 ? "p_creation" : "closed", assignedSalespersonId: owner });
     await db.insert(s.proposalVersions).values({ id: ids.versions[i], proposalId: ids.proposals[i], number: 1,
@@ -63,7 +63,7 @@ describe("sales dataset (FLOW-117/118/121)", () => {
   });
   it("shows all statuses, balances and the booked lifetime total for a client", async () => {
     const result = salesClientSchema.parse(await (await call(admin.id, "admin", `/api/sales/clients/${ids.client}`)).json());
-    expect(result.events.map((event) => event.status).sort()).toEqual(["finished", "finished", "preparation"]);
+    expect(result.events.map((event) => event.status).sort()).toEqual(["closed", "finished", "finished"]);
     expect(result.events.map((event) => event.balanceCents).sort((a, b) => (a ?? 0) - (b ?? 0))).toEqual([80_000, 180_000, 280_000]);
     expect(result.lifetimeBookedCents).toBe(600_000);
     expect(result.events.every((event) => event.proposals[0].versions[0].number === 1)).toBe(true);

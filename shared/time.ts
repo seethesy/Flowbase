@@ -175,6 +175,49 @@ export function timeSuggestions(intervalMinutes: number): string[] {
   return times;
 }
 
+// FLOW-691: a time box is an hour box (1-12), a minute box and AM | PM. These
+// turn a stored "HH:mm" into those parts and back. The stored value never
+// changes shape, so the calendar, Google Calendar sync and DST stay as they are.
+export type TimeParts = { hour: string; minute: string; period: "AM" | "PM" | "" };
+
+export function splitTime(value: string | null | undefined): TimeParts {
+  const match = /^(\d{1,2}):(\d{2})$/.exec(value ?? "");
+  if (!match || Number(match[1]) > 23 || Number(match[2]) > 59) return { hour: "", minute: "", period: "" };
+  const hour = Number(match[1]);
+  return { hour: String(hour % 12 || 12), minute: match[2], period: hour < 12 ? "AM" : "PM" };
+}
+
+// Which part of a typed time is wrong: "hour" (not 1-12), "minute" (not
+// 00-59), or null when the part is fine or still empty.
+export function badTimePart(parts: TimeParts): "hour" | "minute" | null {
+  const hour = parts.hour.trim();
+  const minute = parts.minute.trim();
+  if (hour && (!/^\d{1,2}$/.test(hour) || Number(hour) < 1 || Number(hour) > 12)) return "hour";
+  if (minute && (!/^\d{1,2}$/.test(minute) || Number(minute) > 59)) return "minute";
+  return null;
+}
+
+// The stored "HH:mm" for complete parts, "" when every part is empty, and null
+// when a part is missing or wrong. 12 AM is 00:00 and 12 PM is 12:00.
+export function joinTime(parts: TimeParts): string | null {
+  const hour = parts.hour.trim();
+  const minute = parts.minute.trim();
+  if (!hour && !minute && !parts.period) return "";
+  if (!hour || !minute || !parts.period || badTimePart(parts)) return null;
+  const hours = (Number(hour) % 12) + (parts.period === "PM" ? 12 : 0);
+  return `${String(hours).padStart(2, "0")}:${minute.padStart(2, "0")}`;
+}
+
+// The minutes a minute box suggests: every interval minutes from :00, with the
+// business's interval (FLOW-453) clamped to 5-30 so the list stays short
+// (15 gives 00, 15, 30, 45). Any other minute can still be typed.
+export function minuteSuggestions(intervalMinutes: number): string[] {
+  const step = Math.max(5, Math.min(30, Math.round(intervalMinutes) || 15));
+  const minutes: string[] = [];
+  for (let minute = 0; minute < 60; minute += step) minutes.push(String(minute).padStart(2, "0"));
+  return minutes;
+}
+
 export function parseTimeText(text: string): string | null {
   const value = text.trim().toLowerCase().replace(/\s+/g, " ").replace(/\./g, "");
   if (value === "noon") return "12:00";

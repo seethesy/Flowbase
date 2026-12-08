@@ -55,8 +55,10 @@ describe("FLOW-511: a new lead from a file", () => {
   it("creates a BEO's event at Preparation with its client, and keeps Closed for Import BEO", () => {
     const base = { fileName: "beo.pdf", newEvent: { title: "Sample", date: "2027-10-17", startTime: "15:00" } };
     expect(beoImportInputSchema.parse(base).newEvent?.status).toBe("closed");
-    expect(beoImportInputSchema.parse({ ...base, newEvent: { ...base.newEvent, status: "preparation", client: { name: "Sample Client" } } }).newEvent)
-      .toMatchObject({ status: "preparation", client: { name: "Sample Client", phone: "", email: "" } });
+    expect(beoImportInputSchema.parse({ ...base, newEvent: { ...base.newEvent, status: "closed", client: { name: "Sample Client" } } }).newEvent)
+      .toMatchObject({ status: "closed", client: { name: "Sample Client", phone: "", email: "" } });
+    // FLOW-692: Preparation is gone.
+    expect(beoImportInputSchema.safeParse({ ...base, newEvent: { ...base.newEvent, status: "preparation" } }).success).toBe(false);
   });
 
   it("lists a created lead in the summary CSV (AC7)", () => {
