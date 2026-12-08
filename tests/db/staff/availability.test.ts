@@ -164,6 +164,8 @@ describe("Unavailable entries (FLOW-673)", () => {
 });
 
 describe("a notice when someone becomes unavailable for a shift they hold (FLOW-674)", () => {
+  // Admins and Sales Managers other test files leave in this worker's database are told too.
+  const ours = (ids: string[]) => ids.filter((id) => (Object.values(people) as string[]).includes(id)).sort();
   it("marking the shift's day notifies Admin and Sales Manager once; a free day notifies nobody (AC3)", async () => {
     await as("pat")("/api/schedule/unavailable", 201, "POST", { from: addLocalDays(today, 5), to: addLocalDays(today, 5) });
     expect(await conflictJobs()).toEqual([]);
@@ -171,7 +173,7 @@ describe("a notice when someone becomes unavailable for a shift they hold (FLOW-
     const jobs = await conflictJobs();
     expect(jobs).toHaveLength(1);
     const payload = jobs[0].payload as { recipientIds: string[]; title: string; body: string; link: string };
-    expect(payload.recipientIds.sort()).toEqual([people.admin, people.manager].sort());
+    expect(ours(payload.recipientIds)).toEqual([people.admin, people.manager].sort());
     expect(payload.title).toBe("Pat is unavailable for a shift");
     expect(payload.body).toContain("Fall gala (Server, 4PM–11PM)");
     expect(payload.link).toBe(`/staff/${people.pat}`);
@@ -191,7 +193,7 @@ describe("a notice when someone becomes unavailable for a shift they hold (FLOW-
     const days: UsualDay[] = Array.from({ length: 7 }, () => off);
     await as("admin")<PersonAvailability>(`/api/schedule/availability/${people.pat}/week`, 200, "PUT", { days });
     const [job] = await conflictJobs();
-    expect((job.payload as { recipientIds: string[] }).recipientIds).toEqual([people.manager]);
+    expect(ours((job.payload as { recipientIds: string[] }).recipientIds)).toEqual([people.manager]);
   });
 });
 
