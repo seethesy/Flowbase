@@ -77,6 +77,8 @@ import { LayoutFilterBar, useTableFilterValues } from "../table-filters";
 import { FilterRowEnd, TableActions, type FilterState } from "../filter-row";
 import { fieldAvailable } from "../../../shared/field-availability";
 import { useTableWidths } from "./table-widths";
+import { usePhone } from "./use-phone";
+export { usePhone, PHONE_QUERY } from "./use-phone";
 import type { SourceKey } from "../../../shared/fields/types";
 import { BlockFoldClaimContext, BlockFoldConfigContext, BlockFoldContext, FoldAllContext, SectionFoldContext, useCardFold } from "./card-fold";
 import { InsideRecordLink } from "./record-bubble";
@@ -459,6 +461,10 @@ type DataTableProps<Row> = {
   // is searched, not just the rows loaded; it has no box without them. False on
   // a table whose page has its own search box.
   search?: TableSearch | false;
+  // FLOW-714: on a phone (640px and under) the rows show as cards, each drawn
+  // by this, in place of the table's columns. The card opens its record as
+  // the row does; row selection is left to wider screens.
+  phoneCard?: (row: Row) => ReactNode;
 };
 export type TableSearch = { value: string; onChange: (value: string) => void };
 export type TablePaging = { hasMore: boolean; loadingMore: boolean; loadMore: () => void; refreshing?: boolean };
@@ -605,6 +611,7 @@ function DataTableView<Row>({
   stickyFirstColumn = false,
   searchQuery = "",
   searching = false,
+  phoneCard,
 }: DataTableProps<Row> & {
   editor?: ReactNode;
   // FLOW-702: what the rows are filtered by (folded, foldText), and whether
@@ -620,6 +627,7 @@ function DataTableView<Row>({
 }) {
   const { actor } = usePermissions();
   const headerId = useId();
+  const cards = usePhone() && phoneCard ? phoneCard : null;
   // FLOW-614: a table whose rows open pages keeps its sort and page for Back.
   const backName = rowHref ? `table.${tableKey}` : null;
   const [sorting, setSorting] = useBackState<SortingState>(backName && `${backName}.sort`, []);
@@ -737,7 +745,7 @@ function DataTableView<Row>({
     >
       {refreshing && <TableRefreshBar />}
       {rowHref && <RowNavigator target={navigator} />}
-      {selection && selecting.bar}
+      {selection && !cards && selecting.bar}
       {(exportName || editor) && (
         // FLOW-586: in this table's filter row when it has one.
         <TableActions table={tableKey}>
@@ -757,7 +765,18 @@ function DataTableView<Row>({
       )}
       <TableRemoveContext.Provider value={selection?.onDelete ? selecting.remove : null}>
       <TableRowIdContext.Provider value={selection?.onDelete ? (selection.rowId as (row: unknown) => string) : null}>
-      <div className="table-scroll">
+      {cards ? (
+        <ul className="table-phone-cards">
+          {pageRows.map((row) => (
+            <li key={row.id} tabIndex={onRow ? 0 : undefined}
+              {...(rowHref ? rowLinkProps(rowHref(row.original), () => onRow?.(row.original))
+                : onRow ? rowOpenProps(() => onRow(row.original)) : {})}
+              className={["table-phone-card", onRow ? "table-row-openable" : "", rowClassName?.(row.original) ?? ""].filter(Boolean).join(" ")}>
+              {cards(row.original)}
+            </li>
+          ))}
+        </ul>
+      ) : <div className="table-scroll">
         <table className={[onResize && "table-with-resize", stickyFirstColumn && "table-sticky-first"].filter(Boolean).join(" ") || undefined}>
           <thead className={headerHidden ? "sr-only" : undefined}>
             <tr>
@@ -845,7 +864,7 @@ function DataTableView<Row>({
             ))}
           </tbody>
         </table>
-      </div>
+      </div>}
       </TableRowIdContext.Provider>
       </TableRemoveContext.Provider>
       {!total && (searching

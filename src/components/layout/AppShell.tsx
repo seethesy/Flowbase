@@ -13,6 +13,7 @@ import {
   useNavigate,
 } from "react-router-dom";
 import {
+  ArrowLeft,
   Settings,
   CircleHelp,
   ChevronDown,
@@ -25,7 +26,7 @@ import {
 import { groupIcon, tabIcon } from "../../app/nav-icons";
 import { rememberRecord } from "../../app/last-record";
 import { useBackScroll } from "../../app/back-state";
-import { DetailDrawer, LoadingIndicator, RoleText, TopLoadingBar } from "../shared";
+import { DetailDrawer, LoadingIndicator, RoleText, TopLoadingBar, usePhone } from "../shared";
 import { FOLD_ALL_RANK, FoldAllProvider, FoldAllSlot } from "../shared/card-fold";
 import { collapseTrail, NavigationTrail, TrailBackLink, useNavigationTrail } from "../../app/navigation-trail";
 import { TrackingNotice } from "../TrackingNotice";
@@ -96,6 +97,7 @@ export function Breadcrumbs() {
   const { pathname, preferredGroup } = useNavMatch();
   const { actor } = usePermissions();
   const trail = useNavigationTrail();
+  const phone = usePhone();
   const fallback = breadcrumbTrail(pathname, actor, preferredGroup);
   const crumbs = collapseTrail(trail.length
     ? [...trail.filter((entry) => {
@@ -103,6 +105,24 @@ export function Breadcrumbs() {
       return !match || !pageHiddenFrom(match, actor);
     }).map((entry): Crumb => ({ label: entry.label, copyId: "trail", to: entry.to })), fallback.at(-1)!]
     : fallback);
+  const backLabel = useCopy("app-shell.top-header.back", "Back");
+  if (phone) {
+    // FLOW-714: a phone shows a back arrow and the page's name instead of the
+    // trail. The arrow goes where the trail's last step would; a heading's
+    // first tab is named after its heading (Leads, not Overview).
+    const steps = crumbs.filter((crumb): crumb is Crumb => crumb !== null);
+    const back = steps.slice(0, -1).reverse().find((crumb) => crumb.to && crumb.to !== pathname);
+    const page = fallback.length > 2 && fallback.at(-2)?.to === pathname ? fallback.at(-2)! : fallback.at(-1)!;
+    return (
+      <nav className="breadcrumbs breadcrumbs-phone" aria-label="Breadcrumb">
+        {back?.to && <Link className="phone-back" to={back.to} state={preferredGroup ? { navGroup: preferredGroup } : undefined}
+          aria-label={backLabel} title={back.label}><ArrowLeft size={20} aria-hidden="true" /></Link>}
+        <span className="phone-page-name" aria-current="page">{page.record
+          ? <RecordName key={pathname} {...page.record} fallback={page.label} />
+          : page.plain ? page.label : <T id={navKey(page.copyId)}>{page.label}</T>}</span>
+      </nav>
+    );
+  }
   return (
     <nav className="breadcrumbs" aria-label="Breadcrumb">
       {crumbs.map((crumb, index) => {
