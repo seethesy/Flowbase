@@ -374,12 +374,12 @@ test("the task page saves assignees, managers and notes, and deletes with a conf
   await expect(page.getByRole("button", { name: "Delete task" })).toHaveCount(0);
   const more = page.getByRole("combobox", { name: "More", exact: true });
   await choose(more, { label: "Delete task" });
-  const confirm = page.getByRole("dialog", { name: "Delete this task?" });
+  const confirm = page.getByRole("alertdialog", { name: "Delete this task?" });
   await confirm.getByRole("button", { name: "Cancel" }).click();
   await expect(confirm).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Print menus" })).toBeVisible();
   await choose(more, { label: "Delete task" });
-  await page.getByRole("dialog", { name: "Delete this task?" }).getByRole("button", { name: "Delete", exact: true }).click();
+  await page.getByRole("alertdialog", { name: "Delete this task?" }).getByRole("button", { name: "Delete", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Task deleted." })).toBeVisible();
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(page.getByRole("combobox", { name: "More", exact: true })).toBeVisible();
