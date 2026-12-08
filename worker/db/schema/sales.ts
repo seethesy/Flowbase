@@ -429,7 +429,7 @@ export const invoices = pgTable("invoices", {
   needsLines: boolean("needs_lines").notNull().default(false),
   content: jsonb("content").$type<import("../../../shared/invoices").InvoiceContent>().notNull(),
   template: jsonb("template").$type<TemplateContent>().notNull(),
-  company: jsonb("company").$type<{ name: string; address: string; logo: string | null }>().notNull(),
+  company: jsonb("company").$type<{ name: string; address: string; logo: string | null; email?: string; phone?: string }>().notNull(),
   eventTitle: text("event_title").notNull(), eventDate: date("event_date").notNull(),
   clientName: text("client_name").notNull(), recipient: text("recipient").notNull(),
 }, (table) => [

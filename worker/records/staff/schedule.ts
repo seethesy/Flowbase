@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, ne, or, sql, type SQL } from "drizzle-orm";
 import type { Actor } from "../../../shared/access";
 import { defaultDepartment } from "../../../shared/event-staff";
 import {
@@ -10,7 +10,6 @@ import {
   NOTICE_QUIET_MS,
   peopleToNotify,
   roleChanges,
-  TIME_OFF_SUBJECT,
   type RoleState,
   type ScheduleWeek,
   type SchedulePerson,
@@ -22,24 +21,22 @@ import {
   type SheetRoleUpdate,
   type ShiftRow,
   type StaffingSheet,
-  type TimeOff,
-  type TimeOffInput,
 } from "../../../shared/schedule";
 import { addLocalDays, businessTimeToUtc, formatBusinessTime, utcToBusinessTime } from "../../../shared/time";
 import { eventInputSchema, type FlowEvent } from "../../../shared/core-records";
 import { writeAudit } from "../../audit/log";
 import type { Db, DbLike } from "../../db/client";
-import { events, eventShifts, eventStaffSlots, staffTimeOff, users, venues } from "../../db/schema";
+import { events, eventShifts, eventStaffSlots, users, venues } from "../../db/schema";
 import { ApiError, notFound } from "../../hono";
 import { emitDomainEvent } from "../../jobs/queue";
 import { createEvent, getEvent, lockVisibleEvent, updateEvent } from "../events/events";
 import { getRoster } from "../events/event-staff";
-import { registerApprovalSubject, requestApproval, withdrawApproval } from "../inventory/approvals";
 import { assertListLabels } from "../settings/settings";
+import { unavailableBetween, usualWeeksOf } from "./availability";
 
 // Staffing › Schedule. My shifts (FLOW-410) for everyone; the staffing sheet
-// (FLOW-617) and the week Grid (FLOW-618) for Admin and Sales Manager;
-// availability and time off (FLOW-619) for everyone, their own. Roles are the
+// (FLOW-617) and the week Grid (FLOW-618) for Admin and Sales Manager, with
+// everyone's availability (FLOW-673/675; ./availability.ts). Roles are the
 // events' roster slots (event_staff_slots), so the event's Staff section, the
 // sheet, the Grid and My shifts all show the same assignments. An assignment is
 // live once saved (FLOW-665): the notice sweep tells each person later.
@@ -144,10 +141,10 @@ const roleSelect = {
 };
 
 async function staffList(db: DbLike): Promise<SchedulePerson[]> {
-  const rows = await db.select({ id: users.id, name: users.name, email: users.email }).from(users)
+  const rows = await db.select({ id: users.id, name: users.name, email: users.email, positions: users.positions }).from(users)
     .where(and(eq(users.status, "active"), isNull(users.archivedAt)))
     .orderBy(asc(users.name));
-  return rows.map((row) => ({ id: row.id, name: row.name || row.email }));
+  return rows.map((row) => ({ id: row.id, name: row.name || row.email, positions: row.positions }));
 }
 
 async function namesOf(db: DbLike, ids: string[]) {
@@ -182,18 +179,6 @@ async function noticeCandidates(db: DbLike, forUpdate = false) {
         and(isNotNull(eventStaffSlots.assigneeId), isNull(eventStaffSlots.archivedAt))),
     ));
   return forUpdate ? query.for("update", { of: eventStaffSlots }) : query;
-}
-
-async function timeOffBetween(db: DbLike, from: string, to: string, userId?: string): Promise<TimeOff[]> {
-  const rows = await db.select({ entry: staffTimeOff, name: users.name, email: users.email }).from(staffTimeOff)
-    .innerJoin(users, eq(users.id, staffTimeOff.userId))
-    .where(and(isNull(staffTimeOff.archivedAt), lte(staffTimeOff.fromDate, to), gte(staffTimeOff.toDate, from),
-      userId ? eq(staffTimeOff.userId, userId) : undefined))
-    .orderBy(asc(staffTimeOff.fromDate));
-  return rows.map(({ entry, name, email }) => ({
-    id: entry.id, userId: entry.userId, userName: name || email, kind: entry.kind,
-    from: entry.fromDate, to: entry.toDate, note: entry.note, status: entry.status,
-  }));
 }
 
 // ---------------------------------------------------------------------------
@@ -231,7 +216,8 @@ export async function staffingSheet(db: DbLike, actor: Actor, options: { past?: 
     canEdit: true,
     staff: await staffList(db),
     events: shown,
-    timeOff: (await timeOffBetween(db, from, last)).filter((entry) => entry.status === "approved"),
+    unavailable: await unavailableBetween(db, from, last),
+    usualWeeks: await usualWeeksOf(db),
   };
 }
 
@@ -493,7 +479,8 @@ export async function scheduleWeek(db: DbLike, actor: Actor, from?: string): Pro
     days,
     staff: await staffList(db),
     roles: rows.map((row) => ({ ...toRole(row, names), eventTitle: row.event.title })),
-    timeOff: (await timeOffBetween(db, start, days[6])).filter((entry) => entry.status === "approved"),
+    unavailable: await unavailableBetween(db, start, days[6]),
+    usualWeeks: await usualWeeksOf(db),
   };
 }
 
@@ -527,66 +514,5 @@ export async function sendScheduleNotices(db: Db, now = new Date()) {
         notified_detail = ${current ? JSON.stringify(current.detail) : null}::jsonb where id = ${row.slot.id}`);
     }
     return byPerson.size;
-  });
-}
-
-// ---------------------------------------------------------------------------
-// Availability and time off (FLOW-619). A person marks their own days; a time
-// off request goes to Admin through the approvals engine.
-
-registerApprovalSubject(TIME_OFF_SUBJECT, {
-  approverRole: "admin",
-  onApproved: async (tx, _actor, request) => {
-    await tx.update(staffTimeOff).set({ status: "approved" }).where(eq(staffTimeOff.id, request.subjectId));
-  },
-  onRejected: async (tx, _actor, request) => {
-    await tx.update(staffTimeOff).set({ status: "declined" }).where(eq(staffTimeOff.id, request.subjectId));
-  },
-  onWithdrawn: async (tx, _actor, request) => {
-    await tx.update(staffTimeOff).set({ status: "withdrawn" }).where(eq(staffTimeOff.id, request.subjectId));
-  },
-});
-
-// Admin and Sales Manager see everyone's; anyone else only their own.
-export async function listTimeOff(db: DbLike, actor: Actor, options: { all?: boolean } = {}) {
-  const everyone = options.all && editsSchedule(actor);
-  if (options.all && !everyone) throw new ApiError(403, "FORBIDDEN", "Only Admins and Sales Managers see everyone's time off.");
-  return timeOffBetween(db, addLocalDays(today(), -PAST_DAYS), "9999-12-31", everyone ? undefined : actor.userId);
-}
-
-const span = (from: string, to: string) => from === to ? from : `${from} to ${to}`;
-
-export async function addTimeOff(db: Db, actor: Actor, input: TimeOffInput & { note: string }) {
-  return db.transaction(async (tx) => {
-    const [row] = await tx.insert(staffTimeOff).values({
-      userId: actor.userId, kind: input.kind, fromDate: input.from, toDate: input.to, note: input.note,
-      status: input.kind === "unavailable" ? "approved" : "pending",
-      createdBy: actor.userId, updatedBy: actor.userId,
-    }).returning();
-    if (input.kind === "request") {
-      const [me] = await tx.select({ name: users.name, email: users.email }).from(users).where(eq(users.id, actor.userId));
-      const approvalId = await requestApproval(tx, actor, {
-        subjectType: TIME_OFF_SUBJECT, subjectId: row.id,
-        summary: `Time off for ${me?.name || me?.email || "staff"}: ${span(input.from, input.to)}${input.note ? ` (${input.note})` : ""}`,
-        link: "/staffing/schedule",
-      });
-      await tx.update(staffTimeOff).set({ approvalId }).where(eq(staffTimeOff.id, row.id));
-    }
-    await writeAudit(tx, actor, { entityType: "staff_time_off", entityId: row.id, action: "create", before: null,
-      after: { kind: row.kind, from: row.fromDate, to: row.toDate, note: row.note, status: row.status } });
-    return (await timeOffBetween(tx, row.fromDate, row.toDate, actor.userId)).find((entry) => entry.id === row.id)!;
-  });
-}
-
-// Removes one's own mark or request; a pending request is withdrawn too.
-export async function removeTimeOff(db: Db, actor: Actor, id: string) {
-  await db.transaction(async (tx) => {
-    const [row] = await tx.select().from(staffTimeOff)
-      .where(and(eq(staffTimeOff.id, id), eq(staffTimeOff.userId, actor.userId), isNull(staffTimeOff.archivedAt))).for("update");
-    if (!row) throw notFound("Time off");
-    if (row.status === "pending" && row.approvalId) await withdrawApproval(tx, actor, row.approvalId);
-    await tx.update(staffTimeOff).set({ archivedAt: new Date(), updatedBy: actor.userId }).where(eq(staffTimeOff.id, id));
-    await writeAudit(tx, actor, { entityType: "staff_time_off", entityId: id, action: "archive",
-      before: { status: row.status, archivedAt: null }, after: { status: row.status, archivedAt: new Date().toISOString() } });
   });
 }

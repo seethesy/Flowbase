@@ -1,31 +1,30 @@
 import { Hono } from "hono";
-import { localDate } from "../../../shared/schema-primitives";
+import { id, localDate } from "../../../shared/schema-primitives";
 import {
   sheetEventCreateSchema,
   sheetEventUpdateSchema,
   sheetRoleCreateSchema,
   sheetRoleUpdateSchema,
-  timeOffInputSchema,
 } from "../../../shared/schedule";
+import { unavailableInputSchema, unavailableUpdateSchema, usualWeekInputSchema } from "../../../shared/availability";
 import { requirePermission } from "../../auth";
-import { ApiError, idParam, parseBody, queryParam, recordRunner, type AppEnv, type RunWithDb } from "../../hono";
+import { ApiError, idParam, notFound, parseBody, queryParam, recordRunner, type AppEnv, type RunWithDb } from "../../hono";
 import {
   addSheetEvent,
   addSheetRole,
-  addTimeOff,
   listMyShifts,
-  listTimeOff,
   removeRole,
-  removeTimeOff,
   scheduleWeek,
   staffingSheet,
   updateRole,
   updateSheetEvent,
 } from "../../records/staff/schedule";
+import { addUnavailable, getAvailability, removeUnavailable, setUsualWeek, updateUnavailable } from "../../records/staff/availability";
 
-// Staffing › Schedule, mounted at /api/schedule. My shifts and one's own time
-// off for everyone who can see the directory; the sheet and the Grid
-// for Admin and Sales Manager (the record functions refuse everyone else).
+// Staffing › Schedule, mounted at /api/schedule. My shifts and one's own
+// availability for everyone who can see the directory; the sheet, the Grid and
+// anyone's availability for Admin and Sales Manager (the record functions
+// refuse everyone else).
 export function scheduleRoutes(options: { withDb?: RunWithDb }) {
   const routes = new Hono<AppEnv>();
   const record = recordRunner(options.withDb);
@@ -67,16 +66,29 @@ export function scheduleRoutes(options: { withDb?: RunWithDb }) {
     return c.json(await record(c, (db, actor) => scheduleWeek(db, actor, from)));
   });
 
-  // Availability and time off (FLOW-619). ?all=1: everyone's (Admin, Sales Manager).
-  routes.get("/time-off", requirePermission("staff.read"), async (c) =>
-    c.json(await record(c, (db, actor) => listTimeOff(db, actor, { all: c.req.query("all") === "1" }))));
-  routes.post("/time-off", requirePermission("staff.read"), async (c) => {
-    const input = await parseBody(c, timeOffInputSchema);
-    return c.json(await record(c, (db, actor) => addTimeOff(db, actor, input)), 201);
+  // Availability (FLOW-673): ?user=<id> for someone else's (Admin, Sales Manager).
+  routes.get("/availability", requirePermission("staff.read"), async (c) => {
+    const user = queryParam(c, "user");
+    if (user !== undefined && !id.safeParse(user).success) throw notFound("Staff member");
+    return c.json(await record(c, (db, actor) => getAvailability(db, actor, user)));
   });
-  routes.post("/time-off/:id/archive", requirePermission("staff.read"), async (c) => {
-    const id = idParam(c, "Time off");
-    await record(c, (db, actor) => removeTimeOff(db, actor, id));
+  routes.put("/availability/:id/week", requirePermission("staff.read"), async (c) => {
+    const userId = idParam(c, "Staff member");
+    const input = await parseBody(c, usualWeekInputSchema);
+    return c.json(await record(c, (db, actor) => setUsualWeek(db, actor, userId, input.days)));
+  });
+  routes.post("/unavailable", requirePermission("staff.read"), async (c) => {
+    const input = await parseBody(c, unavailableInputSchema);
+    return c.json(await record(c, (db, actor) => addUnavailable(db, actor, input)), 201);
+  });
+  routes.patch("/unavailable/:id", requirePermission("staff.read"), async (c) => {
+    const entryId = idParam(c, "Unavailable entry");
+    const input = await parseBody(c, unavailableUpdateSchema);
+    return c.json(await record(c, (db, actor) => updateUnavailable(db, actor, entryId, input)));
+  });
+  routes.post("/unavailable/:id/archive", requirePermission("staff.read"), async (c) => {
+    const entryId = idParam(c, "Unavailable entry");
+    await record(c, (db, actor) => removeUnavailable(db, actor, entryId));
     return c.body(null, 204);
   });
   return routes;

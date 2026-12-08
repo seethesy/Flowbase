@@ -20,7 +20,7 @@ import { unitLabel, unitSchema } from "../../../shared/units";
 import { inventoryApi, sectionsApi } from "../../services/core";
 import { inventoryCategoriesApi } from "../../services/inventory-categories";
 import { useResource } from "../../app/useResource";
-import { useDebounced, usePagedList } from "../../app/paging";
+import { useDebounced, usePagedList, usePagedSearch } from "../../app/paging";
 import {
   Button,
   SearchInput,
@@ -233,8 +233,10 @@ export function InventoryList() {
   const [bulkError, setBulkError] = useState("");
   // Filters run on the server across every item (FLOW-179/180).
   const tableWhere = useTableWhere("inventory-lists.inventory-list");
+  // FLOW-703: the table's Search box searches every item on the server.
+  const { search, term } = usePagedSearch();
   const items = usePagedList(
-    ["inventory-items", "list", tableWhere, archived, categoryId, typeId, sectionId, vendor, belowPar],
+    ["inventory-items", "list", tableWhere, archived, categoryId, typeId, sectionId, vendor, belowPar, term],
     (cursor) =>
       inventoryApi.list(
         {
@@ -246,6 +248,7 @@ export function InventoryList() {
           vendor,
           belowPar: belowPar || undefined,
           tableWhere,
+          search: term,
         },
         cursor,
       ),
@@ -401,6 +404,7 @@ export function InventoryList() {
                 exportName="inventory"
                 exportAll={items.loadAll}
                 paging={items}
+                search={search}
               />
               <p className="table-hint">
                 <T id="inventory-lists.inventory-list.click-a-cell-to-edit">{"Click a cell to edit it (On hand changes through a stock count; Unit cost comes from receiving). Category and Type dropdowns let Admins add new ones. Drag, Shift+click or Ctrl/Cmd+click to select; Delete or Ctrl+Z."}</T>
@@ -631,7 +635,7 @@ export function IngredientList() {
           ) : items.loading && !items.data ? (
             <LoadingSkeleton />
           ) : (
-          <DataTable copyKey="inventory-lists.ingredient-list"
+          <DataTable search={false} copyKey="inventory-lists.ingredient-list"
             selection={{
               rowId: (row) => row.id,
               ...deletable,
@@ -884,7 +888,7 @@ export function BarList() {
           ) : items.loading && !items.data ? (
             <LoadingSkeleton />
           ) : (
-          <DataTable copyKey="inventory-lists.bar-list"
+          <DataTable search={false} copyKey="inventory-lists.bar-list"
             selection={{
               rowId: (row) => row.id,
               ...deletable,

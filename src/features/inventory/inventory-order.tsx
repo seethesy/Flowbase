@@ -4,7 +4,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import type { InventoryItem, InventoryList } from "../../../shared/inventory";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { Allowed, usePermissions } from "../../app/permissions";
-import { usePagedList } from "../../app/paging";
+import { usePagedList, usePagedSearch } from "../../app/paging";
 import { T } from "../../app/copy";
 import { Button, DataTable, EmptyState, LoadingSkeleton, ErrorText } from "../../components/shared";
 import { inventoryApi } from "../../services/core";
@@ -33,8 +33,10 @@ const titles: Record<InventoryList, ReactNode> = {
 // newest draft order list with what they need.
 function ReorderTable({ list }: { list: InventoryList }) {
   const { can } = usePermissions();
-  const items = usePagedList(["inventory-items", "reorder", list], (cursor) =>
-    inventoryApi.list({ list, kind: "consumable", belowPar: true }, cursor),
+  // FLOW-703: the Search box searches every item to reorder on the server.
+  const { search, term } = usePagedSearch();
+  const items = usePagedList(["inventory-items", "reorder", list, term], (cursor) =>
+    inventoryApi.list({ list, kind: "consumable", belowPar: true, search: term }, cursor),
   );
   const [error, setError] = useState("");
   const [added, setAdded] = useState("");
@@ -110,7 +112,8 @@ function ReorderTable({ list }: { list: InventoryList }) {
         <ErrorText message={items.error} />
       ) : items.loading && !items.data ? (
         <LoadingSkeleton />
-      ) : !data.length ? (
+      ) : !data.length && !term && !search.value && !items.refreshing ? (
+        // With a search the table stays, so its box can be cleared (FLOW-703).
         <EmptyState
           title={<T id="inventory-order.reorder.nothing-needs-reordering">Nothing needs reordering</T>}
           description={<T id="inventory-order.reorder.everything-is-above-par">Everything on this list is above its par level.</T>}
@@ -133,6 +136,7 @@ function ReorderTable({ list }: { list: InventoryList }) {
             exportName={`reorder-${list}`}
             exportAll={items.loadAll}
             paging={items}
+            search={search}
           />
         </>
       )}

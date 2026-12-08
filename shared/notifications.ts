@@ -27,7 +27,9 @@ export const notificationTypes = [
   "payment_due",
   "payment_overdue",
   "collector_failure",
+  "system_health",
   "beo_changed",
+  "availability_conflict",
 ] as const;
 export const notificationTypeSchema = z.enum(notificationTypes);
 export type NotificationType = z.infer<typeof notificationTypeSchema>;
@@ -134,6 +136,7 @@ export const notificationCatalog: Record<NotificationType, NotificationTypeInfo>
     description: "A client payment is past due.",
     event: "payment.overdue",
   },
+  system_health: { label: "System health", description: "A background job, nightly backup or restore check needs attention.", event: "system.health_alert" },
   collector_failure: {
     label: "Lead collector failure",
     description: "The lead collector stopped collecting from a site.",
@@ -143,6 +146,11 @@ export const notificationCatalog: Record<NotificationType, NotificationTypeInfo>
     label: "BEO changed after approval",
     description: "An event you're staffing changes on its approved banquet event order.",
     event: "beo.changed_after_approval",
+  },
+  availability_conflict: {
+    label: "Staff unavailable for a shift",
+    description: "Someone became unavailable during a shift they already hold.",
+    event: "staff.unavailable_for_shift",
   },
 };
 

@@ -21,6 +21,7 @@ import {
   archiveRoutes,
   idParam,
   pageRequest,
+  queryParam,
   parseBody,
   recordRunner,
   sendPage,
@@ -161,7 +162,8 @@ export function taskRoutes(options: { withDb?: RunWithDb }) {
     return sendPage(
       c,
       await record(c, (db, actor) =>
-        listTasksPage(db, actor, filter.data, pageRequest(c)),
+        // FLOW-703: the table's Search box; never part of a saved view.
+        listTasksPage(db, actor, { ...filter.data, search: queryParam(c, "search") }, pageRequest(c)),
       ),
     );
   });

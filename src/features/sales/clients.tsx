@@ -318,7 +318,7 @@ export function ClientList() {
           ) : clients.loading && !clients.data ? (
             <LoadingSkeleton />
           ) : (
-          <DataTable selection={{ rowId: (row) => row.id, ...deletable }} copyKey="clients.client-list"
+          <DataTable search={false} selection={{ rowId: (row) => row.id, ...deletable }} copyKey="clients.client-list"
             data={data}
             columns={columns}
             onRow={(client) => navigate(`/clients/${client.id}`)}

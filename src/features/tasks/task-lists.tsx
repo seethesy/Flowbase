@@ -7,7 +7,7 @@ import { taskDueBucketLabels, taskDueBuckets, taskFilterSchema, taskFilterValues
 import { type FlowEvent } from "../../../shared/core-records";
 import { mayManageTask, taskScope } from "../../../shared/policy";
 import { businessTimeToUtc, formatBusinessDate, isBusinessTime, utcToBusinessTime } from "../../../shared/time";
-import { LoadMore, usePagedList } from "../../app/paging";
+import { LoadMore, usePagedList, usePagedSearch } from "../../app/paging";
 import { usePermissions } from "../../app/permissions";
 import { useResource } from "../../app/useResource";
 import { Button, EditableCell, EmptyState, FilterBar, LoadingSkeleton, PageHeader, Section, ErrorText } from "../../components/shared";
@@ -245,8 +245,11 @@ export function TaskList() {
   const communal = actor ? taskScope(actor) === "all" : false;
   const filter: TaskFilter = filterFrom(params);
   const key = JSON.stringify(filter);
-  const list = usePagedList(["tasks", "list", key], (cursor) =>
-    tasksApi.list(filter, cursor),
+  // FLOW-703: the table's Search box searches every task on the server; it is
+  // not part of the URL or a saved view.
+  const { search, term } = usePagedSearch();
+  const list = usePagedList(["tasks", "list", key, term], (cursor) =>
+    tasksApi.list(filter, cursor, term),
   );
   const setFilter = (next: TaskFilter) => {
     const clean = Object.fromEntries(
@@ -393,10 +396,11 @@ export function TaskList() {
         <ErrorText message={list.error} />
       ) : !list.data ? (
         <LoadingSkeleton />
-      ) : list.data.length ? (
-        // The same task table as the Tasks subtab's cards (FLOW-345 Q1).
+      ) : list.data.length || term || search.value || list.refreshing ? (
+        // The same task table as the Tasks subtab's cards (FLOW-345 Q1). With a
+        // search it stays, so its box can be cleared.
         <div role="region" aria-label="Tasks">
-          <TaskTable tasks={list.data} staff={staff} copyKey="tasks.all.table" onChanged={list.reload} onError={setError} paging={list} />
+          <TaskTable tasks={list.data} staff={staff} copyKey="tasks.all.table" onChanged={list.reload} onError={setError} paging={list} search={search} />
         </div>
       ) : (
         <EmptyState title={<T id="task-lists.task-list.no-tasks">No tasks</T>} description={<T id="task-lists.task-list.no-tasks-match-these-filters">No tasks match these filters.</T>} />

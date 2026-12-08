@@ -48,6 +48,8 @@ import { userDeliverySchema, userSchema } from "../../../shared/users";
 import { request } from "../../services/core";
 import { useDeletable } from "../../app/live-edit/deletable";
 import "./staff.css";
+import { editsSchedule } from "../../../shared/schedule";
+import { AvailabilityCard } from "./availability";
 
 // Staff directory and profiles (FLOW-40): one list of staff with the positions they
 // can work. Phone numbers show to FT+ and to the person; notes to FT+.
@@ -227,7 +229,7 @@ export function StaffDirectory() {
       ) : staff.loading && !staff.data ? (
         <LoadingSkeleton />
       ) : (
-        <DataTable copyKey="staff.staff-directory"
+        <DataTable search={false} copyKey="staff.staff-directory"
           data={data}
           columns={columns}
           onRow={(member) => navigate(`/staff/${member.id}`)}
@@ -559,6 +561,7 @@ function StaffSummary({ member, manage, own, edit, onSave, onChanged }: {
   onChanged: (member: StaffMember) => void;
 }) {
   const { draft, set } = edit;
+  const permissions = usePermissions();
   const positions = useListLabels("staff_position");
   const inputs = draft ? staffInputs(member, draft, set, manage, own) : {};
   const editor = draft ? recordFieldEditor({ source: "staff", inputs }) : null;
@@ -576,7 +579,7 @@ function StaffSummary({ member, manage, own, edit, onSave, onChanged }: {
     <RecordPageLayout pageKey="staff.detail">
     <RecordEditing source="staff" editor={null}>
     <PageGrid pageKey="staff.detail" record={{ source: "staff", id: member.id, row }}
-      columns={{ above: ["at-a-glance"], columns: [["staff-facts", "staff-positions", "staff-proposal"], ["staff-details", "staff-notes"]], weights: [2, 1] }}>
+      columns={{ above: ["at-a-glance"], columns: [["staff-facts", "staff-positions", "staff-availability", "staff-proposal"], ["staff-details", "staff-notes"]], weights: [2, 1] }}>
       <Block id="at-a-glance" name="At a glance" h={4}>
         <AtAGlance source="staff" row={row}
           labels={{ mobile: <T id="staff.glance.phone">Phone</T>, status: <T id="staff.glance.status">Status</T> }}
@@ -674,6 +677,11 @@ function StaffSummary({ member, manage, own, edit, onSave, onChanged }: {
         )}
       </Section>
       </Block>
+      {(own || editsSchedule(permissions.actor)) && (
+        <Block id="staff-availability" name="Availability" w={6} h={14}>
+          <AvailabilityCard userId={member.id} title={<T id="staff.availability.title">Availability</T>} />
+        </Block>
+      )}
       <Block id="staff-proposal" name="Shown on proposals" w={6} h={12}>
         <ProposalBioCard member={member} manage={manage} own={own} draft={editing("staff-proposal")} set={set}
           action={cardActions("staff-proposal", manage)} onChanged={onChanged} />

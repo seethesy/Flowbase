@@ -99,7 +99,7 @@ const notificationsOf = (who: keyof typeof people) =>
 const titlesOf = async (who: keyof typeof people) =>
   (await notificationsOf(who)).map((n) => n.title).sort();
 
-const tables = sql`truncate table invoices, event_inventory_links, event_card_choices, event_drinks, pull_list_pullers, closeout_lines, event_closeouts, truck_assignments, event_planning_outputs, pull_list_lines, pull_lists, beo_checklist_items, beo_run_of_show, beo_areas, beo_changes, beos, kitchen_menu_lines, kitchen_menus, event_planning_steps, event_planning, consumable_allocations, event_requirements, event_bar_tiers, reservation_conflicts, reservations, task_views, task_template_items, task_templates, task_comments, task_checklist_items, task_assignees, task_managers, tasks, sop_versions, sops, notifications, notification_preferences, settings, event_staff_slots, event_shifts, lead_duplicates, leads, audit_log, event_status_history, proposal_mappings, proposal_change_log, proposal_version_mappings, contracts, addendums, proposal_versions, proposal_stage_history, proposals, event_areas, event_timeline_entries, payment_schedule_items, payments, events, venue_contacts, venue_areas, venues, client_contacts, clients, ingest_receipts, jobs, staff_time_off, users`;
+const tables = sql`truncate table invoices, event_inventory_links, event_card_choices, event_drinks, pull_list_pullers, closeout_lines, event_closeouts, truck_assignments, event_planning_outputs, pull_list_lines, pull_lists, beo_checklist_items, beo_run_of_show, beo_areas, beo_changes, beos, kitchen_menu_lines, kitchen_menus, event_planning_steps, event_planning, consumable_allocations, event_requirements, event_bar_tiers, reservation_conflicts, reservations, task_views, task_template_items, task_templates, task_comments, task_checklist_items, task_assignees, task_managers, tasks, sop_versions, sops, notifications, notification_preferences, settings, event_staff_slots, event_shifts, lead_duplicates, leads, audit_log, event_status_history, proposal_mappings, proposal_change_log, proposal_version_mappings, contracts, addendums, proposal_versions, proposal_stage_history, proposals, event_areas, event_timeline_entries, payment_schedule_items, payments, events, venue_contacts, venue_areas, venues, client_contacts, clients, ingest_receipts, jobs, staff_time_off, staff_usual_weeks, users`;
 beforeAll(async () => {
   await migrate(db, { migrationsFolder: "drizzle" });
 });
@@ -339,6 +339,42 @@ describe("FLOW-59 communal task list", () => {
     expect((await casey.send<TaskView[]>("GET", "/api/tasks/views")).map((v) => v.name)).toEqual([
       "Kitchen",
     ]);
+  });
+});
+
+describe("FLOW-703 All tasks search", () => {
+  it("searches the task, its event, people, status, priority and type, case and accent insensitive", async () => {
+    const event = await newEvent("Zoë's Garden Party", addLocalDays(today(), 5));
+    const chairs = await newTask({ title: "Stack chairs", assigneeIds: [people.casey] });
+    const linens = await newTask({ title: "Iron linens", eventId: event.id });
+    const dessert = await newTask({ title: "Whip CRÈME brûlée", priority: "urgent" });
+    const deposit = await newTask({ title: "Collect 50% deposit", managerIds: [people.manager] });
+    expect(ids(await list(admin, "?search=chairs"))).toEqual([chairs.id]);
+    expect(ids(await list(admin, "?search=ZOE"))).toEqual([linens.id]);
+    expect(ids(await list(admin, "?search=creme%20brulee"))).toEqual([dessert.id]);
+    expect(ids(await list(admin, "?search=casey"))).toEqual([chairs.id]);
+    expect(ids(await list(admin, "?search=manag"))).toEqual([deposit.id]);
+    expect(ids(await list(admin, "?search=urgent"))).toEqual([dessert.id]);
+    expect(ids(await list(admin, "?search=50%25"))).toEqual([deposit.id]);
+    expect(await list(admin, "?search=nothing%20like%20this")).toEqual([]);
+    // With the other filters, and never part of a saved view.
+    expect(ids(await list(admin, "?search=chairs&mine=true"))).toEqual([chairs.id]);
+    expect(ids(await list(admin, "?search=chairs&unassigned=true"))).toEqual([]);
+  });
+
+  it("AC3: a Salesperson's search gets only tasks their role can see", async () => {
+    const sam = signedInAs("sam");
+    const event = await newEvent("Marigold gala", addLocalDays(today(), 5));
+    const linens = await newTask({ title: "Iron linens", eventId: event.id });
+    const polish = await newTask({ title: "Polish trays", assigneeIds: [people.casey] });
+    // The Admin finds the task by its event; the Salesperson, who can't open
+    // that event, doesn't, though the task itself is on their list.
+    expect(ids(await list(admin, "?search=marigold"))).toEqual([linens.id]);
+    expect(await list(sam, "?search=marigold")).toEqual([]);
+    expect(ids(await list(sam, "?search=linens"))).toEqual([linens.id]);
+    // Part-time staff never find another person's task.
+    expect(ids(await list(casey, "?search=polish"))).toEqual([polish.id]);
+    expect(await list(pat, "?search=polish")).toEqual([]);
   });
 });
 

@@ -19,7 +19,7 @@ import { businessTimeToUtc, isBusinessTime, utcToBusinessTime } from "../../../s
 import type { StaffMember } from "../../../shared/staff";
 import { usePermissions } from "../../app/permissions";
 import { LabelT, T } from "../../app/copy";
-import { Button, DataTable, DateTimeCell, instantParts, useTableRemove, type TablePaging } from "../../components/shared";
+import { Button, DataTable, DateTimeCell, instantParts, useTableRemove, type TablePaging, type TableSearch } from "../../components/shared";
 import { RoundCheck } from "../../components/ui/round-check";
 import { peopleOptions } from "../../components/ui/people-picker";
 import { tasksApi } from "../../services/tasks";
@@ -134,6 +134,7 @@ export function TaskTable({
   actions,
   now = new Date(),
   paging,
+  search,
 }: {
   tasks: TaskSummary[];
   // Active staff, for the assignee (anyone, with or without an account) and
@@ -147,6 +148,8 @@ export function TaskTable({
   now?: Date;
   // An API-paged list (All tasks, FLOW-424).
   paging?: TablePaging;
+  // FLOW-703: All tasks searches on the server.
+  search?: TableSearch;
 }) {
   const navigate = useNavigate();
   const { actor } = usePermissions();
@@ -305,6 +308,7 @@ export function TaskTable({
       copyKey={copyKey}
       data={tasks}
       paging={paging}
+      search={search}
       columns={columns}
       onRow={(task) => navigate(`/tasks/${task.id}`)}
       label={<T id="task-lists.dashboard-table.tasks">tasks</T>}

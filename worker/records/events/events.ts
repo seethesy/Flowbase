@@ -3,7 +3,6 @@ import {
   asc,
   eq,
   gte,
-  ilike,
   inArray,
   isNotNull,
   isNull,
@@ -14,6 +13,8 @@ import {
   type SQL,
 } from "drizzle-orm";
 import { syncDrinkRequirements } from "./drinks";
+import { labelMatches } from "../../../shared/text-search";
+import { contains } from "../core/text-search";
 import type { z } from "zod";
 import type { Version } from "../../../shared/schema-primitives";
 import type { PaymentMethod } from "../../../shared/payments";
@@ -21,6 +22,7 @@ import { actorFor, type Actor } from "../../../shared/access";
 import { canSeePayments } from "../../../shared/visibility";
 import {
   eventStatusDetailLabels,
+  eventStatusLabels,
   pastEventStatuses,
   type EventPeriod,
   type EventStatus,
@@ -218,7 +220,8 @@ export async function listEvents(
     // New York dates, inclusive.
     from?: string;
     to?: string;
-    // Title, client or venue name (FLOW-179).
+    // FLOW-703: what the events table shows: title, client, venue, address,
+    // owner or status label (FLOW-179 matched title, client and venue).
     search?: string;
     // Any of these statuses (one label can cover several).
     statuses?: EventStatus[];
@@ -238,7 +241,8 @@ export async function listEvents(
     ],
     page,
   );
-  const term = filter.search ? `%${filter.search}%` : undefined;
+  const search = filter.search?.trim();
+  const statusesFound = search ? labelMatches(eventStatusLabels, search) : [];
   const rows = await db
     .select()
     .from(events)
@@ -264,11 +268,14 @@ export async function listEvents(
               ? inArray(events.status, [...pastEventStatuses])
               : notInArray(events.status, [...pastEventStatuses]))
           : undefined,
-        term
+        search
           ? or(
-              ilike(events.title, term),
-              sql`exists (select 1 from ${clients} where ${clients.id} = ${events.clientId} and ${clients.name} ilike ${term})`,
-              sql`exists (select 1 from ${venues} where ${venues.id} = ${events.venueId} and ${venues.name} ilike ${term})`,
+              contains(events.title, search),
+              contains(events.address, search),
+              sql`exists (select 1 from ${clients} where ${clients.id} = ${events.clientId} and ${contains(clients.name, search)})`,
+              sql`exists (select 1 from ${venues} where ${venues.id} = ${events.venueId} and ${contains(venues.name, search)})`,
+              sql`exists (select 1 from ${users} where ${users.id} = ${events.assignedSalespersonId} and ${contains(users.name, search)})`,
+              statusesFound.length ? inArray(events.status, statusesFound) : undefined,
             )
           : undefined,
         paging.where,

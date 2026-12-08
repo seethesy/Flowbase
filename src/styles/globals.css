@@ -6574,6 +6574,25 @@ button.layout-delete.layout-delete--words {
   padding-bottom: var(--space-2);
   border-bottom: 1px solid var(--title-rule);
 }
+/* FLOW-702: a table's Search box, small, on the bar's right; with the name
+   hidden it has a bar of its own. */
+.layout-table-bar .table-search {
+  margin-left: auto;
+  min-width: 0;
+  width: 220px;
+  max-width: 100%;
+}
+.layout-table-bar .table-search input {
+  min-width: 0;
+  flex: 1;
+  min-height: 30px;
+  padding: 5px 0;
+}
+.layout-table-bar--search {
+  justify-content: flex-end;
+  border-bottom: 0;
+  padding-bottom: 0;
+}
 .layout-table-title {
   margin: 0;
   font-size: 13px;

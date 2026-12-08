@@ -69,6 +69,51 @@
     "attachments.attachments.loading-files": [],
     "attachments.attachments.no-files-yet": [],
     "attachments.attachments.uploading": [],
+    "availability.add": [],
+    "availability.changed-by": [
+      "name"
+    ],
+    "availability.dialog.add-title": [],
+    "availability.dialog.all-day": [],
+    "availability.dialog.cancel": [],
+    "availability.dialog.edit-title": [],
+    "availability.dialog.from": [],
+    "availability.dialog.hours": [],
+    "availability.dialog.no-sign-in": [],
+    "availability.dialog.note": [],
+    "availability.dialog.part-hint": [],
+    "availability.dialog.part-of-day": [],
+    "availability.dialog.save": [],
+    "availability.dialog.to": [],
+    "availability.dialog.until": [],
+    "availability.dialog.who": [],
+    "availability.edit-week": [],
+    "availability.entered-by": [
+      "name"
+    ],
+    "availability.entries.column.actions": [],
+    "availability.entries.column.hours": [],
+    "availability.entries.column.note": [],
+    "availability.entries.column.when": [],
+    "availability.entries.edit": [],
+    "availability.entries.heading": [],
+    "availability.entries.hint": [],
+    "availability.entries.none": [],
+    "availability.entries.remove": [],
+    "availability.week.all-day": [],
+    "availability.week.available-pill": [],
+    "availability.week.cancel": [],
+    "availability.week.column.day": [],
+    "availability.week.column.hours": [],
+    "availability.week.column.usually": [],
+    "availability.week.heading": [],
+    "availability.week.hint": [],
+    "availability.week.hours": [],
+    "availability.week.not-available": [],
+    "availability.week.not-available-pill": [],
+    "availability.week.save": [],
+    "availability.week.title": [],
+    "availability.week.to": [],
     "beo-areas.area-photos.add-image": [],
     "beo-areas.area-photos.take-or-add-photo": [],
     "beo-areas.area-photos.uploading": [],
@@ -3135,7 +3180,24 @@
     "sales.sales-tracker.type": [],
     "sales.sales-tracker.view-name.placeholder": [],
     "sales.time-tracking.title": [],
+    "schedule-availability.available": [],
+    "schedule-availability.column.staff": [],
+    "schedule-availability.free": [
+      "hours"
+    ],
+    "schedule-availability.legend.available": [],
+    "schedule-availability.legend.part": [],
+    "schedule-availability.legend.unavailable": [],
+    "schedule-availability.position-filter.all": [],
+    "schedule-availability.this-week": [],
+    "schedule-availability.unavailable": [],
+    "schedule-availability.week-of": [
+      "date"
+    ],
     "schedule-grid.column.staff": [],
+    "schedule-grid.free": [
+      "hours"
+    ],
     "schedule-grid.off": [],
     "schedule-grid.open-shifts": [],
     "schedule-grid.person.roles.one": [
@@ -3144,15 +3206,18 @@
     "schedule-grid.person.roles.other": [
       "count"
     ],
+    "schedule-grid.pick.available": [],
     "schedule-grid.pick.close": [],
     "schedule-grid.pick.label": [],
-    "schedule-grid.pick.off": [],
     "schedule-grid.pick.open": [],
+    "schedule-grid.pick.part": [],
+    "schedule-grid.pick.unavailable": [],
     "schedule-grid.position-filter.all": [],
     "schedule-grid.this-week": [],
     "schedule-grid.week-of": [
       "date"
     ],
+    "schedule.availability.title": [],
     "schedule.edit.button": [],
     "schedule.edit.done": [],
     "schedule.edit.done-label": [],
@@ -3162,16 +3227,10 @@
     "schedule.my-shifts.none": [],
     "schedule.my-shifts.show-past": [],
     "schedule.my-shifts.title": [],
+    "schedule.role.unavailable": [],
     "schedule.staffing.title": [],
-    "schedule.time-off.from": [],
-    "schedule.time-off.mark-unavailable": [],
-    "schedule.time-off.none": [],
-    "schedule.time-off.note.placeholder": [],
-    "schedule.time-off.remove": [],
-    "schedule.time-off.request": [],
     "schedule.time-off.title": [],
-    "schedule.time-off.to": [],
-    "schedule.time-off.unavailable": [],
+    "schedule.view.availability": [],
     "schedule.view.grid": [],
     "schedule.view.list": [],
     "schedule.week.title": [],
@@ -3190,7 +3249,9 @@
     "settings-fields.table.column.field": [],
     "settings-fields.table.required": [],
     "settings.company-settings.address": [],
+    "settings.company-settings.company-email": [],
     "settings.company-settings.company-name": [],
+    "settings.company-settings.company-phone": [],
     "settings.company-settings.company-profile": [],
     "settings.company-settings.e-g-sales-sales-phone": [],
     "settings.company-settings.invoices": [],
@@ -3401,6 +3462,71 @@
     "settings.sms-settings.save": [],
     "settings.sms-settings.sms-settings": [],
     "settings.staff.title": [],
+    "settings.system.attempts": [
+      "attempts",
+      "time"
+    ],
+    "settings.system.attention": [
+      "count"
+    ],
+    "settings.system.backup": [],
+    "settings.system.backup-detail": [
+      "bytes",
+      "files"
+    ],
+    "settings.system.check": [],
+    "settings.system.checked": [
+      "time"
+    ],
+    "settings.system.configured": [],
+    "settings.system.database": [],
+    "settings.system.email": [],
+    "settings.system.failed": [],
+    "settings.system.hide": [],
+    "settings.system.job-counts": [
+      "failed",
+      "time",
+      "waiting"
+    ],
+    "settings.system.jobs": [],
+    "settings.system.last-backup": [
+      "time"
+    ],
+    "settings.system.last-email": [
+      "time"
+    ],
+    "settings.system.missed": [
+      "time"
+    ],
+    "settings.system.not-checked": [],
+    "settings.system.not-configured": [],
+    "settings.system.open-runs": [],
+    "settings.system.passed": [],
+    "settings.system.reachable": [],
+    "settings.system.restore": [],
+    "settings.system.restore-counts": [
+      "expectedMigrations",
+      "expectedTables",
+      "migrations",
+      "tables"
+    ],
+    "settings.system.retry": [],
+    "settings.system.running": [],
+    "settings.system.show": [],
+    "settings.system.stalled": [],
+    "settings.system.storage": [],
+    "settings.system.storage-detail": [
+      "bytes",
+      "provider"
+    ],
+    "settings.system.storage-unknown": [],
+    "settings.system.title": [],
+    "settings.system.unreachable": [],
+    "settings.system.version": [
+      "time",
+      "version"
+    ],
+    "settings.system.web": [],
     "settings.templates.title": [],
     "shared.confirmation-dialog.cancel": [],
     "shared.confirmation-dialog.confirm": [],
@@ -3414,6 +3540,8 @@
       "count"
     ],
     "shared.data-table.items": [],
+    "shared.data-table.no-match": [],
+    "shared.data-table.no-match-description": [],
     "shared.data-table.of": [
       "first",
       "label",
@@ -3437,6 +3565,7 @@
     "shared.data-table.records": [],
     "shared.data-table.rows-per-page": [],
     "shared.data-table.save": [],
+    "shared.data-table.search.placeholder": [],
     "shared.detail-drawer.description": [],
     "shared.discard-changes.discard": [],
     "shared.discard-changes.keep-editing": [],
@@ -3551,6 +3680,7 @@
     "staff.add-staff-form.add-staff-without-account": [],
     "staff.add-staff-form.cancel": [],
     "staff.add-staff-form.no-invite-no-sign-in": [],
+    "staff.availability.title": [],
     "staff.glance.has-a-car": [],
     "staff.glance.invite-accepted": [],
     "staff.glance.invite-pending": [],
@@ -3645,7 +3775,9 @@
     "staffing-sheet.none": [],
     "staffing-sheet.none-for-person": [],
     "staffing-sheet.notes.placeholder": [],
-    "staffing-sheet.people.off": [],
+    "staffing-sheet.people.available": [],
+    "staffing-sheet.people.part": [],
+    "staffing-sheet.people.unavailable": [],
     "staffing-sheet.person-filter.all": [],
     "staffing-sheet.person-filter.roles.one": [
       "count"
@@ -5036,6 +5168,7 @@
         "eventective",
         "lead-mailbox",
         "square",
+        "system-status",
         "zoominfo"
       ],
       "fieldCards": []
@@ -5135,6 +5268,7 @@
     "staff.detail": {
       "blocks": [
         "at-a-glance",
+        "staff-availability",
         "staff-details",
         "staff-facts",
         "staff-notes",

@@ -252,25 +252,59 @@
   margin-bottom: 8px;
 }
 
-/* Time off (FLOW-619). */
-.time-off-form {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 8px;
-  margin-bottom: 8px;
+/* FLOW-673/675: part-day hours on the Grid, the picker's hints, and a role whose
+   person can't work it. */
+.grid-table td.is-part { background: color-mix(in srgb, var(--success) 6%, transparent); }
+.grid-part { display: block; font-size: 0.75rem; color: var(--muted); }
+.grid-pick-hint { color: var(--muted); }
+.unavailable-badge {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--table-head-bg);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 0.72rem;
+  line-height: 1.5;
+  white-space: nowrap;
 }
-.time-off-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 4px;
-}
-.time-off-list li {
-  display: flex;
+
+/* The Availability view (FLOW-675). */
+.availability-legend {
+  display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 6px;
+  margin-left: auto;
+  font-size: 0.8rem;
+  color: var(--muted);
 }
-.time-off-note { color: var(--muted); }
+.availability-swatch {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  margin-left: 6px;
+}
+.availability-swatch.is-available,
+.availability-cell.is-available { background: color-mix(in srgb, var(--success) 14%, transparent); border: 1px solid transparent; }
+.availability-swatch.is-part,
+.availability-cell.is-part { background: color-mix(in srgb, var(--success) 6%, transparent); border: 1px dashed var(--success); }
+.availability-swatch.is-off,
+.availability-cell.is-off { background: var(--table-head-bg); border: 1px solid var(--border); color: var(--muted); }
+.availability-grid td { padding: 4px; vertical-align: top; }
+.availability-cell {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 8px;
+  border-radius: var(--radius);
+  text-align: left;
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+.availability-cell:hover { filter: brightness(0.97); }
+.availability-cell-text { display: grid; gap: 2px; overflow-wrap: anywhere; }
+.availability-cell-text small { color: var(--muted); }

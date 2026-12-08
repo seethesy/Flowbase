@@ -24,6 +24,7 @@ import { authRoutes, userRoutes } from "./routes/settings/users";
 import { afterResponse, afterResponseDb, ApiError, type AppContext, type AppEnv, type RunWithDb } from "./hono";
 import type { IngestSource } from "./ingest/sources";
 import { googleCalendarRoutes } from "./routes/events/google-calendar";
+import { placesRoutes } from "./routes/events/places";
 import type { ImportModule } from "./records/settings/imports";
 import { adminRoutes } from "./routes/settings/admin";
 import { ingestRoutes } from "./routes/leads/ingest";
@@ -91,6 +92,7 @@ type DbCheck = {
   create: (env: Bindings, note: string) => Promise<ConnectionCheck>;
 };
 type Options = {
+  checkJobs?: (env: Bindings) => Promise<"ok" | "stalled">;
   checkDatabase?: (env: Bindings) => Promise<DatabaseStatus>;
   dbCheck?: DbCheck;
   captureError?: (error: Error, requestId: string) => void;
@@ -291,6 +293,7 @@ export function createApp(options: Options = {}) {
         ok: true,
         version: c.env?.APP_VERSION ?? APP_VERSION,
         database,
+        jobs: await (options.checkJobs?.(c.env) ?? Promise.resolve("stalled")),
       }),
     );
   });
@@ -391,6 +394,7 @@ export function createApp(options: Options = {}) {
   app.route("/api/staff-pay", staffPayRoutes(options));
   // Staffing › Schedule (FLOW-410).
   app.route("/api/schedule", scheduleRoutes(options));
+  app.route("/api/places", placesRoutes(options));
   app.route("/api/events", eventStaffRoutes(options));
   app.route("/api/events", eventTimelineRoutes(options));
   app.route("/api/events", preparationRoutes(options));

@@ -25,7 +25,9 @@ import {
   getCoreRowModel,
   getSortedRowModel,
   getPaginationRowModel,
+  getFilteredRowModel,
   flexRender,
+  type Column,
   type ColumnDef,
   type RowData,
   type SortingState,
@@ -66,7 +68,9 @@ import { roleLabel } from "../../services/users";
 import { copySlug } from "../../../shared/copy";
 import { usePageLayoutContext } from "../../app/live-edit/layout-context";
 import { CardTitleContext } from "../../app/live-edit/card-title-context";
-import { TableTitled } from "../../app/live-edit/table-title";
+import { TableSearchContext, TableTitled } from "../../app/live-edit/table-title";
+import { foldText, TABLE_SEARCH_DELAY_MS, TABLE_SEARCH_MIN_ROWS, textMatches, valueText } from "./table-search";
+export { TABLE_SEARCH_MIN_ROWS } from "./table-search";
 import { layoutTables } from "../../../shared/layout";
 import { filterRows } from "../../../shared/table-filters";
 import { LayoutFilterBar, useTableFilterValues } from "../table-filters";
@@ -272,12 +276,17 @@ export function SearchInput({
   onChange,
   placeholder,
   copyId,
+  clearOnEscape = false,
+  className,
 }: {
   value: string;
   onChange: (value: string) => void;
   // From useCopy (FLOW-240); copyId is its key, so the admin can edit it.
   placeholder?: string;
   copyId?: string;
+  // FLOW-702: Esc empties the box (a table's Search box).
+  clearOnEscape?: boolean;
+  className?: string;
 }) {
   const fallback = useCopy("shared.search-input.placeholder", "Search records…");
   if (placeholder === undefined) {
@@ -285,12 +294,18 @@ export function SearchInput({
     copyId = "shared.search-input.placeholder";
   }
   return (
-    <div className="search-input">
+    <div className={["search-input", className].filter(Boolean).join(" ")}>
       <Search size={16} />
       <input
         aria-label={placeholder}
         value={value}
         onChange={(e) => onChange(e.target.value)}
+        onKeyDown={clearOnEscape ? (event) => {
+          if (event.key !== "Escape" || !value) return;
+          event.preventDefault();
+          event.stopPropagation();
+          onChange("");
+        } : undefined}
         placeholder={placeholder}
         data-copy-id={copyId}
       />
@@ -437,7 +452,15 @@ type DataTableProps<Row> = {
   // FLOW-596: the first column stays in view while the table scrolls sideways
   // (the permission grid's look).
   stickyFirstColumn?: boolean;
+  // FLOW-702: the Search box in the table's header bar, on a table with more
+  // than TABLE_SEARCH_MIN_ROWS rows. Left out, the table filters its own rows
+  // over the shown columns' text. A paged table (FLOW-703) passes the box's
+  // value and setter and sends the text to its list route, so the whole list
+  // is searched, not just the rows loaded; it has no box without them. False on
+  // a table whose page has its own search box.
+  search?: TableSearch | false;
 };
+export type TableSearch = { value: string; onChange: (value: string) => void };
 export type TablePaging = { hasMore: boolean; loadingMore: boolean; loadMore: () => void; refreshing?: boolean };
 // A row's own Delete button (FLOW-345): deletes through the table's selection
 // onDelete, with the same Undo toast and Ctrl/Cmd+Z as the bulk bar (FLOW-260).
@@ -451,9 +474,35 @@ export const useTableRowId = () => useContext(TableRowIdContext);
 // A table's code columns without those whose field is unavailable (FLOW-387).
 const availableColumns = <Row,>(columns: ColumnDef<Row, unknown>[]) =>
   columns.filter((column) => !column.meta?.field || fieldAvailable(column.meta.field.source, column.meta.field.key));
+// The Search box's text, held by the table unless a paged list holds it
+// (FLOW-703), and the text the rows are filtered by once typing pauses.
+function useTableSearch<Row>({ search, data, paging }: DataTableProps<Row>) {
+  const [own, setOwn] = useState("");
+  const server = search ? search : null;
+  const value = server ? server.value : own;
+  const onChange = server ? server.onChange : setOwn;
+  const [query, setQuery] = useState("");
+  useEffect(() => {
+    if (server) return;
+    const timer = window.setTimeout(() => setQuery(foldText(own.trim())), TABLE_SEARCH_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [own, server]);
+  const placeholder = useCopy("shared.data-table.search.placeholder", "Search");
+  // The box counts the rows before the search, so it stays while typing; a
+  // paged list counts the whole list (more pages, or any search text).
+  const shown = search !== false && (value !== "" || (server
+    ? data.length > TABLE_SEARCH_MIN_ROWS || Boolean(paging?.hasMore)
+    : !paging && data.length > TABLE_SEARCH_MIN_ROWS));
+  const box = shown ? (
+    <SearchInput className="table-search" value={value} onChange={onChange} clearOnEscape
+      placeholder={placeholder} copyId="shared.data-table.search.placeholder" />
+  ) : null;
+  return { box, query: server || !value ? "" : query, searching: value.trim() !== "" };
+}
 export function DataTable<Row>(input: DataTableProps<Row>) {
   const layout = usePageLayoutContext();
   const tableKey = input.tableKey ?? input.copyKey ?? "shared.data-table";
+  const search = useTableSearch(input);
   const personal = useTableWidths(tableKey);
   // The Admin's added filters (FLOW-391), as this viewer set them. A table that
   // pages from the API also sends them (tableWhere), so this only narrows rows
@@ -472,19 +521,28 @@ export function DataTable<Row>(input: DataTableProps<Row>) {
       const width = personal.widths[key];
       return width ? { ...column, meta: { ...column.meta, width } } : column;
     });
-    const view = <DataTableView {...props} tableKey={tableKey} columns={columns} onResize={layoutTables[tableKey] ? personal.resize : undefined} />;
+    const view = <DataTableView {...props} tableKey={tableKey} columns={columns} onResize={layoutTables[tableKey] ? personal.resize : undefined}
+      searchQuery={search.query} searching={search.searching} />;
     // FLOW-698: a page table's header bar, here too when nothing is saved.
-    return layout ? <TableTitled tableKey={tableKey} config={undefined}>{view}</TableTitled> : view;
+    // FLOW-702: the Search box sits in it, or in a bar of its own.
+    return (
+      <TableSearchContext.Provider value={search.box}>
+        {/* Outside a page layout the table has no named bar. */}
+        <TableTitled tableKey={layout ? tableKey : ""} config={undefined}>{view}</TableTitled>
+      </TableSearchContext.Provider>
+    );
   }
   return (
-    <Suspense fallback={<LoadingSkeleton />}>
-      <LayoutColumns copyKey={tableKey} columns={availableColumns(props.columns) as unknown as ColumnDef<unknown, unknown>[]}>
-        {(columns, editor, resize, options) => (
-          <DataTableView {...props} tableKey={tableKey} columns={columns as unknown as ColumnDef<Row, unknown>[]} editor={editor} onResize={resize}
-            defaultPageSize={options?.pageSize} headerHidden={options?.headerHidden} />
-        )}
-      </LayoutColumns>
-    </Suspense>
+    <TableSearchContext.Provider value={search.box}>
+      <Suspense fallback={<LoadingSkeleton />}>
+        <LayoutColumns copyKey={tableKey} columns={availableColumns(props.columns) as unknown as ColumnDef<unknown, unknown>[]}>
+          {(columns, editor, resize, options) => (
+            <DataTableView {...props} tableKey={tableKey} columns={columns as unknown as ColumnDef<Row, unknown>[]} editor={editor} onResize={resize}
+              defaultPageSize={options?.pageSize} headerHidden={options?.headerHidden} searchQuery={search.query} searching={search.searching} />
+          )}
+        </LayoutColumns>
+      </Suspense>
+    </TableSearchContext.Provider>
   );
 }
 // The drag handle on a column header (FLOW-273/428): drag it, or
@@ -545,8 +603,14 @@ function DataTableView<Row>({
   headerHidden = false,
   empty,
   stickyFirstColumn = false,
+  searchQuery = "",
+  searching = false,
 }: DataTableProps<Row> & {
   editor?: ReactNode;
+  // FLOW-702: what the rows are filtered by (folded, foldText), and whether
+  // the Search box holds any text (a paged list's search, FLOW-703, too).
+  searchQuery?: string;
+  searching?: boolean;
   // A drag handle on each header sets that column's width.
   onResize?: (key: string, width: number) => void;
   // FLOW-460: the Admin's rows per page default (a person's own choice wins)
@@ -571,10 +635,24 @@ function DataTableView<Row>({
   const [chosenSize, setPageSize] = usePageSize(tableKey, false, defaultPageSize);
   const pageSize = allRows ? Math.max(1, data.length) : chosenSize;
   const [pageIndex, setPageIndex] = useBackState(backName && `${backName}.page`, 0);
+  // FLOW-702: a row matches when a shown column's text (its CSV text when it
+  // has one, as Export writes it) holds what was typed.
+  const columnById = new Map(renderedColumns.map((column) => [column.id ?? (column as { accessorKey?: string }).accessorKey ?? "", column]));
   const table = useReactTable({
     data,
     columns: renderedColumns,
-    state: { sorting, pagination: { pageIndex, pageSize } },
+    state: { sorting, pagination: { pageIndex, pageSize }, globalFilter: searchQuery },
+    getColumnCanGlobalFilter: (column: Column<Row, unknown>) => {
+      const meta = column.columnDef.meta;
+      if (!column.accessorFn && !meta?.csv) return false;
+      return !meta?.fieldGroup || (actor !== null && canSeeField(actor, meta.fieldGroup));
+    },
+    globalFilterFn: (row, columnId, folded: string) => {
+      const meta = columnById.get(columnId)?.meta;
+      const value = row.getValue(columnId);
+      return textMatches(valueText(csvDate((meta?.csv ? meta.csv(row.original, value) : value) as CsvValue)), folded);
+    },
+    getFilteredRowModel: getFilteredRowModel(),
     onSortingChange: (updater) => {
       setSorting(updater);
       setPageIndex(0);
@@ -598,7 +676,15 @@ function DataTableView<Row>({
     // Rows arriving for a table that had none (loading) keep a page Back restored.
     if (shownFirst !== undefined) setPageIndex(0);
   }
-  const pageCount = Math.max(1, Math.ceil(data.length / pageSize));
+  const [shownQuery, setShownQuery] = useState(searchQuery);
+  if (shownQuery !== searchQuery) {
+    setShownQuery(searchQuery);
+    setPageIndex(0);
+  }
+  // The rows the search keeps (all of them with no search): the pager and the
+  // empty state follow them.
+  const total = searchQuery ? table.getFilteredRowModel().rows.length : data.length;
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
   // Next on the last loaded page fetches the next API page, then moves on.
   const [nextWanted, setNextWanted] = useState(false);
   const pageEnd = (pageIndex + 1) * pageSize;
@@ -762,9 +848,11 @@ function DataTableView<Row>({
       </div>
       </TableRowIdContext.Provider>
       </TableRemoveContext.Provider>
-      {!data.length && <EmptyState {...(empty ? { title: empty } : {})} />}
+      {!total && (searching
+        ? <EmptyState title={<T id="shared.data-table.no-match">No rows match</T>} description={<T id="shared.data-table.no-match-description">Clear the search to see every row.</T>} />
+        : <EmptyState {...(empty ? { title: empty } : {})} />)}
       {selecting.toast}
-      {!allRows && <TablePager pageIndex={pageIndex} pageSize={pageSize} total={data.length} label={label}
+      {!allRows && <TablePager pageIndex={pageIndex} pageSize={pageSize} total={total} label={label}
         more={more} nextDisabled={nextWanted} onPageSize={(size) => { setPageSize(size); setPageIndex(0); }}
         onPrevious={() => table.previousPage()}
         onNext={() => (table.getCanNextPage() ? table.nextPage() : setNextWanted(true))} />}

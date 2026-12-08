@@ -1,4 +1,4 @@
-import type { DocBlock, DocCell, DocImage, DocModel, DocPage, DocParagraph, DocTable } from "../export/doc-model";
+import type { DocBlock, DocCell, DocImage, DocModel, DocPage, DocParagraph, DocRule, DocTable } from "../export/doc-model";
 
 // FLOW-516: page layout of a structured document. The model is laid out once
 // into pages of positioned text, boxes, lines and pictures; the PDF draws those
@@ -258,9 +258,22 @@ class Flow {
     this.y += 6;
   }
 
+  rule(block: DocRule) {
+    const before = block.spaceBefore ?? 6;
+    const after = block.spaceAfter ?? 6;
+    if (this.y > this.box.top + 0.01) {
+      if (!this.fits(before + block.width)) this.newPage();
+      else this.y += before;
+    }
+    const y = this.y + block.width / 2;
+    this.push({ kind: "line", x1: this.box.left, y1: y, x2: this.box.right, y2: y, color: block.color, width: block.width });
+    this.y += block.width + after;
+  }
+
   block(block: DocBlock) {
     if (block.kind === "pageBreak") this.newPage();
     else if (block.kind === "table") this.table(block);
+    else if (block.kind === "rule") this.rule(block);
     else this.paragraph(block);
   }
 }
@@ -310,8 +323,10 @@ export function layoutDocument(model: DocModel, metrics: Metrics): Layout {
     page.items.unshift(...extra);
     if (settings.pageNumbers) {
       const size = 9;
-      const label = String(page.number);
-      page.items.push({ kind: "text", x: settings.margins.left, y: LETTER.height - settings.margins.bottom, text: label, face: faceOf("body"), size, color: settings.color ?? "000000", width: metrics.width(label, faceOf("body"), size) });
+      const of = settings.pageNumbers === "of";
+      const label = of ? `Page ${page.number} of ${flow.pages.length}` : String(page.number);
+      const labelWidth = metrics.width(label, faceOf("body"), size);
+      page.items.push({ kind: "text", x: of ? LETTER.width - settings.margins.right - labelWidth : settings.margins.left, y: LETTER.height - settings.margins.bottom, text: label, face: faceOf("body"), size, color: of ? "8a8f98" : settings.color ?? "000000", width: labelWidth });
     }
   }
   return { pages: flow.pages, fonts: { body: settings.font, heading: settings.headingFont ?? settings.font } };

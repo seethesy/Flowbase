@@ -1,3 +1,4 @@
+import { AddressInput } from "../events/address-input";
 import { TrailBackLink } from "../../app/navigation-trail";
 import { formatPhone } from "../../../shared/phone";
 import { useDeletable } from "../../app/live-edit/deletable";
@@ -136,7 +137,7 @@ export function VenueList() {
           ) : venues.loading && !venues.data ? (
             <LoadingSkeleton />
           ) : (
-          <DataTable selection={{ rowId: (row) => row.id, ...deletable }} copyKey="venues.venue-list"
+          <DataTable search={false} selection={{ rowId: (row) => row.id, ...deletable }} copyKey="venues.venue-list"
             data={data}
             columns={columns}
             onRow={(venue) => navigate(`/venues/${venue.id}`)}
@@ -468,11 +469,7 @@ function VenueFormFields({
         />
       </FormField>
       {shows("address") && (<FormField label={<T id="venues.venue-form-fields.address">Address</T>}>
-        <textarea
-          rows={2}
-          value={address}
-          onChange={(e) => setAddress(e.target.value)}
-        />
+        <AddressInput rows={2} aria-label="Address" value={address} onChange={setAddress} />
       </FormField>
       )}
       {shows("jurisdiction") && (<FormField label={<T id="venues.venue-form-fields.jurisdiction">Jurisdiction</T>} hint={<T id="venues.venue-form-fields.stored-for-future-tax-use">Stored for future tax use.</T>}>
@@ -548,7 +545,10 @@ export function VenueDetail() {
   const { draft, set } = edit;
   const text = (key: "name" | "address" | "loadInNotes" | "parkingNotes", label: string, rows = 0) =>
     draft &&
-    (rows ? (
+    // FLOW-696: the Address box suggests Google Maps places as you type.
+    (key === "address" ? (
+      <AddressInput rows={rows} aria-label={label} value={draft.address} onChange={(value) => set("address", value)} />
+    ) : rows ? (
       <textarea aria-label={label} rows={rows} value={draft[key]} onChange={(event) => set(key, event.target.value)} />
     ) : (
       <input aria-label={label} value={draft[key]} onChange={(event) => set(key, event.target.value)} />

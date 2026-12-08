@@ -1,6 +1,6 @@
 import * as Sentry from "@sentry/cloudflare";
 import { createApp } from "./app";
-import { checkDatabase } from "./health";
+import { checkDatabase, checkJobs } from "./health";
 import { withDb } from "./db/client";
 import {
   createConnectionCheck,
@@ -13,6 +13,7 @@ import { withFileStorage } from "./attachments/s3";
 
 const app = createApp({
   checkDatabase,
+  checkJobs,
   dbCheck: {
     list: (env) => withDb(env, (db) => listConnectionChecks(db)),
     create: (env, note) => withDb(env, (db) => createConnectionCheck(db, note)),

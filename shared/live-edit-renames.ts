@@ -125,6 +125,19 @@ export const liveEditRenames: LiveEditRenames = {
     // links and search box the Inventory screen's tabs, shortcut cards and
     // filters replace.
     copy: [
+      // FLOW-673: time off requests are gone; My availability is the usual week
+      // and Unavailable entries, added in a dialog. FLOW-675: the person lists
+      // group people by who can work instead of marking "(off)".
+      "schedule.time-off.from",
+      "schedule.time-off.mark-unavailable",
+      "schedule.time-off.none",
+      "schedule.time-off.note.placeholder",
+      "schedule.time-off.remove",
+      "schedule.time-off.request",
+      "schedule.time-off.to",
+      "schedule.time-off.unavailable",
+      "staffing-sheet.people.off",
+      "schedule-grid.pick.off",
       // Hotfix 2026-12-07: the event Menu card no longer shows each dish's Display.
       "event-preparation.event-menu-card.display",
       // FLOW-678: the event's Notes are one rich-text block; the Transportation,

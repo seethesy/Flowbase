@@ -106,7 +106,7 @@ export function SalesTracker() {
     <Block id="table" name="Sales table" h={24}>
     {/* FLOW-596: the Data table look, sorting and the pager. */}
     <Section title={<T id="sales.sales-tracker.rows" values={{ rowsCount: rows.length }}>{"{rowsCount} rows"}</T>}>
-      <DataTable data={rows} columns={salesColumns(edits)} copyKey="sales.sales-tracker.table" label={<T id="sales.sales-tracker.rows-label">rows</T>} />
+      <DataTable search={false} data={rows} columns={salesColumns(edits)} copyKey="sales.sales-tracker.table" label={<T id="sales.sales-tracker.rows-label">rows</T>} />
     </Section>
     </Block>
     </PageGrid>

@@ -46,7 +46,10 @@ export type DocCell = { blocks: DocParagraph[]; colSpan?: number; rowSpan?: numb
 // widths: each column's share of the table width (FLOW-516); equal otherwise.
 export type DocTable = { kind: "table"; borders: boolean; rows: { cells: DocCell[] }[]; widths?: number[] };
 export type DocPageBreak = { kind: "pageBreak" };
-export type DocBlock = DocParagraph | DocTable | DocPageBreak;
+// FLOW-704: a horizontal line across the text width (the invoice statement's
+// accent bar and dividers). Points; space above and below defaults to 6.
+export type DocRule = { kind: "rule"; color: string; width: number; spaceBefore?: number; spaceAfter?: number };
+export type DocBlock = DocParagraph | DocTable | DocPageBreak | DocRule;
 
 // FLOW-516: page settings of a structured document (the template's style).
 // Sizes in points. Without it, the writer's defaults (US Letter, one inch).
@@ -58,8 +61,8 @@ export type DocPage = {
   color?: string;
   // Centered on every page, behind the content.
   watermark?: { image: DocImage; opacity: number } | null;
-  // Page number at the bottom left.
-  pageNumbers?: boolean;
+  // Page number at the bottom left; "of" (FLOW-704): "Page 1 of 2" at the bottom right.
+  pageNumbers?: boolean | "of";
 };
 
 export type DocModel = {
@@ -75,6 +78,7 @@ export const paragraph = (content: DocInline[] | string, options: Omit<DocParagr
   ...options,
   content: typeof content === "string" ? (content ? [text(content)] : []) : content,
 });
+export const rule = (color: string, width = 1, options: Pick<DocRule, "spaceBefore" | "spaceAfter"> = {}): DocRule => ({ kind: "rule", color, width, ...options });
 export const heading = (value: string, level: 1 | 2 | 3 = 2) => paragraph(value, { heading: level });
 export const cell = (value: string | DocParagraph[], options: Omit<DocCell, "blocks"> = {}): DocCell => ({
   blocks: typeof value === "string" ? value.split("\n").map((line) => paragraph(line)) : value,
@@ -99,6 +103,8 @@ export const plainText = (blocks: DocBlock[]): string =>
         ? block.content.map((inline) => (inline.kind === "text" ? inline.text : inline.kind === "lineBreak" ? "\n" : "")).join("")
         : block.kind === "table"
           ? block.rows.map((row) => row.cells.map((one) => plainText(one.blocks)).join(" | ")).join("\n")
-          : "\f",
+          : block.kind === "rule"
+            ? ""
+            : "\f",
     )
     .join("\n");

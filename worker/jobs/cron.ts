@@ -1,3 +1,4 @@
+import { recordCronCompletion, scanSystemHealth } from "../records/settings/system-health";
 import { registerInvoiceDocuments } from "../records/sales/invoice-documents";
 import type { Bindings } from "../bindings";
 import { withDb } from "../db/client";
@@ -128,8 +129,10 @@ export async function runScheduledJobs(
       }));
       hourly = { addendumsDue, paymentReminders, ...cleaned };
     }
+    await sweep("system_health", () => scanSystemHealth(db, now));
     // Every run ends by writing the isolate's pending counts (FLOW-305).
     if (!provider) await sweep("usage_flush", () => flushUsage(db));
+    await recordCronCompletion(db, options.now?.() ?? new Date());
     return { tasksDue, tasksDueSoon, scheduleNotices, googleSyncs, productionAlerts, ...hourly, ...ran,
       ...(failedSweeps.length ? { failedSweeps } : {}) };
   });

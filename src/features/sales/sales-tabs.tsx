@@ -1,6 +1,6 @@
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { usePermissions } from "../../app/permissions";
-import { usePagedList } from "../../app/paging";
+import { usePagedList, usePagedSearch } from "../../app/paging";
 import { T } from "../../app/copy";
 import type { ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -24,12 +24,14 @@ import { SalesReports, SalesTracker } from "./sales";
 // marked Lost. The API applies the rule and the viewer's event scope
 // (`?period=`). Each view has its own page key (the generator needs it literal).
 function PeriodEvents({ period }: { period: EventPeriod }) {
-  const events = usePagedList(["events", period], (cursor) => eventsApi.list({ period }, cursor));
+  // FLOW-703: the Search box searches every past (or lost) event on the server.
+  const { search, term } = usePagedSearch();
+  const events = usePagedList(["events", period, term], (cursor) => eventsApi.list({ period, search: term }, cursor));
   return events.error ? <ErrorText message={events.error} />
     : events.loading && !events.data ? <LoadingSkeleton />
     : <>
       <EventTable events={events.data ?? []} exportName={`${period}-events`} exportAll={events.loadAll}
-        onSaved={() => events.reload()} paging={events} />
+        onSaved={() => events.reload()} paging={events} search={search} />
     </>;
 }
 

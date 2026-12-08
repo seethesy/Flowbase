@@ -37,7 +37,8 @@ test("previews the default invoice with its number and deposit", async ({ page }
   const preview = page.locator("svg.document-preview-page").first();
   await expect(preview).toBeVisible();
   await expect(preview).toContainText("INV-1205");
-  await expect(preview).toContainText("Paid to date");
+  // FLOW-704: the statement's totals.
+  await expect(preview).toContainText("Balance due");
   await page.getByRole("button", { name: "Back to the builder" }).click();
   // Editor open (FLOW-525: a click selects, so the page acts before it opens).
   // The builder's card remounts in edit mode; the picked template stays.

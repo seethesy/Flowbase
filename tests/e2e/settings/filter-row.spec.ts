@@ -22,12 +22,15 @@ const auditPages = [
 
 // What sits outside a table's organizer: a filter row that isn't in a page
 // block (its data-block names the block), or a filter bar or search box that
-// isn't in a filter row.
+// isn't in a filter row. A table's own Search box (FLOW-702) sits in its
+// header bar, right above the table: inside the organizer on a page with a
+// layout, in the table's own bar on a page laid out by its code (Payroll).
 const loose = (page: Page) =>
   page.locator("#main-content").evaluate((main) => [
     ...[...main.querySelectorAll(".filter-row:not([data-block])")].map((row) => `filter row ${row.getAttribute("data-filter-row")}`),
     ...[...main.querySelectorAll(".filter-bar, .layout-filter-row, .search-input, input[type=search], [role=searchbox]")]
       .filter((element) => !element.closest(".filter-row"))
+      .filter((element) => !(element.matches(".table-search") && element.closest(".layout-table-bar")))
       .map((element) => element.className || element.getAttribute("aria-label") || element.tagName),
   ]);
 

@@ -62,27 +62,27 @@ const ids = (value: unknown): string[] =>
   Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [];
 const payloadOf = (job: JobRow) => (job.payload ?? {}) as Record<string, unknown>;
 
-// Email is opt-in for every notification type.
+// Email is opt-in except system health (FLOW-654), which defaults on.
 async function emailOn(db: DbLike, userIds: string[], type: NotificationType) {
   if (!userIds.length) return new Set<string>();
   const rows = await db
-    .select({ userId: notificationPreferences.userId })
+    .select({ userId: notificationPreferences.userId, email: notificationPreferences.email })
     .from(notificationPreferences)
     .where(
       and(
         inArray(notificationPreferences.userId, userIds),
         eq(notificationPreferences.type, type),
-        eq(notificationPreferences.email, true),
         isNull(notificationPreferences.archivedAt),
       ),
     );
-  return new Set(rows.map((row) => row.userId));
+  const preferences = new Map(rows.map((row) => [row.userId, row.email]));
+  return new Set(userIds.filter((id) => preferences.get(id) ?? type === "system_health"));
 }
 
 // Stores the notifications for one event and queues their emails, in one
 // transaction. Returns how many notifications were new.
 export async function deliver(
-  db: Db,
+  db: DbLike,
   job: JobRow,
   type: NotificationType,
   recipients: Recipient[],
@@ -100,6 +100,7 @@ export async function deliver(
           inArray(users.id, [...byUser.keys()]),
           eq(users.status, "active"),
           eq(users.hasAccount, true),
+          type === "system_health" ? eq(users.role, "admin") : undefined,
           isNull(users.archivedAt),
         ),
       );
@@ -436,6 +437,7 @@ export async function sendNotificationEmail(
       notification: notifications,
       email: users.email,
       status: users.status,
+      role: users.role,
       archivedAt: users.archivedAt,
     })
     .from(notifications)
@@ -443,6 +445,7 @@ export async function sendNotificationEmail(
     .where(eq(notifications.id, notificationId));
   if (!row || row.notification.emailedAt || row.notification.archivedAt) return;
   if (row.status !== "active" || row.archivedAt) return;
+  if (row.notification.type === "system_health" && row.role !== "admin") return;
   const on = await emailOn(db, [row.notification.userId], row.notification.type);
   if (!on.size && payloadOf(job).force !== true) {
     log("notification_email_skipped", { notificationId, reason: "turned_off" });

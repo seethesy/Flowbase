@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { defaultHiddenEventCards } from "./event-cards";
-import { id, text } from "./schema-primitives";
+import { email, id, text } from "./schema-primitives";
 import { allergenLabels, ingredientCategories, ratioBasisSchema } from "./inventory";
 import { defaultLeadSources } from "./leads";
 import { historyEntrySchema } from "./audit";
@@ -131,6 +131,9 @@ export const companyProfileSchema = z.object({
   salesContact: text(500).default(""),
   logo: logoSchema.nullable().default(null),
   address: text(500).default(""),
+  // FLOW-704: printed in the invoice header under the address; blank prints nothing.
+  email: email.default(""),
+  phone: text(50).default(""),
   invoicePaymentText: z.object({
     card: text(4000).default("Pay online through the Square link in your email"),
     zelle: text(4000).default(""), ach: text(4000).default(""), wire: text(4000).default(""),
@@ -253,6 +256,8 @@ export const defaultCompanyProfile: CompanyProfile = {
   salesContact: "Sales · sales@example.com · (555) 010-0100",
   logo: null,
   address: "",
+  email: "",
+  phone: "",
   invoicePaymentText: { card: "Pay online through the Square link in your email", zelle: "", ach: "", wire: "", check: "", cash: "" },
 };
 export const defaultBusinessDefaults: BusinessDefaults =

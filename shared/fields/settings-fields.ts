@@ -12,7 +12,8 @@ export const settingsFields: SourceDef = {
   titleField: "company-name",
   fields: [
     ["company-name", "Company name"], ["website", "Website"], ["sales-contact", "Sales contact"], ["logo", "Logo"],
-    ["invoice-address", "Company address"], ["invoice-payment-text", "Invoice payment instructions"],
+    ["invoice-address", "Company address"], ["company-email", "Company email"], ["company-phone", "Company phone"],
+    ["invoice-payment-text", "Invoice payment instructions"],
     ["default-task-managers", "Default task managers"], ["choose-task-managers", "Choose task managers"],
     ["rental-buffer-before", "Rental buffer days before"], ["rental-buffer-after", "Rental buffer days after"],
     ["hide-completed-tasks", "Hide completed tasks after N days"], ["idle-cutoff", "Time tracking idle cutoff"],
@@ -25,6 +26,6 @@ export const settingsFields: SourceDef = {
     ["monthly-sms-cap", "Monthly SMS cap"], ["ratio-rows", "Per-guest ratios"],
     ["pull-list-buffer-percent", "Pull list buffer"],
     ["invite-email", "Email"], ["invite-role", "Role"], ["invite-mobile", "Mobile number"],
-  ].map(([key, label]) => ({ key, label, type: key === "invite-mobile" ? "phone" as const : "text" as const,
+  ].map(([key, label]) => ({ key, label, type: key === "invite-mobile" || key === "company-phone" ? "phone" as const : "text" as const,
     ...(key === "company-name" && { required: true }) })),
 };

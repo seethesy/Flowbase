@@ -62,7 +62,7 @@ export function SopLibrary() {
     <Block id="procedures" name="Procedures" h={20}>
     <Section title={<T id="sops.sop-library.procedures">Procedures</T>}>
       {!sops.data ? <LoadingSkeleton /> : sops.data.length ?
-        <DataTable copyKey="sops.library" exportName="sops" data={sops.data} columns={columns} refreshing={sops.refreshing}
+        <DataTable search={false} copyKey="sops.library" exportName="sops" data={sops.data} columns={columns} refreshing={sops.refreshing}
           onRow={(row) => navigate(`/sops/${row.id}`)}
           selection={{ rowId: (row) => row.id, ...deletable }} />
         : <p><T id="sops.sop-library.no-sops-found">No SOPs found.</T></p>}

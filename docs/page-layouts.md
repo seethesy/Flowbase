@@ -471,6 +471,27 @@ in cards.
   flagged) and **Show header**, also in its Style tab; `titleHidden` saves
   the choice (absent: the default). Hidden, the name still labels the table.
   The bar is separate from the column header row (`headerHidden`).
+- **Search box** (FLOW-702/703, `useTableSearch` in
+  `src/components/shared/index.tsx`, `table-search.ts`): a `DataTable` with
+  more than 8 rows (`TABLE_SEARCH_MIN_ROWS`, counted before the search) shows
+  a small Search box on the right of its header bar, or in a bar of its own
+  (`.layout-table-bar--search`) when the name is hidden or the table has none.
+  Typing filters the rows in the browser after a 150 ms pause over the shown
+  columns' text (a column's `meta.csv` text when it has one, else its value;
+  a list's entries and an object's name or title, never ids), case and accent
+  insensitive (`foldText`, `shared/text-search.ts`); the pager and row count
+  follow, nothing matching says "No rows match", and × or Esc restores every
+  row. A paged table (`paging`) passes `search` (value and setter, from
+  `usePagedSearch` in `src/app/paging.tsx`) and sends the text to its list
+  route as `search`, so the whole list is searched (FLOW-703: the events
+  tables on Events › Overview and Sales › Past events, All tasks, Inventory
+  and Inventory › Order); there the box counts the whole list (more pages, or
+  text typed) and keeps the table on screen with no match, so it can be
+  cleared. A paged table that passes no `search` shows no box. `search={false}`
+  on tables whose page has its own search (Clients, Venues, Vendors, recipes,
+  proposals, invoices, the Sales tracker, documents, the ingredient and bar
+  lists, staff, SOPs, Settings history and deleted records, Kitchen); Leads draws its own table and keeps
+  its one box. The text is never saved, in the URL or a saved view.
 - **Filter row** (FLOW-586, `src/components/filter-row.tsx`): a table's
   filters sit in one row inside its organizer (the `<Block>` that holds the
   table), never beside it, so they move, fold and style with it; folding the

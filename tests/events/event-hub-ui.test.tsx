@@ -343,7 +343,7 @@ it("edits the name, the header line, Event details and Notes from the page's one
   expect(within(start).getByRole("combobox", { name: "Start time hour" })).toHaveValue("6");
   expect(within(start).getByRole("combobox", { name: "Start time minute" })).toHaveValue("00");
   expect(within(start).getByRole("button", { name: "PM" })).toHaveAttribute("aria-pressed", "true");
-  expect(screen.getByRole("textbox", { name: "Address" })).toHaveValue("100 Garden Way");
+  expect(screen.getByRole("combobox", { name: "Address" })).toHaveValue("100 Garden Way");
   expect(screen.getByRole("spinbutton", { name: "Guests" })).toHaveValue(120);
   // Event details: client, point of contact and the rest as inputs.
   expect(within(details).getByRole("combobox", { name: "Client" })).toBeInTheDocument();
@@ -359,12 +359,12 @@ it("edits the name, the header line, Event details and Notes from the page's one
   // AC5: Cancel puts the page back as it was, without saving.
   await user.clear(screen.getByRole("textbox", { name: "Event name" }));
   await user.type(screen.getByRole("textbox", { name: "Event name" }), "Winter gala");
-  await user.clear(screen.getByRole("textbox", { name: "Address" }));
-  await user.type(screen.getByRole("textbox", { name: "Address" }), "1 Elm St");
+  await user.clear(screen.getByRole("combobox", { name: "Address" }));
+  await user.type(screen.getByRole("combobox", { name: "Address" }), "1 Elm St");
   await user.click(screen.getByRole("button", { name: "Cancel" }));
   // FLOW-537: asked in the app's dialog.
   await user.click(within(await screen.findByRole("alertdialog", { name: "Discard your unsaved changes?" })).getByRole("button", { name: "Discard" }));
-  await waitFor(() => expect(screen.queryByRole("textbox", { name: "Address" })).not.toBeInTheDocument());
+  await waitFor(() => expect(screen.queryByRole("combobox", { name: "Address" })).not.toBeInTheDocument());
   expect(screen.getByRole("heading", { name: "Fall gala", level: 1 })).toBeInTheDocument();
   expect(screen.getAllByText(/100 Garden Way/).length).toBeGreaterThan(0);
   expect(saved).toEqual([]);

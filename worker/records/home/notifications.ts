@@ -101,7 +101,7 @@ export async function getPreferences(
     type,
     label: notificationCatalog[type].label,
     description: notificationCatalog[type].description,
-    email: email.get(type) ?? false,
+    email: email.get(type) ?? type === "system_health",
     sms: sms.get(type) ?? false,
     urgent: urgent.has(type),
   }));

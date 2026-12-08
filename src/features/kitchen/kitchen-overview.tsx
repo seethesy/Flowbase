@@ -70,6 +70,7 @@ export function KitchenOverviewPage() {
                 <SearchInput value={search} onChange={setSearch} placeholder={searchPlaceholder} copyId="kitchen-overview.search.placeholder" />
               </div>
               <DataTable
+                search={false}
                 copyKey="kitchen-overview.table"
                 data={rows}
                 columns={columns}
