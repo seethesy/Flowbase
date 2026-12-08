@@ -19,7 +19,7 @@ import { businessTimeToUtc, formatBusinessDate, isBusinessTime, utcToBusinessTim
 import type { StaffMember } from "../../../shared/staff";
 import { usePermissions } from "../../app/permissions";
 import { LabelT, T } from "../../app/copy";
-import { Button, DataTable, DateTimeCell, instantParts, useTableRemove, type TablePaging, type TableSearch } from "../../components/shared";
+import { Button, DataTable, DueCell, instantParts, isOverdue, useTableRemove, type TablePaging, type TableSearch } from "../../components/shared";
 import { RoundCheck } from "../../components/ui/round-check";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { MoreHorizontal } from "lucide-react";
@@ -260,8 +260,8 @@ export function TaskTable({
       accessorFn: (task) => task.dueAt ?? "",
       // The date with its time beneath it (FLOW-296 AC2).
       cell: ({ row }) => {
-        const due = instantParts(row.original.dueAt);
-        return due ? <DateTimeCell date={due.date} time={due.time} />
+        // FLOW-750: an overdue task says so above its date.
+        return row.original.dueAt ? <DueCell dueAt={row.original.dueAt} overdue={isOverdue(row.original.status, row.original.dueAt)} />
           : <T id="task-lists.dashboard-table.no-due-date">No due date</T>;
       },
       meta: {

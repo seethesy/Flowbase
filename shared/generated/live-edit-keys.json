@@ -1370,6 +1370,7 @@
     "events.unsent-alert.proposal": [],
     "events.unsent-alert.send": [],
     "fields.value.no": [],
+    "fields.value.overdue": [],
     "fields.value.yes": [],
     "forms.record-form.account-owner": [],
     "forms.record-form.cancel": [],

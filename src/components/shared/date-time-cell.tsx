@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { formatBusinessDate, formatBusinessInstant, formatBusinessTime, utcToBusinessTime } from "../../../shared/time";
+import { T } from "../../app/copy";
 
 // A table cell holding a date and a time (FLOW-296): the date as the main text,
 // the time beneath it, smaller and muted. A value with only one part shows
@@ -43,3 +44,15 @@ export function instantLabels(iso: string): { date: string; time: string } | nul
 // that shows both sorts by both. A missing time sorts first on its day.
 export const dateTimeSortKey = (date: string | null | undefined, time?: string | null) =>
   date ? `${date}T${time ?? ""}` : "";
+
+// A task's due date and time (FLOW-750): an open task past its due says
+// "Overdue" above them, in the warning colour, wherever tasks are listed.
+export function DueCell({ dueAt, overdue }: { dueAt: string; overdue: boolean }) {
+  const parts = instantLabels(dueAt);
+  const cell = parts ? <DateTimeCell date={parts.date} time={parts.time} /> : <>{dueAt}</>;
+  if (!overdue) return cell;
+  return <span className="due-cell--overdue"><span className="due-cell__flag"><T id="fields.value.overdue">Overdue</T></span>{cell}</span>;
+}
+// Overdue: not done, and its due time has passed (taskRowState's rule).
+export const isOverdue = (status: unknown, dueAt: string | null | undefined, now = new Date()) =>
+  status !== "done" && !!dueAt && Date.parse(dueAt) < now.getTime();

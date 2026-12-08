@@ -119,13 +119,19 @@ test("FLOW-750 AC1: the dashboard says Overdue, in the warning colour", async ({
   await seedTask({ title: "Synthetic late delivery", assigneeIds: [signedInUser.id], dueAt: inDays(-2) });
   await seedTask({ title: "Synthetic future delivery", assigneeIds: [signedInUser.id], dueAt: inDays(2) });
   await open(page, "/#/");
-  const mine = block(page, "my-tasks");
-  const late = mine.locator("li").filter({ hasText: "Synthetic late delivery" }).locator("time.dashboard-task-due--overdue");
-  await expect(late).toContainText("Overdue ·");
+  // The home dashboard's My Tasks card (a task list card, FLOW-392).
+  const mine = page.locator('[data-card-id="my-tasks"]');
+  const late = mine.getByRole("row", { name: /Synthetic late delivery/ }).locator(".due-cell__flag");
+  await expect(late).toHaveText("Overdue");
   await expect(late).toHaveCSS("color", WARNING);
-  await expect(mine.locator("li").filter({ hasText: "Synthetic future delivery" })).not.toContainText("Overdue");
+  await expect(mine.getByRole("row", { name: /Synthetic future delivery/ })).not.toContainText("Overdue");
   await startEditing(page);
   await expectNoCrowding(mine);
+
+  // The Tasks page's task tables say so too.
+  await open(page, "/#/tasks");
+  const tasksMine = page.getByRole("region", { name: "My Tasks" });
+  await expect(tasksMine.getByRole("row", { name: /Synthetic late delivery/ }).locator(".due-cell__flag")).toHaveText("Overdue");
 });
 
 test("FLOW-750 AC2/AC3: Team tasks are by due date (overdue first, none last) with quiet row actions", async ({ page }) => {
@@ -160,11 +166,13 @@ async function expectPartNames(page: Page, pageKey: string, name: string) {
   return names;
 }
 
-test("FLOW-751 AC1: Parts lists name every part in words on Proposals and the Schedule", async ({ page }) => {
+test("FLOW-751 AC1: the Proposals Parts list names every part in words", async ({ page }) => {
   await open(page, "/#/proposals");
   await startEditing(page);
   expect(await expectPartNames(page, "proposals.library", "Proposal files")).toContain("Search box");
+});
 
+test("FLOW-751 AC1: the Schedule's Staffing Parts list names every part in words", async ({ page }) => {
   const gala = "c4100000-0000-4000-8000-000000000751";
   const on = (days: number, time: string) => businessTimeToUtc(addLocalDays(today(), days), time);
   await browserDb(async (db) => {

@@ -245,9 +245,9 @@ export function InventoryDetail() {
           )}
           {i.service && (
             <Fact wide label={<T id="inventory-detail.inventory-detail.price">Price</T>}>
-              {i.service.pricedByQuote
+              <span className="item-fact-line">{i.service.pricedByQuote
                 ? <T id="inventory-detail.inventory-detail.priced-by-quote">Priced by quote</T>
-                : <>{centsLabel(i.service.priceCents)} <LabelT id="labels.ratio-basis" value={i.service.priceBasis}>{ratioBasisLabels[i.service.priceBasis]}</LabelT></>}
+                : <>{centsLabel(i.service.priceCents)} <LabelT id="labels.ratio-basis" value={i.service.priceBasis}>{ratioBasisLabels[i.service.priceBasis]}</LabelT></>}</span>
               {i.service.addons.map((addon, index) => (
                 <span className="item-fact-line" key={index}>
                   <T id="inventory-detail.inventory-detail.per-guest" values={{ name: addon.name, priceCents: centsLabel(addon.priceCents) }}>{"{name}: {priceCents} per guest"}</T>
