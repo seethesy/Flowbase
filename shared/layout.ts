@@ -675,7 +675,9 @@ export const offersDeleteColumn = (tableKey: string) => Boolean(layoutTables[tab
 export const layoutTables: Record<string, LayoutTable> = {
   "leads.inbox.table": { title: "Leads", source: "leads", locked: [], code: ["notes", "latestBeo"], deletable: "lead" },
   // FLOW-667: "archive" is the Archive button column, added from the Columns list.
-  "events.event-table": { title: "Events", source: "events", locked: [], code: ["when", "guests", "archive"] },
+  // FLOW-766: Owner is Events › Overview's code column for the salesperson
+  // field, so a column set saved there (any column setting) keeps it.
+  "events.event-table": { title: "Events", source: "events", locked: [], code: ["when", "guests", "owner", "archive"] },
   "clients.client-list": { title: "Clients", source: "clients", locked: [], code: ["contact", "email", "phone", "tags"], deletable: "client" },
   "venues.venue-list": { title: "Venues", source: "venues", locked: [], code: ["areas"], deletable: "venue" },
   "vendors.vendor-list": { title: "Vendors", source: "vendors", locked: [], code: ["leadTime"], deletable: "vendor" },

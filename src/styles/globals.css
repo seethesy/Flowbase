@@ -4287,6 +4287,11 @@ tbody tr.is-selected:hover td { background: #d7e9dd; }
   display: grid;
   gap: 8px;
 }
+/* FLOW-527: the move arrows keep a gap, as every control row does. */
+.layout-column-moves {
+  display: inline-flex;
+  gap: 4px;
+}
 .layout-column-moves button {
   padding: 2px;
   border: 0;

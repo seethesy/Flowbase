@@ -11,7 +11,7 @@ import { ColumnsSection } from "../../src/app/live-edit/table-columns-editor";
 import { columnPickerRows } from "../../src/app/live-edit/column-labels";
 import type { CodeColumn } from "../../src/app/live-edit/table-layout";
 import { fieldRegistry } from "../../shared/fields";
-import { columnSchema, COLUMN_WIDTHS, layoutTables, type LayoutDoc } from "../../shared/layout";
+import { columnSchema, COLUMN_WIDTHS, layoutDocSchema, layoutProblems, layoutTables, type LayoutDoc } from "../../shared/layout";
 
 // FLOW-766 (a column's header, width, alignment and long text), FLOW-767 (the
 // Columns list reads as the table, no look-alikes, one way to add) and
@@ -151,6 +151,11 @@ describe("the Columns list (FLOW-767)", () => {
     // Managers (this table's) and Manager (the field) read alike: each says where it's from.
     expect(screen.getByRole("checkbox", { name: "Show Managers, This table's column" })).toBeTruthy();
     expect(screen.getByRole("checkbox", { name: "Show Manager, Tasks field" })).toBeTruthy();
+  });
+
+  it("saves Events › Overview's shown columns as a valid column set (FLOW-766)", () => {
+    const doc = layoutDocSchema.parse({ version: 1, tables: { "events.event-table": { columns: eventCode.map(({ key }) => ({ key, header: "Renamed" })) } } }) as LayoutDoc;
+    expect(layoutProblems("events.overview", doc)).toEqual([]);
   });
 
   it("has no + Add column: checking a Not shown entry adds it (AC3)", () => {
