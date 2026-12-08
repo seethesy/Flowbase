@@ -167,26 +167,16 @@
     "beo-layout-editor.layout-editor.loading-the-plan": [],
     "beo-layout-editor.layout-editor.save-annotation": [],
     "beo-layout-editor.layout-editor.saving": [],
-    "beo-library.event-date": [],
-    "beo-library.file": [],
-    "beo-library.file.pdf": [],
-    "beo-library.grid-view": [],
-    "beo-library.labels.structured": [],
-    "beo-library.list-view": [],
-    "beo-library.name": [],
-    "beo-library.no-file": [],
-    "beo-library.none": [],
-    "beo-library.none-description": [],
-    "beo-library.search.placeholder": [],
     "beo-library.subtitle": [],
     "beo-library.title": [],
-    "beo-library.updated": [],
     "beo-list.new-beo.button": [],
     "beo-list.new-beo.cancel": [],
     "beo-list.new-beo.description": [],
     "beo-list.new-beo.save": [],
     "beo-list.new-beo.title": [],
     "beo-list.table.beos": [],
+    "beo-list.table.none": [],
+    "beo-list.table.none-description": [],
     "beo-list.table.version": [
       "version"
     ],
@@ -198,16 +188,23 @@
     "beo-page.details.status": [],
     "beo-page.details.title": [],
     "beo-page.document.loading": [],
+    "beo-page.glance.active-only": [],
+    "beo-page.glance.active-proposal": [
+      "proposal"
+    ],
     "beo-page.glance.changes-since-approval": [
       "count"
     ],
     "beo-page.glance.client": [],
     "beo-page.glance.event": [],
+    "beo-page.glance.from-proposal": [
+      "proposal"
+    ],
     "beo-page.glance.guests": [],
     "beo-page.glance.no-proposal": [],
     "beo-page.glance.not-active": [],
+    "beo-page.glance.not-built-from": [],
     "beo-page.glance.not-saved": [],
-    "beo-page.glance.not-the-source": [],
     "beo-page.glance.open-active": [],
     "beo-page.glance.proposal": [],
     "beo-page.glance.saved": [
@@ -215,8 +212,14 @@
     ],
     "beo-page.glance.status": [],
     "beo-page.glance.version": [],
+    "beo-page.glance.version-active": [
+      "version"
+    ],
     "beo-page.glance.version-number": [
       "number"
+    ],
+    "beo-page.glance.version-only": [
+      "version"
     ],
     "beo-page.glance.was-at-approval": [
       "count"
@@ -482,11 +485,18 @@
     "document-page.change-log.empty": [],
     "document-page.change-log.someone": [],
     "document-page.change-log.title": [],
-    "document-page.client.none": [],
-    "document-page.client.organization": [],
-    "document-page.client.past-events": [
+    "document-page.client.events-more": [
       "count"
     ],
+    "document-page.client.events.one": [
+      "count"
+    ],
+    "document-page.client.events.other": [
+      "count"
+    ],
+    "document-page.client.no-contact": [],
+    "document-page.client.none": [],
+    "document-page.client.organization": [],
     "document-page.client.person": [],
     "document-page.client.title": [],
     "document-page.document.open-pdf": [],
@@ -1271,8 +1281,6 @@
     "events.event-notes.empty-hint": [],
     "events.event-picker.choose-an-event": [],
     "events.event-picker.event": [],
-    "events.event-picker.find-event": [],
-    "events.event-picker.search.placeholder": [],
     "events.event-status-panel.automatic": [],
     "events.event-status-panel.created-as": [
       "eventStatusDetailLabels"
@@ -2781,8 +2789,6 @@
     "proposal-editor.page.back": [],
     "proposal-editor.page.loading-title": [],
     "proposal-editor.page.no-access": [],
-    "proposal-editor.page.no-version": [],
-    "proposal-editor.page.no-version-hint": [],
     "proposal-editor.page.pdf-only": [],
     "proposal-editor.page.pdf-only-hint": [],
     "proposal-editor.page.subtitle": [
@@ -2801,6 +2807,11 @@
     "proposal-more.request-approval": [],
     "proposal-more.review.description": [],
     "proposal-more.review.title": [],
+    "proposal-more.why.addendum": [],
+    "proposal-more.why.approved": [],
+    "proposal-more.why.generate-beo": [],
+    "proposal-more.why.no-version": [],
+    "proposal-more.why.pending": [],
     "proposal-page.back": [],
     "proposal-page.change-log.status": [],
     "proposal-page.details.active": [],
@@ -2816,7 +2827,6 @@
       "date",
       "signer"
     ],
-    "proposal-page.details.status": [],
     "proposal-page.event.client": [],
     "proposal-page.event.date-and-times": [],
     "proposal-page.event.guests": [],
@@ -2938,12 +2948,12 @@
     "proposals.library.no-file-yet": [],
     "proposals.library.no-proposals": [],
     "proposals.library.no-proposals-description": [],
-    "proposals.library.no-template": [],
+    "proposals.library.no-structured-template": [],
     "proposals.library.pdf": [],
     "proposals.library.search.placeholder": [],
+    "proposals.library.set-up-template": [],
     "proposals.library.title": [],
     "proposals.library.unfinished": [],
-    "proposals.library.upload-template": [],
     "proposals.library.uploaded": [],
     "proposals.new-proposal.cancel": [],
     "proposals.new-proposal.description": [],

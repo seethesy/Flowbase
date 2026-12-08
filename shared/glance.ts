@@ -18,8 +18,9 @@ export const glanceDefaults: Partial<Record<SourceKey, readonly string[]>> = {
   sops: ["owner", "version", "updatedAt"],
   staff: ["role", "positions", "mobile", "email", "drives", "status"],
   tasks: ["status", "dueAt", "assignees", "eventTitle", "overseer"],
-  // FLOW-611, FLOW-634: the proposal page.
-  proposals: ["event", "client", "stage", "total", "currentVersion", "beo"],
+  // FLOW-611, FLOW-634: the proposal page. FLOW-743: its Status shows once, as
+  // the header's bubble.
+  proposals: ["event", "client", "total", "currentVersion", "beo"],
 };
 // Record pages with an At a glance whose record has a field source but no
 // "This record" cards (recordPages in shared/layout.ts): the source the

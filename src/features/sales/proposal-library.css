@@ -1,4 +1,6 @@
-.proposal-view-toggle { display: flex; gap: 6px; }
+/* FLOW-742: the missing-template notice. */
+.proposal-template-missing { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--soft); color: var(--text); font-size: 13px; }
+.proposal-template-missing svg { flex: none; margin-top: 2px; color: var(--muted); }
 .proposal-file-table { width: 100%; border-collapse: collapse; }
 .proposal-file-table th, .proposal-file-table td { padding: 9px 10px; text-align: left; vertical-align: middle; }
 .proposal-file-labels { display: inline-flex; gap: 5px; margin-left: 6px; vertical-align: middle; }

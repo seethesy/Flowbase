@@ -19,7 +19,8 @@ import "./proposal-editor.css";
 // `/proposals/:id/edit`. FLOW-517: New from template, or a version made in the
 // structured editor, opens the structured editor. FLOW-523: a Word version (an
 // upload or a FLOW-377 draft) opens read-only in the FLOW-401 document view,
-// with New from template for whoever may upload a version.
+// with New from template for whoever may upload a version. FLOW-742: a proposal
+// with no version opens the structured editor from the default template.
 
 export function ProposalEditorPage() {
   const { id = "" } = useParams();
@@ -27,7 +28,9 @@ export function ProposalEditorPage() {
   const { actor, can } = usePermissions();
   const detail = useResource(["proposal", id], () => proposalsApi.get(id));
   const version = detail.data?.versions.find((one) => one.current);
-  const fresh = params.get("new") === "template";
+  // FLOW-742: a proposal with no version yet starts from the default template,
+  // filled from the event, as New from template does.
+  const fresh = params.get("new") === "template" || (Boolean(detail.data) && !version);
   if (fresh || version?.structured)
     return (
       <>
@@ -70,9 +73,7 @@ export function ProposalEditorPage() {
       <PageGrid pageKey="proposals.editor">
         <Block id="document" name="Document" h={30}>
           {detail.error ? <ErrorText message={detail.error} />
-            : !detail.data ? <LoadingSkeleton />
-            : !version ? <EmptyState title={<T id="proposal-editor.page.no-version">Nothing to edit yet</T>}
-                description={<T id="proposal-editor.page.no-version-hint">Upload a version of this proposal first.</T>} />
+            : !detail.data || !version ? <LoadingSkeleton />
             // FLOW-443: a PDF-only version has no Word file to show here.
             : !version.docx ? <EmptyState title={<T id="proposal-editor.page.pdf-only">This version is a PDF</T>}
                 description={<T id="proposal-editor.page.pdf-only-hint">Only a Word (.docx) version can be edited in Flowbase. Upload a .docx version to edit it here.</T>} />

@@ -1,4 +1,4 @@
-import { choose, optionTexts } from "../dropdown";
+import { choose } from "../dropdown";
 import { test, expect, databaseTest, mockBrowserAuth } from "../auth-fixture";
 import { fallGala, juniper } from "../fixtures";
 import { browserDb, seedRecords } from "../database";
@@ -18,11 +18,15 @@ test("New BEO creates the event's BEO and opens it; an event with a BEO can't be
   await page.goto("/#/beos");
   await page.getByRole("button", { name: "New BEO" }).click();
   const drawer = page.getByRole("dialog", { name: "New BEO" });
-  await drawer.getByRole("searchbox").fill("Fall gala");
+  // FLOW-743: one Event list, searched from its own search box.
   const picker = drawer.getByRole("combobox", { name: "Event" });
-  await expect.poll(() => optionTexts(picker)).toContainEqual(expect.stringContaining("Fall gala rehearsal"));
-  await expect.poll(() => optionTexts(picker)).toContainEqual(expect.stringContaining("(already has a BEO)"));
+  await picker.click();
+  await page.getByRole("searchbox", { name: "Search options" }).fill("Fall gala");
+  const options = page.getByRole("listbox").last().getByRole("option");
+  await expect(options.filter({ hasText: "Fall gala rehearsal" })).toBeVisible();
+  await expect(options.filter({ hasText: "(already has a BEO)" })).toBeVisible();
   await choose(picker, open.id);
+  await expect(drawer.getByRole("searchbox")).toHaveCount(0);
   await drawer.getByRole("button", { name: "Create BEO" }).click();
 
   await expect(page).toHaveURL(new RegExp(`#/events/${open.id}/beo/`));

@@ -4,27 +4,20 @@ import { fallGala, juniper } from "../fixtures";
 import { browserDb, seedRecords } from "../database";
 import { addLocalDays, utcToBusinessTime } from "../../../shared/time";
 import * as s from "../../../worker/db/schema";
-import { startEditing } from "../live-edit";
+import { cancelEditing, startEditing } from "../live-edit";
 import { expectNoCrowding } from "../no-crowding";
 
-// The Events screen's BEOs tab (FLOW-265 AC4).
-test("lists BEOs with working filters, and Saved PDF opens the file in Documents", async ({ page }) => {
+// Leads › BEOs (FLOW-265 AC4).
+test("lists BEOs with working filters", async ({ page }) => {
   const event = { ...fallGala(), date: addLocalDays(utcToBusinessTime(new Date()).date, 10) };
   await seedRecords({ clients: [juniper()], events: [event] });
   await browserDb(async (db) => {
     await db.insert(s.beos).values({ eventId: event.id, status: "approved", approvedAt: new Date(), snapshot: {} });
-    // The approved version's PDF, saved in Documents by the beo.approved job.
-    await db.insert(s.attachments).values({
-      documentId: event.id, recordType: "event", recordId: event.id, group: "generated",
-      fileName: "BEO.pdf", displayName: "BEO - Fall gala", docType: "beo", protected: true,
-      status: "ready", variants: [],
-    });
   });
   await page.goto("/#/beos");
   await expect(page.getByRole("heading", { name: "All BEOs", level: 1 })).toBeVisible();
   const row = page.getByRole("row", { name: /Fall gala/ });
   await expect(row).toContainText("Approved");
-  await expect(row).toContainText("v1");
 
   // FLOW-586 AC2: Status picks any number; two read "Status · 2" and show either.
   const status = page.getByRole("combobox", { name: "Status", exact: true });
@@ -37,11 +30,38 @@ test("lists BEOs with working filters, and Saved PDF opens the file in Documents
   await expect(page.getByRole("row", { name: /Fall gala/ })).toHaveCount(0);
   await choose(page.getByRole("combobox", { name: "When" }), "upcoming");
   await expect(row).toBeVisible();
+});
 
-  // Saved PDF opens the document's page (FLOW-614: no preview panel).
-  await row.getByRole("link", { name: "BEO - Fall gala" }).click();
-  await expect(page).toHaveURL(new RegExp(`#/documents/${event.id}$`));
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+// FLOW-744 AC1: Leads › BEOs, Events › BEOs and Documents › BEOs show the one
+// BEO list: the same columns, filters and actions, and a row opens the BEO page.
+test("the three BEOs tabs show the same list, columns and actions", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const event = { ...fallGala(), date: addLocalDays(utcToBusinessTime(new Date()).date, 10) };
+  await seedRecords({ clients: [juniper()], events: [event] });
+  const [beo] = await browserDb((db) => db.insert(s.beos).values({ eventId: event.id, status: "working_on", snapshot: {} }).returning());
+  for (const path of ["/#/beos", "/#/events/beos", "/#/documents/beos"]) {
+    await page.goto(path);
+    const table = page.getByRole("table", { name: "BEOs" });
+    await expect(table.getByRole("row", { name: /Fall gala/ })).toBeVisible();
+    const headers = (await table.getByRole("columnheader").allTextContents()).map((text) => text.trim()).filter(Boolean);
+    expect(headers).toEqual(["Event", "Date", "Status", "Owner", "Updated"]);
+    await expect(table.getByRole("row", { name: /Fall gala/ })).toContainText("Draft");
+    for (const filter of ["When", "Status", "Owner"])
+      await expect(page.getByRole("combobox", { name: filter, exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "New BEO" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Import BEO" })).toBeVisible();
+    await expect(page.getByRole("radiogroup", { name: "View" })).toHaveCount(0);
+  }
+  // The editor open at 1280×800 (Documents › BEOs): the heading's actions and
+  // the filters, uncrowded.
+  await startEditing(page);
+  await expectNoCrowding(page.locator('[data-page-header="beos.library"] .page-header-right'));
+  await expectNoCrowding(page.locator(".filter-row").first());
+  await cancelEditing(page);
+  // A row opens the BEO page, as on Leads › BEOs.
+  await page.goto("/#/events/beos");
+  await page.getByRole("table", { name: "BEOs" }).getByRole("row", { name: /Fall gala/ }).getByRole("cell").nth(3).click();
+  await expect(page).toHaveURL(new RegExp(`#/events/${event.id}/beo/${beo.id}$`));
 });
 
 // FLOW-288: select BEOs, Delete skips the approved one with its reason, and

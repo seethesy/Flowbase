@@ -1,5 +1,7 @@
 import { eq } from "drizzle-orm";
 import { choose } from "../dropdown";
+import { cancelEditing, startEditing } from "../live-edit";
+import { expectNoCrowding } from "../no-crowding";
 import { test, expect } from "../auth-fixture";
 import { fallGala, juniper } from "../fixtures";
 import { browserDb, seedRecords } from "../database";
@@ -63,10 +65,10 @@ test("lists one file per event with labels, links, search and the upload-date fi
   await expect(rowDelete).toHaveCSS("border-top-color", "rgb(169, 30, 52)");
   await expect(rowDelete).toHaveCSS("background-color", "rgb(255, 255, 255)");
   // AC6: search by name, then the upload-date filter.
-  await page.getByPlaceholder("Search files…").fill("brunch");
+  await page.getByPlaceholder("Search proposals").fill("brunch");
   await expect(table.getByRole("row")).toHaveCount(2);
   await expect(brunchRow).toBeVisible();
-  await page.getByPlaceholder("Search files…").fill("");
+  await page.getByPlaceholder("Search proposals").fill("");
   await choose(page.getByLabel("Uploaded"), { label: "Last 90 days" });
   await expect(table.getByRole("row")).toHaveCount(2);
   await expect(galaRow).toBeVisible();
@@ -90,14 +92,17 @@ test("switches between list and grid views and remembers the choice", async ({ p
   await seedLibrary();
   await page.goto("/#/proposals");
   await expect(page.getByRole("table", { name: "Proposal files" })).toBeVisible();
-  await page.getByRole("button", { name: "Grid" }).click();
+  // FLOW-743: a quiet segmented switch, not a second primary button.
+  const views = page.getByRole("radiogroup", { name: "View" });
+  await expect(views.getByRole("radio", { name: "List" })).not.toHaveCSS("background-color", await page.getByRole("button", { name: "New proposal" }).evaluate((element) => getComputedStyle(element).backgroundColor));
+  await views.getByRole("radio", { name: "Grid" }).click();
   const grid = page.getByRole("list", { name: "Proposal files" });
   await expect(grid.getByRole("listitem")).toHaveCount(2);
   await expect(grid.getByRole("listitem").filter({ hasText: "Gala proposal" }).getByText("Final", { exact: true })).toBeVisible();
   await page.reload();
-  await expect(page.getByRole("button", { name: "Grid" })).toHaveAttribute("aria-pressed", "true");
+  await expect(views.getByRole("radio", { name: "Grid" })).toHaveAttribute("aria-checked", "true");
   await expect(page.getByRole("list", { name: "Proposal files" })).toBeVisible();
-  await page.getByRole("button", { name: "List" }).click();
+  await views.getByRole("radio", { name: "List" }).click();
   await page.reload();
   await expect(page.getByRole("table", { name: "Proposal files" })).toBeVisible();
 });
@@ -193,10 +198,10 @@ test("marks the Active proposal of an event with two and tags an unfinished gene
   await page.goto("/#/proposals");
   const table = page.getByRole("table", { name: "Proposal files" });
   await expect(table.getByRole("row")).toHaveCount(4);
-  // FLOW-376 AC4: with no template uploaded, the Admin is asked for one.
-  await expect(page.locator(".proposal-template-missing")).toContainText("No proposal template yet");
-  await expect(page.locator(".proposal-template-missing").getByRole("link", { name: "Upload one in Documents › Templates" }))
-    .toHaveAttribute("href", "#/documents/templates");
+  // FLOW-742 AC2: the base default structured template exists, so there is
+  // no template warning (a Word template is no longer asked for).
+  await expect(page.locator(".proposal-template-missing")).toHaveCount(0);
+  await expect(page.getByText(/No proposal template yet|No default proposal template yet/)).toHaveCount(0);
   // FLOW-443 AC2: no warning anywhere; one Active per event.
   await expect(page.getByText(/more than one proposal|it should only have one/)).toHaveCount(0);
   const first = table.getByRole("row", { name: "Open Brunch proposal", exact: true });
@@ -220,4 +225,19 @@ test("marks the Active proposal of an event with two and tags an unfinished gene
   // The list/grid toggle keeps both.
   await page.getByRole("button", { name: "Grid" }).click();
   await expect(page.locator(".proposal-file-card", { hasText: "Brunch second proposal" }).getByText("Unfinished", { exact: true })).toBeVisible();
+});
+
+// FLOW-742: with no default structured template, the Admin sees a notice
+// linking to Settings › Templates. (The base default is always seeded here, so
+// the status route answers as it would without one.)
+test("with no default structured template, the list shows a notice linking to Settings › Templates", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.route("**/api/proposals/template", (route) => route.fulfill({ json: { exists: false, structured: false } }));
+  await page.goto("/#/proposals");
+  const notice = page.getByRole("status").filter({ hasText: "No default proposal template yet" });
+  await expect(notice).toHaveClass(/proposal-template-missing/);
+  await expect(notice.getByRole("link", { name: "Set one up in Settings › Templates" })).toHaveAttribute("href", "#/settings?view=templates");
+  await startEditing(page);
+  await expectNoCrowding(page.locator('[data-page-header="proposals.library"] .page-header-right'));
+  await cancelEditing(page);
 });

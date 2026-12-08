@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { mayGenerateBeoFrom } from "../../../shared/beo-from-proposal";
 import { proposalUploadRefusal, uploadableProposalStages, type ProposalDetail, type ProposalStage } from "../../../shared/proposals";
-import { T } from "../../app/copy";
+import { T, useCopy } from "../../app/copy";
 import { usePermissions } from "../../app/permissions";
 import { Button, ErrorText, FormField } from "../../components/shared";
 import { Dialog } from "../../components/shared/dialog";
@@ -19,7 +19,8 @@ import { ProposalReview } from "./proposal-review";
 // Stage history and Stage and booking cards did besides the status: Record
 // addendum sent, Generate BEO, approval (request or approve), Upload new
 // version, Download, New from template and Delete. An action the proposal
-// can't take yet is listed greyed out; one the viewer may never take is left out.
+// can't take yet is listed greyed out, with the reason as its tooltip
+// (FLOW-743); one the viewer may never take is left out.
 export const proposalMoreActions = ["addendum", "generate-beo", "approval", "upload", "download", "new-from-template", "delete"] as const;
 type MoreAction = (typeof proposalMoreActions)[number];
 
@@ -78,22 +79,33 @@ export function ProposalMoreMenu({ proposal: p, eventTitle, run, onChanged, onDe
     if (action === "delete") return setOpen("delete");
   };
 
-  const options: { value: MoreAction; label: React.ReactNode; disabled?: boolean; shown: boolean }[] = [
-    { value: "addendum", shown: canWrite, disabled: !mayAddendum, label: <T id="event-proposals.proposal-drawer.record-addendum-sent">Record addendum sent</T> },
-    { value: "generate-beo", shown: can("events.write"), disabled: !mayGenerateBeoFrom(p.stage), label: <T id="beo.generate-from-proposal.button">Generate BEO</T> },
+  // FLOW-743: why a greyed-out item can't be chosen yet, as its tooltip.
+  const why = {
+    addendum: useCopy("proposal-more.why.addendum", "Needs an approved version that was sent, with changes since it was approved."),
+    generateBeo: useCopy("proposal-more.why.generate-beo", "A BEO is generated once the proposal reaches Closing or Closed."),
+    noVersion: useCopy("proposal-more.why.no-version", "There's no version yet. Edit the document or upload one first."),
+    pending: useCopy("proposal-more.why.pending", "Waiting for an approver."),
+    approved: useCopy("proposal-more.why.approved", "This version is already approved."),
+  };
+  const refusal = proposalUploadRefusal(p.stage);
+  const options: { value: MoreAction; label: React.ReactNode; disabled?: boolean; hint?: string; shown: boolean }[] = [
+    { value: "addendum", shown: canWrite, disabled: !mayAddendum, hint: why.addendum, label: <T id="event-proposals.proposal-drawer.record-addendum-sent">Record addendum sent</T> },
+    { value: "generate-beo", shown: can("events.write"), disabled: !mayGenerateBeoFrom(p.stage), hint: why.generateBeo, label: <T id="beo.generate-from-proposal.button">Generate BEO</T> },
     approver
       ? { value: "approval", shown: true, label: <T id="proposal-more.approve">Approve</T> }
       : { value: "approval", shown: canWrite, disabled: !current || pending || p.approval?.status === "approved",
+        hint: !current ? why.noVersion : pending ? why.pending : why.approved,
         label: pending ? <T id="proposal-more.awaiting-approval">Awaiting approval</T> : <T id="proposal-more.request-approval">Request approval</T> },
-    { value: "upload", shown: canWrite, disabled: !mayUpload, label: <T id="proposal-page.toolbar.upload-new-version">Upload new version</T> },
-    { value: "download", shown: true, disabled: !current, label: <T id="proposal-page.toolbar.download">Download</T> },
-    { value: "new-from-template", shown: canWrite, disabled: !mayUpload, label: <T id="proposal-page.toolbar.new-from-template">New from template</T> },
+    { value: "upload", shown: canWrite, disabled: !mayUpload, hint: refusal, label: <T id="proposal-page.toolbar.upload-new-version">Upload new version</T> },
+    { value: "download", shown: true, disabled: !current, hint: why.noVersion, label: <T id="proposal-page.toolbar.download">Download</T> },
+    { value: "new-from-template", shown: canWrite, disabled: !mayUpload, hint: refusal, label: <T id="proposal-page.toolbar.new-from-template">New from template</T> },
     { value: "delete", shown: p.canDelete, label: <T id="proposals.delete.button">Delete</T> },
   ];
   return (
     <span className="proposal-more">
       <Dropdown aria-label="More" value="" summary={<T id="proposal-more.more">More</T>}
-        options={options.filter((option) => option.shown).map(({ value, label, disabled }) => ({ value, label, disabled }))}
+        options={options.filter((option) => option.shown)
+          .map(({ value, label, disabled, hint }) => ({ value, label, disabled, hint: disabled ? hint : undefined }))}
         onValueChange={(value) => act(value as MoreAction)} />
       <input ref={fileInput} type="file" multiple hidden aria-label="Upload version (.docx or PDF)"
         accept=".docx,.pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/pdf"

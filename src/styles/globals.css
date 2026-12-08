@@ -1557,6 +1557,9 @@ tbody tr.table-row-openable {
 .info-item--wide { grid-column: 1 / -1; }
 .info-item-inputs { display: flex; flex-wrap: wrap; gap: 6px; }
 .info-item-inputs > * { flex: 1 1 120px; min-width: 0; }
+/* FLOW-743: a time's hour, minute and AM/PM stay on one line; the row wraps
+   between whole times instead. */
+.info-item-inputs > .time-input { flex: 0 0 auto; flex-wrap: nowrap; }
 .record-heading h1 .record-title-input { width: 100%; font: inherit; }
 .info-row {
   display: flex;

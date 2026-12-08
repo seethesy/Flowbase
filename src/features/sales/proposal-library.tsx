@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { FileText, LayoutGrid, List } from "lucide-react";
+import { FileText, Info, LayoutGrid, List } from "lucide-react";
 import { Dropdown } from "../../components/ui/Dropdown";
-import { Button, EmptyState, FilterBar, LoadingSkeleton, PageHeader, SearchInput, ErrorText, rowOpenProps } from "../../components/shared";
+import { SegmentedControl } from "../../components/ui/segmented-control";
+import { EmptyState, FilterBar, LoadingSkeleton, PageHeader, SearchInput, ErrorText, rowOpenProps } from "../../components/shared";
 import { useFilterSet } from "../../components/filter-row";
 import { useResource } from "../../app/useResource";
 import { usePermissions } from "../../app/permissions";
@@ -76,11 +77,13 @@ const EventName = ({ row }: { row: ProposalLibraryFile }) =>
 export function ProposalLibrary() {
   const navigate = useNavigate();
   const openRow = (row: ProposalLibraryFile) => rowOpenProps(() => navigate(proposalPath(row.proposalId)));
-  const searchPlaceholder = useCopy("proposals.library.search.placeholder", "Search files…");
+  const searchPlaceholder = useCopy("proposals.library.search.placeholder", "Search proposals");
+  const listLabel = useCopy("proposals.library.list-view", "List");
+  const gridLabel = useCopy("proposals.library.grid-view", "Grid");
   const { actor } = usePermissions();
   const files = useResource(["proposals", "files"], proposalsApi.files);
-  // FLOW-376 AC4: with no proposal template, new proposals aren't drafted; the
-  // Admin is asked to upload one.
+  // FLOW-742: with no default structured proposal template, the Admin is
+  // asked to set one up.
   const isAdmin = actor?.role === "admin";
   const template = useResource(["proposals", "template"], proposalsApi.templateStatus, { enabled: isAdmin });
   const [view, setView] = useState<View>(() => readView(actor?.userId));
@@ -98,14 +101,9 @@ export function ProposalLibrary() {
     <PageHeader pageKey="proposals.library" title={<T id="proposals.library.title">Proposals</T>}
       subtitle={<T id="proposals.library.every-proposal">Every proposal, with its latest file.</T>}>
       <LayoutItem id="proposal-library.new-proposal" name="New proposal"><NewProposalButton onCreated={() => files.reload()} /></LayoutItem>
-      <div className="proposal-view-toggle" role="group" aria-label="View">
-        <Button variant={view === "list" ? "default" : "outline"} aria-pressed={view === "list"} onClick={() => choose("list")}>
-          <List size={16} /><T id="proposals.library.list-view">List</T>
-        </Button>
-        <Button variant={view === "grid" ? "default" : "outline"} aria-pressed={view === "grid"} onClick={() => choose("grid")}>
-          <LayoutGrid size={16} /><T id="proposals.library.grid-view">Grid</T>
-        </Button>
-      </div>
+      {/* FLOW-743: a quiet switch, so New proposal is the one primary button. */}
+      <LayoutItem id="proposal-library.view" name="List or grid"><SegmentedControl label="View" value={view} onChange={choose}
+        options={[{ value: "list", label: listLabel, icon: <List size={14} /> }, { value: "grid", label: gridLabel, icon: <LayoutGrid size={14} /> }]} /></LayoutItem>
     </PageHeader>
     <PageGrid pageKey="proposals.library">
     <Block id="files" name="Proposal files" h={20}>
@@ -115,9 +113,14 @@ export function ProposalLibrary() {
         <option value="">Any time</option><option value="7">Last 7 days</option><option value="90">Last 90 days</option>
       </Dropdown></LayoutItem>
     </FilterBar>
-    {isAdmin && template.data && !template.data.exists && <p role="status" className="warning-message proposal-template-missing">
-      <T id="proposals.library.no-template">No proposal template yet, so new proposals aren't drafted for you.</T>{" "}
-      <Link to="/documents/templates"><T id="proposals.library.upload-template">Upload one in Documents › Templates</T></Link>
+    {/* FLOW-742: only when there is no default structured template, which the
+        proposal editor starts from; a notice, not loose text. */}
+    {isAdmin && template.data && !template.data.structured && <p role="status" className="proposal-template-missing">
+      <Info size={14} aria-hidden="true" />
+      <span>
+        <T id="proposals.library.no-structured-template">No default proposal template yet, so the proposal editor has nothing to start from.</T>{" "}
+        <Link to="/settings?view=templates"><T id="proposals.library.set-up-template">Set one up in Settings › Templates</T></Link>
+      </span>
     </p>}
     {files.loading && !files.data ? <LoadingSkeleton />
       : !rows.length ? <EmptyState title={<T id="proposals.library.no-proposals">No proposals</T>}

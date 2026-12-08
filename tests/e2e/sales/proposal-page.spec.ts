@@ -135,13 +135,15 @@ test("FLOW-611: the proposal page in Option A: Status bubble, Active proposal or
   await page.goto(`/#/proposals/${gala.proposal}`);
   const main = page.locator("#main-content");
   await expect(main.getByRole("heading", { name: "Gala proposal", level: 1 })).toBeVisible();
-  // AC1: Status, never Stage: the header's dropdown, the glance and Proposal details show the bubble.
+  // AC1: Status, never Stage. FLOW-743 AC1: shown once, as the header's bubble;
+  // the glance and Proposal details don't repeat it.
   await expect(page.getByRole("combobox", { name: "Proposal status" })).toHaveAttribute("data-value", "negotiation");
-  await expect(main.locator('[data-glance="stage"] .status-pill--negotiation')).toBeVisible();
-  await expect(main.locator('[data-block-id="proposal-facts"] .status-pill--negotiation')).toBeVisible();
+  await expect(main.locator(".status-pill--negotiation")).toHaveCount(0);
+  await expect(main.locator('[data-glance="stage"]')).toHaveCount(0);
+  await expect(main.locator('[data-block-id="proposal-facts"]').getByText("Status", { exact: true })).toHaveCount(0);
   await expect(main.getByText(/\bStage\b/)).toHaveCount(0);
-  // The glance: Event, Client, Status, Total, Version and BEO.
-  await expect(main.locator(".glance-tile small")).toHaveText(["Event", "Client", "Status", "Total", "Version", "BEO"]);
+  // The glance: Event, Client, Total, Version and BEO.
+  await expect(main.locator(".glance-tile small")).toHaveText(["Event", "Client", "Total", "Version", "BEO"]);
   await expect(main.locator('[data-glance="currentVersion"]')).toContainText("★ Active proposal");
   // AC2: the active proposal wears the badge.
   await expect(page.getByTestId("active-proposal-badge")).toHaveText("Active proposal");
@@ -271,4 +273,64 @@ test("shows the loading indicator until the proposal's PDF is drawn (FLOW-450)",
   await expect(status).toHaveCount(0);
   await expect(view).toHaveAttribute("aria-busy", "false");
   await expect(page.locator("[data-loading-bar]")).toHaveCount(0);
+});
+
+// FLOW-742 AC1: Edit document on a proposal with no version opens the
+// structured editor, filled from the event and the default template.
+test("FLOW-742: Edit document on a proposal with no version opens the editor from the default template", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await seedRecords({ clients: [juniper()], events: [{ ...fallGala(), guestCount: 120 }] });
+  await browserDb((db) => db.insert(proposals).values({ id: gala.proposal, eventId: fallGala().id, clientId: juniper().id, title: "Gala proposal", stage: "p_creation" }));
+  await page.goto(`/#/proposals/${gala.proposal}`);
+  const main = page.locator("#main-content");
+  await main.getByRole("link", { name: "Edit document" }).click();
+  await expect(page).toHaveURL(new RegExp(`#/proposals/${gala.proposal}/edit$`));
+  await expect(main.getByText("Nothing to edit yet")).toHaveCount(0);
+  await expect(main.getByText("From the default proposal template. Saving makes a new version.")).toBeVisible();
+  // Filled from the event.
+  await expect(main.locator(".structured-editor")).toContainText("Fall gala", { timeout: 15_000 });
+  await startEditing(page);
+  await expectNoCrowding(page.locator('[data-page-header="proposals.editor"] .page-header-right'));
+  await cancelEditing(page);
+});
+
+// FLOW-743 AC2: a greyed-out More item says why, as its tooltip.
+test("FLOW-743: disabled More items explain themselves", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await seedProposal();
+  await page.goto(`/#/proposals/${gala.proposal}`);
+  await page.getByRole("combobox", { name: "More" }).click();
+  const list = page.getByRole("listbox").last();
+  const generate = list.getByRole("option", { name: "Generate BEO" });
+  await expect(generate).toHaveAttribute("aria-disabled", "true");
+  await expect(generate).toHaveAttribute("title", "A BEO is generated once the proposal reaches Closing or Closed.");
+  await expect(list.getByRole("option", { name: "Record addendum sent" })).toHaveAttribute("title", /approved version that was sent/);
+  // Items that can be chosen carry no tooltip.
+  await expect(list.getByRole("option", { name: "Download" })).not.toHaveAttribute("title", /./);
+  await page.keyboard.press("Escape");
+});
+
+// FLOW-743 AC3: in Edit, a time's hour, minute and AM/PM stay on one line at 1280px.
+test("FLOW-743: the event's time boxes stay on one line in Edit", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await seedProposal();
+  await page.goto(`/#/proposals/${gala.proposal}`);
+  const main = page.locator("#main-content");
+  await main.locator('[data-block-id="proposal-facts"]').getByRole("button", { name: "Edit", exact: true }).click();
+  const details = main.getByRole("region", { name: "Event details" });
+  for (const name of ["Start time", "End time"]) {
+    const time = details.getByRole("group", { name, exact: true });
+    const boxes = await Promise.all([time.locator(".time-input__hour"), time.locator(".time-input__minute"), time.locator(".time-input__period")]
+      .map(async (box) => (await box.boundingBox())!));
+    // One line: every box starts within the first one's height.
+    for (const box of boxes) expect(Math.abs(box.y - boxes[0].y)).toBeLessThan(boxes[0].height);
+  }
+  await expectNoCrowding(details.locator(".info-item-inputs"));
+});
+
+// FLOW-743: the Client card counts every event of the client, not only past ones.
+test("FLOW-743: the Client card counts the client's events", async ({ page }) => {
+  await seedProposal();
+  await page.goto(`/#/proposals/${gala.proposal}`);
+  await expect(page.locator('[data-block-id="client"]')).toContainText("1 event");
 });

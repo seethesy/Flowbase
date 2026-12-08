@@ -3,7 +3,6 @@ import { Link, useParams } from "react-router-dom";
 import { FilePenLine, FileText, Printer } from "lucide-react";
 import type { BeoStatus, BeoView } from "../../../shared/beo";
 import type { FlowEvent } from "../../../shared/core-records";
-import type { ProposalDetail } from "../../../shared/proposals";
 import { formatBusinessDate, formatBusinessDateTime } from "../../../shared/time";
 import { T } from "../../app/copy";
 import { useResource } from "../../app/useResource";
@@ -14,7 +13,6 @@ import { usePageLayout } from "../../app/live-edit/layout-state";
 import { GlanceTiles, type GlanceTile } from "../../app/live-edit/glance";
 import { Button, ErrorText, InfoItem, LoadingSkeleton, PageHeader, Section } from "../../components/shared";
 import { Dropdown } from "../../components/ui/Dropdown";
-import { StatusPill } from "../../components/ui/status-pill";
 import { cachedBeo, isNetworkError } from "../../offline/db";
 import { beoApi } from "../../services/beo";
 import { eventsApi } from "../../services/core";
@@ -123,23 +121,32 @@ export function BeoPage() {
     else setError("This BEO hasn't been saved as a PDF yet. Open the BEO editor and save it.");
   };
 
-  // FLOW-634: the proposal it was built from (★ when it is the event's Active
-  // proposal); when that isn't the active one any more, or there's none, the
-  // active proposal too.
+  // FLOW-634: the proposal it was built from; when that isn't the active one
+  // any more, or there's none, the active proposal too. FLOW-744: said plainly,
+  // "From proposal: Holiday party (v1, active)".
   const sourceProposal = source.data;
   const activeProposal = activeId === sourceId ? sourceProposal : active.data;
+  const builtFrom = data.source?.version ?? sourceProposal?.currentVersion ?? null;
   const proposalTile: GlanceTile | null = !proposalAllowed ? null : {
     key: "proposal",
     label: <T id="beo-page.glance.proposal">Proposal</T>,
-    value: sourceProposal ? <ProposalLink proposal={sourceProposal} />
-      : activeProposal ? <ProposalLink proposal={activeProposal} />
+    value: sourceProposal
+      ? <span className="glance-other-document">
+          <T id="beo-page.glance.from-proposal" values={{ proposal: <Link to={`/proposals/${sourceProposal.id}`}>{sourceProposal.title}</Link> }}>{"From proposal: {proposal}"}</T>
+          {" "}<ProposalVersionNote version={builtFrom} active={sourceProposal.active} />
+        </span>
+      : activeProposal
+      ? <span className="glance-other-document">
+          <T id="beo-page.glance.active-proposal" values={{ proposal: <Link to={`/proposals/${activeProposal.id}`}>{activeProposal.title}</Link> }}>{"Active proposal: {proposal}"}</T>
+          {" "}<ProposalVersionNote version={activeProposal.currentVersion} active />
+        </span>
       : <T id="beo-page.glance.no-proposal">No proposal</T>,
     subline: sourceProposal
       ? (sourceProposal.active ? null : <>
           <T id="beo-page.glance.not-active">No longer the active proposal.</T>
           {activeProposal && <> <Link to={`/proposals/${activeProposal.id}`}><T id="beo-page.glance.open-active">Open the active proposal</T></Link></>}
         </>)
-      : activeProposal ? <T id="beo-page.glance.not-the-source">Active proposal · not the source</T> : null,
+      : activeProposal ? <T id="beo-page.glance.not-built-from">This BEO wasn't built from it.</T> : null,
   };
   const proposalTarget = sourceProposal?.id ?? activeProposal?.id ?? null;
 
@@ -232,8 +239,9 @@ export function BeoPage() {
             </div>
           </Section>
         </Block>
-        <Block id="event" name="Event" h={6}><DocumentEventCard event={e} /></Block>
-        <Block id="client" name="Client" h={5}><DocumentClientCard event={e} /></Block>
+        {/* FLOW-744: only what At a glance doesn't already show. */}
+        <Block id="event" name="Event" h={6}><DocumentEventCard event={e} besideGlance /></Block>
+        <Block id="client" name="Client" h={5}><DocumentClientCard event={e} besideGlance /></Block>
         <Block id="versions" name="Versions" h={8}>
           <Section title={<T id="beo-page.versions.title">Versions</T>}>
             {saved.length ? (
@@ -265,11 +273,12 @@ export function BeoPage() {
   );
 }
 
-function ProposalLink({ proposal }: { proposal: ProposalDetail }): ReactNode {
-  return <span className="glance-other-document">
-    <Link to={`/proposals/${proposal.id}`}>{proposal.active && <span aria-label="Active proposal">★ </span>}{proposal.title}</Link>
-    <StatusPill status={proposal.stage} />
-  </span>;
+// "(v1, active)", "(v2)" or "(active)": which version, and whether it is the
+// event's Active proposal (FLOW-744).
+function ProposalVersionNote({ version, active }: { version: number | null; active: boolean }): ReactNode {
+  if (version && active) return <T id="beo-page.glance.version-active" values={{ version }}>{"(v{version}, active)"}</T>;
+  if (version) return <T id="beo-page.glance.version-only" values={{ version }}>{"(v{version})"}</T>;
+  return active ? <T id="beo-page.glance.active-only">(active)</T> : null;
 }
 
 // A structured BEO's saved PDF as a blob, for the preview.
