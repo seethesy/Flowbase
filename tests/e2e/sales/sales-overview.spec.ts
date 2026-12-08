@@ -5,8 +5,10 @@ import { seedUsers } from "../../../worker/db/seed";
 import { startEditing, cancelEditing } from "../live-edit";
 import { expectNoCrowding } from "../no-crowding";
 
-// FLOW-708: Sales › Overview's four tiles and Needs action above the pipeline
-// table, at 1280 with the editor open.
+// FLOW-708: Sales › Overview's four tiles and Needs action, at 1280 with the
+// editor open. The pipeline table is its own tab, Sales › Pipeline (Art's call).
+// A page with no saved layout draws its blocks without the grid's
+// data-block-id frames; live edit adds them.
 test("Sales overview shows the four tiles, Needs action and See all leads at 1280 with the editor open", async ({ page }) => {
   const soon = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
   await seedLeads([
@@ -15,21 +17,39 @@ test("Sales overview shows the four tiles, Needs action and See all leads at 128
   ]);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/#/sales/overview");
-  const tiles = page.locator('[data-block-id="sales-tiles"]');
   for (const name of ["Booked this month", "Pipeline value", "Conversion", "Events in the next 7 days"])
-    await expect(tiles.getByRole("button", { name: new RegExp(`^${name}`) })).toBeVisible();
+    await expect(page.getByRole("button", { name: new RegExp(`^${name}`) })).toBeVisible();
   const needsAction = page.getByRole("list", { name: "Needs action" });
   const closing = needsAction.getByRole("listitem").filter({ hasText: "Closing gala" });
   await expect(closing).toContainText("Contract not signed");
-  await expect(page.locator('[data-block-id="needs-action"]').getByRole("link", { name: "See all leads" })).toHaveAttribute("href", "#/leads");
-  // The pipeline table stays below (P creation to Lost has no other list).
-  await expect(page.getByRole("row").filter({ hasText: "Pat Pitch" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "See all leads" })).toHaveAttribute("href", "#/leads");
+  // The table moved to Sales › Pipeline.
+  await expect(page.getByLabel("Statuses", { exact: true })).toHaveCount(0);
   await startEditing(page);
-  await expectNoCrowding(tiles.locator(".kpi-grid"));
+  await expect(page.locator('[data-block-id="sales-tiles"]').getByRole("button", { name: /^Conversion/ })).toBeVisible();
+  await expect(page.locator('[data-block-id="needs-action"]').getByRole("list", { name: "Needs action" })).toBeVisible();
+  await expectNoCrowding(page.locator(".sales-overview-tiles"));
   await expectNoCrowding(closing);
   await cancelEditing(page);
   await closing.getByRole("link", { name: "Closing gala" }).click();
   await expect(page).toHaveURL(/#\/events\//);
+});
+
+test("Sales › Pipeline lists the records past Pitching at 1280 with the editor open", async ({ page }) => {
+  await seedLeads([
+    lead({ name: "Pat Pitch", status: "p_sent" }),
+    lead({ name: "Iva Inquiry", status: "inquiry" }),
+  ]);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/#/sales/overview");
+  await page.getByRole("navigation", { name: "Sales pages" }).getByRole("link", { name: "Pipeline", exact: true }).click();
+  await expect(page).toHaveURL(/#\/sales\/pipeline$/);
+  await expect(page.getByRole("heading", { name: "Pipeline", level: 1 })).toBeVisible();
+  await expect(page.getByRole("row").filter({ hasText: "Pat Pitch" })).toBeVisible();
+  await expect(page.getByRole("row").filter({ hasText: "Iva Inquiry" })).toHaveCount(0);
+  await startEditing(page);
+  await expectNoCrowding(page.locator('[data-block-id="lead-table"]').getByRole("row").filter({ hasText: "Pat Pitch" }));
+  await cancelEditing(page);
 });
 
 databaseTest("a role without Leads read sees no Sales tiles", async ({ page }) => {
@@ -39,4 +59,5 @@ databaseTest("a role without Leads read sees no Sales tiles", async ({ page }) =
   await expect(page.locator("main")).toBeVisible();
   await expect(page.getByRole("button", { name: /^Booked this month/ })).toHaveCount(0);
   await expect(page.getByRole("list", { name: "Needs action" })).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Sales pages" }).getByRole("link", { name: "Pipeline", exact: true })).toHaveCount(0);
 });

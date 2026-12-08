@@ -70,7 +70,7 @@ export const blockParts: Record<string, { tables?: string[]; fieldCards?: string
   // FLOW-444: the By date view.
   "reports.time/by-date": { tables: ["time-tracking.by-date"] },
   "sales.lost-events/table": { tables: ["events.event-table"] },
-  "sales.overview/lead-table": { tables: ["leads.inbox.table"] },
+  "sales.pipeline/lead-table": { tables: ["leads.inbox.table"] },
   "sales.past-events/table": { tables: ["events.event-table"] },
   "settings.company/company": { fieldCards: ["company"] },
   "settings.company/defaults": { fieldCards: ["defaults"] },

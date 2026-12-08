@@ -860,6 +860,9 @@ export const liveEditRenames: LiveEditRenames = {
       "event-staff.shift-form.save-shift",
     ],
     blocks: [
+      // FLOW-708: the pipeline table is its own tab, Sales › Pipeline (block
+      // sales.pipeline/lead-table); the Overview keeps the tiles.
+      "sales.overview/lead-table",
       // FLOW-709: Export CSV is in the Sales tracker table's toolbar; the
       // "Reports and export" block is gone.
       "sales.tracker/actions",

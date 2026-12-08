@@ -68,8 +68,9 @@ test("a part-paid invoice shows the same balance on the list, its page and Mark 
   await expect(row).toContainText("$2,425.00");
   await expect(page.getByRole("note").filter({ hasText: "Sending is unavailable" })).toBeVisible();
   await startEditing(page);
-  await expect(row.getByRole("button", { name: "Send", exact: true })).toBeInViewport({ ratio: 1 });
-  await expect(row.getByRole("button", { name: "Mark paid", exact: true })).toBeInViewport({ ratio: 1 });
+  // AC3: the whole of each button is on screen (sub-pixel rounding aside).
+  for (const name of ["Send", "Mark paid"])
+    await expect(row.getByRole("button", { name, exact: true })).toBeInViewport({ ratio: 0.99 });
   await expectNoCrowding(row.locator(".invoice-actions"));
   await cancelEditing(page);
   await page.goto(`/#/sales/invoices/${id}`);

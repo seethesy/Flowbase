@@ -101,7 +101,8 @@ test("reordering Sales tabs with the keyboard changes the order and the heading'
 
   const { other, close } = await asSalesperson(page, "/#/events/overview");
   await sidebar(other).getByRole("link", { name: "Sales" }).click();
-  await expect(other).toHaveURL(/#\/sales\/past-events$/);
+  // Pipeline (FLOW-708) is the salesperson's first Sales tab after Overview.
+  await expect(other).toHaveURL(/#\/sales\/pipeline$/);
   await close();
 });
 

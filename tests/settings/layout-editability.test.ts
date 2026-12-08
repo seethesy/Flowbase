@@ -119,7 +119,7 @@ describe("live-edit editability coverage (FLOW-392)", () => {
       "dashboard.home/working-staff", "clients.detail/events", "events.operations/tasks", "events.detail/proposal"])
       expect(key in builtinCards, key).toBe(true);
     expect(blockParts["calendar.page/events"].tables).toEqual(["events.event-table"]);
-    expect(blockParts["sales.overview/lead-table"].tables).toEqual(["leads.inbox.table"]);
+    expect(blockParts["sales.pipeline/lead-table"].tables).toEqual(["leads.inbox.table"]);
   });
 
   it("says why the placeholder page has nothing to change, and no card says its content can't be changed (FLOW-532 AC3)", () => {

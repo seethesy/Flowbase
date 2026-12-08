@@ -13,7 +13,7 @@ import { startEditing, cancelEditing, saveAndExit, saveChanges, inspectorTab } f
 
 const screens = [
   "/", "/leads", "/leads/dashboard", "/leads/contracts", "/leads/payment", "/proposals",
-  "/sales/overview", "/sales/time-tracking", "/marketing/overview", "/documents/overview",
+  "/sales/overview", "/sales/pipeline", "/sales/time-tracking", "/marketing/overview", "/documents/overview",
   // FLOW-340/341: the new Sales and Marketing tabs.
   "/sales/past-events", "/sales/past-events?view=lost", "/sales/network", "/sales/network?view=venues",
   "/sales/network?view=corporate", "/sales/network?view=industry", "/sales/analytics", "/sales/analytics?view=reports",

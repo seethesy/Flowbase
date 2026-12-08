@@ -5,27 +5,24 @@ import { usePermissions } from "../../app/permissions";
 import { useResource } from "../../app/useResource";
 import { T } from "../../app/copy";
 import { ErrorText, KpiCard, LoadingSkeleton, PageHeader, RecordBubble, Section } from "../../components/shared";
-import { salesHeadingDefaultStatuses, salesHeadingStatuses } from "../../../shared/leads";
 import { proposalPath } from "../../../shared/proposals";
 import { formatCents } from "../../../shared/payments";
 import { formatBusinessDate } from "../../../shared/time";
 import type { SalesOverview as Overview } from "../../../shared/sales";
 import { salesApi } from "../../services/sales";
-import { useLeadTable } from "../leads/lead-inbox";
 import "./sales-overview.css";
 
-// Sales › Overview (FLOW-328): every record past Pitching (FLOW-399). Lost is
-// behind the status filter, hidden by default. It started as an empty page (FLOW-295),
-// so cards an Admin placed around it stay. A role that opens this page through
-// another Sales tab but can't read leads sees only those cards.
-// FLOW-708: four tiles and a short Needs action list sit above the table, each
-// as the viewer's role may see it.
+// Sales › Overview (FLOW-295, FLOW-708): four tiles and a short Needs action
+// list, each as the viewer's role may see it. The pipeline table that used to
+// sit here (FLOW-328/399) is its own tab, Sales › Pipeline (sales-pipeline.tsx).
+// Cards an Admin placed around it stay on this page. A role that opens this
+// page through another Sales tab but can't read leads sees only those cards.
 export function SalesOverview() {
   const { can } = usePermissions();
   return (
     <>
       <PageHeader pageKey="sales.overview" title={<T id="heading-overview.sales.title">Sales overview</T>} eyebrow={<T id="heading-overview.sales.eyebrow">Sales</T>} />
-      {can("leads.read") ? <SalesLeads /> : <PageGrid pageKey="sales.overview">{null}</PageGrid>}
+      {can("leads.read") ? <SalesReport /> : <PageGrid pageKey="sales.overview">{null}</PageGrid>}
     </>
   );
 }
@@ -33,25 +30,20 @@ export function SalesOverview() {
 const percent = (rate: number | null) => (rate === null ? "—" : `${Math.round(rate * 100)}%`);
 const dollars = (cents: number) => `$${Math.round(cents / 100).toLocaleString("en-US")}`;
 
-function SalesLeads() {
-  const leads = useLeadTable({ heading: "sales", statuses: salesHeadingStatuses, shownByDefault: salesHeadingDefaultStatuses });
+function SalesReport() {
   const overview = useResource(["sales-overview"], salesApi.overview);
   return (
-    <>
-      <PageGrid pageKey="sales.overview">
-        <Block id="sales-tiles" name="Sales tiles" h={6}>
-          {overview.error ? <ErrorText message={overview.error} /> : !overview.data ? <LoadingSkeleton /> : <SalesTiles data={overview.data} />}
-        </Block>
-        <Block id="needs-action" name="Needs action" h={10}>
-          <Section title={<T id="sales.overview.needs-action">Needs action</T>}
-            action={<Link to="/leads"><T id="sales.overview.see-all-leads">See all leads</T></Link>}>
-            {overview.data && <NeedsAction items={overview.data.needsAction} />}
-          </Section>
-        </Block>
-        <Block id="lead-table" name="Leads table" h={24}>{leads.table}</Block>
-      </PageGrid>
-      {leads.overlays}
-    </>
+    <PageGrid pageKey="sales.overview">
+      <Block id="sales-tiles" name="Sales tiles" h={6}>
+        {overview.error ? <ErrorText message={overview.error} /> : !overview.data ? <LoadingSkeleton /> : <SalesTiles data={overview.data} />}
+      </Block>
+      <Block id="needs-action" name="Needs action" h={10}>
+        <Section title={<T id="sales.overview.needs-action">Needs action</T>}
+          action={<Link to="/leads"><T id="sales.overview.see-all-leads">See all leads</T></Link>}>
+          {overview.data && <NeedsAction items={overview.data.needsAction} />}
+        </Section>
+      </Block>
+    </PageGrid>
   );
 }
 

@@ -49,7 +49,7 @@ databaseTest("a salesperson sees Leads and Sales but not operational reports", a
   await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toHaveText(/Workspace\s*\/\s*Leads\s*\/\s*Overview/);
   await page.goto("/#/sales/overview");
   // FLOW-340: Past Events, Network and Analytics.
-  await expect(tabs(page, "Sales")).toHaveText(["Overview", "Past Events", "Invoices", "Network", "Analytics", "Pricing", "Time Tracking"]);
+  await expect(tabs(page, "Sales")).toHaveText(["Overview", "Pipeline", "Past Events", "Invoices", "Network", "Analytics", "Pricing", "Time Tracking"]);
   expect(await headings(page, isMobile)).toEqual(allHeadings);
 });
 

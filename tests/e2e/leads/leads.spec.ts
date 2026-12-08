@@ -25,7 +25,7 @@ test("both Overview lead tables use the shared pager and carry over the old page
   await page.addInitScript((userId) => {
     localStorage.setItem(`flowbase.leads.page-size.${userId}`, "50");
   }, signedInUser.id);
-  for (const route of ["/#/leads", "/#/sales/overview"]) {
+  for (const route of ["/#/leads", "/#/sales/pipeline"]) {
     await page.goto(route);
     const pager = page.locator(".pagination");
     await expect(pager).toContainText("1–30 of 30 items");
@@ -66,7 +66,7 @@ test("overview filters and sorts on both headings, keeping choices in the URL", 
     lead({ name: "Sales Zed", source: "Bark", status: "negotiation", receivedAt: "2026-10-01T14:00:00.000Z" }),
     lead({ name: "Sales Amy", source: "Referral", status: "negotiation", receivedAt: "2026-10-03T14:00:00.000Z" }),
   ]);
-  for (const route of ["/#/leads", "/#/sales/overview"]) {
+  for (const route of ["/#/leads", "/#/sales/pipeline"]) {
     await page.goto(route);
     const rows = page.locator(".lead-pipeline-table tbody tr");
     await expect(rows.first()).toContainText(route.includes("sales") ? "Sales Amy" : "Amy");
@@ -352,7 +352,7 @@ test("Leads and Sales overview show the event's client, Needs review only withou
     lead({ name: "", source: "Thumbtack", eventType: "Birthday", needsReview: true }),
   ]);
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/#/sales/overview");
+  await page.goto("/#/sales/pipeline");
   const booked = page.getByRole("row").filter({ hasText: "Juniper gala" });
   await expect(booked.getByRole("link", { name: "Juniper & Co." })).toBeVisible();
   await expect(booked).not.toContainText("Unnamed lead");

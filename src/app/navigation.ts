@@ -86,6 +86,8 @@ export const navigationGroups: NavGroup[] = [
       // Tracking. Network holds the Clients and Venues tables (their record
       // pages sit under it), Analytics the Sales tracker and its reports. Who
       // had Clients, Venues or the tracker hidden moved with them (migration 0090).
+      // FLOW-708: the leads table past Pitching, moved off the Overview (its tiles).
+      { copyId: "pipeline", name: "Pipeline", to: "/sales/pipeline", visible: "leads.read" },
       { copyId: "past-events", name: "Past Events", to: "/sales/past-events", visible: "events.read" },
       { copyId: "invoices", name: "Invoices", to: "/sales/invoices", visible: "payments.record" },
       { copyId: "network", name: "Network", to: "/sales/network", also: ["/clients", "/venues"],

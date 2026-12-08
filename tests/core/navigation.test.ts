@@ -37,7 +37,7 @@ describe("navigation groups", () => {
     // FLOW-328: Leads (early stages) and Sales (late stages); FLOW-329: Pricing.
     expect(tabs(admin, "Leads")).toEqual(["Overview", "Proposals", "Contracts", "Payment", "BEOs"]);
     // FLOW-340: Overview, Past Events, Network, Analytics, Pricing, then Time Tracking.
-    expect(tabs(admin, "Sales")).toEqual(["Overview", "Past Events", "Invoices", "Network", "Analytics", "Pricing", "Time Tracking"]);
+    expect(tabs(admin, "Sales")).toEqual(["Overview", "Pipeline", "Past Events", "Invoices", "Network", "Analytics", "Pricing", "Time Tracking"]);
     // FLOW-521: BEOs on Events and on Documents too.
     expect(tabs(admin, "Events")).toEqual(["Overview", "Production", "BEOs"]);
     expect(tabs(admin, "Staffing")).toEqual(["Schedule", "Staff directory", "SOPs", "Payroll", "Notes"]);
@@ -51,7 +51,7 @@ describe("navigation groups", () => {
 
   it("hides tabs a role can't open, and headings left with none (AC4)", () => {
     expect(tabs(salesperson, "Leads")).toEqual(["Overview", "Proposals", "Contracts", "Payment", "BEOs"]);
-    expect(tabs(salesperson, "Sales")).toEqual(["Overview", "Past Events", "Invoices", "Network", "Analytics", "Pricing", "Time Tracking"]);
+    expect(tabs(salesperson, "Sales")).toEqual(["Overview", "Pipeline", "Past Events", "Invoices", "Network", "Analytics", "Pricing", "Time Tracking"]);
     expect(tabs(salesperson, "Inventory")).toEqual(["Inventory", "Bar Inventory", "Order", "Vendors", "Photos"]);
     // Staff can open BEO for events they can see; payment amounts stay restricted.
     expect(tabs(staff, "Leads")).toEqual(["BEOs"]);
@@ -116,6 +116,7 @@ describe("navigation groups", () => {
     expect(at("/sales/time-tracking")).toBe("Sales › Time Tracking");
     // FLOW-295: each heading's Overview, with the old tabs at their URLs.
     expect(at("/sales/overview")).toBe("Sales › Overview");
+    expect(at("/sales/pipeline")).toBe("Sales › Pipeline");
     expect(at("/marketing/overview")).toBe("Marketing › Overview");
     expect(at("/marketing")).toBe("Marketing › Photos");
     expect(at("/documents/overview")).toBe("Documents › Overview");

@@ -109,8 +109,8 @@ export function useLeadTable({ heading, statuses, shownByDefault = statuses }: L
     }, { replace: true });
   };
   // FLOW-481: the Rows per page default an Admin set in the table's inspector.
-  const tableDefault = usePageLayout(heading === "leads" ? "leads.inbox" : "sales.overview", [], null).doc?.tables["leads.inbox.table"]?.pageSize;
-  const [pageSize, setPageSize] = usePageSize(heading === "leads" ? "leads.inbox" : "sales.overview", true, tableDefault);
+  const tableDefault = usePageLayout(heading === "leads" ? "leads.inbox" : "sales.pipeline", [], null).doc?.tables["leads.inbox.table"]?.pageSize;
+  const [pageSize, setPageSize] = usePageSize(heading === "leads" ? "leads.inbox" : "sales.pipeline", true, tableDefault);
   const [pageNumber, setPageNumber] = useState(1);
   useEffect(() => { setPageNumber(1); }, [status, source, owner, search, sort, direction]);
   const [error, setError] = useState("");

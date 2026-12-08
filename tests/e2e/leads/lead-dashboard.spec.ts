@@ -100,18 +100,20 @@ test("the lead dashboard names salespeople, shows Unknown sources and a By statu
   ]);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/#/leads/dashboard");
-  const bySalesperson = page.locator('[data-block-id="by-salesperson"]');
+  // With no saved layout the blocks have no data-block-id frames until live
+  // edit opens, so the view-mode checks find the tables by their rows.
+  const bySalesperson = page.getByRole("table").filter({ hasText: "No salesperson" });
   await expect(bySalesperson.getByRole("link", { name: sam.name })).toBeVisible();
   await expect(bySalesperson.getByRole("link", { name: sue.name })).toBeVisible();
-  await expect(bySalesperson.getByText("No salesperson")).toBeVisible();
   await expect(page.locator("main")).not.toContainText(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/);
+  await expect(page.getByRole("note")).toHaveCount(0);
+  await expect(page.getByRole("img", { name: /^Closed value adds up/ })).toBeVisible();
+  await startEditing(page);
+  await expect(page.locator('[data-block-id="by-salesperson"]').getByRole("link", { name: sam.name })).toBeVisible();
   await expect(page.locator('[data-block-id="by-source"]').getByRole("table")).toContainText("Unknown");
   const byStatus = page.locator('[data-block-id="by-status"]').getByRole("table");
   await expect(byStatus).toContainText("Closed value");
   await expect(byStatus.getByRole("row").filter({ hasText: "Pitching" })).toContainText("1");
-  await expect(page.getByRole("note")).toHaveCount(0);
-  await expect(page.getByRole("img", { name: /^Closed value adds up/ })).toBeVisible();
-  await startEditing(page);
   for (const block of ["by-source", "by-channel", "by-status", "by-salesperson"]) {
     const table = page.locator(`[data-block-id="${block}"]`).getByRole("table");
     await expect(table).toBeVisible();

@@ -30,7 +30,7 @@ test("Leads › Overview lists Inquiry and Pitching, Sales › Overview the rest
   for (const other of ["P Sent", "Negotiation", "Closed", "Lost"]) expect(leadStatuses).not.toContain(other);
   await page.keyboard.press("Escape");
 
-  await page.goto("/#/sales/overview");
+  await page.goto("/#/sales/pipeline");
   await expect(leadRow(page, "Sol Sent")).toBeVisible();
   await expect(leadRow(page, "Nia Negotiation")).toBeVisible();
   await expect(leadRow(page, "Cal Closed")).toBeVisible();
@@ -57,6 +57,6 @@ test("a record moved past Pitching leaves Leads › Overview for Sales › Overv
 
   await page.goto("/#/leads");
   await expect(leadRow(page, "Cora Moving")).toHaveCount(0);
-  await page.goto("/#/sales/overview");
+  await page.goto("/#/sales/pipeline");
   await expect(leadRow(page, "Cora Moving")).toBeVisible();
 });

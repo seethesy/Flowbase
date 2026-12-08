@@ -15,7 +15,7 @@ import { putLayout, row, rowsDoc, builtin } from "./page-grid-helpers";
 const auditPages = [
   "/#/inventory", "/#/kitchen/ingredients", "/#/inventory/bar", "/#/inventory/order", "/#/vendors",
   "/#/recipes", "/#/recipes/client", "/#/kitchen/menus", "/#/proposals", "/#/sales/pricing",
-  "/#/leads", "/#/sales/overview", "/#/leads/dashboard", "/#/sales/network", "/#/sales/network?view=venues",
+  "/#/leads", "/#/sales/pipeline", "/#/leads/dashboard", "/#/sales/network", "/#/sales/network?view=venues",
   "/#/beos", "/#/events/beos", "/#/production", "/#/sales/time-tracking", "/#/staffing/payroll",
   "/#/events/overview", "/#/documents", "/#/documents/templates", "/#/tasks/all", "/#/staff",
 ];
