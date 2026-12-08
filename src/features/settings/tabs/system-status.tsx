@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { useBackState } from "../../../app/back-state";
 import { T } from "../../../app/copy";
 import type { useResource } from "../../../app/useResource";
 import { Button, ErrorText, LoadingSkeleton, Section } from "../../../components/shared";
@@ -15,7 +16,9 @@ function Row({ name, attention, children }: { name: ReactNode; attention: boolea
   </div>;
 }
 export function SystemStatusCard({ resource }: { resource: ReturnType<typeof useResource<SystemStatus>> }) {
-  const [open, setOpen] = useState(false);
+  // Kept for the page visit, so the failed jobs stay shown when the card
+  // re-renders for the page editor (or Back returns here).
+  const [open, setOpen] = useBackState("settings.system-status.failed-open", false);
   const [retrying, setRetrying] = useState<string | null>(null);
   const [error, setError] = useState("");
   const status = resource.data;
