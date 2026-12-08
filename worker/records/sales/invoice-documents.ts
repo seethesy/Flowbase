@@ -3,7 +3,7 @@ import { attachments, invoices } from "../../db/schema";
 import type { JobRegistry } from "../../jobs/queue";
 import { buildInvoiceModel } from "../../../src/features/sales/invoices/invoice-model";
 import { renderPdf } from "../../../src/features/documents/render/pdf";
-import { presentInvoice, receivedForInvoice } from "./invoices";
+import { invoiceStatement, presentInvoice, receivedForInvoice } from "./invoices";
 
 export function registerInvoiceDocuments(registry: JobRegistry) {
   registry.register("invoice.render", async (job, { db, env }) => {
@@ -13,7 +13,7 @@ export function registerInvoiceDocuments(registry: JobRegistry) {
       // Serialize render jobs and edits: an older PDF cannot replace a newer one.
       const [row] = await tx.select().from(invoices).where(eq(invoices.id, id)).for("update");
       if (!row) return;
-      const model = buildInvoiceModel(presentInvoice(row, await receivedForInvoice(tx, row.eventId)));
+      const model = buildInvoiceModel(presentInvoice(row, await receivedForInvoice(tx, row.eventId)), await invoiceStatement(tx, row.eventId));
       const { bytes } = await renderPdf(model, async (_family, style) => {
         const fonts = {
           regular: () => import("@fontsource/playfair-display/files/playfair-display-latin-400-normal.woff"),

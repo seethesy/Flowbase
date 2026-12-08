@@ -63,6 +63,45 @@ test("company invoice instructions fit with editor open", async ({ page }) => {
   await expectNoCrowding(page.locator(".invoice-payment-settings"));
 });
 
+// FLOW-704: Settings › Company Email and Phone print in the invoice PDF header.
+test("company email and phone save, fit with the editor open and print on the invoice PDF", async ({ page }) => {
+  await seedInvoice();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/#/settings?view=company");
+  const profile = page.locator("form.settings-form").filter({ has: page.getByLabel("Company name *") });
+  const email = profile.getByLabel("Email", { exact: true });
+  const phone = profile.getByLabel("Phone", { exact: true });
+  await email.fill("office@example-catering.test");
+  await phone.fill("(555) 010-0100");
+  await profile.getByRole("button", { name: "Save company profile" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Company profile saved." })).toBeVisible();
+  await page.reload();
+  await expect(email).toHaveValue("office@example-catering.test");
+  await expect(phone).toHaveValue("(555) 010-0100");
+  await startEditing(page);
+  await expect(email).toBeVisible();
+  await expect(phone).toBeVisible();
+  await expectNoCrowding(email.locator("xpath=ancestor::*[contains(@class,'form-field')][1]"));
+  await expectNoCrowding(phone.locator("xpath=ancestor::*[contains(@class,'form-field')][1]"));
+  await cancelEditing(page);
+
+  const { registerInvoiceDocuments } = await import("../../../worker/records/sales/invoice-documents");
+  const { JobRegistry } = await import("../../../worker/jobs/queue");
+  const { jobs } = await import("../../../worker/db/schema");
+  const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  let pdf = Buffer.alloc(0);
+  await browserDb(async (db) => {
+    const [job] = await db.insert(jobs).values({ type: "invoice.render", payload: { id }, idempotencyKey: "invoice-statement-test" }).returning();
+    const registry = new JobRegistry(); registerInvoiceDocuments(registry);
+    await registry.get("invoice.render")!(job, { db, env: { FILES: { put: async (_key: string, data: ArrayBuffer) => { pdf = Buffer.from(data); } } } as never });
+  });
+  const document = await pdfjs.getDocument({ data: new Uint8Array(pdf) }).promise;
+  const text = (await (await document.getPage(1)).getTextContent()).items.map((item) => ("str" in item ? item.str : "")).join(" ").replace(/\s+/g, " ");
+  for (const part of ["Example Catering", "office@example-catering.test | (555) 010-0100", "Invoice #INV-1114", "Food 1 $1,000.00 $1,000.00", "Total $1,000.00", "Balance due $1,000.00", "Page 1 of 1"])
+    expect(text).toContain(part);
+  expect(text).not.toMatch(/Needs lines|Garden salad|Due date/i);
+});
+
 test("opens the generated PDF from Documents and shows invoice status", async ({ page }) => {
   await seedInvoice();
   // Only object storage is substituted; render with the real shared renderer.

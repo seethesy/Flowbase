@@ -8,7 +8,10 @@ import * as schema from "../../../worker/db/schema";
 import { actorFor } from "../../../shared/access";
 import { structuredDocumentSchema } from "../../../shared/structured-document";
 import { defaultPublishedTemplate } from "../../../worker/records/settings/document-templates";
-import { ensureEventInvoice, editInvoice, getInvoice, listInvoices } from "../../../worker/records/sales/invoices";
+import * as pdfjs from "pdfjs-dist/legacy/build/pdf.mjs";
+import { ensureEventInvoice, editInvoice, getInvoice, invoiceStatement, listInvoices } from "../../../worker/records/sales/invoices";
+import { updateSetting, getSettings } from "../../../worker/records/settings/settings";
+import { statementRows } from "../../../src/features/sales/invoices/invoice-model";
 import { overrideEventStatus } from "../../../worker/records/events/events";
 import { closeOutEvent } from "../../../worker/records/events/closeout";
 import { recordPayment, archivePayment } from "../../../worker/records/sales/payments";
@@ -83,4 +86,52 @@ it("permanently deleting an event also removes its invoice", async () => {
   await db.transaction((tx) => ensureEventInvoice(tx, actor, row.id));
   await db.transaction((tx) => purgeRows(tx, "events", row.id));
   expect(await db.select().from(schema.invoices)).toEqual([]);
+});
+
+// FLOW-704: the statement PDF. Each fee is its own line, adjustments keep their
+// type, and the render reads the customer, event details, methods and payments.
+it("prints one row per section and per fee, the company email and phone, and the payments", async () => {
+  const { company } = await getSettings(db);
+  await updateSetting(db, actor, "company", { ...company, name: "Example Catering", email: "office@example-catering.test", phone: "(555) 010-0100", invoicePaymentText: { ...company.invoicePaymentText, zelle: "Zelle to pay@example-catering.test" } });
+  const [row] = await db.insert(schema.events).values({ title: "Example gala", startsAt: new Date("2026-12-31T18:00:00Z"), status: "closed", contactName: "Alex Example", contactEmail: "alex@example.com", contactPhone: "(555) 010-0142", address: "100 Example Hall Rd", assignedSalespersonId: actor.userId, paymentMethod: "zelle", guestCount: 10 }).returning();
+  const [proposal] = await db.insert(schema.proposals).values({ eventId: row.id, title: "Example quote", active: true }).returning();
+  const template = await defaultPublishedTemplate(db, "proposal");
+  const document = structuredDocumentSchema.parse({
+    templateId: template.templateId, templateVersionId: template.id, templateVersion: template.number, values: { guestCount: "10" },
+    catering: { perGuestCents: 10000, menuItems: [{ id: "menu", name: "Garden salad" }] },
+    drinks: [{ id: "wine", name: "Wine package", priceCents: 50000 }],
+    staffing: [{ id: "servers", position: "Server", hourlyRateCents: 3000, hours: 5, count: 2 }],
+    fees: [{ id: "delivery", name: "Delivery fee", amountCents: 15000 }, { id: "setup", name: "Setup fee", amountCents: 5000 }],
+    adjustments: [{ id: "fee", label: "Service charge", type: "fee", mode: "percent", amount: 10, appliesTo: "all" }, { id: "tax", label: "Sales tax", type: "tax", mode: "percent", amount: 6, appliesTo: ["catering_quote"] }],
+  });
+  const [version] = await db.insert(schema.proposalVersions).values({ proposalId: proposal.id, number: 1, status: "ready", completedAt: new Date(), docx: { key: "synthetic.docx", fileName: "synthetic.docx", contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", size: 10 }, document }).returning();
+  await db.update(schema.proposals).set({ currentVersionId: version.id }).where(eq(schema.proposals.id, proposal.id));
+  const made = await db.transaction((tx) => ensureEventInvoice(tx, actor, row.id));
+  const invoice = await getInvoice(db, actor, made.id);
+  expect(invoice.content.lines.map((line) => [line.id, line.section, line.amountCents])).toEqual([
+    ["catering_quote", "Catering quote", 100000], ["drinks", "Drinks", 50000], ["staffing", "Staffing", 30000],
+    ["fees:delivery", "Fees", 15000], ["fees:setup", "Fees", 5000],
+  ]);
+  expect(invoice.content.adjustments).toEqual([{ label: "Service charge", amountCents: 20000, type: "fee" }, { label: "Sales tax", amountCents: 6000, type: "tax" }]);
+  expect(invoice).toMatchObject({ amountTotal: 226000, company: { email: "office@example-catering.test", phone: "(555) 010-0100" } });
+  // AC1: six item rows (three sections, two fees, the service charge).
+  expect(statementRows(invoice.content).items.map((item) => item.label)).toEqual(["Food", "Beverages", "Staffing", "Delivery fee", "Setup fee", "Service charge"]);
+
+  await recordPayment(db, actor, row.id, { amountCents: 226000, method: "zelle", receivedOn: "2026-12-30", reference: "", note: "" });
+  expect(await invoiceStatement(db, row.id)).toEqual({
+    customer: { name: "Alex Example", contact: "", email: "alex@example.com", phone: "(555) 010-0142" },
+    details: { venue: "100 Example Hall Rd", guestCount: 10, salesperson: "Invoice Admin" },
+    acceptedMethods: ["Card (Square)", "Zelle"],
+    payments: [{ receivedOn: "2026-12-30", method: "zelle", amountCents: 226000 }],
+    company: { email: "office@example-catering.test", phone: "(555) 010-0100" },
+  });
+  const registry = new JobRegistry(); registerInvoiceDocuments(registry);
+  const jobs = await db.select().from(schema.jobs).where(eq(schema.jobs.type, "invoice.render")).orderBy(schema.jobs.createdAt);
+  const stored: ArrayBuffer[] = [];
+  await registry.get("invoice.render")!(jobs.at(-1)!, { db, env: { FILES: { put: async (_key: string, bytes: ArrayBuffer) => { stored.push(bytes); } } } as unknown as Bindings });
+  const pdf = await pdfjs.getDocument({ data: new Uint8Array(stored[0]) }).promise;
+  const page = (await (await pdf.getPage(1)).getTextContent()).items.map((item) => ("str" in item ? item.str : "")).join(" ").replace(/\s+/g, " ");
+  for (const text of ["office@example-catering.test | (555) 010-0100", "Food 1 $1,000.00 $1,000.00", "Delivery fee 1 $150.00", "Setup fee 1 $50.00", "Service charge 1 $200.00", "Subtotal $2,200.00", "Sales tax $60.00", "Total paid $2,260.00", "Balance due $0.00", "Dec 30, 2026 (Zelle) $2,260.00", "Salesperson: Invoice Admin", "Page 1 of 1"])
+    expect(page).toContain(text);
+  expect(page).not.toMatch(/Needs lines|Garden salad/);
 });

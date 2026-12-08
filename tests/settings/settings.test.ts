@@ -23,6 +23,8 @@ it("validates the company profile, accepting only small inline raster logos", ()
     salesContact: "",
     logo: null,
     address: "",
+    email: "",
+    phone: "",
     invoicePaymentText: { card: "Pay online through the Square link in your email", zelle: "", ach: "", wire: "", check: "", cash: "" },
   });
   expect(companyProfileSchema.safeParse({ name: "" }).success).toBe(false);
