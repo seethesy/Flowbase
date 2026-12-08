@@ -31,13 +31,15 @@ const subtitleOf = (data: KitchenEventMenu) =>
   [formatBusinessWeekdayDate(data.date), data.venue].filter(Boolean).join(" · ");
 
 // FLOW-678: the event's notes, read-only, where the guest allergies and
-// dietary restrictions now live.
+// dietary restrictions now live. FLOW-723: the red box only when there are
+// notes; none shows a quiet grey line.
 function EventNotes({ notes }: { notes: KitchenEventMenu["eventNotes"] }) {
+  const empty = isRichTextEmpty(notes);
   return (
-    <section className="kitchen-allergies" aria-labelledby="kitchen-notes-title">
+    <section className={empty ? "kitchen-allergies kitchen-allergies--empty" : "kitchen-allergies"} aria-labelledby="kitchen-notes-title">
       <h2 id="kitchen-notes-title"><T id="kitchen-event-menu.notes.title">Event notes</T></h2>
-      {isRichTextEmpty(notes)
-        ? <p className="kitchen-allergies-text muted"><T id="kitchen-event-menu.notes.none">No notes yet</T></p>
+      {empty
+        ? <p className="kitchen-allergies-text muted"><T id="kitchen-event-menu.notes.none">No notes</T></p>
         : <RichTextView doc={notes} className="kitchen-allergies-text" />}
     </section>
   );
@@ -48,18 +50,30 @@ function DisplayLabel({ display }: { display: KitchenEventDish["display"] }) {
   return <LabelT id="labels.kitchen-display" value={display}>{kitchenDisplayLabels[display]}</LabelT>;
 }
 
+// FLOW-723: Display, Allergens, Dietary and Notes show only when some dish has
+// a value for them, on the page and on paper.
+export function dishColumns(dishes: readonly KitchenEventDish[]) {
+  return {
+    display: dishes.some((dish) => dish.display),
+    allergens: dishes.some((dish) => dish.allergens.length > 0),
+    dietary: dishes.some((dish) => dish.dietaryTags.length > 0),
+    notes: dishes.some((dish) => Boolean(dish.notes?.trim())),
+  };
+}
+
 // The Menu table. The page links each dish to its recipe; the printout has no links.
 function DishTable({ dishes, links }: { dishes: KitchenEventDish[]; links: boolean }) {
   if (!dishes.length) return <p className="muted"><T id="kitchen-event-menu.menu.no-dishes">No dishes on the menu yet.</T></p>;
+  const shown = dishColumns(dishes);
   return (
     <table className="kitchen-event-table" aria-label="Menu">
       <thead>
         <tr>
           <th scope="col"><T id="kitchen-event-menu.menu.dish">Dish</T></th>
-          <th scope="col"><T id="kitchen-event-menu.menu.display">Display</T></th>
-          <th scope="col"><T id="kitchen-event-menu.menu.allergens">Allergens</T></th>
-          <th scope="col"><T id="kitchen-event-menu.menu.dietary">Dietary</T></th>
-          <th scope="col"><T id="kitchen-event-menu.menu.notes">Notes</T></th>
+          {shown.display && <th scope="col"><T id="kitchen-event-menu.menu.display">Display</T></th>}
+          {shown.allergens && <th scope="col"><T id="kitchen-event-menu.menu.allergens">Allergens</T></th>}
+          {shown.dietary && <th scope="col"><T id="kitchen-event-menu.menu.dietary">Dietary</T></th>}
+          {shown.notes && <th scope="col"><T id="kitchen-event-menu.menu.notes">Notes</T></th>}
           {links && <th scope="col"><T id="kitchen-event-menu.menu.recipe">Recipe</T></th>}
         </tr>
       </thead>
@@ -70,10 +84,10 @@ function DishTable({ dishes, links }: { dishes: KitchenEventDish[]; links: boole
               <strong>{dish.name}</strong>
               {dish.category && <small className="kitchen-event-category">{dish.category}</small>}
             </td>
-            <td><DisplayLabel display={dish.display} /></td>
-            <td>{dish.allergens.join(", ") || "—"}</td>
-            <td>{dish.dietaryTags.join(", ") || "—"}</td>
-            <td>{dish.notes || "—"}</td>
+            {shown.display && <td><DisplayLabel display={dish.display} /></td>}
+            {shown.allergens && <td>{dish.allergens.join(", ") || "—"}</td>}
+            {shown.dietary && <td>{dish.dietaryTags.join(", ") || "—"}</td>}
+            {shown.notes && <td>{dish.notes || "—"}</td>}
             {links && (
               <td>
                 <Link to={`/recipes/${dish.recipeId}`} aria-label={`Recipe for ${dish.name}`}>

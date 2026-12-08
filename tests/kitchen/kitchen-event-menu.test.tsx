@@ -80,10 +80,31 @@ describe("FLOW-621: the kitchen menu page", () => {
     expect(screen.getByRole("link", { name: "Print preview" }).getAttribute("href")).toBe(`/print/kitchen/events/${eventId}`);
   });
 
-  it("AC3: an event with no notes shows No notes yet", async () => {
+  it("AC3: an event with no notes shows a grey No notes, not the red box (FLOW-723 AC1)", async () => {
     mount(menu(null));
     const box = await screen.findByRole("region", { name: "Event notes" });
-    expect(box.textContent).toContain("No notes yet");
+    expect(box.textContent).toContain("No notes");
+    expect(box.classList.contains("kitchen-allergies--empty")).toBe(true);
+  });
+
+  it("FLOW-723 AC1: notes keep the red box", async () => {
+    mount(menu(notes));
+    const box = await screen.findByRole("region", { name: "Event notes" });
+    expect(box.classList.contains("kitchen-allergies--empty")).toBe(false);
+  });
+
+  it("FLOW-723 AC2: hides columns no dish fills, on the page and in print", async () => {
+    const plain = { ...menu(notes), dishes: [{ ...menu(notes).dishes[0], display: "" as const, allergens: [], dietaryTags: [], notes: "" }] };
+    mount(plain);
+    const table = await screen.findByRole("table", { name: "Menu" });
+    expect(within(table).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual(["Dish", "Recipe"]);
+  });
+
+  it("FLOW-723 AC2: the printout leaves the empty columns out too", async () => {
+    mount({ ...menu(notes), dishes: [{ ...menu(notes).dishes[0], display: "" as const, allergens: ["Milk"], dietaryTags: [], notes: "" }] },
+      `/print/kitchen/events/${eventId}`);
+    const printed = await screen.findByRole("table", { name: "Menu" });
+    expect(within(printed).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual(["Dish", "Allergens"]);
   });
 
   it("AC5: the print preview has no links, the event notes first", async () => {
