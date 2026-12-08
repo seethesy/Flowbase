@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { usePermissions } from "../../app/permissions";
 import { useResource } from "../../app/useResource";
@@ -6,6 +7,9 @@ import { T } from "../../app/copy";
 import { Button, EmptyState, ErrorText, LoadingSkeleton, PageHeader, Section } from "../../components/shared";
 import type { AreaNote, AreaNoteKey } from "../../../shared/area-notes";
 import { areaNotesApi } from "../../services/area-notes";
+import { documentsApi } from "../../services/documents";
+import { documentPath, documentTypeLabels } from "../../../shared/documents";
+import { formatBusinessDate } from "../../../shared/time";
 import { dateTimeLabel } from "../inventory/inventory-labels";
 import { PinnedNoteBlock } from "../notes/notes-pages";
 import "./heading-overview.css";
@@ -96,13 +100,41 @@ export function MarketingOverview() {
   );
 }
 
+// FLOW-753: the ten documents changed last, newest first, each opening its own
+// page (a proposal's file opens the proposal). A built-in card (builtinCards in
+// shared/layout.ts): the Admin edits it in the card builder or removes it.
+const RECENT_DOCUMENTS = 10;
+function RecentDocuments() {
+  const files = useResource(["documents"], documentsApi.list);
+  const recent = [...(files.data ?? [])].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, RECENT_DOCUMENTS);
+  return (
+    <Section title={<T id="heading-overview.recent-documents.title">Recent documents</T>}
+      action={<Link to="/documents"><T id="heading-overview.recent-documents.view-all">View all</T></Link>}>
+      {files.error ? <ErrorText message={files.error} />
+        : !files.data ? <LoadingSkeleton />
+        : !recent.length ? <EmptyState title={<T id="heading-overview.recent-documents.empty">No documents yet</T>} description={null} />
+        : <ul className="recent-documents" aria-label="Recent documents">
+          {recent.map((row) => (
+            <li key={row.id}>
+              <Link to={documentPath(row)}>{row.name}</Link>
+              <span className={`badge document-type-${row.docType}`}>{documentTypeLabels[row.docType]}</span>
+              <span className="recent-documents__when">{formatBusinessDate(row.updatedAt)}</span>
+            </li>
+          ))}
+        </ul>}
+    </Section>
+  );
+}
+
 export function DocumentsOverview() {
   return (
     <>
       <PageHeader pageKey="documents.overview" title={<T id="heading-overview.documents.title">Documents overview</T>} eyebrow={<T id="heading-overview.documents.eyebrow">Documents</T>} />
       <PageGrid pageKey="documents.overview">
+        {/* FLOW-753: default cards, recent documents beside the pinned note. */}
+        <Block id="recent-documents" name="Recent documents" w={6} h={12}><RecentDocuments /></Block>
         {/* FLOW-355: the pinned notes doc. */}
-        <Block id="pinned-note" name="Pinned note" h={12}><PinnedNoteBlock /></Block>
+        <Block id="pinned-note" name="Pinned note" w={6} h={12}><PinnedNoteBlock /></Block>
       </PageGrid>
     </>
   );

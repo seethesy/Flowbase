@@ -1,7 +1,7 @@
 import { InvoiceStatus } from "../sales/invoices/invoice-status";
 import { MultiFilter, useFilterSet } from "../../components/filter-row";
 import { useEffect, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Upload } from "lucide-react";
 import { Dropdown } from "../../components/ui/Dropdown";
@@ -12,6 +12,7 @@ import { usePermissions } from "../../app/permissions";
 import { T, useCopy } from "../../app/copy";
 import { documentsApi, uploadDocument } from "../../services/documents";
 import { proposalsApi, uploadProposalVersion } from "../../services/proposals";
+import { beoApi } from "../../services/beo";
 import { EventPicker } from "../events/event-picker";
 import type { FlowEvent } from "../../../shared/core-records";
 import { documentPath } from "../../../shared/documents";
@@ -20,7 +21,7 @@ import { useBackState } from "../../app/back-state";
 import { STORAGE_UNREACHABLE, StorageUnreachableError } from "../../services/attachments";
 import { searchApi } from "../../services/search";
 import { sopsApi } from "../../services/sops";
-import { documentTypeLabels, documentTypes, type Document, type DocumentType } from "../../../shared/documents";
+import { documentTypeCounts, documentTypeLabels, documentTypes, type Document, type DocumentType, type MadeDocuments } from "../../../shared/documents";
 import type { AttachmentRecordType } from "../../../shared/attachments";
 import "./documents.css";
 import { formatBusinessDate } from "../../../shared/time";
@@ -35,6 +36,7 @@ const linkTypes: { value: AttachmentRecordType; label: string }[] = [
 export const sizeText = (bytes: number) => bytes < 1024 * 1024 ? `${Math.round(bytes / 1024)} KB` : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 const extension = (name: string) => name.split(".").at(-1)?.toUpperCase() ?? "FILE";
 const latest = (document: Document) => document.versions[0];
+
 
 function RecordPicker({ value, onChange }: {
   value: { type: AttachmentRecordType; id: string; name: string };
@@ -127,6 +129,17 @@ export function DocumentsPage({ onlyType }: { onlyType?: DocumentType } = {}) {
   // FLOW-448: a delete from the document page comes back here with its Undo.
   const [undoId, setUndoId] = useState(() => params.get("deleted") ?? "");
   const all = files.data ?? [];
+  const canProposals = can("proposals.read");
+  const canBeos = can("beos.read");
+  const made = useResource(["documents", "made", canProposals, canBeos, Boolean(onlyType)], async (): Promise<MadeDocuments> => onlyType
+    ? { proposals: null, beoEvents: null }
+    : {
+      proposals: canProposals ? (await proposalsApi.files()).map((row) => row.proposalId) : null,
+      beoEvents: canBeos ? (await beoApi.list({ when: "all" })).map((row) => row.eventId) : null,
+    });
+  const counts = documentTypeCounts(all, made.data ?? { proposals: null, beoEvents: null });
+  const madeProposals = made.data?.proposals?.length ?? 0;
+  const madeBeos = made.data?.beoEvents?.length ?? 0;
   const data = all.filter((row) =>
     (!type || row.docType === type) &&
     (!search || `${row.name} ${latest(row)?.fileName ?? ""}`.toLowerCase().includes(search.toLowerCase())) &&
@@ -192,6 +205,8 @@ export function DocumentsPage({ onlyType }: { onlyType?: DocumentType } = {}) {
     {onlyType ? <>
       <PageHeader pageKey="documents.templates" title={<T id="documents.templates.title">Document templates</T>}
         subtitle={<T id="documents.templates.subtitle">Proposal, BEO and other blank forms to start from.</T>}>
+        {/* FLOW-753: the template builder for proposals and BEOs made in Flowbase. */}
+        {can("settings.manage") && <Link className="btn btn-outline" to="/settings?view=templates"><T id="documents.templates.settings-link">Template builder in Settings</T></Link>}
         {upload}
       </PageHeader>
       <PageGrid pageKey="documents.templates">
@@ -206,11 +221,17 @@ export function DocumentsPage({ onlyType }: { onlyType?: DocumentType } = {}) {
         {/* FLOW-586: the type tabs and filters sit inside the Documents table. */}
         <Block id="documents-table" name="Documents" h={20}>
           <div className="document-type-tabs">
-            <Button variant={type === "" ? "default" : "outline"} onClick={() => setType("")}><T id="documents.library.all">All</T> {all.length}</Button>
+            <Button variant={type === "" ? "default" : "outline"} onClick={() => setType("")}><T id="documents.library.all">All</T> {documentTypes.reduce((sum, entry) => sum + counts[entry], 0)}</Button>
             {documentTypes.map((entry) => <Button key={entry} variant={type === entry ? "default" : "outline"} onClick={() => setType(entry)}>
-              {documentTypeLabels[entry]} {all.filter((row) => row.docType === entry).length}
+              {documentTypeLabels[entry]} {counts[entry]}
             </Button>)}
           </div>
+          {/* FLOW-753: proposals and BEOs made in Flowbase have their own lists. */}
+          {(madeProposals > 0 && (type === "" || type === "proposal") || madeBeos > 0 && (type === "" || type === "beo")) && <p className="document-made-note">
+            <T id="documents.library.made-note">Proposals and BEOs made in Flowbase are counted here and open from their own lists:</T>
+            {madeProposals > 0 && (type === "" || type === "proposal") && <Link to="/proposals"><T id="documents.library.made-proposals" values={{ count: madeProposals }}>{"Proposals ({count})"}</T></Link>}
+            {madeBeos > 0 && (type === "" || type === "beo") && <Link to="/beos"><T id="documents.library.made-beos" values={{ count: madeBeos }}>{"BEOs ({count})"}</T></Link>}
+          </p>}
           {filterRow}{table}
         </Block>
       </PageGrid>

@@ -69,3 +69,22 @@ export const documentUploadTicketSchema = z.object({
 // FLOW-448: where a document opens: its own page, or a proposal's page (FLOW-443).
 export const documentPath = (document: { id: string; proposalId: string | null }) =>
   document.proposalId ? proposalPath(document.proposalId) : `/documents/${encodeURIComponent(document.id)}`;
+
+// FLOW-753: the type chips count what the viewer may open of each kind, so
+// Proposals and BEOs include the ones made in Flowbase (Proposals, BEOs) and
+// not only uploaded files. A proposal's uploaded file is that proposal, and an
+// uploaded BEO file on an event with a BEO is that BEO, so neither counts
+// twice. Without the list (no access, or not loaded), the files alone count.
+export type MadeDocuments = { proposals: string[] | null; beoEvents: string[] | null };
+export function documentTypeCounts(files: Pick<Document, "docType" | "proposalId" | "recordType" | "recordId">[], made: MadeDocuments): Record<DocumentType, number> {
+  const counts = Object.fromEntries(documentTypes.map((type) => [type, 0])) as Record<DocumentType, number>;
+  const beoEvents = new Set(made.beoEvents ?? []);
+  for (const file of files) {
+    if (file.docType === "proposal" && made.proposals && file.proposalId) continue;
+    if (file.docType === "beo" && file.recordType === "event" && beoEvents.has(file.recordId)) continue;
+    counts[file.docType] += 1;
+  }
+  counts.proposal += made.proposals?.length ?? 0;
+  counts.beo += made.beoEvents?.length ?? 0;
+  return counts;
+}
