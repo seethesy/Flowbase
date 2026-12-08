@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import FullCalendar from "@fullcalendar/react";
@@ -310,6 +310,21 @@ export function CalendarPage() {
   }, [date, view]);
   // FLOW-722: Week and Day open at the earliest event in range, else 8 AM.
   const scrollTime = calendarScrollTime(entries, range.table);
+  // The time grid is 640px tall at most, and no taller than the window below
+  // its top, so the hour it opens at is on screen without scrolling the page.
+  const [gridHeight, setGridHeight] = useState(640);
+  useLayoutEffect(() => {
+    if (view === "month") return;
+    const fit = () => {
+      const panel = document.querySelector<HTMLElement>(".calendar-panel");
+      if (!panel) return;
+      const top = panel.getBoundingClientRect().top + window.scrollY;
+      setGridHeight(Math.round(Math.min(640, Math.max(360, window.innerHeight - top - 16))));
+    };
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, [view]);
   useEffect(() => {
     if (view === "month") return;
     calendarRef.current?.getApi().scrollToTime(scrollTime);
@@ -531,7 +546,7 @@ export function CalendarPage() {
           headerToolbar={false}
           eventTimeFormat={eventTimeFormat}
           // Week and Day scroll inside the panel, so they can open at an hour.
-          height={view === "month" ? "auto" : 640}
+          height={view === "month" ? "auto" : gridHeight}
           scrollTime={scrollTime}
           fixedWeekCount={false}
           dayMaxEvents={cells.maxEvents}
