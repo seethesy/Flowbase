@@ -10,13 +10,15 @@ import { createTask } from "../../../worker/records/tasks/tasks";
 import { taskInputSchema } from "../../../shared/tasks";
 import { addLocalDays, utcToBusinessTime } from "../../../shared/time";
 import type { FlowEvent } from "../../../shared/core-records";
-import { pageSizeKey } from "../../../src/components/shared/page-size";
 
 // FLOW-702: tables with more than 8 rows get a Search box in their header bar
 // that filters their rows in the browser. FLOW-703: paged tables send it to
 // their list route, so the whole list is searched, within the viewer's scope.
 
 const today = () => utcToBusinessTime(new Date()).date;
+// A person's Rows per page for a table, as src/components/shared/page-size.ts
+// keeps it (that module loads app code a spec can't import).
+const pageSizeKey = (userId: string, tableKey: string) => `flowbase.page-size.${userId}.${tableKey}`;
 const searchBox = (scope: Page | Locator) => scope.getByRole("textbox", { name: "Search", exact: true });
 const addTasks = (titles: string[], extra: { eventId?: string } = {}) =>
   browserDb(async (db) => {
