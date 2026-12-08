@@ -392,8 +392,8 @@ export function CardContent({
       {contentOnly ? (
         <fieldset className="layout-card-fields">
           <legend>Content</legend>
-          {/* FLOW-581: content goes at the end of the organizer. */}
-          <AddMenu fields={[]} texts kinds={organizerContentKinds} onField={() => undefined} onText={(variant) => setBoxes(addTextBox(container, variant, "bottom"))} />
+          {/* FLOW-581, FLOW-762: content goes into the organizer's first empty cell, else a new row at its bottom. */}
+          <AddMenu fields={[]} texts kinds={organizerContentKinds} onField={() => undefined} onText={(variant) => setBoxes(addTextBox(container, variant))} />
         </fieldset>
       ) : (
       <>

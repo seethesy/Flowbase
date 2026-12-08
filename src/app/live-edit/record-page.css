@@ -6,9 +6,17 @@
 .record-default-layout .page-grid > .grid-row > .grid-stack { display: flex; flex-direction: column; }
 .record-default-layout .page-grid > .grid-row > .grid-stack > .grid-subrow { flex: 0 0 auto; }
 .record-default-layout .page-grid > .grid-row > .grid-stack > .grid-subrow:last-child { flex: 1 0 auto; }
+/* FLOW-761: in the editor, such a row's column guides (its % labels and the
+   divider) sit on the columns as drawn, the rail's 320px and the 12px gap
+   (GRID_GAP), not on its saved shares, so no guide line crosses a card. */
+.record-default-layout .page-grid > .grid-row:has(> .grid-stack:nth-child(2)) > .layout-line-guides > .layout-col-labels > .layout-col-label:nth-child(1) { width: calc(100% - 332px) !important; }
+.record-default-layout .page-grid > .grid-row:has(> .grid-stack:nth-child(2)) > .layout-line-guides > .layout-col-labels > .layout-col-label:nth-child(2) { left: calc(100% - 320px) !important; width: 320px !important; }
+.record-default-layout .page-grid > .grid-row:has(> .grid-stack:nth-child(2)) > .layout-line-guides > .layout-col-labels > .layout-divider.is-col { left: calc(100% - 326px) !important; }
 @container (max-width: 680px) {
   .record-default-layout .page-grid > .grid-row:has(> .grid-stack:nth-child(2)) { grid-template-columns: minmax(0, 1fr) !important; }
   .record-default-layout .page-grid > .grid-row > .grid-stack { grid-column: 1 !important; }
+  /* One column drawn: no column guides across it. */
+  .record-default-layout .page-grid > .grid-row:has(> .grid-stack:nth-child(2)) > .layout-line-guides > .layout-col-labels { display: none; }
 }
 /* A card's own edit form (card edit, FLOW-607): Cancel and Save under it. */
 .card-edit-form { display: grid; gap: 12px; }

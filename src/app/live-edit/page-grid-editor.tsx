@@ -1,6 +1,6 @@
 import { gridActions } from "./grid-actions";
 import { blockElementKind, blockOrganizerKind, elementName } from "./element-kinds";
-import { lazy, Suspense, useContext, useState, type DragEvent, type ReactNode } from "react";
+import { lazy, Suspense, useContext, useEffect, useState, type DragEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { AlignHorizontalJustifyStart, EyeOff, Lock, Pencil, Unlock } from "lucide-react";
 import { Button } from "../../components/ui/button";
@@ -40,7 +40,7 @@ import { fieldRegistry, type SourceKey } from "../../../shared/fields";
 import { roleLabel } from "../../services/users";
 import { blockFixedReason, blockPartKind, blockParts, fixedReasonText } from "../../../shared/layout-editability";
 import { DeleteLayoutButton, useDeletion } from "./layout-deletion";
-import { addBox, defaultContentText, emptyBoxGrid, insertBoxRow, newBoxId, textBox, variantNames } from "./box-editor";
+import { addBox, contentPlaceholder, defaultContentText, emptyBoxGrid, insertBoxRow, newBoxId, textBox, variantNames } from "./box-editor";
 import { cardOrganizerKind, CONTENT_ORGANIZER_SOURCE, nextTitle, organizerTitleBase, organizerTitles, titleTaken } from "../../../shared/organizers";
 import { addName } from "./text-variants";
 import { CanvasTextInput, ContentSettings } from "./content-settings";
@@ -192,6 +192,12 @@ export default function PageGridEditor({
     setMessage({ text, refused });
     editor?.announce(text, refused);
   };
+  // FLOW-762: what an edit did shows for about 3 s; a refusal stays until the next message.
+  useEffect(() => {
+    if (!message.text || message.refused) return;
+    const timer = window.setTimeout(() => setMessage((current) => (current === message ? { text: "", refused: false } : current)), MESSAGE_MS);
+    return () => window.clearTimeout(timer);
+  }, [message]);
   const commit = (next: LayoutDoc) => layout.update(() => next);
   const patch = (id: string, values: Partial<LayoutBlock>) =>
     commit({ ...doc, blocks: doc.blocks.map((block) => (block.id === id ? ({ ...block, ...values } as LayoutBlock) : block)) });
@@ -297,6 +303,8 @@ export default function PageGridEditor({
       if (added) {
         editor?.select(selectionFor(added, slotOf(added), slotCrumbs(result.doc, slotOf(added)), result.doc));
         editor?.showInspector("content");
+        // FLOW-762: scrolled into view (a new row at the bottom of a long page is off screen).
+        revealBlock(gridKey, added.id);
         // FLOW-582: a title another organizer already had is numbered; the editor asks for a name.
         if (added.kind === "card") {
           const base = organizerTitleBase[cardOrganizerKind(added.card)];
@@ -1034,6 +1042,7 @@ export default function PageGridEditor({
                       className={`layout-text-input layout-text-input--${block.variant}`}
                       label={`${variantNames[block.variant]} text`}
                       value={block.text}
+                      placeholder={contentPlaceholder(block.variant)}
                       single={block.variant === "button"}
                       typeToEdit={block.variant !== "note"}
                       onChange={(text) => patch(block.id, { text })}
@@ -1072,6 +1081,23 @@ export default function PageGridEditor({
       {/* Room to scroll the last row out from under the fixed toolbar; below the frame, so it never moves it. */}
       {!nested && <div className="layout-toolbar-spacer" aria-hidden="true" />}
     </div>
+  );
+}
+
+// How long the page toolbar shows what an edit did (FLOW-762).
+export const MESSAGE_MS = 3000;
+
+// FLOW-762: once drawn, a block just added is scrolled into view when it is
+// off screen (nearest edge, clear of the top bar by the scroll padding).
+export function revealBlock(gridKey: string, id: string) {
+  window.requestAnimationFrame(() =>
+    window.requestAnimationFrame(() => {
+      const frame = document.querySelector<HTMLElement>(`[data-grid-key="${CSS.escape(gridKey)}"][data-block-id="${CSS.escape(id)}"]`);
+      if (!frame) return;
+      const box = frame.getBoundingClientRect();
+      const top = document.querySelector(".editor-top-bar")?.getBoundingClientRect().bottom ?? 0;
+      if (box.top < top || box.bottom > window.innerHeight) frame.scrollIntoView({ block: "nearest" });
+    }),
   );
 }
 

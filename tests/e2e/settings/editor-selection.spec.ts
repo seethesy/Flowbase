@@ -10,9 +10,10 @@ import { inspector, startEditing } from "../live-edit";
 // FLOW-578: the first click selects the organizer, a second the element inside
 // it; a click on empty space or Esc clears the selection; Enter, Tab and Esc
 // step in and out from the keyboard.
-// FLOW-579: the mini toolbar sits inside the element's top-left corner, the
-// row bar sits flush on the row's top edge and shares its hover area, and
-// the bar's text is 13 px (size labels 11 px).
+// FLOW-579: the row bar sits flush on the row's top edge and shares its hover
+// area, and the bar's text is 13 px (size labels 11 px). FLOW-760: the mini
+// toolbar sits above the element's top-left corner, raised over the bar where
+// they would meet.
 
 const KEY = "events.detail";
 // The Event page's own layout: Event details, a Fields organizer of field boxes.
@@ -135,10 +136,14 @@ test("FLOW-579 AC1: with an element selected in the top row, the row's quick act
   await expect(tools).toBeVisible();
   await expect(bar).toBeVisible();
   const [t, b, l] = [(await tools.boundingBox())!, (await bar.boundingBox())!, (await list.boundingBox())!];
-  // The toolbar is inside List's top-left corner; the bar above the row, clear of it.
-  expect(t.y).toBeGreaterThanOrEqual(l.y - 1);
-  expect(t.x).toBeGreaterThanOrEqual(l.x - 1);
-  expect(b.y + b.height).toBeLessThanOrEqual(t.y + 1);
+  // FLOW-760: the toolbar is above List's top-left corner (inside its top-right
+  // corner only with no room above), never on the bar or List's words.
+  if ((await tools.getAttribute("data-place")) === "above") {
+    expect(t.y + t.height).toBeLessThanOrEqual(l.y + 1);
+    expect(Math.abs(t.x - l.x)).toBeLessThanOrEqual(2);
+  } else expect(t.y).toBeGreaterThanOrEqual(l.y - 1);
+  const apart = t.x + t.width <= b.x + 1 || b.x + b.width <= t.x + 1 || t.y + t.height <= b.y + 1 || b.y + b.height <= t.y + 1;
+  expect(apart).toBe(true);
   // Every quick action takes the click at its centre (Merge down is disabled
   // while the cell below is taken, FLOW-590).
   for (const button of await bar.locator("button:enabled").all()) await button.click({ trial: true });
