@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import type { ColumnDef } from "@tanstack/react-table";
 import type { InventoryItem, InventoryList } from "../../../shared/inventory";
+import type { OrderList } from "../../../shared/order-lists";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { Allowed, usePermissions } from "../../app/permissions";
 import { usePagedList, usePagedSearch } from "../../app/paging";
@@ -11,8 +12,9 @@ import { inventoryApi } from "../../services/core";
 import { queryClient } from "../../app/queryClient";
 import { orderListsApi } from "../../services/order-lists";
 import { centsLabel, purchaseLabel, quantityLabel } from "./inventory-labels";
-import { InventoryHeading } from "./inventory-screen";
-import { OrderListsTable } from "./purchasing";
+import { InventoryHeading, OrderTabs } from "./inventory-screen";
+import { NewOrderListButton, OrderListsTable } from "./purchasing";
+import { LayoutItem } from "../../app/live-edit/layout-row";
 
 // What an item needs to get back to par, in its own unit.
 const needed = (item: InventoryItem) =>
@@ -30,8 +32,9 @@ const titles: Record<InventoryList, ReactNode> = {
 
 // One list's reorder table (FLOW-292 AC3): its items at or below par (the shared rule,
 // FLOW-82), never services. Row and bulk "Add to order list" put items on the
-// newest draft order list with what they need.
-function ReorderTable({ list }: { list: InventoryList }) {
+// newest draft order list with what they need. An order list's Add items
+// (FLOW-725) shows these tables with `into`, adding onto that list instead.
+export function ReorderTable({ list, into, onAdded }: { list: InventoryList; into?: string; onAdded?: (list: OrderList) => void }) {
   const { can } = usePermissions();
   // FLOW-703: the Search box searches every item to reorder on the server.
   const { search, term } = usePagedSearch();
@@ -44,9 +47,10 @@ function ReorderTable({ list }: { list: InventoryList }) {
     setError("");
     setAdded("");
     try {
-      const draft = await orderListsApi.addToDraft(ids);
+      const draft = await orderListsApi.addToDraft(ids, into);
       setAdded(draft.id);
       clear?.();
+      onAdded?.(draft);
       // The order lists table above shows the change.
       void queryClient.invalidateQueries({ queryKey: ["order-lists"] });
     } catch (cause) {
@@ -102,7 +106,9 @@ function ReorderTable({ list }: { list: InventoryList }) {
         <h2>{titles[list]}</h2>
       </div>
       <ErrorText message={error} />
-      {added && (
+      {added && into ? (
+        <p role="status"><T id="inventory-order.reorder.added-here">Added to this order list.</T></p>
+      ) : added && (
         <p role="status">
           <T id="inventory-order.reorder.added">Added to the draft order list.</T>{" "}
           <Link to={`/inventory/orders/${added}`}><T id="inventory-order.reorder.open-list">Open list</T></Link>
@@ -144,10 +150,10 @@ function ReorderTable({ list }: { list: InventoryList }) {
   );
 }
 
-// The Inventory screen's Order tab (FLOW-292) at /inventory/order: Order lists and
-// Approvals at the top, the order lists table, then what each list needs to
-// reorder. /purchasing and /inventory/low-stock redirect here, and
-// Kitchen › Ingredients' Order button opens #kitchen.
+// The Inventory screen's Order tab (FLOW-292) at /inventory/order: New order list
+// and Approvals at the top (FLOW-725: no button to this page itself), the Order
+// lists | Approvals tabs (FLOW-724), the order lists table, then what each list
+// needs to reorder. Kitchen › Ingredients' Order button opens #kitchen.
 export function OrderTab() {
   const { hash } = useLocation();
   const { can } = usePermissions();
@@ -159,16 +165,16 @@ export function OrderTab() {
   return (
     <>
       <InventoryHeading tab="order">
-        {/* The app routes by the URL hash, so this scrolls instead of linking. */}
-        <Button variant="outline" onClick={() => document.getElementById("order-lists")?.scrollIntoView()}>
-          <T id="inventory-order.order-tab.order-lists">Order lists</T>
-        </Button>
         <Allowed action="approvals.read">
           <Button variant="outline" asChild>
-            <Link to="/approvals"><T id="inventory-order.order-tab.approvals">Approvals</T></Link>
+            <Link to="/inventory/order/approvals"><T id="inventory-order.order-tab.approvals">Approvals</T></Link>
           </Button>
         </Allowed>
+        <Allowed action="order_lists.write">
+          <LayoutItem id="inventory-order.new-order-list" name="New order list"><NewOrderListButton /></LayoutItem>
+        </Allowed>
       </InventoryHeading>
+      <OrderTabs current="lists" />
       <PageGrid pageKey="inventory.order">
         <Block id="order-lists" name="Order lists" h={24}>
           <OrderListsTable />

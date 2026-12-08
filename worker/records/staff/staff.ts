@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, eq, gt, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { activeRoleKeys, type Actor } from "../../../shared/access";
 import { can } from "../../../shared/policy";
 import {
@@ -78,6 +78,21 @@ async function withPay(db: DbLike, actor: Actor, members: StaffMember[]): Promis
   });
 }
 
+// FLOW-727: each person's positions on the staffing sheet (live slots of live
+// shifts and events), for the directory's Positions column.
+async function scheduledPositions(db: DbLike) {
+  const rows = await db.selectDistinct({ userId: eventStaffSlots.assigneeId, position: eventStaffSlots.position })
+    .from(eventStaffSlots)
+    .innerJoin(eventShifts, eq(eventShifts.id, eventStaffSlots.shiftId))
+    .innerJoin(events, eq(events.id, eventShifts.eventId))
+    .where(and(isNull(eventStaffSlots.archivedAt), isNull(eventShifts.archivedAt), isNull(events.archivedAt),
+      isNotNull(eventStaffSlots.assigneeId)));
+  const byUser = new Map<string, string[]>();
+  for (const row of rows) if (row.userId && row.position) byUser.set(row.userId, [...(byUser.get(row.userId) ?? []), row.position]);
+  for (const positions of byUser.values()) positions.sort((a, b) => a.localeCompare(b));
+  return byUser;
+}
+
 export async function listStaff(db: DbLike, actor: Actor) {
   const rows = await db
     .select()
@@ -85,7 +100,11 @@ export async function listStaff(db: DbLike, actor: Actor) {
     .where(listed)
     .orderBy(asc(users.name), asc(users.email));
   const ids = staffIds(rows);
-  return withPay(db, actor, rows.map((row) => forActor(actor, toStaffMember(row, ids.get(row.id) ?? ""))));
+  const scheduled = await scheduledPositions(db);
+  return withPay(db, actor, rows.map((row) => ({
+    ...forActor(actor, toStaffMember(row, ids.get(row.id) ?? "")),
+    scheduledPositions: scheduled.get(row.id) ?? [],
+  })));
 }
 
 export async function getStaffMember(db: DbLike, actor: Actor, id: string) {

@@ -114,13 +114,17 @@ export async function createOrderList(db: Db, actor: Actor, from: string, to: st
 // (one purchase unit for an item exactly at par),
 // replacing a line the item already has there. With no draft list, a new one
 // starts today. Items that need nothing are left off; the list is returned.
-export async function addToDraftOrderList(db: Db, actor: Actor, itemIds: string[]) {
+// FLOW-725: a list's own Add items names it (`listId`), which must be a draft.
+export async function addToDraftOrderList(db: Db, actor: Actor, itemIds: string[], listId?: string) {
   requireEditor(actor);
   const today = utcToBusinessTime(new Date()).date;
   const id = await db.transaction(async (tx) => {
     const [draft] = await tx.select().from(orderLists)
-      .where(and(eq(orderLists.status, "draft"), isNull(orderLists.archivedAt)))
+      .where(and(eq(orderLists.status, "draft"), isNull(orderLists.archivedAt),
+        listId ? eq(orderLists.id, listId) : undefined))
       .orderBy(sql`${orderLists.createdAt} desc`).limit(1).for("update");
+    if (listId && !draft)
+      throw new ApiError(409, "ORDER_LIST_NOT_DRAFT", "Items can only be added to a draft order list.");
     const added = await suggestOrderList(tx, today, today, itemIds, { atPar: true });
     if (!added.length && !draft)
       throw new ApiError(409, "NOTHING_TO_ORDER", "Nothing selected needs reordering.");

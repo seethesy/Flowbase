@@ -419,3 +419,29 @@ test("on a phone the sheet stays readable in View and the Edit button is in reac
   await edit(page);
   await expect(rowOf(page, gala).getByLabel("Event name")).toBeVisible();
 });
+
+test("two events on one day both show their date, and the sheet's headings are Date, Event, Role, Person, Time, Notes in View and Edit (FLOW-726)", async ({ page }) => {
+  await seedShifts();
+  const late = "c4100000-0000-4000-8000-0000000000f4";
+  await browserDb(async (db) => {
+    await db.insert(s.events).values({ id: late, title: "Late supper", startsAt: on(3, "21:00"), status: "closed" });
+  });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/#/staffing/schedule");
+  const sheet = page.getByRole("table", { name: "Staffing sheet" });
+  const date = await rowOf(page, gala).locator(".sheet-date").innerText();
+  // AC1: the second event of the day repeats the date instead of "same day".
+  await expect(rowOf(page, late).locator(".sheet-date")).toHaveText(date);
+  await expect(sheet).not.toContainText("same day");
+  // AC2: the Staff column names its parts.
+  const headings = ["Date", "Event", "Role", "Person", "Time", "Notes"];
+  await expect(sheet.locator("thead")).toHaveText(new RegExp(headings.join(".*")));
+  await edit(page);
+  const editing = page.locator("table.sheet-table--edit");
+  await expect(editing.locator("thead")).toHaveText(new RegExp(headings.join(".*")));
+  await expect(editing).not.toContainText("same day");
+  await expect(rowOf(page, late).locator(".sheet-day")).toHaveText(date);
+  // 1280×800 with the page editor open: the headings don't crowd.
+  await startEditing(page);
+  await expectNoCrowding(editing.locator("thead"));
+});

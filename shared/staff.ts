@@ -26,6 +26,10 @@ export const staffMemberSchema = z.object({
   // Active staff can sign in and be staffed; pending and deactivated staff can't.
   active: z.boolean(),
   positions: z.array(z.string()),
+  // FLOW-727: the positions the person is scheduled for on the staffing sheet,
+  // sorted; only on the directory list, which shows them when the profile has
+  // no positions of its own.
+  scheduledPositions: z.array(z.string()).optional(),
   // FT+ only (staff_notes); null otherwise.
   notes: z.string().nullable(),
   // Profile details (FLOW-333), on every staff profile. Address and the internal

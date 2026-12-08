@@ -853,6 +853,17 @@ export const liveEditRenames: LiveEditRenames = {
       "event-staff.shift-form.add-shift",
       "event-staff.shift-form.edit-shift",
       "event-staff.shift-form.save-shift",
+      // FLOW-724: Approvals lost its WORKFLOW eyebrow; Reject asks why in a dialog.
+      "approval-queue.approval-queue.workflow",
+      "approval-queue.approval-queue.reason-for-rejection.placeholder",
+      // FLOW-725: the Order tab has no button to itself and one explainer.
+      "inventory-order.order-tab.order-lists",
+      "purchasing.page.status-moves-through",
+      // FLOW-726: every staffing sheet row shows its date; Staff is Role, Person and Time.
+      "staffing-sheet.date.same-day",
+      "staffing-sheet.column.staff",
+      // FLOW-727: Invite staff is the directory's main button; its More menu holds Add without an account.
+      "staff.staff-directory.add-staff-without-account",
     ],
     blocks: [
       // FLOW-668: the Staffing card is the Schedule's Staff and Notes, with no

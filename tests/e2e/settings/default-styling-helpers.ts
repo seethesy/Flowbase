@@ -12,7 +12,7 @@ export const sweepScreens = [
   "/sales/overview", "/sales/time-tracking", "/marketing/overview", "/documents/overview",
   "/sales/past-events", "/sales/network", "/sales/analytics", "/marketing/socials", "/marketing/seo",
   "/inventory", "/inventory/order",
-  "/approvals", "/kitchen/ingredients", "/inventory/bar",
+  "/inventory/order/approvals", "/kitchen/ingredients", "/inventory/bar",
   "/recipes", "/kitchen/overview", "/kitchen/menus", "/events/overview",
   "/beos", "/production", "/sales/network?view=venues", "/vendors", "/staff", "/staffing/schedule", "/staffing/payroll",
   "/documents", "/profile", "/tasks", "/tasks/all", "/tasks/templates", "/sops",

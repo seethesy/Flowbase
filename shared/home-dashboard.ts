@@ -11,5 +11,8 @@ export const homeDashboardSchema = z.object({
   allTasks: z.object({ task: taskSummarySchema, assigneeRoles: roleKeySchema.array() }).array().nullable(),
   roles: roleKeySchema.array(),
   hideCompletedTasksAfterDays: z.number().int(),
+  // FLOW-724: how many approval requests wait for this person's decision; null
+  // for people who can't see approvals.
+  approvalsWaiting: z.number().int().nullable().default(null),
 });
 export type HomeDashboard = z.infer<typeof homeDashboardSchema>;

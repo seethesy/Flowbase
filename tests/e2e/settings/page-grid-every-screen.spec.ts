@@ -20,7 +20,7 @@ const screens = [
   "/sales/analytics?view=marketing", "/marketing/socials", "/marketing/movies", "/marketing/other-events", "/marketing/seo",
   "/marketing/website", "/marketing/analytics",
   "/inventory", "/inventory/order",
-  "/approvals", "/kitchen/ingredients", "/inventory/bar",
+  "/inventory/order/approvals", "/kitchen/ingredients", "/inventory/bar",
   "/recipes", "/kitchen/overview", "/kitchen/menus", "/recipes/client", "/events/overview",
   "/beos", "/production", "/vendors", "/staff", "/staffing/schedule", "/staffing/payroll",
   "/marketing", "/kitchen/photos", "/documents", "/profile", "/tasks", "/tasks/all", "/tasks/templates", "/sops",

@@ -7,9 +7,10 @@ export const orderListsApi = {
   create: (from: string, to: string) => request(orderListSchema, "/api/order-lists", "POST", { from, to }),
   update: (id: string, lines: OrderLine[]) => request(orderListSchema, `/api/order-lists/${id}`, "PUT", { lines }),
   setNotes: (id: string, notes: string) => request(orderListSchema, `/api/order-lists/${id}`, "PATCH", { notes }),
-  // The Order tab's Add to order list (FLOW-292): onto the newest draft list.
-  addToDraft: (itemIds: string[]) =>
-    request(orderListSchema, "/api/order-lists/draft/lines", "POST", { itemIds }),
+  // The Order tab's Add to order list (FLOW-292): onto the newest draft list,
+  // or onto the list whose Add items opened it (FLOW-725).
+  addToDraft: (itemIds: string[], listId?: string) =>
+    request(orderListSchema, "/api/order-lists/draft/lines", "POST", { itemIds, ...(listId && { listId }) }),
   submit: (id: string) => request(orderListSchema, `/api/order-lists/${id}/submit`, "POST", {}),
   // Ordering record (FLOW-87) and receiving (FLOW-88).
   recordOrder: (id: string, input: RecordOrderInput) =>

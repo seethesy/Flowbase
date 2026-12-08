@@ -113,6 +113,28 @@ it("adds below-par items to the newest draft list with what they need, replacing
   expect(again.lines).toHaveLength(1);
 });
 
+// FLOW-725: an order list's own Add items puts items on that list, even when a
+// newer draft exists, and only while it is a draft.
+it("adds items onto the named draft list, and refuses a list that isn't a draft", async () => {
+  // Built while nothing is low, so both lists start empty.
+  const older = await (await lead.call("POST", "/api/order-lists", { from: "2026-12-01", to: "2026-12-07" })).json();
+  const newer = await (await lead.call("POST", "/api/order-lists", { from: "2026-12-08", to: "2026-12-14" })).json();
+  expect(older.lines).toEqual([]);
+  const [wine] = await insertItems(db, { kind: "consumable", subtype: "bar", name: "Wine", unit: "each" });
+  await db.insert(schema.inventoryConsumableDetails).values({ itemId: wine.id,
+    purchaseUnit: "case", packCount: 12, parLevel: 24 });
+  const added = await lead.call("POST", "/api/order-lists/draft/lines", { itemIds: [wine.id], listId: older.id });
+  expect(added.status).toBe(200);
+  const list = await added.json();
+  expect(list.id).toBe(older.id);
+  expect(list.lines).toMatchObject([{ itemId: wine.id, quantity: 2 }]);
+  expect((await (await lead.call("GET", `/api/order-lists/${newer.id}`)).json()).lines).toEqual([]);
+  await db.update(schema.orderLists).set({ status: "submitted" }).where(eq(schema.orderLists.id, older.id));
+  const refused = await lead.call("POST", "/api/order-lists/draft/lines", { itemIds: [wine.id], listId: older.id });
+  expect(refused.status).toBe(409);
+  expect((await refused.json()).error.code).toBe("ORDER_LIST_NOT_DRAFT");
+});
+
 // FLOW-300: the Purchasing tab's Notes, Est. total and Created by, and which
 // lists can be deleted.
 it("saves a list's notes, sums its estimated cost and names its creator (FLOW-300 AC1)", async () => {

@@ -59,7 +59,7 @@ export const navigationGroups: NavGroup[] = [
     tabs: [
       { copyId: "overview", name: "Overview", to: "/" },
       { copyId: "tasks", name: "Tasks", to: "/tasks", visible: "tasks.read" },
-      // FLOW-365: no Approvals tab; the queue stays at /approvals (Inventory › Order links it).
+      // FLOW-365: no Approvals tab; the queue is Inventory › Order › Approvals (FLOW-724).
     ],
   },
   // FLOW-328: getting and pitching leads (Leads) and closing them (Sales) have
@@ -271,7 +271,6 @@ const otherPages: Record<string, NavLabel> = {
   "/settings": { copyId: "settings", label: "Settings" },
   "/help": { copyId: "help-resources", label: "Help & resources" },
   "/profile": { copyId: "employee-profile", label: "Employee profile" },
-  "/approvals": { copyId: "approvals", label: "Approvals" },
 };
 
 // Pages below a tab that aren't records.
@@ -279,6 +278,8 @@ const subPages: Record<string, NavLabel> = {
   "/leads/dashboard": { copyId: "lead-dashboard", label: "Lead dashboard" },
   "/tasks/all": { copyId: "all-tasks", label: "All tasks" },
   "/tasks/templates": { copyId: "templates", label: "Templates" },
+  // FLOW-724: the approval queue, a tab of Inventory › Order.
+  "/inventory/order/approvals": { copyId: "approvals", label: "Approvals" },
   "/sops/new": { copyId: "new-sop", label: "New SOP" },
   "/recipes/client": { copyId: "client-recipe-book", label: "Client recipe book" },
   "/settings/collector": { copyId: "collector-health", label: "Collector health" },

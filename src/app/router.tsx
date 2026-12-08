@@ -292,7 +292,8 @@ export const getRouter = () =>
         // FLOW-292: ordering is Inventory › Order.
         { path: "/inventory/order", element: <OrderTab /> },
         { path: "/inventory/orders/:id", element: <OrderListDetail /> },
-        { path: "/approvals", element: <ApprovalQueue /> },
+        // FLOW-724: Approvals is a tab of Inventory › Order.
+        { path: "/inventory/order/approvals", element: <ApprovalQueue /> },
         // FLOW-291: Ingredients live only under Kitchen.
         { path: "/kitchen/ingredients", element: <IngredientList /> },
         { path: "/inventory/bar", element: <BarList /> },
