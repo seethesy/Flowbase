@@ -21,7 +21,8 @@ test("pending invoices, disabled sending, full payment and review at 1280 with e
   await expect(page.getByRole("row").filter({ hasText: "INV-1114" })).toContainText("$1,000.00");
   await expect(page.getByRole("button", { name: "Send", exact: true })).toBeDisabled();
   await startEditing(page);
-  await expectNoCrowding(page.locator(".invoice-filters"));
+  // FLOW-735: the shared pill filter row.
+  await expectNoCrowding(page.locator('.filter-row[data-filter-row="invoices.table"]'));
   await expectNoCrowding(page.locator(".invoice-actions").first());
   await cancelEditing(page);
   await page.getByRole("link", { name: "Review", exact: true }).click();

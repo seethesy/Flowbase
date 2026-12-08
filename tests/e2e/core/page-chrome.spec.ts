@@ -2,11 +2,26 @@ import { test, expect } from "../auth-fixture";
 import type { Locator, Page } from "@playwright/test";
 import { startEditing, cancelEditing } from "../live-edit";
 import { expectNoCrowding } from "../no-crowding";
+import { browserDb, seedInventory, seedLeads, seedRecords } from "../database";
+import { consumable, fallGala, juniper, lead } from "../fixtures";
+import { invoices } from "../../../worker/db/schema";
+import { baseInvoiceContent } from "../../../shared/document-template";
+import { createTask } from "../../../worker/records/tasks/tasks";
+import { taskInputSchema } from "../../../shared/tasks";
+import { seedUsers } from "../../../worker/db/seed";
+import { addLocalDays, businessTimeToUtc, utcToBusinessTime } from "../../../shared/time";
 
 // batch-page-chrome (Dec 8 UI audit): page headers (FLOW-731), tables that fit
 // their page (FLOW-732), empty states (FLOW-733) and one filter bar (FLOW-735).
 
 const header = (page: Page) => page.locator(".fixed-page-header");
+const invoiceId = "e5400000-0000-4000-8000-000000000731";
+// An event at Closing two weeks out: on the Events overview table and in Leads.
+const upcoming = () => {
+  const date = addLocalDays(utcToBusinessTime(new Date()).date, 14);
+  return { ...fallGala(), id: "e0000000-0000-4000-8000-000000000731", title: "Winter social", status: "closing" as const,
+    date, startTime: "12:00", startsAt: businessTimeToUtc(date, "12:00").toISOString() };
+};
 const box = async (locator: Locator) => (await locator.boundingBox())!;
 
 async function editorOpenFits(page: Page, ...parts: Locator[]) {
@@ -49,9 +64,22 @@ test("FLOW-731 AC2: Settings tabs sit above Business settings", async ({ page })
 test("FLOW-732: the six tables show their last column or a fade, and the pager is one line", async ({ page }) => {
   test.setTimeout(3 * 60_000);
   await page.setViewportSize({ width: 1280, height: 800 });
+  // Rows in each table, so it draws its columns rather than an empty message.
+  await seedRecords({ clients: [juniper()], events: [{ ...fallGala(), status: "finished" }, upcoming()] });
+  await seedInventory({ items: [consumable("Linen napkins")] });
+  // Enough leads for a second page, so Leads shows its pager.
+  await seedLeads(Array.from({ length: 30 }, (_, index) => lead({ name: `Inquiry ${index + 1}` })));
+  await browserDb(async (db) => {
+    await createTask(db, null, taskInputSchema.parse({ title: "Polish chafing dishes", assigneeIds: [seedUsers[0].id], managerIds: [] }));
+    await db.insert(invoices).values({ id: invoiceId, eventId: fallGala().id, number: "INV-2001", amountTotal: 100000, balanceDue: 100000, method: "zelle", documentId: invoiceId,
+      content: { lines: [{ id: "food", section: "Catering quote", description: "Garden salad", amountCents: 100000 }], adjustments: [], paymentText: "Pay Example Catering" },
+      template: baseInvoiceContent(), company: { name: "Example Catering", address: "100 Example Way", logo: null },
+      eventTitle: "Fall gala", eventDate: "2026-11-14", clientName: "Juniper Example", recipient: "juniper@example.com" });
+  });
   for (const path of ["/leads", "/tasks/all", "/staff", "/inventory", "/events/overview", "/sales/invoices"]) {
     await page.goto(`/#${path}`);
-    const scroll = page.locator(".table-scroll").first();
+    await expect(page.locator("tbody tr").first(), path).toBeVisible();
+    const scroll = page.locator(".table-scroll").filter({ has: page.locator("tbody tr") }).first();
     await expect(scroll, path).toBeAttached();
     const fits = await scroll.evaluate((element) =>
       element.scrollWidth <= element.clientWidth + 1 || element.hasAttribute("data-scroll-more"));
@@ -73,10 +101,15 @@ test("FLOW-733 AC1/AC2 and FLOW-735 AC2: Bar says what belongs there, the filter
   await expect(page.getByRole("heading", { name: "No bar items yet" })).toBeVisible();
   await expect(page.getByText("No records found")).toHaveCount(0);
   const row = page.locator('.filter-row[data-filter-row="inventory-lists.bar-list"]');
-  const pills = row.locator(".filter-search-pill, .search-input, [role=combobox], .checkbox-filter");
-  const tops = new Set<number>();
-  for (const pill of await pills.all()) if (await pill.isVisible()) tops.add(Math.round((await box(pill)).y / 10));
-  expect(tops.size).toBeLessThanOrEqual(1);
+  // One row: every control's vertical centre within half a control of the first.
+  const controls = await row.evaluate((element) =>
+    [...element.querySelectorAll(".filter-bar > *, .filter-row-clear, .filter-row-end > *")]
+      .map((child) => child.getBoundingClientRect())
+      .filter((rect) => rect.width > 0 && rect.height > 0)
+      .map((rect) => ({ x: Math.round(rect.x), y: Math.round(rect.y), w: Math.round(rect.width), h: Math.round(rect.height) })));
+  const centre = (control: { y: number; h: number }) => control.y + control.h / 2;
+  expect(controls.length).toBeGreaterThan(3);
+  for (const control of controls) expect(Math.abs(centre(control) - centre(controls[0])), JSON.stringify(controls)).toBeLessThan(16);
   await page.getByPlaceholder("Distributor").fill("Nobody");
   await expect(page.getByRole("heading", { name: "No records found" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "No bar items yet" })).toHaveCount(0);

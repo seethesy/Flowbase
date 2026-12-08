@@ -82,9 +82,10 @@ export function TaskList() {
   // filterFrom checks the value when the URL is read back.
   const change = (field: keyof TaskFilter, value: string) =>
     setFilter({ ...filter, [field]: value || undefined } as TaskFilter);
-  const matchingView = views.data?.find(
-    (view) => JSON.stringify(view.filter) === JSON.stringify(filterFrom(params)),
-  );
+  // Key order aside: the server may hand a saved filter back with its keys
+  // in another order than the address reads them.
+  const sorted = (value: TaskFilter) => JSON.stringify(Object.entries(value).filter(([, v]) => v != null && v !== "").sort(([a], [b]) => a.localeCompare(b)));
+  const matchingView = views.data?.find((view) => sorted(view.filter) === sorted(filterFrom(params)));
   const changeList = (field: "type" | "status" | "overseerId" | "eventId", values: string[]) =>
     setFilter({ ...filter, [field]: values.join(",") || undefined });
   // FLOW-586: what Clear resets; the saved views are the server's (FLOW-59).
@@ -93,8 +94,10 @@ export function TaskList() {
   const savedViews = (
     <SavedViewsMenu views={views.data ?? []} current={matchingView?.id}
       onPick={(id) => {
+        // A view saved a moment ago isn't in the list until it reloads: keep
+        // the filters it was saved from.
         const view = views.data?.find((option) => option.id === id);
-        setFilter(view ? view.filter : {});
+        if (view) setFilter(view.filter);
       }}
       onSave={async (name) => {
         setError("");

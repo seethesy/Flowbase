@@ -89,7 +89,10 @@ test("FLOW-698 AC4: a built-in table is renamed, its column header row hides on 
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/#/staff");
   const bar = page.locator(".layout-table-title");
-  await expect(bar).toHaveText("Staff");
+  // FLOW-731: the default name "Staff" repeats the page title (Staff directory),
+  // so the bar starts hidden; a name of its own shows it.
+  await expect(page.locator("table").first()).toBeVisible();
+  await expect(bar).toHaveCount(0);
   await startEditing(page);
   const content = await tableSettings(page);
   await content.getByLabel("Table name").fill("Our team");

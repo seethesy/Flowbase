@@ -1130,7 +1130,8 @@ td[data-actions] > * {
 .info-tip-text {
   position: absolute;
   top: calc(100% + 6px);
-  left: 0;
+  /* The tip sits at the right of a header bar: open leftwards, inside it. */
+  right: 0;
   z-index: var(--z-menu);
   width: max-content;
   max-width: 320px;
@@ -1143,11 +1144,13 @@ td[data-actions] > * {
   font-size: 12px;
   font-weight: 400;
   white-space: normal;
-  visibility: hidden;
+  /* Out of the layout until shown; a screen reader still reads it through
+     the button's aria-describedby. */
+  display: none;
 }
 .info-tip:hover .info-tip-text,
 .info-tip:focus-within .info-tip-text {
-  visibility: visible;
+  display: block;
 }
 /* FLOW-733: an empty table's way to add the first one. */
 .empty-action {

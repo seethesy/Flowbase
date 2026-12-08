@@ -14,10 +14,10 @@ const startEditing = async (page: Page) => {
 
 test("saves page wording for everyone (AC2)", async ({ page, browser }) => {
   await page.goto("/#/sales/network?view=venues");
-  await expect(page.getByText("No records found")).toBeVisible();
+  await expect(page.getByText("Nothing here yet")).toBeVisible();
   await startEditing(page);
-  await page.getByText("No records found").dblclick();
-  await editor(page).getByRole("textbox", { name: "Text" }).fill("<b>Nothing here yet</b>");
+  await page.getByText("Nothing here yet").dblclick();
+  await editor(page).getByRole("textbox", { name: "Text" }).fill("<b>No venues yet</b>");
   await saveAndExit(page);
 
   // Another user sees the new wording, as plain text (AC7), and no pencil (AC1).
@@ -25,7 +25,7 @@ test("saves page wording for everyone (AC2)", async ({ page, browser }) => {
   const other = await context.newPage();
   await mockBrowserAuth(other, { userId: salesperson.id });
   await other.goto("/#/sales/network?view=venues");
-  await expect(other.getByText("<b>Nothing here yet</b>")).toBeVisible();
+  await expect(other.getByText("<b>No venues yet</b>")).toBeVisible();
   await expect(editPage(other)).toHaveCount(0);
   await context.close();
 });
@@ -33,14 +33,14 @@ test("saves page wording for everyone (AC2)", async ({ page, browser }) => {
 test("Cancel discards every pending edit (AC3)", async ({ page }) => {
   await page.goto("/#/sales/network?view=venues");
   await startEditing(page);
-  await page.getByText("No records found").dblclick();
+  await page.getByText("Nothing here yet").dblclick();
   await editor(page).getByRole("textbox", { name: "Text" }).fill("Nothing yet");
   await editor(page).getByRole("button", { name: "Done" }).click();
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(editPage(page)).toBeVisible();
-  await expect(page.getByText("No records found")).toBeVisible();
+  await expect(page.getByText("Nothing here yet")).toBeVisible();
   await page.reload();
-  await expect(page.getByText("No records found")).toBeVisible();
+  await expect(page.getByText("Nothing here yet")).toBeVisible();
 });
 
 // FLOW-457: live values show as chips; removing one is allowed, Insert value
@@ -84,7 +84,7 @@ test("live values are chips that can be removed and put back (FLOW-457 AC1-AC3)"
 test("resets a saved string to its default (AC6)", async ({ page }) => {
   await page.goto("/#/sales/network?view=venues");
   await startEditing(page);
-  await page.getByText("No records found").dblclick();
+  await page.getByText("Nothing here yet").dblclick();
   await editor(page).getByRole("textbox", { name: "Text" }).fill("Nothing to list");
   await editor(page).getByRole("button", { name: "Done" }).click();
   await saveAndExit(page);
@@ -95,5 +95,5 @@ test("resets a saved string to its default (AC6)", async ({ page }) => {
   await editor(page).getByRole("button", { name: "Done" }).click();
   await saveAndExit(page);
   await page.reload();
-  await expect(page.getByText("No records found")).toBeVisible();
+  await expect(page.getByText("Nothing here yet")).toBeVisible();
 });

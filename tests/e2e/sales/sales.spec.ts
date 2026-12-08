@@ -20,9 +20,11 @@ test("sales tracker filters, saved views, export and live proposal stages", asyn
   await page.getByRole("combobox", { name: "Saved views" }).click();
   await page.getByRole("textbox", { name: "Name this view" }).fill("Gala proposals");
   await page.getByRole("textbox", { name: "Name this view" }).press("Enter");
-  await expect.poll(() => optionTexts(page.getByLabel("Saved views"))).toContain("Gala proposals");
+  // The trigger, not its open list, which carries the same name.
+  const savedViews = page.getByRole("combobox", { name: "Saved views" });
+  await expect.poll(() => optionTexts(savedViews)).toContain("Gala proposals");
   await page.reload();
-  await choose(page.getByLabel("Saved views"), { label: "Gala proposals" });
+  await choose(savedViews, { label: "Gala proposals" });
   await expect(page.getByRole("combobox", { name: "Type" })).toHaveAttribute("data-value", "proposal");
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Export CSV" }).click();

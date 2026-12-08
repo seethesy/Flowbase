@@ -116,13 +116,16 @@ test("FLOW-702: a card's table Search box fits its own bar at 1280 × 800 with t
   await expectNoCrowding(own);
 });
 
-test("FLOW-703: a page table's Search box fits beside its name at 1280 × 800 with the editor open", async ({ page, isMobile }) => {
+test("FLOW-703: a page table's Search box fits at 1280 × 800 with the editor open (FLOW-731: own bar when the name repeats the title)", async ({ page, isMobile }) => {
   test.skip(isMobile, "The editor is desktop.");
   await page.setViewportSize({ width: 1280, height: 800 });
   await seedRecords({ clients: [juniper()], events: pastEvents(Array.from({ length: 9 }, (_, index) => `Past party ${index + 1}`)) });
   await page.goto("/#/sales/past-events");
   await startEditing(page);
-  const named = page.locator(".layout-table-bar").filter({ has: page.locator(".layout-table-title") }).first();
-  await expect(searchBox(named)).toBeVisible();
-  await expectNoCrowding(named);
+  // FLOW-731: the table's name ("Events") repeats the page title (Past events),
+  // so its header bar starts hidden and the Search box sits in a bar of its own.
+  await expect(page.locator(".layout-table-bar").filter({ has: page.locator(".layout-table-title") })).toHaveCount(0);
+  const own = page.locator(".layout-table-bar--search").first();
+  await expect(searchBox(own)).toBeVisible();
+  await expectNoCrowding(own);
 });
