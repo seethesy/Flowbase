@@ -103,6 +103,7 @@ test("a BEO row opens the BEO page and Back restores filters, sort and scroll (F
   // FLOW-733: the hint is the table's info tip, its text shown on hover.
   await page.getByRole("button", { name: "About this table" }).first().hover();
   await expect(page.getByText("Click opens the page · Ctrl or middle-click opens it in a new tab")).toBeVisible();
+  await page.mouse.move(0, 0);
   // Filter to Approved, sort by Event descending, show 25 rows and scroll down.
   await choose(page.getByRole("combobox", { name: "Status", exact: true }), ["approved"]);
   await expect(page.getByRole("row", { name: /Synthetic party/ })).toHaveCount(12);

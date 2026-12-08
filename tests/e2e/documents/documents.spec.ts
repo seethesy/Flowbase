@@ -95,6 +95,7 @@ test("uploads a document, opens its page from the list, deletes and restores it"
   // FLOW-733: the hint is the table's info tip, its text shown on hover.
   await page.getByRole("button", { name: "About this table" }).first().hover();
   await expect(page.getByText("Click opens the page · Ctrl or middle-click opens it in a new tab")).toBeVisible();
+  await page.mouse.move(0, 0);
   const id = documents[0].id;
   // FLOW-614 AC3: Ctrl-click opens the document's page in a new tab, leaving the list.
   const opened = page.context().waitForEvent("page");

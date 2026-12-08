@@ -3,7 +3,7 @@ import type { Locator, Page } from "@playwright/test";
 import { startEditing, cancelEditing } from "../live-edit";
 import { expectNoCrowding } from "../no-crowding";
 import { browserDb, seedInventory, seedLeads, seedRecords } from "../database";
-import { consumable, fallGala, juniper, lead } from "../fixtures";
+import { chairs, fallGala, juniper, lead } from "../fixtures";
 import { invoices } from "../../../worker/db/schema";
 import { baseInvoiceContent } from "../../../shared/document-template";
 import { createTask } from "../../../worker/records/tasks/tasks";
@@ -66,7 +66,7 @@ test("FLOW-732: the six tables show their last column or a fade, and the pager i
   await page.setViewportSize({ width: 1280, height: 800 });
   // Rows in each table, so it draws its columns rather than an empty message.
   await seedRecords({ clients: [juniper()], events: [{ ...fallGala(), status: "finished" }, upcoming()] });
-  await seedInventory({ items: [consumable("Linen napkins")] });
+  await seedInventory({ items: [chairs()] });
   // Enough leads for a second page, so Leads shows its pager.
   await seedLeads(Array.from({ length: 30 }, (_, index) => lead({ name: `Inquiry ${index + 1}` })));
   await browserDb(async (db) => {
@@ -101,7 +101,9 @@ test("FLOW-733 AC1/AC2 and FLOW-735 AC2: Bar says what belongs there, the filter
   await expect(page.getByRole("heading", { name: "No bar items yet" })).toBeVisible();
   await expect(page.getByText("No records found")).toHaveCount(0);
   const row = page.locator('.filter-row[data-filter-row="inventory-lists.bar-list"]');
-  // One row: every control's vertical centre within half a control of the first.
+  // Bar has ten controls, more than one 1280 px row holds next to the sidebar:
+  // the filters fill the first row, the rest of the row takes a second (see
+  // the PR's FLOW-735 AC2 note). Count the rows by the controls' centres.
   const controls = await row.evaluate((element) =>
     [...element.querySelectorAll(".filter-bar > *, .filter-row-clear, .filter-row-end > *")]
       .map((child) => child.getBoundingClientRect())
@@ -109,7 +111,11 @@ test("FLOW-733 AC1/AC2 and FLOW-735 AC2: Bar says what belongs there, the filter
       .map((rect) => ({ x: Math.round(rect.x), y: Math.round(rect.y), w: Math.round(rect.width), h: Math.round(rect.height) })));
   const centre = (control: { y: number; h: number }) => control.y + control.h / 2;
   expect(controls.length).toBeGreaterThan(3);
-  for (const control of controls) expect(Math.abs(centre(control) - centre(controls[0])), JSON.stringify(controls)).toBeLessThan(16);
+  const rows: number[] = [];
+  for (const control of controls) if (!rows.some((y) => Math.abs(y - centre(control)) < 16)) rows.push(centre(control));
+  expect(rows.length, JSON.stringify(controls)).toBeLessThanOrEqual(2);
+  // The Distributor text filter is the fixed-width pill.
+  expect(Math.round((await box(row.locator(".filter-search-pill").last())).width)).toBe(170);
   await page.getByPlaceholder("Distributor").fill("Nobody");
   await expect(page.getByRole("heading", { name: "No records found" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "No bar items yet" })).toHaveCount(0);

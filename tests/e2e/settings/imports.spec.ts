@@ -184,6 +184,7 @@ test("a row of Recent imports opens that import's page with its record (FLOW-614
   // FLOW-733: the hint is the table's info tip, its text shown on hover.
   await page.getByRole("button", { name: "About this table" }).first().hover();
   await expect(page.getByText("Click opens the page · Ctrl or middle-click opens it in a new tab")).toBeVisible();
+  await page.mouse.move(0, 0);
   // The date is a real link, so Ctrl or middle-click opens a new tab.
   await expect(row.getByRole("link")).toHaveAttribute("href", `#/settings/imports/log/${log.id}`);
   await row.getByRole("cell").nth(2).click();

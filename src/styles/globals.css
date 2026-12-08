@@ -1145,8 +1145,10 @@ td[data-actions] > * {
   font-weight: 400;
   white-space: normal;
   /* Out of the layout until shown; a screen reader still reads it through
-     the button's aria-describedby. */
+     the button's aria-describedby. It never takes a click from the table
+     under it. */
   display: none;
+  pointer-events: none;
 }
 .info-tip:hover .info-tip-text,
 .info-tip:focus-within .info-tip-text {
@@ -1406,6 +1408,11 @@ tbody tr.table-row-openable {
 }
 .empty p {
   font-size: 11px;
+}
+/* FLOW-733: a message may be its title alone; nothing below the last line,
+   so it sits in the middle of its space. */
+.empty > :last-child {
+  margin-bottom: 0;
 }
 /* FLOW-716/717: a page with nothing for the viewer's role, and a record the
    role can't open: centred, short, one way out. */

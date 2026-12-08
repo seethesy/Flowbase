@@ -142,6 +142,7 @@ test("a recipe row opens the Recipe page, Ctrl or middle-click in a new tab (FLO
   // FLOW-733: the hint is the table's info tip, its text shown on hover.
   await page.getByRole("button", { name: "About this table" }).first().hover();
   await expect(page.getByText("Click opens the page · Ctrl or middle-click opens it in a new tab")).toBeVisible();
+  await page.mouse.move(0, 0);
   for (const click of [{ modifiers: ["ControlOrMeta" as const] }, { button: "middle" as const }]) {
     const opened = page.context().waitForEvent("page");
     await (await cellUnder(row, "Updated")).click(click);

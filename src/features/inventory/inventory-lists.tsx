@@ -853,7 +853,9 @@ export function BarList() {
       <PageGrid pageKey="inventory.bar">
         <Block id="list" name="List" h={24}>
           <FilterBar table="inventory-lists.bar-list" state={filters}>
-            <SearchInput
+            {/* FLOW-735: the name search is a fixed-width pill too, so the
+                filters take as little of the row as they can. */}
+            <SearchInput className="filter-search-pill"
               value={search}
               onChange={setSearch}
               placeholder={searchNameOrBrandPlaceholder} copyId="inventory-lists.bar-list.search-name-or-brand.placeholder"
