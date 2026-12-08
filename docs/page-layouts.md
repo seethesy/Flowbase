@@ -827,8 +827,8 @@ Each page grid registers its `PageTools` (nested grids too).
   tab may sit under another heading: stored there with `from: <home heading>`,
   it keeps its address, wording key and "Who sees" key (`homeKey`), and the
   breadcrumb follows. Headings fall back to their built-in icon
-  (`defaultGroupIcons`; FLOW-699: Sales is Trending up, Leads the inbox); tabs
-  show one only when chosen. An Admin's own tab is a blank grid page at
+  (`defaultGroupIcons`; FLOW-699: Sales is Trending up, Leads the inbox); tabs show one
+  only when chosen. An Admin's own tab is a blank grid page at
   `/<heading>/p/<tab>` (`custom.<heading>.<tab>`). Tests:
   `tests/settings/navigation-settings.test.ts`,
   `tests/e2e/settings/navigation-settings.spec.ts`,
