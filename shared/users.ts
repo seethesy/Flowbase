@@ -41,6 +41,8 @@ export type User = z.infer<typeof userSchema>;
 export const userDeliverySchema = userSchema.extend({
   delivery: z.enum(["invite", "sign_in_link"]).optional(),
 });
+// The time tracking notice (FLOW-712): dismissed once per person, on the server.
+export const trackingNoticeSchema = z.object({ seen: z.boolean() });
 export const authConfigSchema = z.object({
   url: z.url(),
   publishableKey: z.string().min(1),

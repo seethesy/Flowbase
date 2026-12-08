@@ -8,6 +8,7 @@ import {
   type TrackedRecordType,
 } from "../../shared/time-tracking";
 import type { Role } from "../../shared/access";
+import { trackingNoticeSchema } from "../../shared/users";
 import { ApiRequestError, query, request } from "./core";
 
 // Automatic activity time tracking in the browser (FLOW-119). ActivityTracker holds
@@ -299,3 +300,9 @@ export const timeApi = {
     request(timeReportSchema, `/api/time/report${query(filter)}`),
 };
 import { authFetch } from "./auth";
+
+// The time tracking notice (FLOW-712): dismissed once per person, on the server.
+export const trackingNoticeApi = {
+  get: () => request(trackingNoticeSchema, "/api/auth/tracking-notice"),
+  dismiss: () => request(trackingNoticeSchema, "/api/auth/tracking-notice/dismiss", "POST", {}),
+};

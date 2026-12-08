@@ -18,8 +18,8 @@ test("AC1: every removed address shows Not found and stays where it is", async (
       // Below /inventory an old address reads as an item id: "Item not found."
       await expect(page.getByRole("alert"), path).toContainText("not found");
     } else {
-      // The app's not-found placeholder (the router's catch-all).
-      await expect(page.getByRole("heading", { name: "Room to grow", level: 1 }), path).toBeVisible();
+      // The router's catch-all: Page not found (FLOW-710).
+      await expect(page.getByRole("heading", { name: "Page not found", level: 1 }), path).toBeVisible();
     }
   }
 });

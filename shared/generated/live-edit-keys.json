@@ -2,7 +2,6 @@
   "version": 1,
   "copy": {
     "app-shell.app-shell.back-to-dashboard": [],
-    "app-shell.app-shell.dashboard-contains-sample-data": [],
     "app-shell.app-shell.flowbase-workspace": [],
     "app-shell.app-shell.loading-screen": [],
     "app-shell.app-shell.skip-to-content": [],
@@ -376,7 +375,6 @@
     "clients.client-form-fields.remove-contact": [],
     "clients.client-form-fields.role": [],
     "clients.client-form-fields.save-client": [],
-    "clients.client-form-fields.saved-to-flowbase": [],
     "clients.client-form-fields.separate-tags-with-commas": [],
     "clients.client-form-fields.tags": [],
     "clients.client-form-fields.type": [],
@@ -1356,6 +1354,23 @@
     "heading-overview.reports.title": [],
     "heading-overview.sales.eyebrow": [],
     "heading-overview.sales.title": [],
+    "help.contact.ask-admin": [],
+    "help.contact.title": [],
+    "help.how-to.availability": [],
+    "help.how-to.availability.area": [],
+    "help.how-to.beo": [],
+    "help.how-to.beo.area": [],
+    "help.how-to.count": [],
+    "help.how-to.count.area": [],
+    "help.how-to.lead": [],
+    "help.how-to.lead.area": [],
+    "help.how-to.menu": [],
+    "help.how-to.menu.area": [],
+    "help.how-to.title": [],
+    "help.page.title": [],
+    "help.shortcuts.close": [],
+    "help.shortcuts.search": [],
+    "help.shortcuts.title": [],
     "imports.commit-summary.imported": [],
     "imports.commit-summary.imported-created-updated-unchanged-failed": [
       "created",
@@ -2299,6 +2314,11 @@
     "nav.venue": [],
     "nav.website": [],
     "nav.workspace": [],
+    "not-found.page.back": [],
+    "not-found.page.message": [
+      "address"
+    ],
+    "not-found.page.title": [],
     "notes.doc.eyebrow": [],
     "notes.doc.history": [],
     "notes.doc.linked-records": [],
@@ -3019,7 +3039,6 @@
     "recipes.recipe-form.quantity": [],
     "recipes.recipe-form.remove-ingredient": [],
     "recipes.recipe-form.save-recipe": [],
-    "recipes.recipe-form.saved-to-flowbase": [],
     "recipes.recipe-form.steps": [],
     "recipes.recipe-form.subcategory": [],
     "recipes.recipe-form.subcategory-hint": [],
@@ -3572,7 +3591,6 @@
     "shared.data-table.rows-per-page": [],
     "shared.data-table.save": [],
     "shared.data-table.search.placeholder": [],
-    "shared.detail-drawer.description": [],
     "shared.discard-changes.discard": [],
     "shared.discard-changes.keep-editing": [],
     "shared.discard-changes.leave": [],
@@ -4345,8 +4363,9 @@
     "time-tracking.time-tracking-settings.time-tracking": [],
     "time-tracking.time-tracking-settings.time-tracking-is-on": [],
     "tracking-notice.tracking-notice.got-it": [],
-    "tracking-notice.tracking-notice.more-about-time-tracking": [],
-    "tracking-notice.tracking-notice.time-tracking-is-on": [],
+    "tracking-notice.tracking-notice.less": [],
+    "tracking-notice.tracking-notice.more": [],
+    "tracking-notice.tracking-notice.summary": [],
     "usage.usage-page.approximate-current-usage-and-configurable": [],
     "usage.usage-page.current-usage": [],
     "usage.usage-page.free-tier-limits": [],
@@ -4469,7 +4488,6 @@
     "venues.venue-form-fields.remove-contact": [],
     "venues.venue-form-fields.role": [],
     "venues.venue-form-fields.save-venue": [],
-    "venues.venue-form-fields.saved-to-flowbase": [],
     "venues.venue-form-fields.stored-for-future-tax-use": [],
     "venues.venue-form-fields.venue-contacts": [],
     "venues.venue-form-fields.venue-contacts-are-visible-to": [],
@@ -4801,6 +4819,14 @@
       ],
       "fieldCards": []
     },
+    "help.page": {
+      "blocks": [
+        "contact",
+        "how-to",
+        "shortcuts"
+      ],
+      "fieldCards": []
+    },
     "imports.detail": {
       "blocks": [
         "columns",
@@ -4992,6 +5018,12 @@
       ],
       "fieldCards": []
     },
+    "not-found.page": {
+      "blocks": [
+        "content"
+      ],
+      "fieldCards": []
+    },
     "notes.doc": {
       "blocks": [
         "history",
@@ -5009,12 +5041,6 @@
     "notifications.settings": {
       "blocks": [
         "preferences"
-      ],
-      "fieldCards": []
-    },
-    "placeholder.page": {
-      "blocks": [
-        "content"
       ],
       "fieldCards": []
     },

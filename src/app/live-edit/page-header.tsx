@@ -7,6 +7,7 @@ import { usePageLayout, usePageLayoutContext, type PageLayout } from "./layout-s
 import { Selectable } from "./selectable";
 import { arrangedRow, rowItemOf } from "./layout-row";
 import { FoldAllSlot, FOLD_ALL_RANK } from "../../components/shared/card-fold";
+import { TrackingNotice } from "../../components/TrackingNotice";
 
 export type PageHeaderProps = {
   title: ReactNode;
@@ -79,7 +80,8 @@ function HeaderView({ title, titleAside, subtitle, eyebrow, eyebrowAside, belowT
   </>;
   if (state?.hidden && !layout?.editing) return <>{guards}</>;
   const className = `page-heading fixed-page-header${state?.hidden ? " is-hidden" : ""}`;
-  if (!layout?.editing) return <>{guards}<div className={className} data-page-header={layout?.pageKey}>{body}</div></>;
+  // FLOW-712: on a phone the time tracking notice sits below the page title.
+  if (!layout?.editing) return <>{guards}<div className={className} data-page-header={layout?.pageKey}>{body}</div><TrackingNotice placement="header" /></>;
   return <Selectable as="div" kind="header" label="Header" selectionKey={`header:${layout.pageKey}`} className={className}
     data={{ "data-page-header": layout.pageKey }}
     chrome={<HeaderInspector layout={layout} title={title} pageName={pageName} subtitle={subtitle} entries={placed} />}>

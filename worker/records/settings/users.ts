@@ -192,3 +192,23 @@ function actorOf(userId: string, role: string, basedOn: string | null): Actor {
   const base: Role = basedOn && (builtinRoles as readonly string[]).includes(basedOn) ? (basedOn as Role) : "part_time_staff";
   return { userId, role: base, roleKey: role };
 }
+
+// The time tracking notice (FLOW-712): whether the signed-in person dismissed
+// it, kept on their user so it stays dismissed on every device and browser.
+// Their own flag only; it leaves updated_at alone so no staff edit goes stale.
+export async function trackingNoticeSeen(db: Db, actor: Actor): Promise<{ seen: boolean }> {
+  const [row] = await db
+    .select({ seenAt: users.trackingNoticeSeenAt })
+    .from(users)
+    .where(eq(users.id, actor.userId));
+  return { seen: Boolean(row?.seenAt) };
+}
+
+export async function dismissTrackingNotice(db: Db, actor: Actor): Promise<{ seen: boolean }> {
+  await db
+    .update(users)
+    // updated_at is set to itself: Drizzle would otherwise stamp it (baseColumns).
+    .set({ trackingNoticeSeenAt: sql`coalesce(${users.trackingNoticeSeenAt}, now())`, updatedAt: sql`${users.updatedAt}` })
+    .where(eq(users.id, actor.userId));
+  return { seen: true };
+}

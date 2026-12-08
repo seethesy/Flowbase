@@ -423,6 +423,16 @@ function TopHeader({ setMobile }: { setMobile: (v: boolean) => void }) {
       document.removeEventListener("keydown", escape);
     };
   }, [profile]);
+  // FLOW-710: Ctrl+K (⌘K on a Mac) opens Search anything, as Help lists.
+  useEffect(() => {
+    const open = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== "k") return;
+      event.preventDefault();
+      setGlobal(true);
+    };
+    document.addEventListener("keydown", open);
+    return () => document.removeEventListener("keydown", open);
+  }, []);
   return (
     <>
       <header className="top-header">
@@ -542,7 +552,6 @@ export function AppShell() {
           <span>
             <span className="footer-dot" /><T id="app-shell.app-shell.flowbase-workspace">{" Flowbase workspace."}</T>
           </span>
-          <span><T id="app-shell.app-shell.dashboard-contains-sample-data">Dashboard contains sample data</T></span>
         </footer>
       </div>
       <LiveEditLayer />

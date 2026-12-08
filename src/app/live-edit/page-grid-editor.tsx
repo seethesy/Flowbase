@@ -589,7 +589,7 @@ export default function PageGridEditor({
 
   // A block's tabs (FLOW-459): Content (the card's settings, a text's words and
   // a Note's doc settings, a built-in card's parts (FLOW-530 to 532), or why
-  // the placeholder page has nothing to change), Layout,
+  // a fixed block has nothing to change), Layout,
   // Style and Visibility.
   const inspectorFor = (block: LayoutBlock) => {
     const name = blockName(block, builtins);

@@ -482,7 +482,6 @@ export function RecipeForm({
     <FormDrawer
       onClose={onClose}
       title={recipe ? <T id="recipes.recipe-form.edit-recipe">Edit recipe</T> : <T id="recipes.recipe-form.new-recipe">New recipe</T>}
-      description={<T id="recipes.recipe-form.saved-to-flowbase">Saved to Flowbase.</T>}
       onSubmit={save}
       error={error}
       saving={saving}

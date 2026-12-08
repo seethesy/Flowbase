@@ -2,14 +2,14 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { builtinCards, layoutTables, recordPages, settingsFieldCards } from "../../shared/layout";
-import { blockFixedReason, blockPartKind, blockParts, fixedBlocks, fixedReasons, fixedReasonText, fixedTables, partBlocks, partKinds } from "../../shared/layout-editability";
+import { blockFixedReason, blockPartKind, blockParts, fixedBlocks, fixedReasons, fixedTables, partBlocks, partKinds } from "../../shared/layout-editability";
 import manifest from "../../shared/generated/live-edit-keys.json";
 
 // FLOW-392: every block on a page grid is editable in live edit (a built-in
 // card, a field card, or layout-aware tables) or says why it isn't, and every
 // DataTable on a routed page offers Columns or is listed with a reason.
-// FLOW-530 to 532: every other built-in card is a card of parts; only the
-// placeholder page is fixed.
+// FLOW-530 to 532: every other built-in card is a card of parts. FLOW-710: no
+// block is fixed since the placeholder page went.
 
 type Manifest = Record<string, { blocks: string[]; fieldCards: string[] }>;
 const pages = manifest.layout as Manifest;
@@ -122,17 +122,21 @@ describe("live-edit editability coverage (FLOW-392)", () => {
     expect(blockParts["sales.overview/lead-table"].tables).toEqual(["leads.inbox.table"]);
   });
 
-  it("says why the placeholder page has nothing to change, and no card says its content can't be changed (FLOW-532 AC3)", () => {
-    expect(blockFixedReason("placeholder.page", "content")).toBe("placeholder");
+  it("no card says its content can't be changed (FLOW-532 AC3)", () => {
     expect(blockFixedReason("clients.detail", "files")).toBeNull();
     expect(blockFixedReason("dashboard.home", "my-leads")).toBeNull();
-    expect(fixedReasonText("placeholder")).not.toMatch(/can't be changed here/);
-    for (const reason of Object.values(fixedReasons)) expect(reason).not.toMatch(/can't be changed here/);
+    expect(blockFixedReason("not-found.page", "content")).toBeNull();
+    for (const reason of Object.values(fixedReasons) as string[]) expect(reason).not.toMatch(/can't be changed here/);
   });
 
-  it("holds only the placeholder page in fixedBlocks; any other block added there fails (FLOW-532 AC3)", () => {
-    expect(Object.keys(fixedBlocks)).toEqual(["placeholder.page/content"]);
-    expect(Object.keys(fixedReasons)).toEqual(["placeholder"]);
+  it("holds no block in fixedBlocks; any block added there fails (FLOW-532 AC3, FLOW-710)", () => {
+    expect(Object.keys(fixedBlocks)).toEqual([]);
+    expect(Object.keys(fixedReasons)).toEqual([]);
+  });
+
+  it("makes Help & resources and Page not found cards of parts (FLOW-710)", () => {
+    for (const key of ["help.page/how-to", "help.page/contact", "help.page/shortcuts", "not-found.page/content"])
+      expect(partBlocks[key], key).toBeTruthy();
   });
 
   it("makes the Settings, list, library and report cards cards of parts (FLOW-530 AC3)", () => {
@@ -164,6 +168,6 @@ describe("live-edit editability coverage (FLOW-392)", () => {
       "events.timeline/timeline", "events.trucks/assignments", "events.payments/summary", "events.payments/received",
       "inventory.detail/planning", "inventory.detail/stock", "calendar.page/calendar", "production.overview/days"])
       expect(partBlocks[key], key).toBeTruthy();
-    expect(blockPartKind("placeholder.page", "content")).toBeNull();
+    expect(blockPartKind("clients.list", "no-such-card")).toBeNull();
   });
 });

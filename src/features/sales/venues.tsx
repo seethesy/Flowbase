@@ -454,7 +454,6 @@ function VenueFormFields({
     <FormDrawer
       onClose={onClose}
       title={venue ? <T id="venues.venue-form-fields.edit-venue">Edit venue</T> : <T id="venues.venue-form-fields.new-venue">New venue</T>}
-      description={<T id="venues.venue-form-fields.saved-to-flowbase">Saved to Flowbase.</T>}
       onSubmit={save}
       before={<ErrorText message={conflict} />}
       error={error}
