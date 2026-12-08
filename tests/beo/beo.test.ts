@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { roles, type Actor, type EmploymentType } from "../../shared/access";
 import {
+  beoFieldChoices,
   beoFields,
   beoPartSections,
   beoParts,
@@ -133,6 +134,10 @@ describe("change tracking", () => {
     const text = beoFields(content).map((field) => field.value).join("|");
     expect(text).not.toContain("2025550100");
     expect(text).not.toContain("@");
+  });
+
+  it("offers every BEO field, by its name, in the BEO key fields checklist (FLOW-745)", () => {
+    expect(beoFieldChoices).toEqual(beoFields(content).map(({ key, label }) => ({ key, label })));
   });
 
   it("treats date, location, guest count and menu as the key fields by default", () => {

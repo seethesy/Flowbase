@@ -3,24 +3,40 @@ import { useEffect, useState, type FormEvent } from "react";
 import { companyProfileSchema, MAX_LOGO_LENGTH, type CompanyProfile } from "../../../../shared/settings";
 import { settingsApi, useBusinessSettings } from "../../../services/settings";
 import { Block, PageGrid } from "../../../app/live-edit/page-grid";
-import { Button, FormField, Section, UploadField } from "../../../components/shared";
+import { Button, FormField, Section, UnsavedLeaveGuard, UploadField } from "../../../components/shared";
 import { T } from "../../../app/copy";
 import { DefaultsCard, SmsSettingsCard } from "./defaults";
 import { EmailSettings } from "../../home/notifications";
-import { usePermissions } from "../../../app/permissions";
 import { messageOf, SaveMessages, useSaveState } from "./common";
 import { SettingsFields } from "../settings-fields";
 import { LayoutRow } from "../../../app/live-edit/layout-row";
+import { SubTabs } from "./sub-tabs";
 
+// Settings › Company (FLOW-745, Admin): four sub-tabs, each its own page
+// layout with one Save: Company (the profile), Notifications (the Admin's own),
+// Defaults and SMS. Leaving one with unsaved changes asks first.
 export function CompanyTab() {
-  const manage = usePermissions().can("settings.manage");
-  return <PageGrid pageKey="settings.company">
-    {manage && <Block id="company" name="Company" h={14}><CompanySettings /></Block>}
-    <Block id="email-settings" name="Email settings" h={14}>
-      <EmailSettings collapsible title={<T id="settings.settings-page.email-settings">Email settings</T>} />
+  return <SubTabs copyKey="settings.company" tabs={[
+    { tab: "company", name: "Company", page: <PageGrid pageKey="settings.company">
+      <Block id="company" name="Company" h={14}><CompanySettings /></Block>
+    </PageGrid> },
+    { tab: "notifications", name: "Notifications", page: <NotificationsPage /> },
+    { tab: "defaults", name: "Defaults", page: <PageGrid pageKey="settings.defaults">
+      <Block id="defaults" name="Defaults" h={16}><DefaultsCard /></Block>
+    </PageGrid> },
+    { tab: "sms", name: "SMS", page: <PageGrid pageKey="settings.sms">
+      <Block id="sms-settings" name="SMS settings" h={10}><SmsSettingsCard /></Block>
+    </PageGrid> },
+  ]} />;
+}
+
+// Each person's own Email and SMS choices (FLOW-745): the Admin's
+// Notifications sub-tab, and the only tab other roles have, "My notifications".
+export function NotificationsPage() {
+  return <PageGrid pageKey="settings.notifications">
+    <Block id="email-settings" name="My notifications" h={14}>
+      <EmailSettings guard collapsible title={<T id="settings.settings-page.email-settings">My notifications</T>} />
     </Block>
-    {manage && <Block id="defaults" name="Defaults" h={16}><DefaultsCard /></Block>}
-    {manage && <Block id="sms-settings" name="SMS settings" h={10}><SmsSettingsCard /></Block>}
   </PageGrid>;
 }
 
@@ -52,6 +68,7 @@ function CompanySettings() {
   const [draft, setDraft] = useState<CompanyProfile>(settings.company);
   useEffect(() => setDraft(settings.company), [settings.company]);
   const save = useSaveState();
+  const dirty = JSON.stringify(draft) !== JSON.stringify(settings.company);
   const set = <K extends keyof CompanyProfile>(key: K, value: CompanyProfile[K]) =>
     setDraft((current) => ({ ...current, [key]: value }));
   const submit = async (event: FormEvent) => {
@@ -97,6 +114,7 @@ function CompanySettings() {
     <Section title={<T id="settings.company-settings.company-profile">Company profile</T>} collapsible>
       <LayoutRow rowKey="company.hint"><p className="settings-hint"><T id="settings.company-settings.shown-at-the-top-of">Shown at the top of printed documents.</T></p></LayoutRow>
       <form className="settings-form" noValidate onSubmit={(e) => void submit(e)}>
+        {dirty && <UnsavedLeaveGuard dirty />}
         <SaveMessages error={save.error} notice={save.notice} />
         <SettingsFields cardKey="company" fields={fields}>
           <div className="form-grid">{fields[0].content}{fields[1].content}</div>

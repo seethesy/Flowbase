@@ -26,13 +26,15 @@ const screens = [
   "/marketing", "/kitchen/photos", "/documents", "/profile", "/tasks", "/tasks/all", "/tasks/templates", "/sops",
   "/settings", "/settings?view=staff", "/settings?view=lists", "/settings?view=events", "/settings?view=inventory",
   "/settings?view=imports", "/settings?view=connections", "/settings?view=history",
-  // Not /settings/collector (which shows the collector's health): its SMS
-  // outbox endpoint has no shared response contract yet, which the fixture
-  // rejects on any visit.
   // FLOW-471/472/475: Users, Roles & permissions, Fields, Locations, Categories,
   // Imports and Archived are cards on the Staff, History and (FLOW-626) Lists,
   // Events, Inventory and Imports tabs.
-  "/settings/usage", "/settings/operations",
+  // FLOW-745/746/748: the Company, Staff and Connections sub-tabs, each its own
+  // page layout, and Time Tracking's Operational reports.
+  "/settings?view=company&tab=notifications", "/settings?view=company&tab=defaults", "/settings?view=company&tab=sms",
+  "/settings?view=staff&tab=roles", "/settings?view=staff&tab=navigation",
+  "/settings?view=connections&tab=status", "/settings?view=connections&tab=collector",
+  "/settings?view=connections&tab=sms", "/settings?view=connections&tab=usage", "/sales/time-tracking?tab=operations",
 ];
 
 async function editAndSave(page: Page, path: string) {

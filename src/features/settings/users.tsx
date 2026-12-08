@@ -15,7 +15,6 @@ import { activeRoleKeys } from "../../../shared/access";
 import { useResource } from "../../app/useResource";
 import { request } from "../../services/core";
 import { Button, DataTable, DetailDrawer, DrawerFooter, ErrorText, FilterBar, FormField, LoadingIndicator, RoleText, Section } from "../../components/shared";
-import { usePageLayoutContext } from "../../app/live-edit/layout-state";
 
 import { roleLabel } from "../../services/users";
 import { rolesApi } from "../../services/roles";
@@ -153,8 +152,6 @@ export function InviteUserCard() {
 
 export function StaffAccessCard() {
   const { actor } = usePermissions();
-  const layout = usePageLayoutContext();
-  const tableMode = Boolean(layout?.editing || layout?.doc?.tables["settings.staff-access"]);
   const roles = useResource(["roles"], rolesApi.list);
   // One key: after a change the list reloads in place (FLOW-189), keeping the
   // current rows on screen until the new ones arrive.
@@ -189,21 +186,25 @@ export function StaffAccessCard() {
   const columns: ColumnDef<User, unknown>[] = [
     { accessorKey: "name", header: "Name", cell: ({ row }) => row.original.status === "revoked" ? row.original.name : <Link to={`/staff/${row.original.id}`}>{row.original.name}</Link> },
     { accessorKey: "email", header: "Email" },
-    { accessorKey: "role", header: "Role", cell: ({ row }) => <RoleText role={row.original.role} /> },
+    // FLOW-746: the role is picked in its own column (not your own, not a revoked invite).
+    { accessorKey: "role", header: "Role", meta: { csv: (user: User) => roleLabel(user.role) }, cell: ({ row }) => {
+      const user = row.original;
+      if (user.status === "revoked") return <RoleText role={user.role} />;
+      return <Dropdown aria-label={`Role for ${user.name}`} value={user.role} disabled={busy || user.id === actor?.userId}
+        onValueChange={async (role) => {
+          setBusy(true); setError("");
+          try { await staffApi.update(user.id, { role }); resource.reload(); }
+          catch (cause) { setError((cause as Error).message); }
+          finally { setBusy(false); }
+        }}>
+        {(roles.data ?? []).filter((role) => !role.archived).map((role) => <option key={role.key} value={role.key}>{role.label}</option>)}
+      </Dropdown>;
+    } },
     { accessorKey: "mobile", header: "Mobile", cell: ({ row }) => formatPhone(row.original.mobile) },
     { accessorKey: "status", header: "Status", cell: ({ row }) => <RoleText role={row.original.status} id="labels.user-status" /> },
     { id: "actions", header: "", enableSorting: false, cell: ({ row }) => {
       const user = row.original;
       return <span className="settings-actions">
-        {user.status !== "revoked" && <Dropdown aria-label={`Role for ${user.name}`} value={user.role} disabled={busy || user.id === actor?.userId}
-          onValueChange={async (role) => {
-            setBusy(true); setError("");
-            try { await staffApi.update(user.id, { role }); resource.reload(); }
-            catch (cause) { setError((cause as Error).message); }
-            finally { setBusy(false); }
-          }}>
-          {(roles.data ?? []).filter((role) => !role.archived).map((role) => <option key={role.key} value={role.key}>{role.label}</option>)}
-        </Dropdown>}
         {actions[user.status].map((action) => <Button key={action} variant="outline" disabled={busy} onClick={() => void change(user, action)}>{labels[action]}</Button>)}
         {user.status !== "revoked" && <Button variant="outline" disabled={busy} onClick={() => { setEditingEmail(user.id); setEmailDraft(user.email); }}><T id="users.user-list.change-email">Change primary email</T></Button>}
         {editingEmail === user.id && <form onSubmit={async (event) => {
@@ -225,62 +226,11 @@ export function StaffAccessCard() {
         {!resource.data && !resource.error && (
           <LoadingIndicator compact label={<T id="users.user-list.loading-users">Loading users…</T>} />
         )}
-        {resource.data && tableMode && <><FilterBar table="settings.staff-access">{null}</FilterBar>
-          <DataTable copyKey="settings.staff-access" data={resource.data} columns={columns} label={<T id="users.user-list.staff-access">Staff access</T>} /></>}
-        {!tableMode && resource.data?.map((user) => (
-          <article className="user-access-row" key={user.id}>
-            <div>
-              <strong>
-                {user.status === "revoked" ? (
-                  user.name
-                ) : (
-                  <Link to={`/staff/${user.id}`}>{user.name}</Link>
-                )}
-              </strong>
-              <p>
-                {user.email} · <RoleText role={user.role} />
-              </p>
-              <p>
-                {formatPhone(user.mobile)} · <RoleText role={user.status} id="labels.user-status" />
-              </p>
-            </div>
-            <div>
-              {user.status !== "revoked" && <label>
-                <T id="users.user-list.assigned-role">Assigned role</T>
-                <Dropdown aria-label={`Role for ${user.name}`} value={user.role} disabled={busy || user.id === actor?.userId}
-                  onValueChange={async (role) => {
-                    setBusy(true); setError("");
-                    try { await staffApi.update(user.id, { role }); resource.reload(); }
-                    catch (cause) { setError((cause as Error).message); }
-                    finally { setBusy(false); }
-                  }}>
-                  {(roles.data ?? []).filter((role) => !role.archived).map((role) =>
-                    <option key={role.key} value={role.key}>{role.label}</option>)}
-                </Dropdown>
-              </label>}
-              {actions[user.status].map((action) => (
-                <Button
-                  key={action}
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() => void change(user, action)}
-                >
-                  {labels[action]}
-                </Button>
-              ))}
-              {user.status !== "revoked" && <Button variant="outline" disabled={busy} onClick={() => { setEditingEmail(user.id); setEmailDraft(user.email); }}><T id="users.user-list.change-email">Change primary email</T></Button>}
-            </div>
-            {editingEmail === user.id && <form onSubmit={async (event) => {
-              event.preventDefault(); setBusy(true); setError(""); setNotice("");
-              try {
-                await request(userSchema, `/api/admin/users/${user.id}/email`, "PUT", { email: emailDraft });
-                setEditingEmail(null); setNotice("Contact email changed. The user's Google sign-in stays linked, and they were notified."); resource.reload();
-              } catch (cause) { setError((cause as Error).message); }
-              finally { setBusy(false); }
-            }}><label><T id="users.user-list.primary-email">Primary contact email </T><input type="email" required maxLength={254} value={emailDraft} onChange={(event) => setEmailDraft(event.target.value)} /></label>
-              <Button type="submit" disabled={busy}><T id="users.user-list.save-email">Save email</T></Button><Button type="button" variant="outline" onClick={() => setEditingEmail(null)}><T id="users.user-list.cancel-email">Cancel</T></Button></form>}
-          </article>
-        ))}
+        {/* FLOW-746: one searchable table (Search above eight people), each
+            row with its role and actions. */}
+        {resource.data && resource.data.length > 0 && <><FilterBar table="settings.staff-access">{null}</FilterBar>
+          <DataTable copyKey="settings.staff-access" data={resource.data} columns={columns} stickyFirstColumn
+            label={<T id="users.user-list.staff-access">Staff access</T>} /></>}
         {resource.data?.length === 0 && <p><T id="users.user-list.no-users-yet">No users yet.</T></p>}
       </Section>
   );

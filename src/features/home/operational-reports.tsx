@@ -1,11 +1,9 @@
 import { DateFilter } from "../../components/filter-row";
-import { baseRole } from "../../../shared/access";
 import { proposalPath } from "../../../shared/proposals";
 import { useState } from "react";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { Link } from "react-router-dom";
 import { addLocalDays, utcToBusinessTime } from "../../../shared/time";
-import { useAuth } from "../../app/auth";
 import { usePermissions } from "../../app/permissions";
 import { useResource } from "../../app/useResource";
 import { PageHeader, Section, Button, LoadingSkeleton, ErrorText } from "../../components/shared";
@@ -13,8 +11,6 @@ import { leadsApi } from "../../services/leads";
 import { timeApi } from "../../services/time-tracking";
 import { operationalReportsApi } from "../../services/operational-reports";
 import { T } from "../../app/copy";
-import { CollectorHealthPage } from "./collector-health";
-import { UsagePage } from "../settings/usage";
 
 const csvCell = (value: string | number) => {
   const safe = typeof value === "string" && /^[\s]*[=+@-]/.test(value) ? `'${value}` : String(value);
@@ -30,17 +26,14 @@ const exportCsv = (rows: (string | number)[][]) => {
   URL.revokeObjectURL(url);
 };
 
+// FLOW-748: the reports only. Collector health, the SMS outbox and usage are
+// on Settings › Connections (Admin).
 export function OperationalReports({ embedded = false }: { embedded?: boolean } = {}) {
-  const user = useAuth()?.user;
   const { can } = usePermissions();
-  if (user && baseRole(user.role) === "technical") return <>
-    {!embedded && <PageHeader pageKey="reports.operations" title={<T id="operational-reports.operational-reports.operational-reports">Operational reports</T>} />}
-    <CollectorHealthPage embedded /><UsagePage embedded />
-  </>;
-  return <OperationalReportsContent userRole={user ? baseRole(user.role) : undefined} embedded={embedded} allowed={can("reports.operations.read")} />;
+  return <OperationalReportsContent embedded={embedded} allowed={can("reports.operations.read")} />;
 }
 
-function OperationalReportsContent({ userRole, embedded, allowed }: { userRole?: string; embedded: boolean; allowed: boolean }) {
+function OperationalReportsContent({ embedded, allowed }: { embedded: boolean; allowed: boolean }) {
   const [from, setFrom] = useState(() => addLocalDays(utcToBusinessTime(new Date()).date, -29));
   const [to, setTo] = useState(() => utcToBusinessTime(new Date()).date);
   const range = { from, to };
@@ -64,7 +57,6 @@ function OperationalReportsContent({ userRole, embedded, allowed }: { userRole?:
   ];
   return <>
     {!embedded && <PageHeader pageKey="reports.operations" title={<T id="operational-reports.operational-reports.operational-reports">Operational reports</T>} subtitle={<T id="operational-reports.operational-reports.time-leads-rental-use-and">Time, leads, rental use and purchasing</T>} />}
-    {embedded && <h2><T id="operational-reports.operational-reports.operational-reports">Operational reports</T></h2>}
     <PageGrid pageKey="reports.operations">
     <Block id="dates" name="Dates and export" h={3}>
     <div className="sales-actions">
@@ -107,6 +99,5 @@ function OperationalReportsContent({ userRole, embedded, allowed }: { userRole?:
       </Block>
       )}
     </PageGrid>
-    {data && timeData && leadData && userRole === "admin" && <><CollectorHealthPage embedded /><UsagePage embedded /></>}
   </>;
 }

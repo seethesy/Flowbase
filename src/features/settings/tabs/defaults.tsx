@@ -2,12 +2,13 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { Dropdown } from "../../../components/ui/Dropdown";
 import { PeoplePicker } from "../../../components/ui/people-picker";
 import { RoundCheck } from "../../../components/ui/round-check";
-import { Button, FormField, Section } from "../../../components/shared";
+import { Button, FormField, Section, UnsavedLeaveGuard } from "../../../components/shared";
 import { useResource } from "../../../app/useResource";
 import { LabelT, T, useCopy } from "../../../app/copy";
 import { businessDefaultsSchema, timeIntervalChoices, type BusinessDefaults } from "../../../../shared/settings";
 import { ratioBasisLabels, ratioBasisSchema } from "../../../../shared/inventory";
 import { notificationCatalog, notificationTypes } from "../../../../shared/notifications";
+import { beoFieldChoices } from "../../../../shared/beo";
 import { settingsApi, useBusinessSettings } from "../../../services/settings";
 import { staffApi } from "../../../services/staff";
 import { cardFields, cardChanged, draftOf, mergeCard, valuesOf, type DefaultsCard, type DefaultsDraft, type NumberKey } from "../defaults-draft";
@@ -15,8 +16,9 @@ import { SaveMessages, useSaveState } from "./common";
 import { SettingsFieldBox, SettingsFields } from "../settings-fields";
 import { LayoutRow } from "../../../app/live-edit/layout-row";
 
-// The business defaults as three cards (FLOW-473): Defaults and SMS settings on
-// the Company tab, Per-guest ratio defaults on the Records tab. Each keeps its
+// The business defaults as three cards (FLOW-473): Defaults and SMS settings,
+// each its own sub-tab of the Company tab (FLOW-745), Per-guest ratio defaults
+// on the Inventory tab. Each keeps its
 // own draft and saves only its own fields onto the latest saved defaults
 // (defaults-draft.ts), so saving one never saves, wipes or overwrites another's.
 
@@ -65,7 +67,9 @@ function useCardDraft(card: DefaultsCard) {
       await settingsApi.saveDefaults(parsed.data);
     }, notice);
   };
-  return { settings, draft, set, save, submit };
+  // FLOW-745: the card's own fields differ from what is saved.
+  const dirty = own(card, draft, settings.defaults) !== own(card, draftOf(settings.defaults), settings.defaults);
+  return { settings, draft, set, save, submit, dirty };
 }
 
 function NumberField({ value, onChange, label, hint, min = 0 }: {
@@ -81,11 +85,16 @@ function NumberField({ value, onChange, label, hint, min = 0 }: {
 export function DefaultsCard() {
   const specificManagersLabel = useCopy("settings.default-settings.specific-task-managers", "Specific task managers");
   const staff = useResource(["staff"], () => staffApi.list(), { reference: true });
-  const { draft, set, save, submit } = useCardDraft("defaults");
+  const { draft, set, save, submit, dirty } = useCardDraft("defaults");
   const number = (key: NumberKey) => ({ value: draft[key], onChange: (value: string) => set(key, value) });
+  // FLOW-745: every BEO field by name, and any saved key no field has any more
+  // (kept as it is, so a save keeps the same keys).
+  const keyChoices = [...beoFieldChoices,
+    ...draft.beoKeyFields.filter((key) => !beoFieldChoices.some((choice) => choice.key === key)).map((key) => ({ key, label: key }))];
   return (
     <Section title={<T id="settings.default-settings.defaults">Defaults</T>} collapsible>
       <form className="settings-form" noValidate onSubmit={(e) => submit(e, "Defaults saved.")}>
+        {dirty && <UnsavedLeaveGuard dirty />}
         <SaveMessages error={save.error} notice={save.notice} />
         <SettingsFields cardKey="defaults"><div className="form-grid">
           <SettingsFieldBox id="default-task-managers"><FormField label={<T id="settings.default-settings.default-task-managers">Default task managers</T>}
@@ -158,13 +167,23 @@ export function DefaultsCard() {
             onChange={(e) => set("paymentTerms", e.target.value)}
           />
         </FormField></SettingsFieldBox>
-        <SettingsFieldBox id="beo-key-fields"><FormField label={<T id="settings.default-settings.beo-key-fields">BEO key fields</T>} hint={<T id="settings.default-settings.one-field-key-per-line">One field key per line (date_time, location, guest_count, menu, dress_code, staff_roster, timeline, equipment). A change to one sends an approved BEO back for approval.</T>}>
-          <textarea
-            rows={3}
-            value={draft.beoKeyFields}
-            onChange={(e) => set("beoKeyFields", e.target.value)}
-          />
-        </FormField></SettingsFieldBox>
+        <SettingsFieldBox id="beo-key-fields"><fieldset className="settings-urgent beo-key-fields">
+          <legend><T id="settings.default-settings.beo-key-fields">BEO key fields</T></legend>
+          <p className="settings-hint"><T id="settings.default-settings.beo-key-fields-hint">A change to a checked field sends an approved BEO back for approval.</T></p>
+          {keyChoices.map((choice) => (
+            <label key={choice.key}>
+              <RoundCheck
+                checked={draft.beoKeyFields.includes(choice.key)}
+                onChange={(e) =>
+                  set("beoKeyFields", e.target.checked
+                    ? keyChoices.map((each) => each.key).filter((key) => key === choice.key || draft.beoKeyFields.includes(key))
+                    : draft.beoKeyFields.filter((key) => key !== choice.key))
+                }
+              />
+              <LabelT id="settings.default-settings.beo-field" value={choice.key}>{choice.label}</LabelT>
+            </label>
+          ))}
+        </fieldset></SettingsFieldBox>
         <SettingsFieldBox id="cleanup-template"><FormField label={<T id="settings.default-settings.beo-cleanup-checklist-template">BEO cleanup checklist template</T>} hint={<T id="settings.default-settings.one-section-per-line-items">One section per line, items separated by semicolons (Kitchen: wipe counters; empty fridge). Copied into each new BEO.</T>}>
           <textarea
             rows={5}
@@ -182,13 +201,14 @@ export function DefaultsCard() {
   );
 }
 
-// Company tab, after Defaults: which notifications also go out by SMS, and the
-// monthly cap (moved from Defaults, decision Q5).
+// Settings › Company › SMS (FLOW-745): which notifications also go out by SMS,
+// and the monthly cap (moved from Defaults, decision Q5).
 export function SmsSettingsCard() {
-  const { draft, set, save, submit } = useCardDraft("sms");
+  const { draft, set, save, submit, dirty } = useCardDraft("sms");
   return (
     <Section title={<T id="settings.sms-settings.sms-settings">SMS settings</T>} collapsible>
       <form className="settings-form" noValidate onSubmit={(e) => submit(e, "SMS settings saved.")}>
+        {dirty && <UnsavedLeaveGuard dirty />}
         <SaveMessages error={save.error} notice={save.notice} />
         <SettingsFields cardKey="sms-settings"><SettingsFieldBox id="urgent-types"><fieldset className="settings-urgent">
           <legend><T id="settings.default-settings.urgent-notification-types-sms">Urgent notification types (SMS)</T></legend>

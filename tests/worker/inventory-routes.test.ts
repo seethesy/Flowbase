@@ -57,6 +57,8 @@ it("lets every inventory reader list categories but reserves category and type w
   expect((await app.request("/api/inventory/categories", { method: "POST", body }, env)).status).toBe(403);
   expect((await app.request("/api/inventory/types", { method: "POST", body: JSON.stringify({ categoryId: id, name: "Leafy" }) }, env)).status).toBe(403);
   expect((await app.request(`/api/inventory/categories/${id}`, { method: "PATCH", body: JSON.stringify({ name: "Other" }) }, env)).status).toBe(403);
+  // FLOW-747: reordering by drag is Admin's too.
+  expect((await app.request("/api/inventory/categories/order", { method: "PUT", body: JSON.stringify({ kind: "rental", ids: [id] }) }, env)).status).toBe(403);
   expect(mock).not.toHaveBeenCalled();
 });
 

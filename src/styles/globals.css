@@ -1545,6 +1545,20 @@ tbody tr.table-row-openable {
   border-color: var(--primary);
   font-weight: 600;
 }
+/* FLOW-745: a tab's own sub-tabs, a quieter row of pills under its title. */
+.tabs.tabs--sub {
+  gap: 6px;
+  margin-bottom: 16px;
+  padding-bottom: 6px;
+}
+.tabs.tabs--sub > button {
+  padding: 5px 12px;
+  border: 0;
+  border-radius: 999px;
+}
+.tabs.tabs--sub > button[aria-selected="true"] {
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
+}
 .detail-grid {
   display: grid;
   grid-template-columns: 1fr 1.25fr;
@@ -2991,23 +3005,6 @@ input.round-check:disabled {
   width: 100%;
   padding: 10px;
 }
-.user-access-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 16px 0;
-  border-bottom: 1px solid var(--border);
-  overflow-wrap: anywhere;
-}
-.user-access-row p {
-  margin: 4px 0;
-}
-.user-access-row button {
-  margin: 4px;
-}
-
 /* Admin live editing: the header's round pencil, "Edit page" (FLOW-240, FLOW-482). */
 .live-edit-toggle {
   display: grid;

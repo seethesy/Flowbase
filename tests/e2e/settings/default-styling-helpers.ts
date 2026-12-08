@@ -5,8 +5,6 @@ import { pressFrame } from "./page-grid-helpers";
 // batch-default-styling (FLOW-594 to FLOW-599): the routed pages the sweeps
 // visit, and saving each page's code layout so it draws on its page grid, as
 // pages with a saved layout do (a page with none renders its code as is).
-// Not /settings/collector: its SMS outbox endpoint has no shared response
-// contract yet (as in page-grid-every-screen.spec.ts).
 export const sweepScreens = [
   "/", "/leads", "/leads/dashboard", "/leads/contracts", "/leads/payment", "/proposals",
   "/sales/overview", "/sales/pipeline", "/sales/time-tracking", "/marketing/overview", "/documents/overview",
@@ -16,7 +14,7 @@ export const sweepScreens = [
   "/recipes", "/kitchen/overview", "/kitchen/menus", "/events/overview",
   "/beos", "/production", "/sales/network?view=venues", "/vendors", "/staff", "/staffing/schedule", "/staffing/payroll",
   "/documents", "/profile", "/tasks", "/tasks/all", "/tasks/templates", "/sops",
-  "/settings", "/settings?view=staff", "/settings?view=records", "/settings/usage",
+  "/settings", "/settings?view=staff", "/settings?view=records", "/settings?view=connections&tab=usage",
 ];
 
 // Saves the page's layout as the code lays it out: one change (Show on phones

@@ -2,43 +2,50 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { z } from "zod";
 import { useResource } from "../../app/useResource";
-import { PageHeader, Section } from "../../components/shared";
+import { Button, FormField, Section } from "../../components/shared";
 import { request } from "../../services/core";
 import { settingsApi, useBusinessSettings } from "../../services/settings";
 import { usePermissions } from "../../app/permissions";
-import { T } from "../../app/copy";
+import { LabelT, T } from "../../app/copy";
+import { SaveMessages, useSaveState } from "./tabs/common";
+import { limitFields, limitText, limitValue, type LimitKey } from "./usage-limits";
 
 const rowSchema = z.object({ metric: z.string(), label: z.string(), value: z.number(),
   limit: z.number(), period: z.string(), percent: z.number().nullable(),
   source: z.enum(["cloudflare", "estimate"]).optional() });
-const labels = {
-  workerRequests: "Worker requests per day", dbQueries: "Database queries per day",
-  storageBytes: "Supabase Storage bytes", supabaseBytes: "Supabase database bytes",
-  githubMinutes: "GitHub Actions minutes per month",
-} as const;
 const format = (metric: string, value: number) =>
   metric.endsWith("bytes") ? `${(value / 1024 ** 2).toFixed(1)} MB` : value.toLocaleString();
+type Draft = Record<LimitKey, string>;
+const draftOf = (limits: Record<LimitKey, number>): Draft =>
+  Object.fromEntries(limitFields.map((field) => [field.key, limitText(field, limits[field.key])])) as Draft;
 
-export function UsagePage({ embedded = false }: { embedded?: boolean } = {}) {
+// Settings › Connections › Usage (FLOW-748; the /settings/usage page before):
+// current usage against the free-tier limits, and the limits, storage in GB.
+export function UsagePage() {
   const manage = usePermissions().can("settings.manage");
   const settings = useBusinessSettings();
   const [revision, setRevision] = useState(0);
-  const [draft, setDraft] = useState(settings.defaults.freeTierLimits);
-  const [message, setMessage] = useState("");
-  useEffect(() => setDraft(settings.defaults.freeTierLimits), [settings.defaults]);
+  const [draft, setDraft] = useState(() => draftOf(settings.defaults.freeTierLimits));
+  useEffect(() => setDraft(draftOf(settings.defaults.freeTierLimits)), [settings.defaults]);
+  const save = useSaveState();
   const usage = useResource(["free-tier-usage", revision], () =>
     request(rowSchema.array(), "/api/admin/usage"));
-  const save = async (event: FormEvent) => {
+  const submit = async (event: FormEvent) => {
     event.preventDefault();
-    try {
-      await settingsApi.saveDefaults({ ...settings.defaults, freeTierLimits: draft });
-      setMessage("Limits saved."); setRevision((value) => value + 1);
-    } catch (error) { setMessage(error instanceof Error ? error.message : "Unable to save limits."); }
+    const limits: Partial<Record<LimitKey, number>> = {};
+    for (const field of limitFields) {
+      const value = limitValue(field, draft[field.key]);
+      if (value === null) return save.fail(`Enter a number above 0 for ${field.label}.`);
+      limits[field.key] = value;
+    }
+    // Onto the latest saved defaults, so another card's save meanwhile stays.
+    const saved = await save.run(async () => {
+      const latest = (await settingsApi.load()).defaults;
+      await settingsApi.saveDefaults({ ...latest, freeTierLimits: limits as Record<LimitKey, number> });
+    }, "Limits saved.");
+    if (saved) setRevision((value) => value + 1);
   };
-  return <>
-    {embedded ? <h2><T id="usage.usage-page.free-tier-usage">Free-tier usage</T></h2> :
-      <PageHeader pageKey="settings.usage" title={<T id="usage.usage-page.free-tier-usage">Free-tier usage</T>} subtitle={<T id="usage.usage-page.approximate-current-usage-and-configurable">Approximate current usage and configurable warning levels.</T>} />}
-    <PageGrid pageKey="settings.usage">
+  return <PageGrid pageKey="settings.usage">
     <Block id="current-usage" name="Current usage" h={10}>
     <Section title={<T id="usage.usage-page.current-usage">Current usage</T>}>
       {usage.error && <p role="alert"><T id="usage.usage-page.unable-to-load-usage">Unable to load usage.</T></p>}
@@ -48,21 +55,25 @@ export function UsagePage({ embedded = false }: { embedded?: boolean } = {}) {
         {row.source === "cloudflare" && <> · <T id="usage.usage-page.source-cloudflare">from Cloudflare</T></>}
         {row.source === "estimate" && <> · <T id="usage.usage-page.source-estimate">estimate</T></>}
       </li>)}</ul>
-      <p><T id="usage.usage-page.usage-sources">Worker requests and database queries come from Cloudflare, read hourly, once its Analytics token is set up. Until then they are estimated by the Worker and can run low. Supabase Storage is the size of the files bucket and Supabase database the size of the database, each against what the Supabase Pro plan includes; GitHub minutes are reported by the ops workflow.</T></p>
+      <p className="settings-hint"><T id="usage.usage-page.usage-sources">Worker requests and database queries come from Cloudflare, read hourly, once its Analytics token is set up. Until then they are estimated by the Worker and can run low. Supabase Storage is the size of the files bucket and Supabase database the size of the database, each against what the Supabase Pro plan includes; GitHub minutes are reported by the ops workflow.</T></p>
     </Section>
     </Block>
     {manage && <Block id="limits" name="Free-tier limits" h={12}><Section title={<T id="usage.usage-page.free-tier-limits">Free-tier limits</T>}>
-      <form onSubmit={(event) => void save(event)}>
-        {Object.entries(labels).map(([key, label]) => <p key={key}><label>{label}{" "}
-          <input type="number" min="1" step="1" value={draft[key as keyof typeof draft]}
-            onChange={(event) => setDraft((current) => ({ ...current,
-              [key]: Number(event.target.value) }))} />
-        </label></p>)}
-        <button type="submit"><T id="usage.usage-page.save-limits">Save limits</T></button>
+      <form className="settings-form usage-limits" noValidate onSubmit={(event) => void submit(event)}>
+        <SaveMessages error={save.error} notice={save.notice} />
+        {limitFields.map((field) => <FormField key={field.key}
+          label={<LabelT id="usage.usage-page.limit" value={field.key}>{field.label}</LabelT>}>
+          <span className="usage-limit">
+            <input type="number" min="0" step={field.gb ? "any" : "1"} inputMode={field.gb ? "decimal" : "numeric"}
+              value={draft[field.key]} onChange={(event) => setDraft((current) => ({ ...current, [field.key]: event.target.value }))} />
+            <LabelT id="usage.usage-page.limit-unit" value={field.key}>{field.unit}</LabelT>
+          </span>
+        </FormField>)}
+        <div className="form-actions">
+          <Button type="submit" disabled={save.busy}><T id="usage.usage-page.save-limits">Save limits</T></Button>
+        </div>
       </form>
-      {message && <p role="status">{message}</p>}
-      <p><T id="usage.usage-page.sms-uses-the-monthly-cap">SMS uses the monthly cap in Settings → Defaults.</T></p>
+      <p className="settings-hint"><T id="usage.usage-page.sms-uses-the-monthly-cap">SMS uses the monthly cap in Settings → Company → SMS.</T></p>
     </Section></Block>}
-    </PageGrid>
-  </>;
+  </PageGrid>;
 }

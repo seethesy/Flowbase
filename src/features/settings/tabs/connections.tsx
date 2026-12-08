@@ -1,6 +1,10 @@
 import { systemStatusSchema } from "../../../../shared/system-health";
 import { SystemStatusCard } from "./system-status";
 import { useState, type ReactNode } from "react";
+import { z } from "zod";
+import { SubTabs } from "./sub-tabs";
+import { CollectorHealthPage, SmsOutboxPage } from "../../home/collector-health";
+import { UsagePage } from "../usage";
 import { Block, PageGrid } from "../../../app/live-edit/page-grid";
 import type { CodeColumns } from "../../../app/live-edit/layout-state";
 import { useResource } from "../../../app/useResource";
@@ -104,20 +108,54 @@ const services: Record<ConnectionService, Service> = {
   },
 };
 const order = Object.keys(services) as ConnectionService[];
-const columns: CodeColumns = { above: ["system-status"], columns: [["docusign", "bark", "lead-mailbox"], ["square", "eventective"], ["eventbrite", "zoominfo"]] };
+const columns: CodeColumns = { columns: [["docusign", "bark", "lead-mailbox"], ["square", "eventective"], ["eventbrite", "zoominfo"]] };
 
+// FLOW-748: Connections in five sub-tabs, each its own page layout: the
+// services (Integrations), System status (with failed ingest receipts; the
+// Operations page before), Collector, SMS outbox and Usage (pages of their own
+// before, which /settings/collector, /settings/usage and /settings/operations
+// now open).
 export function ConnectionsTab() {
-  const connections = useResource(["settings-system-status"], () => request(systemStatusSchema, "/api/admin/system-status"));
+  return <SubTabs copyKey="settings.connections" tabs={[
+    { tab: "integrations", name: "Integrations", page: <IntegrationsPage /> },
+    { tab: "status", name: "System status", page: <SystemStatusPage /> },
+    { tab: "collector", name: "Collector", page: <CollectorHealthPage /> },
+    { tab: "sms", name: "SMS outbox", page: <SmsOutboxPage /> },
+    { tab: "usage", name: "Usage", page: <UsagePage /> },
+  ]} />;
+}
+
+// The status request carries the service cards too (FLOW-655).
+const useSystemStatus = () => useResource(["settings-system-status"], () => request(systemStatusSchema, "/api/admin/system-status"));
+
+function IntegrationsPage() {
+  const connections = useSystemStatus();
   if (connections.error) return <ErrorText message={connections.error} />;
   if (!connections.data) return <LoadingSkeleton />;
   const byService = new Map(connections.data.connections.map((connection) => [connection.service, connection]));
   return <PageGrid pageKey="settings.connections" columns={columns}
-    blockIds={["system-status", "docusign", "square", "eventbrite", "bark", "eventective", "zoominfo", "lead-mailbox"]}>
-    <Block id="system-status" name="System status" h={22}><SystemStatusCard resource={connections} /></Block>
+    blockIds={["docusign", "square", "eventbrite", "bark", "eventective", "zoominfo", "lead-mailbox"]}>
     {order.map((service) => {
       const connection = byService.get(service);
       return connection && <Block key={service} id={service} name={services[service].label} h={10}><ConnectionCard connection={connection} /></Block>;
     })}
+  </PageGrid>;
+}
+
+const receiptSchema = z.object({ id: z.string(), source: z.string().optional(), lastError: z.string().nullable().optional() });
+function SystemStatusPage() {
+  const status = useSystemStatus();
+  const receipts = useResource(["operations-receipts"], () => request(receiptSchema.array(), "/api/admin/ingest-receipts?status=failed"));
+  return <PageGrid pageKey="settings.operations">
+    <Block id="system-status" name="System status" h={22}><SystemStatusCard resource={status} /></Block>
+    <Block id="receipts" name="Failed ingest receipts" h={10}>
+      <Section title={<T id="operations.operations-page.failed-ingest-receipts">Failed ingest receipts</T>}>
+        <ErrorText message={receipts.error} />
+        {!receipts.data && !receipts.error && <LoadingSkeleton />}
+        {receipts.data?.length === 0 && <p className="settings-empty"><T id="operations.operations-page.none">None.</T></p>}
+        <ul>{receipts.data?.map((item) => <li key={item.id}>{item.id} · {item.source ?? <T id="operations.operations-page.ingest">ingest</T>}{item.lastError && ` · ${item.lastError}`}</li>)}</ul>
+      </Section>
+    </Block>
   </PageGrid>;
 }
 
