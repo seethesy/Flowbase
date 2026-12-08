@@ -58,6 +58,16 @@ describe("structured proposal pricing (FLOW-518)", () => {
     expect(cateringCents(full.catering, null)).toBe(25_000);
   });
 
+  it("counts a custom item with no price as $0 and still lists it (FLOW-700 AC1, AC3)", () => {
+    const sliders = { id: "sliders", name: "Late-night sliders", priceCents: null, details: "Served at 10 PM" };
+    const withSliders = doc({ catering: { ...catering, customItems: [...catering.customItems, sliders] } });
+    expect(withSliders.catering.customItems.at(-1)?.priceCents).toBeNull();
+    expect(cateringCents(withSliders.catering, GUESTS)).toBe(227_500);
+    expect(sectionTotals(withSliders, GUESTS).catering_quote).toBe(227_500);
+    const line = structuredPricing(withSliders, [], GUESTS).lines.find((one) => one.id === "catering:sliders");
+    expect(line).toMatchObject({ name: "Late-night sliders", unitPriceCents: 0, notes: "Served at 10 PM" });
+  });
+
   it("gives Staffing $810.00 and Rentals $905.00 (AC2, AC3)", () => {
     const totals = sectionTotals(full, GUESTS);
     expect(totals.staffing).toBe(81_000);

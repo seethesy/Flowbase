@@ -124,7 +124,7 @@ test("FLOW-582 AC1–AC3: an empty title refuses Save, a hidden title keeps its 
   await expect(saveChanges(page)).toBeEnabled();
 
   // AC2: hidden on the page, still named in the editor.
-  await content.getByRole("checkbox", { name: "Show title" }).uncheck();
+  await content.getByRole("checkbox", { name: "Show header" }).uncheck();
   await expect(editBlock(page, KEY, await cardId(page))).toHaveAttribute("aria-label", /^Notes, row 2/);
 
   // AC3: a second Note is "Notes 2", and the editor asks for a name.

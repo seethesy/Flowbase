@@ -26,7 +26,7 @@ import { pickerSource, recordPickerNouns, recordPickerOffered } from "../../../s
 
 
 // An organizer's settings (FLOW-256/327), shown in the inspector's Content tab
-// since FLOW-459 (the card builder drawer is gone): its Title and Show title
+// since FLOW-459 (the card builder drawer is gone): its Title and Show header
 // (FLOW-582), Shows (the source), Fields, Which rows (filters, sort, rows) and
 // a live preview. A Table's fields are its columns, a Fields organizer's its
 // boxes; FLOW-580 retired "Display as". A Card or Note organizer has only its
@@ -386,7 +386,7 @@ export function CardContent({
               {titleError}
             </p>
           )}
-          {titleOptions && <InspectorCheck label="Show title" checked={titleOptions.shown} onChange={titleOptions.onShown} />}
+          {titleOptions && <InspectorCheck label="Show header" checked={titleOptions.shown} onChange={titleOptions.onShown} />}
         </div>
       )}
       {contentOnly ? (

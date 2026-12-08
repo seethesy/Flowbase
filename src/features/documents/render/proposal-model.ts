@@ -62,6 +62,9 @@ export const breakdownLabels: Record<PricedSection, string> = {
 
 const PT_PER_IN = 72;
 const hex = (color: string) => color.replace(/^#/, "").toLowerCase();
+// FLOW-700: a custom menu item's notes print under its name, smaller and grey.
+export const CUSTOM_ITEM_NOTES_SIZE = 9;
+export const CUSTOM_ITEM_NOTES_COLOR = "6b7280";
 // Images are measured in CSS pixels; a point is 4/3 of a pixel.
 const PX_PER_PT = 4 / 3;
 
@@ -297,11 +300,17 @@ class Builder {
       if (group) this.sub(group);
       for (const name of names) this.para(name, { list: { type: "bullet", level: 0 } });
     }
-    // Custom items: name and price, details as a sub-heading line under it.
+    // Custom items: the name and its price (none when it has no price,
+    // FLOW-700), with the notes as a smaller grey subtitle on the item's own
+    // line block.
     for (const item of customItems) {
       if (!item.name.trim()) continue;
-      this.para([text(item.name.trim(), { bold: true }), text(` ${formatCents(item.priceCents)}`)], { spaceBefore: 4 });
-      if (item.details.trim()) this.sub(item.details.trim());
+      const notes = item.details.trim();
+      this.para([
+        text(item.name.trim(), { bold: true }),
+        ...(item.priceCents === null ? [] : [text(` ${formatCents(item.priceCents)}`)]),
+        ...(notes ? [{ kind: "lineBreak" } as const, text(notes, { size: CUSTOM_ITEM_NOTES_SIZE, color: CUSTOM_ITEM_NOTES_COLOR })] : []),
+      ], { spaceBefore: 4 });
     }
   }
 

@@ -54,7 +54,8 @@ export const elementKinds = {
   divider: { ...entry("Divider", "box", full, gridActions), page },
   button: { ...entry("Button", "button", inline, sized(["edit", "left", "right", "into-card", "to-heading", "hide", "delete"]), "label"), page: { ...page, actions: sized(gridActions) }, box: { ...box, actions: sized(box.actions) } },
   filters: entry("Filter bar", "inline", inline, ["edit", "hide"]),
-  table: entry("Table", "inline", ["content", "visibility"], ["edit", "hide", "delete"]),
+  // FLOW-698: its Style tab holds the header bar's Show header switch.
+  table: { ...entry("Table", "inline", ["content", "style", "visibility"], ["edit", "hide", "delete"]), styles: [] },
   hint: entry("Hint text", "inline", ["content", "visibility"], sized(["words", "delete"]), "label"),
   list: { ...entry("List", "inline", inline, ["edit", "hide"], "body"), page: { ...page, actions: sized(gridActions) }, box: { ...box, actions: sized(box.actions) } },
   row: entry("Row", "inline", [], []),

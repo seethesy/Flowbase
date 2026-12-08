@@ -58,3 +58,28 @@
 }
 .record-warnings-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
 .record-warnings-list ul { margin: 4px 0 8px; padding-left: 18px; }
+
+/* FLOW-701: the Source column's bubble (src/features/leads/lead-source-bubble.tsx). */
+.lead-source {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 1px 9px 1px 8px;
+  border: 1px solid var(--lead-source-border);
+  border-radius: 999px;
+  background: var(--lead-source-bg);
+  color: var(--lead-source-fg);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 20px;
+  text-decoration: none;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  vertical-align: middle;
+}
+a.lead-source:hover { text-decoration: none; filter: brightness(0.96); box-shadow: 0 0 0 3px var(--lead-source-border); }
+a.lead-source:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.lead-source--knot { background: var(--lead-source-knot-bg); border-color: var(--lead-source-knot-border); color: var(--lead-source-knot-fg); }
+.lead-source--plain { background: var(--lead-source-plain-bg); border-color: var(--lead-source-plain-border); color: var(--lead-source-plain-fg); cursor: default; }
+.lead-source__mark { flex: none; width: 12px; height: 12px; opacity: 0.8; }

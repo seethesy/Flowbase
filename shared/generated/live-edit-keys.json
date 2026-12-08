@@ -2157,6 +2157,9 @@
     "leads.inbox.source-count": [
       "count"
     ],
+    "leads.inbox.source-link": [
+      "source"
+    ],
     "leads.inbox.subtitle": [],
     "leads.inbox.title": [],
     "leads.payment.amount": [],

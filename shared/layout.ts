@@ -350,7 +350,9 @@ export const columnSchema = z
 export type ColumnConfig = z.infer<typeof columnSchema>;
 // A table's visible columns in order (FLOW-254); FLOW-460: its rows per page
 // default (a person's own choice still wins on their device), its header row
-// hidden, and the whole table hidden (Hidden items brings it back).
+// hidden, and the whole table hidden (Hidden items brings it back). FLOW-698:
+// its header bar's name (absent: the table's default name) and the bar hidden;
+// the bar is separate from the column header row (`headerHidden`).
 export const TABLE_PAGE_SIZES = [10, 25, 50, 100] as const;
 export const tableConfigSchema = z
   .object({
@@ -358,6 +360,8 @@ export const tableConfigSchema = z
     pageSize: z.union([z.literal(10), z.literal(25), z.literal(50), z.literal(100)]).optional(),
     headerHidden: z.boolean().optional(),
     hidden: z.boolean().optional(),
+    title: plainText(120).optional(),
+    titleHidden: z.boolean().optional(),
     ...lifecycleShape,
   })
   .strict();
@@ -643,26 +647,29 @@ export type LayoutTable = {
   // FLOW-425: the record type its rows are, when they can be deleted: the
   // Admin can add the Delete column (DELETE_COLUMN), a trash button per row.
   deletable?: DeletableEntity;
+  // FLOW-698: the header bar's default name (its page's list name).
+  title: string;
 };
 // The Delete column's key in a table's saved column set (FLOW-425).
 export const DELETE_COLUMN = "delete";
 // Whether a table's Columns menu offers the Delete column.
 export const offersDeleteColumn = (tableKey: string) => Boolean(layoutTables[tableKey]?.deletable);
 export const layoutTables: Record<string, LayoutTable> = {
-  "leads.inbox.table": { source: "leads", locked: [], code: ["notes", "latestBeo"], deletable: "lead" },
+  "leads.inbox.table": { title: "Leads", source: "leads", locked: [], code: ["notes", "latestBeo"], deletable: "lead" },
   // FLOW-667: "archive" is the Archive button column, added from the Columns list.
-  "events.event-table": { source: "events", locked: [], code: ["when", "guests", "archive"] },
-  "clients.client-list": { source: "clients", locked: [], code: ["contact", "email", "phone", "tags"], deletable: "client" },
-  "venues.venue-list": { source: "venues", locked: [], code: ["areas"], deletable: "venue" },
-  "vendors.vendor-list": { source: "vendors", locked: [], code: ["leadTime"], deletable: "vendor" },
-  "staff.staff-directory": { source: "staff", locked: [], code: [], deletable: "staff_member" },
-  "settings.staff-access": { source: "staff", locked: [], code: ["actions"] },
-  "settings.deleted-records": { source: "settings-deleted", locked: [], code: ["type", "actions"] },
-  "settings.settings-history": { source: "settings-history", locked: [], code: ["who"] },
-  "settings.locations": { source: "settings-locations", locked: [], code: ["actions"] },
-  "settings.categories": { source: "settings-categories", locked: [], code: ["types", "actions"] },
-  "settings.import-log": { source: "settings-imports", locked: [], code: [] },
+  "events.event-table": { title: "Events", source: "events", locked: [], code: ["when", "guests", "archive"] },
+  "clients.client-list": { title: "Clients", source: "clients", locked: [], code: ["contact", "email", "phone", "tags"], deletable: "client" },
+  "venues.venue-list": { title: "Venues", source: "venues", locked: [], code: ["areas"], deletable: "venue" },
+  "vendors.vendor-list": { title: "Vendors", source: "vendors", locked: [], code: ["leadTime"], deletable: "vendor" },
+  "staff.staff-directory": { title: "Staff", source: "staff", locked: [], code: [], deletable: "staff_member" },
+  "settings.staff-access": { title: "Staff access", source: "staff", locked: [], code: ["actions"] },
+  "settings.deleted-records": { title: "Deleted records", source: "settings-deleted", locked: [], code: ["type", "actions"] },
+  "settings.settings-history": { title: "Settings history", source: "settings-history", locked: [], code: ["who"] },
+  "settings.locations": { title: "Locations", source: "settings-locations", locked: [], code: ["actions"] },
+  "settings.categories": { title: "Categories", source: "settings-categories", locked: [], code: ["types", "actions"] },
+  "settings.import-log": { title: "Import log", source: "settings-imports", locked: [], code: [] },
   "inventory-lists.inventory-list": {
+    title: "Inventory",
     source: "inventory",
     locked: [],
     // FLOW-291: the old Supplies and Counts pages' columns too.
@@ -672,12 +679,14 @@ export const layoutTables: Record<string, LayoutTable> = {
   },
   // FLOW-279: the inventory pages' other tables.
   "inventory-lists.ingredient-list": {
+    title: "Ingredients",
     source: "inventory",
     locked: [],
     code: ["categoryId", "typeId", "purchase", "recipeUnit", "cost", "vendor", "storage", "onHand"],
     deletable: "inventory_item",
   },
   "inventory-lists.bar-list": {
+    title: "Bar",
     source: "inventory",
     locked: [],
     code: ["brand", "categoryId", "typeId", "container", "pack", "distributor", "cost", "onHand"],
@@ -686,36 +695,36 @@ export const layoutTables: Record<string, LayoutTable> = {
   // FLOW-296: every other data table, so an Admin can resize its columns.
   // The Done check, the title and the Pick up / Drop and Delete buttons always
   // show (locked), whatever columns are saved; Managers is a code column.
-  "tasks.dashboard.table": { source: "tasks", locked: ["done", "title", "actions"], code: ["done", "managers"] },
+  "tasks.dashboard.table": { title: "Tasks", source: "tasks", locked: ["done", "title", "actions"], code: ["done", "managers"] },
   // Owner and Updated are Staffing › SOPs columns from code (FLOW-270).
-  "sops.library": { source: "sops", locked: [], code: ["owner", "updated"], deletable: "sop" },
-  "recipes.recipe-list": { source: "recipes", locked: [], code: ["yield", "dietary", "perServing", "updated", "flags"], deletable: "recipe" },
-  "documents.library": { source: "documents", locked: [], code: ["file", "linked", "uploaded", "size"] },
-  "lead-dashboard.by-source": { source: null, locked: [], code: [] },
-  "lead-dashboard.by-channel": { source: null, locked: [], code: [] },
-  "lead-dashboard.by-salesperson": { source: null, locked: [], code: [] },
-  "time-tracking.by-event": { source: null, locked: [], code: [] },
-  "time-tracking.by-proposal": { source: null, locked: [], code: [] },
-  "time-tracking.workload": { source: null, locked: [], code: [] },
-  "time-tracking.by-date": { source: null, locked: [], code: [] },
-  "beo-list.table": { source: null, locked: [], code: [] },
+  "sops.library": { title: "SOPs", source: "sops", locked: [], code: ["owner", "updated"], deletable: "sop" },
+  "recipes.recipe-list": { title: "Recipes", source: "recipes", locked: [], code: ["yield", "dietary", "perServing", "updated", "flags"], deletable: "recipe" },
+  "documents.library": { title: "Documents", source: "documents", locked: [], code: ["file", "linked", "uploaded", "size"] },
+  "lead-dashboard.by-source": { title: "By source", source: null, locked: [], code: [] },
+  "lead-dashboard.by-channel": { title: "By channel", source: null, locked: [], code: [] },
+  "lead-dashboard.by-salesperson": { title: "By salesperson", source: null, locked: [], code: [] },
+  "time-tracking.by-event": { title: "By event", source: null, locked: [], code: [] },
+  "time-tracking.by-proposal": { title: "By proposal", source: null, locked: [], code: [] },
+  "time-tracking.workload": { title: "Workload", source: null, locked: [], code: [] },
+  "time-tracking.by-date": { title: "By date", source: null, locked: [], code: [] },
+  "beo-list.table": { title: "BEOs", source: null, locked: [], code: [] },
   // FLOW-596: the Sales tracker and Invoices tables moved onto DataTable.
-  "sales.sales-tracker.table": { source: null, locked: [], code: [] },
-  "invoices.table": { source: null, locked: [], code: [] },
-  "purchasing.table": { source: null, locked: [], code: [] },
+  "sales.sales-tracker.table": { title: "Sales tracker", source: null, locked: [], code: [] },
+  "invoices.table": { title: "Invoices", source: null, locked: [], code: [] },
+  "purchasing.table": { title: "Purchasing", source: null, locked: [], code: [] },
   // FLOW-292: the Order tab's reorder tables.
-  "inventory-order.reorder-master": { source: null, locked: [], code: [] },
-  "inventory-order.reorder-bar": { source: null, locked: [], code: [] },
-  "inventory-order.reorder-kitchen": { source: null, locked: [], code: [] },
+  "inventory-order.reorder-master": { title: "Master inventory", source: null, locked: [], code: [] },
+  "inventory-order.reorder-bar": { title: "Bar", source: null, locked: [], code: [] },
+  "inventory-order.reorder-kitchen": { title: "Kitchen", source: null, locked: [], code: [] },
   // FLOW-392: every other DataTable on a routed page.
-  "tasks.all.table": { source: "tasks", locked: ["done", "title", "actions"], code: ["done", "managers"] },
+  "tasks.all.table": { title: "All tasks", source: "tasks", locked: ["done", "title", "actions"], code: ["done", "managers"] },
   // FLOW-410: Staffing › Schedule's shift tables (columns choosable in live edit).
-  "staffing.schedule.my-shifts": { source: null, locked: [], code: [] },
+  "staffing.schedule.my-shifts": { title: "My shifts", source: null, locked: [], code: [] },
   // FLOW-404: its columns can be picked; Serving size, Special requests and
   // Allergies left the default set (meta.defaultHidden).
-  "kitchen-overview.table": { source: null, locked: [], code: [], codePicker: true },
-  "payroll.pay": { source: null, locked: [], code: [] },
-  "payroll.exceptions": { source: null, locked: [], code: [] },
+  "kitchen-overview.table": { title: "Kitchen", source: null, locked: [], code: [], codePicker: true },
+  "payroll.pay": { title: "Pay", source: null, locked: [], code: [] },
+  "payroll.exceptions": { title: "Exceptions", source: null, locked: [], code: [] },
 };
 // Pseudo-columns a table renders that aren't registry fields (locked controls).
 export const controlColumns = new Set(["actions"]);

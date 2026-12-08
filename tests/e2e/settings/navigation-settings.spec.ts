@@ -385,3 +385,20 @@ test("Settings › Navigation's rows fit at 1280×800 with the editor open (FLOW
   await expect(row("Pricing")).toContainText("Hidden for everyone");
   for (const label of ["Vendors list", "Pricing"]) await expectNoCrowding(row(label));
 });
+
+test("with no saved icon choice, Sales shows Trending up and Leads the inbox at 1280 × 800 (FLOW-699 AC1)", async ({ page, isMobile }) => {
+  test.skip(isMobile, "The sidebar is the desktop menu.");
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/#/leads");
+  const sales = sidebar(page).getByRole("link", { name: "Sales", exact: true });
+  const leads = sidebar(page).getByRole("link", { name: "Leads", exact: true });
+  await expect(sales.locator("svg.lucide-trending-up")).toBeVisible();
+  await expect(leads.locator("svg.lucide-inbox")).toBeVisible();
+  await expectNoCrowding(sales);
+  await expectNoCrowding(leads);
+  // The sidebar is gone while editing (FLOW-538), so there is no icon to check there.
+  await startEditing(page);
+  await expect(sidebar(page)).toHaveCount(0);
+  await cancelEditing(page);
+  await expect(leads.locator("svg.lucide-inbox")).toBeVisible();
+});

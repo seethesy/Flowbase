@@ -2,7 +2,7 @@ import { elementName } from "./element-kinds";
 import { Stepper, TextStyleControls, textSizeActions } from "./inspector-controls";
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Eye, EyeOff, Palette, Pencil, PanelTop, Type } from "lucide-react";
 import type { SourceKey } from "../../../shared/fields";
-import { layoutTables, TABLE_PAGE_SIZES, type BlockStyle, type ColumnConfig, type LayoutDoc, type LayoutRow, type TableConfig } from "../../../shared/layout";
+import { layoutItemGone, layoutTables, TABLE_PAGE_SIZES, type BlockStyle, type ColumnConfig, type LayoutDoc, type LayoutRow, type TableConfig } from "../../../shared/layout";
 import { Button } from "../../components/ui/button";
 import { tableFilterBuiltins } from "../../components/table-filters";
 import { DEFAULT_PAGE_SIZE } from "../../components/shared/page-size";
@@ -322,6 +322,7 @@ export function TableChrome({
   layout,
   tableKey,
   name,
+  title,
   columns,
   codeColumns,
   custom,
@@ -334,6 +335,9 @@ export function TableChrome({
   layout: PageLayout;
   tableKey: string;
   name: string;
+  // FLOW-698: the header bar's saved name, its default, whether it shows and
+  // whether it shows when nothing is saved.
+  title: { value: string; fallback: string; shown: boolean; shownByDefault: boolean };
   columns: ColumnConfig[];
   codeColumns: CodeColumn[];
   custom: boolean;
@@ -361,6 +365,15 @@ export function TableChrome({
     { id: "edit", label: "Edit", name: `Edit ${name}`, icon: <Pencil {...icon} />, onClick: () => editor?.showInspector("content") },
     { id: "hide", label: "Hide", name: `Hide ${name}`, icon: <EyeOff {...icon} />, onClick: hide },
   ];
+  // FLOW-698: the header bar's name (FLOW-582 rules: blank is its default
+  // name, and no other organizer or table on the page has it) and switch.
+  const otherTitles = [
+    ...(layout.doc?.blocks ?? []).flatMap((block) => (block.kind === "card" && !layoutItemGone(block) ? [block.card.title] : [])),
+    ...Object.entries(layout.doc?.tables ?? {}).flatMap(([key, table]) => (key !== tableKey && table.title?.trim() && !layoutItemGone(table) ? [table.title] : [])),
+  ].map((other) => other.trim().toLowerCase());
+  const titleTaken = title.value.trim() !== "" && otherTitles.includes(title.value.trim().toLowerCase());
+  const setShown = (shown: boolean) => onChange({ titleHidden: shown === title.shownByDefault ? undefined : !shown });
+  const showHeader = <InspectorCheck label="Show header" checked={title.shown} onChange={setShown} />;
   return (
     <>
       <MiniToolbar kind="table" name={name} actions={actions} extra={<DeleteLayoutButton name={`${tableKey} table`} onDelete={remove} />} />
@@ -369,6 +382,28 @@ export function TableChrome({
         tabs={{
           content: (
             <div className="layout-table-inspector">
+              <section aria-label="Header">
+                <h4 className="layout-inspector-subhead">Header</h4>
+                <label className="form-field">
+                  <span>Name</span>
+                  <input
+                    value={title.value}
+                    maxLength={120}
+                    placeholder={title.fallback}
+                    aria-label="Table name"
+                    aria-invalid={titleTaken ? true : undefined}
+                    aria-describedby={titleTaken ? "table-title-error" : undefined}
+                    onChange={(event) => onChange({ title: event.target.value.trim() ? event.target.value : undefined })}
+                  />
+                  <small className="layout-field-help">{`Empty: ${title.fallback}.`}</small>
+                </label>
+                {titleTaken && (
+                  <p className="live-copy-error" id="table-title-error" role="alert">
+                    {`Another organizer or table is named “${title.value.trim()}”. Give this one its own name.`}
+                  </p>
+                )}
+                {showHeader}
+              </section>
               <section aria-label="Columns">
                 <h4 className="layout-inspector-subhead">Columns</h4>
                 <ColumnsSection tableKey={tableKey} columns={columns} codeColumns={codeColumns} custom={custom} onChange={onColumns} onReset={onReset} />
@@ -396,6 +431,7 @@ export function TableChrome({
               </section>
             </div>
           ),
+          style: <div className="layout-style-panel">{showHeader}</div>,
           visibility: <VisibilityPanel name={name} onHide={hide} onDelete={remove} note={`${name} shows to everyone who can read its records.`} />,
         }}
       />

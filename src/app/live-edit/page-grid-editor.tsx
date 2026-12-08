@@ -693,6 +693,10 @@ export default function PageGridEditor({
               organizer={block.kind !== "text"}
               organizerKind={organizerKindOf(block)}
               table={organizerKindOf(block) === "table"}
+              header={block.kind === "card" ? {
+                shown: !block.style?.titleHidden,
+                onShown: (shown) => patch(block.id, { style: cleanStyle({ ...block.style, titleHidden: shown ? undefined : true }) }),
+              } : undefined}
               style={block.style}
               onChange={(style) => patch(block.id, { style })}
               spacing={block.kind === "text" && block.variant !== "note"}
@@ -799,7 +803,7 @@ export default function PageGridEditor({
     // FLOW-464: "Hide title bar" is now Delete heading; a block saved with it
     // lists here as a deleted heading.
     ...doc.blocks
-      // FLOW-582: an organizer's title is hidden (Show title), never deleted.
+      // FLOW-582: an organizer's title is hidden (Show header), never deleted.
       .filter((block) => !layoutItemGone(block) && block.kind !== "card" && block.style?.titleHidden)
       .map((block) => ({
         key: `title/${block.id}`,
@@ -1040,7 +1044,8 @@ export default function PageGridEditor({
                     // FLOW-533: the selected organizer's inner grid, with the page grid's guides.
                     <OrganizerCanvas
                       name={name}
-                      title={organizerShown(block, item.selected, name)!.card.title}
+                      // FLOW-698: Show header off hides the title here too.
+                      title={block.style?.titleHidden ? "" : organizerShown(block, item.selected, name)!.card.title}
                       container={organizerShown(block, item.selected, name)!.container}
                       source={organizerShown(block, item.selected, name)!.source!}
                       onChange={(next) => saveBoxes(block, next)}

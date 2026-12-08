@@ -5,6 +5,7 @@ import { usePageLayoutContext } from "./layout-state";
 import { usePermissions } from "../permissions";
 import { useTableWidths, clampColumnWidth } from "../../components/shared/table-widths";
 import { Selectable } from "./selectable";
+import { useTableTitle } from "./table-title";
 
 const TableChrome = lazy(() => import("./element-chrome").then((module) => ({ default: module.TableChrome })));
 
@@ -23,6 +24,7 @@ export const tableName = (tableKey: string) => {
   const source = layoutTables[tableKey]?.source;
   return source ? `${fieldRegistry[source].label} table` : "Table";
 };
+
 
 // Locked columns (row controls such as a task's Done check and its Pick up /
 // Delete buttons) always show, whatever column set was saved: the code's first
@@ -46,8 +48,11 @@ export function withLocked(columns: ColumnConfig[], locked: string[], codeColumn
 }
 
 // `paged`: a DataTable, whose pager takes the rows per page default (FLOW-460).
-export function useTableLayout(tableKey: string, codeColumns: CodeColumn[], paged = false) {
+// `title`: this table's default name where the code knows a better one than
+// the table key's (FLOW-698).
+export function useTableLayout(tableKey: string, codeColumns: CodeColumn[], paged = false, title?: string) {
   const layout = usePageLayoutContext();
+
   const { actor } = usePermissions();
   const personal = useTableWidths(tableKey);
   const target = layoutTables[tableKey];
@@ -95,6 +100,8 @@ export function useTableLayout(tableKey: string, codeColumns: CodeColumn[], page
     });
   const editing = Boolean(target && layout?.editing);
   const name = tableName(tableKey);
+  // FLOW-698: the header bar (table-title.tsx).
+  const bar = useTableTitle(tableKey, config, title);
   const selectionKey = `table:${layout?.pageKey ?? "page"}:${tableKey}`;
   return {
     // Whether a column set is saved or staged; without one the table renders
@@ -107,6 +114,9 @@ export function useTableLayout(tableKey: string, codeColumns: CodeColumn[], page
     // FLOW-460: the rows per page a person starts with, and the header row hidden.
     pageSize: config?.pageSize,
     headerHidden: Boolean(config?.headerHidden),
+    // FLOW-698: the header bar's name and whether it shows.
+    title: bar.name,
+    titleShown: bar.shown,
     personalWidths: layout?.editing ? {} : personal.widths,
     editable: editing,
     // Only in edit mode, where a header's drag handle calls it.
@@ -129,6 +139,7 @@ export function useTableLayout(tableKey: string, codeColumns: CodeColumn[], page
               layout={layout}
               tableKey={tableKey}
               name={name}
+              title={{ value: config?.title ?? "", fallback: bar.fallback, shown: bar.shown, shownByDefault: bar.shownByDefault }}
               columns={columns}
               codeColumns={codeColumns}
               custom={saved !== undefined}
@@ -140,10 +151,10 @@ export function useTableLayout(tableKey: string, codeColumns: CodeColumn[], page
             />
           }
         >
-          {node}
+          {bar.titled(node)}
         </Selectable>
       ) : (
-        node
+        bar.titled(node)
       ),
   };
 }
@@ -153,14 +164,17 @@ export function TableLayout({
   tableKey,
   codeColumns,
   paged = false,
+  title,
   children,
 }: {
   tableKey: string;
   codeColumns: CodeColumn[];
   // A table with its own pager that reads the rows per page default (FLOW-481).
   paged?: boolean;
+  // FLOW-698: the header bar's default name, where the code knows it.
+  title?: string;
   children: (layout: ReturnType<typeof useTableLayout>) => ReactNode;
 }) {
-  const layout = useTableLayout(tableKey, codeColumns, paged);
+  const layout = useTableLayout(tableKey, codeColumns, paged, title);
   return layout.deleted || layout.hidden ? null : <>{layout.wrap(children(layout))}</>;
 }

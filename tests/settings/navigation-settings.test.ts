@@ -89,6 +89,23 @@ describe("icons (AC3)", () => {
   });
 });
 
+describe("default heading icons (FLOW-699)", () => {
+  it("gives Sales Trending up and Leads the inbox when nothing is saved (AC1)", () => {
+    setNavLayout(null);
+    expect(defaultGroupIcon("sales")).toBe("trending-up");
+    expect(defaultGroupIcon("leads")).toBe("inbox");
+    const groups = visibleGroups(admin);
+    expect(groupIcon(groups.find((group) => group.copyId === "sales")!)).toBe(navIcons["trending-up"].icon);
+    expect(groupIcon(groups.find((group) => group.copyId === "leads")!)).toBe(navIcons.inbox.icon);
+  });
+
+  it("keeps a saved Leads icon (AC2)", () => {
+    setNavLayout({ version: 1, groups: [{ id: "leads", icon: "star", tabs: [] }] });
+    expect(groupIcon(visibleGroups(admin).find((group) => group.copyId === "leads")!)).toBe(navIcons.star.icon);
+    setNavLayout(null);
+  });
+});
+
 describe("menus saved before Settings › Navigation (AC4)", () => {
   it("still render: an old document has no icons or moves", () => {
     const old: NavLayoutDoc = { version: 1, groups: [{ id: "sales", tabs: [{ id: "pricing" }, { id: "overview" }] }] };
