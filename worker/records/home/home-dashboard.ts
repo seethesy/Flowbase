@@ -1,11 +1,11 @@
-import { and, asc, desc, eq, gte, inArray, isNull, lt, lte, ne, or } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, isNull, lt, lte, ne, or } from "drizzle-orm";
 import type { Actor } from "../../../shared/access";
 import { activeRoleKeys } from "../../../shared/access";
 import { businessDefaultsSchema } from "../../../shared/settings";
 import { addLocalDays, businessTimeToUtc, utcToBusinessTime } from "../../../shared/time";
 import type { DbLike } from "../../db/client";
-import { eventShifts, eventStaffSlots, events, settings, taskAssignees, tasks, users, venues } from "../../db/schema";
-import { leadScope } from "../../policy";
+import { approvalRequests, eventShifts, eventStaffSlots, events, settings, taskAssignees, tasks, users, venues } from "../../db/schema";
+import { approvalScope, can, leadScope } from "../../policy";
 import { inEventsHeading, visibleEvents } from "../events/events";
 import { visibleLeads } from "../leads/leads";
 import { leadsHeadingStatuses } from "../../../shared/leads";
@@ -68,5 +68,11 @@ export async function homeDashboard(db: DbLike, actor: Actor, now = new Date()) 
       lte(eventShifts.startsAt, now), gte(eventShifts.endsAt, now)))
     .orderBy(asc(eventShifts.startsAt))).map((row) => ({ ...row, since: row.since.toISOString() }));
 
-  return { myLeads, upcomingEvents, workingStaff, myTasks, allTasks, roles: activeRoleKeys(), hideCompletedTasksAfterDays: hideDays };
+  // FLOW-724: the "Waiting for your approval" card counts the pending requests
+  // this person decides: their role's, or every one for Admin (the queue's rule).
+  const approvalsWaiting = can(actor, "approvals.read") ? (await db.select({ n: count() }).from(approvalRequests)
+    .where(and(eq(approvalRequests.status, "pending"),
+      approvalScope(actor) === "all" ? undefined : eq(approvalRequests.approverRole, actor.role))))[0]?.n ?? 0 : null;
+
+  return { myLeads, upcomingEvents, workingStaff, myTasks, allTasks, roles: activeRoleKeys(), hideCompletedTasksAfterDays: hideDays, approvalsWaiting };
 }

@@ -135,10 +135,9 @@ export function RoleLine({ role, positions, roleChars, listId, highlighted, peop
   );
 }
 
-function SheetRow({ event, index, sameDay, selected, focus, staff, availability, person, roleChars, onSelect, onDragSelect, onChange }: {
+function SheetRow({ event, index, selected, focus, staff, availability, person, roleChars, onSelect, onDragSelect, onChange }: {
   event: SheetEvent;
   index: number;
-  sameDay: boolean;
   selected: boolean;
   focus: boolean;
   staff: SchedulePerson[];
@@ -165,7 +164,8 @@ function SheetRow({ event, index, sameDay, selected, focus, staff, availability,
     <tr className={selected ? "is-selected" : undefined} data-event-id={event.id} aria-selected={selected}>
       <td className="sheet-date" onMouseDown={(mouse) => { if ((mouse.target as HTMLElement).tagName !== "INPUT") onSelect(index, mouse); }}
         onMouseEnter={() => onDragSelect(index)}>
-        <span className="sheet-day">{sameDay ? <T id="staffing-sheet.date.same-day">same day</T> : formatBusinessWeekdayDate(event.date)}</span>
+        {/* FLOW-726: every row shows its own date, the same rule as View. */}
+        <span className="sheet-day">{formatBusinessWeekdayDate(event.date)}</span>
         <input type="date" aria-label="Date" value={event.date}
           onChange={(change) => change.target.value && change.target.value !== event.date &&
             edit({ date: change.target.value })} />
@@ -239,12 +239,12 @@ export function PersonOnRole({ role }: { role: SheetRole }) {
   return <span className="sheet-no-one"><T id="staffing-sheet.role.no-one">No one yet</T></span>;
 }
 
-function ViewRow({ event, sameDay, focused, availability }: { event: SheetEvent; sameDay: boolean; focused: boolean; availability: AvailabilityData }) {
+function ViewRow({ event, focused, availability }: { event: SheetEvent; focused: boolean; availability: AvailabilityData }) {
   const filled = event.roles.filter((role) => role.name).length;
   return (
     <tr data-event-id={event.id} className={focused ? "is-focused" : undefined}>
       <td className="sheet-date">
-        <span className="sheet-view-date">{sameDay ? <T id="staffing-sheet.date.same-day">same day</T> : formatBusinessWeekdayDate(event.date)}</span>
+        <span className="sheet-view-date">{formatBusinessWeekdayDate(event.date)}</span>
       </td>
       <td className="sheet-event">
         <RecordBubble kind="event" id={event.id}>{event.title}</RecordBubble>
@@ -272,6 +272,20 @@ function ViewRow({ event, sameDay, focused, availability }: { event: SheetEvent;
   );
 }
 
+// FLOW-726: the Staff column's header names its three parts, Role, Person and
+// Time, laid out like the role lines below them (`className` is their line's).
+function StaffHeads({ className, roleChars }: { className: string; roleChars?: number }) {
+  return (
+    <span className={`${className} sheet-staff-heads`}>
+      {roleChars === undefined
+        ? <span className="sheet-view-position"><T id="staffing-sheet.column.role">Role</T></span>
+        : <span className="sheet-role-pick" style={{ "--role-chars": roleChars } as CSSProperties}><T id="staffing-sheet.column.role">Role</T></span>}
+      <span className={roleChars === undefined ? "sheet-view-person" : "sheet-person"}><T id="staffing-sheet.column.person">Person</T></span>
+      <span className={roleChars === undefined ? "sheet-view-time" : "sheet-time"}><T id="staffing-sheet.column.time">Time</T></span>
+    </span>
+  );
+}
+
 function ViewTable({ rows, focusedId, availability }: { rows: SheetEvent[]; focusedId: string | null; availability: AvailabilityData }) {
   return (
     <table className="sheet-table sheet-table--view" aria-label="Staffing sheet">
@@ -279,12 +293,12 @@ function ViewTable({ rows, focusedId, availability }: { rows: SheetEvent[]; focu
         <tr>
           <th><T id="staffing-sheet.column.date">Date</T></th>
           <th><T id="staffing-sheet.column.event">Event</T></th>
-          <th><T id="staffing-sheet.column.staff">Staff</T></th>
+          <th><StaffHeads className="sheet-view-role" /></th>
           <th><T id="staffing-sheet.column.notes">Notes</T></th>
         </tr>
       </thead>
       <tbody>
-        {rows.map((event, index) => <ViewRow key={event.id} event={event} sameDay={index > 0 && rows[index - 1].date === event.date} focused={event.id === focusedId} availability={availability} />)}
+        {rows.map((event) => <ViewRow key={event.id} event={event} focused={event.id === focusedId} availability={availability} />)}
       </tbody>
     </table>
   );
@@ -511,13 +525,13 @@ export function StaffingSheet({ editing = false, focusEventId }: { editing?: boo
             <tr>
               <th><T id="staffing-sheet.column.date">Date</T></th>
               <th><T id="staffing-sheet.column.event">Event</T></th>
-              <th><T id="staffing-sheet.column.staff">Staff</T></th>
+              <th><StaffHeads className="sheet-role" roleChars={roleChars} /></th>
               <th><T id="staffing-sheet.column.notes">Notes</T></th>
             </tr>
           </thead>
           <tbody>
             {rows.map((event, index) => (
-              <SheetRow key={event.id} event={event} index={index} sameDay={index > 0 && rows[index - 1].date === event.date}
+              <SheetRow key={event.id} event={event} index={index}
                 selected={selected.includes(event.id)} focus={focusId === event.id} staff={data.staff} availability={data}
                 person={person} roleChars={roleChars} onSelect={onSelect} onDragSelect={onDragSelect} onChange={(save, shown) => void change(event.id, save, shown)} />
             ))}

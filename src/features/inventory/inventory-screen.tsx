@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
+import { Link } from "react-router-dom";
 import { PageHeader } from "../../components/shared";
 import { T } from "../../app/copy";
+import { usePermissions } from "../../app/permissions";
 import "./inventory-screen.css";
 
 // The Inventory screen's heading (FLOW-266, tabs from FLOW-291), the same on its
@@ -31,6 +33,23 @@ export function InventoryHeading({ tab, children }: { tab: keyof typeof subtitle
     <PageHeader pageKey={pageKeys[tab]} title={titles[tab]} subtitle={subtitles[tab]}>
       {children}
     </PageHeader>
+  );
+}
+
+// Inventory › Order's own tabs (FLOW-724): Order lists and, for people who may
+// see approvals, Approvals at /inventory/order/approvals. Both pages sit under
+// the Order tab, so the Inventory tabs and the sidebar stay on Order.
+export function OrderTabs({ current }: { current: "lists" | "approvals" }) {
+  const { can } = usePermissions();
+  if (!can("approvals.read")) return null;
+  const tab = (to: string, on: boolean, label: ReactNode) => (
+    <Link to={to} className={on ? "order-tab is-current" : "order-tab"} aria-current={on ? "page" : undefined}>{label}</Link>
+  );
+  return (
+    <nav className="order-tabs" aria-label="Order pages">
+      {tab("/inventory/order", current === "lists", <T id="inventory-screen.order-tabs.order-lists">Order lists</T>)}
+      {tab("/inventory/order/approvals", current === "approvals", <T id="inventory-screen.order-tabs.approvals">Approvals</T>)}
+    </nav>
   );
 }
 

@@ -50,6 +50,7 @@ import { useDeletable } from "../../app/live-edit/deletable";
 import "./staff.css";
 import { editsSchedule } from "../../../shared/schedule";
 import { AvailabilityCard } from "./availability";
+import { InviteStaffDrawer } from "../settings/users";
 
 // Staff directory and profiles (FLOW-40): one list of staff with the positions they
 // can work. Phone numbers show to FT+ and to the person; notes to FT+.
@@ -80,6 +81,10 @@ const yesNoFilterOptions = [{ value: "yes", label: "Yes" }, { value: "no", label
 const hiddenLabel = (value: string | null) => (value === null ? "Hidden" : value || "—");
 // Staff without an account have a blank role (FLOW-270 A3).
 const roleOf = (member: StaffMember) => (member.role ? roleLabel(member.role) : "");
+// FLOW-727: the profile's positions, or, with none set, the ones the person is
+// scheduled for on the staffing sheet.
+const shownPositions = (member: StaffMember) =>
+  member.positions.length ? member.positions : (member.scheduledPositions ?? []);
 const assignableRoles = (adminToo: boolean) =>
   activeRoleKeys().filter((role) => adminToo || role !== "admin");
 
@@ -100,6 +105,7 @@ export function StaffDirectory() {
     drives: [drives, setDrives, []], hasCar: [hasCar, setHasCar, []], inactive: [inactive, setInactive, false],
   });
   const [adding, setAdding] = useState(false);
+  const [inviting, setInviting] = useState(false);
   const [bulkError, setBulkError] = useState("");
   const staff = useResource(
     ["staff"],
@@ -113,14 +119,14 @@ export function StaffDirectory() {
   const positions = [
     ...new Set([
       ...listed,
-      ...(staff.data ?? []).flatMap((member) => member.positions),
+      ...(staff.data ?? []).flatMap(shownPositions),
     ]),
   ];
   const term = search.toLowerCase();
   const data = (staff.data ?? []).filter(
     (member) =>
       (inactive || member.active) &&
-      (!position.length || position.some((each) => member.positions.includes(each))) &&
+      (!position.length || position.some((each) => shownPositions(member).includes(each))) &&
       (!roles || !role.length || role.some((each) => (each === "none" ? member.role === null : member.role === each))) &&
       yesNoMatchesAny(drives, member.drives) &&
       yesNoMatchesAny(hasCar, member.hasCar) &&
@@ -155,11 +161,11 @@ export function StaffDirectory() {
       // Positions show as chips.
       id: "positions",
       header: "Positions",
-      accessorFn: (member) => member.positions.join(", "),
-      cell: ({ row }) => row.original.positions.length
-        ? <span className="staff-position-chips">{row.original.positions.map((name) => <span key={name} className="badge neutral">{name}</span>)}</span>
+      accessorFn: (member) => shownPositions(member).join(", "),
+      cell: ({ row }) => shownPositions(row.original).length
+        ? <span className="staff-position-chips">{shownPositions(row.original).map((name) => <span key={name} className="badge neutral">{name}</span>)}</span>
         : "—",
-      meta: { csv: (member) => member.positions.join("; ") },
+      meta: { csv: (member) => shownPositions(member).join("; ") },
     },
     ...(roles ? [roleColumn] : []),
     {
@@ -188,7 +194,11 @@ export function StaffDirectory() {
         subtitle={<T id="staff.staff-directory.who-works-for-the-business">Who works for the business and the positions they can work.</T>}
         eyebrow={<T id="staff.staff-directory.team">TEAM</T>}
       >
-        {manage && <Button onClick={() => setAdding(true)}><T id="staff.staff-directory.add-staff-without-account">Add staff without an account</T></Button>}
+        {/* FLOW-727: Invite staff is the main button; More holds Add without an account. */}
+        {manage && <Button onClick={() => setInviting(true)}><T id="staff.staff-directory.invite-staff">Invite staff</T></Button>}
+        {manage && <Dropdown aria-label="More ways to add staff" value="" summary={<T id="staff.staff-directory.more">More</T>}
+          options={[{ value: "add", label: <T id="staff.staff-directory.add-without-account">Add without an account</T>, text: "Add without an account" }]}
+          onValueChange={(choice) => choice === "add" && setAdding(true)} />}
       </PageHeader>
       <PageGrid pageKey="staff.list">
       <Block id="list" name="List" h={24}>
@@ -257,6 +267,7 @@ export function StaffDirectory() {
       )}
       </Block>
       </PageGrid>
+      {inviting && <InviteStaffDrawer onClose={() => setInviting(false)} onSent={() => staff.reload()} />}
       {adding && <AddStaffForm onClose={() => setAdding(false)} onSaved={(member) => { setAdding(false); staff.reload(); navigate(`/staff/${member.id}`); }} />}
     </>
   );

@@ -29,7 +29,7 @@ test("AC2: no link on a page in the nav goes to a removed address", async ({ pag
   const pages = [...new Set([
     ...navigationGroups.flatMap((group) => group.tabs.map((tab) => tab.to)),
     "/settings", "/settings?view=staff", "/settings?view=lists", "/settings?view=events", "/settings?view=inventory",
-    "/settings?view=imports", "/settings?view=history", "/profile", "/approvals",
+    "/settings?view=imports", "/settings?view=history", "/profile", "/inventory/order/approvals",
     // The record pages whose back links pointed at an old address.
     `/clients/${juniper().id}`, `/events/${fallGala().id}`,
   ])];

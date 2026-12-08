@@ -136,6 +136,7 @@ describe("navigation groups", () => {
     expect(at("/events/e-1")).toBe("Events › Overview");
     expect(at("/events/e-1/operations")).toBe("Events › Overview");
     expect(at("/inventory/orders/o-1")).toBe("Inventory › Order");
+    expect(at("/inventory/order/approvals")).toBe("Inventory › Order");
     for (const removed of ["/clients", "/venues", "/events", "/calendar", "/day-of", "/reports", "/reports/overview", "/purchasing", "/kitchen/orders", "/crm/cus-1"])
       expect(at(removed)).toBeNull();
     expect(trail("/events")).toEqual(["Workspace>/", "Page not found"]);
@@ -147,8 +148,8 @@ describe("navigation groups", () => {
 describe("breadcrumb trail", () => {
   it("builds Workspace / Heading / Tab with every segment but the last linked", () => {
     expect(trail("/tasks")).toEqual(["Workspace>/", "Dashboard>/", "Tasks"]);
-    // FLOW-365: the approval queue is a page of its own, outside the headings.
-    expect(trail("/approvals")).toEqual(["Workspace>/", "Approvals"]);
+    // FLOW-724: the approval queue is a tab of Inventory › Order.
+    expect(trail("/inventory/order/approvals")).toEqual(["Workspace>/", "Inventory>/inventory", "Order>/inventory/order", "Approvals"]);
     expect(trail("/")).toEqual(["Workspace>/", "Dashboard>/", "Overview"]);
     expect(trail("/leads")).toEqual(["Workspace>/", "Leads>/leads", "Overview"]);
     expect(trail("/proposals")).toEqual(["Workspace>/", "Leads>/leads", "Proposals"]);

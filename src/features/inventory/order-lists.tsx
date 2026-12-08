@@ -4,7 +4,7 @@ import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { usePermissions } from "../../app/permissions";
 import { useResource } from "../../app/useResource";
-import { Button, LoadingSkeleton, PageHeader, ErrorText, Section } from "../../components/shared";
+import { Button, DetailDrawer, EmptyState, LoadingSkeleton, PageHeader, ErrorText, Section } from "../../components/shared";
 import { GlanceTiles, RecordPageLayout } from "../../app/live-edit/record-page";
 import { orderListsApi } from "../../services/order-lists";
 import { isPlaced, outstanding, type OrderLine, type OrderList, type VendorOrder } from "../../../shared/order-lists";
@@ -13,6 +13,8 @@ import { utcToBusinessTime, addLocalDays, formatBusinessDate, formatBusinessDate
 import "./order-lists.css";
 import { RoundCheck } from "../../components/ui/round-check";
 import { T, useCopy } from "../../app/copy";
+import { shortDate } from "./purchasing";
+import { ReorderTable } from "./inventory-order";
 
 export function OrderLists() {
   const navigate = useNavigate();
@@ -47,7 +49,11 @@ export function OrderLists() {
   </>;
 }
 
-const statusLabel = (status: string) => status.replaceAll("_", " ");
+// FLOW-725: statuses in sentence case ("Partially received").
+const statusLabel = (status: string) => {
+  const words = status.replaceAll("_", " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+};
 const dollars = (cents: number | null) => cents === null ? "—" : `$${(cents / 100).toFixed(2)}`;
 const toCents = (value: string) => value.trim() === "" ? null : Math.round(Number(value) * 100);
 
@@ -58,6 +64,7 @@ export function OrderListDetail() {
   const [draft, setDraft] = useState<OrderLine[] | null>(null);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [adding, setAdding] = useState(false);
   const data = list.data;
   if (list.error) return <ErrorText message={list.error} />;
   if (!data) return <LoadingSkeleton />;
@@ -66,6 +73,8 @@ export function OrderListDetail() {
   const editing = (!placed || data.status === "approved") && data.status !== "submitted" && can("order_lists.write");
   const showCosts = actor !== null && canSeeField(actor, "internal_cost");
   const cancellable = can("order_lists.approve") && ["approved", "ordered"].includes(data.status);
+  // FLOW-725: a draft list takes items at or below par from its own Add items.
+  const canAdd = editing && data.status === "draft";
   const cancelList = async () => {
     setError(""); setMessage("");
     try { list.replace(await orderListsApi.cancel(id)); setMessage("List cancelled."); }
@@ -77,6 +86,10 @@ export function OrderListDetail() {
     setError(""); setMessage("");
     try { list.replace(await orderListsApi.update(id, lines)); setDraft(null); setMessage("List saved."); }
     catch (cause) { setError((cause as Error).message); }
+  };
+  const openAdding = async () => {
+    if (draft) await save();
+    setAdding(true);
   };
   const submit = async () => {
     setError(""); setMessage("");
@@ -99,7 +112,7 @@ export function OrderListDetail() {
   ].sort((a, b) => a.at.localeCompare(b.at));
   return <div className="order-list-page">
     <TrailBackLink to="/inventory/order"><T id="order-lists.order-list-detail.order-lists">← Order lists</T></TrailBackLink>
-    <PageHeader pageKey="inventory.order-detail" title={<T id="order-lists.order-list-detail.order-list" values={{ from: data.from, to: data.to }}>{"Order list {from} – {to}"}</T>} subtitle={<T id="order-lists.order-list-detail.lines" values={{ statusLabel: statusLabel(data.status), linesCount: lines.length }}>{"{statusLabel} · {linesCount} lines"}</T>}>
+    <PageHeader pageKey="inventory.order-detail" title={<T id="order-lists.order-list-detail.order-list" values={{ from: shortDate(data.from), to: shortDate(data.to) }}>{"Order list {from} – {to}"}</T>} subtitle={<T id="order-lists.order-list-detail.lines" values={{ statusLabel: statusLabel(data.status), linesCount: lines.length }}>{"{statusLabel} · {linesCount} lines"}</T>}>
       {editing && <Button variant="outline" onClick={() => void save()}><T id="order-lists.order-list-detail.save-edits">Save edits</T></Button>}
       {editing && data.status !== "approved" && <Button onClick={() => void submit()}><T id="order-lists.order-list-detail.submit-for-approval">Submit for approval</T></Button>}
       {cancellable && <Button variant="outline" onClick={() => void cancelList()}><T id="order-lists.order-list-detail.cancel-list">Cancel list</T></Button>}
@@ -122,6 +135,14 @@ export function OrderListDetail() {
       ]} />
     </Block>
     <Block id="vendors" name="Vendor orders" h={24}>
+    {!lines.length ? (
+      <Section title={<T id="order-lists.items.title">Items</T>}>
+        <EmptyState title={<T id="order-lists.items.empty">No items on this list yet</T>}
+          description={<T id="order-lists.items.empty-description">Add items at or below par from inventory, bar inventory or kitchen ingredients.</T>} />
+        {canAdd && <p><Button onClick={() => void openAdding()}><T id="order-lists.items.add-items">+ Add items</T></Button></p>}
+        <p className="muted"><T id="order-lists.items.vendor-summary">Vendor totals show once items are added.</T></p>
+      </Section>
+    ) : canAdd && <p><Button variant="outline" onClick={() => void openAdding()}><T id="order-lists.items.add-items">+ Add items</T></Button></p>}
     {groups.map((vendor) => <div key={vendor} className="order-vendor"><Section title={vendor}>
       <p>{lines.find((line) => line.vendorName === vendor)?.orderingInstructions || <T id="order-lists.order-list-detail.no-ordering-instructions-provided">No ordering instructions provided.</T>}</p>
       <div className="table-scroll"><table><thead><tr><th><T id="order-lists.order-list-detail.item">Item</T></th><th><T id="order-lists.order-list-detail.purchase-qty">Purchase qty</T></th><th><T id="order-lists.order-list-detail.order-by">Order by</T></th><th><T id="order-lists.order-list-detail.events">Events</T></th><th><T id="order-lists.order-list-detail.note">Note</T></th><th className="order-screen-only"> </th></tr></thead>
@@ -150,7 +171,7 @@ export function OrderListDetail() {
         {data.status === "draft" && <p className="muted"><T id="order-lists.approval.draft">Not submitted yet. Submit for approval when the list is ready.</T></p>}
         {data.status === "submitted" && <p role="status"><T id="order-lists.order-list-detail.edits-are-locked-until-admin">Edits are locked until Admin approves or rejects this list.</T></p>}
         {data.status === "approved" && !data.orders.length && <p role="status"><T id="order-lists.order-list-detail.approved-place-each-vendor-s">{"Approved. Place each vendor's order on its portal, then record it below."}</T></p>}
-        {data.approvalId && can("order_lists.approve") && <p><Link to="/approvals"><T id="order-lists.approval.open-approvals">Open approvals</T></Link></p>}
+        {data.approvalId && can("order_lists.approve") && <p><Link to="/inventory/order/approvals"><T id="order-lists.approval.open-approvals">Open approvals</T></Link></p>}
       </Section>
     </Block>
     <Block id="history" name="History" h={8}>
@@ -162,6 +183,12 @@ export function OrderListDetail() {
     </Block>
     </PageGrid>
     </RecordPageLayout>
+    {adding && <DetailDrawer open onClose={() => setAdding(false)} title={<T id="order-lists.add-items.title">Add items</T>}
+      description={<T id="order-lists.add-items.description">{"Items at or below par. Add to order list puts each on this list with what it needs."}</T>}>
+      {can("inventory.read") && <ReorderTable list="master" into={id} onAdded={(next) => { list.replace(next); setDraft(null); }} />}
+      {can("inventory.read") && <ReorderTable list="bar" into={id} onAdded={(next) => { list.replace(next); setDraft(null); }} />}
+      {can("recipes.read") && <ReorderTable list="kitchen" into={id} onAdded={(next) => { list.replace(next); setDraft(null); }} />}
+    </DetailDrawer>}
   </div>;
 }
 

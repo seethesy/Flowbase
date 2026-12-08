@@ -93,6 +93,10 @@
 .sheet-role-pick .fb-select { width: 100%; }
 .sheet-person { flex: 1 1 6rem; }
 .sheet-time { flex: 0 0 7rem; }
+/* FLOW-726: the Staff column's Role, Person and Time headings; the end
+   leaves room for each role's remove button. */
+.sheet-staff-heads { font-weight: 600; }
+.sheet-staff-heads.sheet-role { flex-wrap: nowrap; padding-right: 26px; }
 .sheet-role.is-highlighted {
   outline: 2px solid var(--primary);
   border-radius: var(--radius);
@@ -132,9 +136,11 @@
   display: grid;
   gap: 4px;
 }
+/* FLOW-726: fixed Role and Time widths, so the Role, Person and Time
+   headings sit over their parts on every row. */
 .sheet-view-role {
   display: grid;
-  grid-template-columns: minmax(5rem, auto) minmax(0, 1fr) auto;
+  grid-template-columns: 9rem minmax(0, 1fr) minmax(7.5rem, auto);
   align-items: center;
   gap: 8px;
 }

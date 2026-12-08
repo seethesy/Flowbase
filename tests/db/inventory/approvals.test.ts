@@ -536,6 +536,12 @@ describe("queues", () => {
     // No requests for these roles to approve.
     expect(await sue.send("GET", "/api/approvals?queue=true")).toEqual([]);
     expect(await tech.send("GET", "/api/approvals?queue=true")).toEqual([]);
+    // FLOW-724: the Dashboard's "Waiting for your approval" counts the same queue.
+    const waiting = async (who: typeof admin) =>
+      (await who.send<{ approvalsWaiting: number | null }>("GET", "/api/home/dashboard")).approvalsWaiting;
+    expect(await waiting(manager)).toBe(2);
+    expect(await waiting(admin)).toBe(3);
+    expect(await waiting(sue)).toBe(0);
 
     // A requester sees their own requests, newest first, whatever their state.
     const mine = await sue.send<ApprovalRequest[]>("GET", "/api/approvals?mine=true");
