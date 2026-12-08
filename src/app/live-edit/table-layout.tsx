@@ -1,13 +1,15 @@
 import { lazy, type ReactNode } from "react";
-import { canReadField, fieldRegistry } from "../../../shared/fields";
+import { canReadField, fieldDef, fieldRegistry } from "../../../shared/fields";
 import { controlColumns, DELETE_COLUMN, layoutItemGone, layoutTables, type ColumnConfig, type TableConfig } from "../../../shared/layout";
 import { usePageLayoutContext } from "./layout-state";
 import { usePermissions } from "../permissions";
 import { useTableWidths, clampColumnWidth } from "../../components/shared/table-widths";
+import { patchColumn } from "../../components/shared/column-settings";
 import { Selectable } from "./selectable";
 import { useTableTitle } from "./table-title";
 
 const TableChrome = lazy(() => import("./element-chrome").then((module) => ({ default: module.TableChrome })));
+const ColumnChrome = lazy(() => import("./column-chrome").then((module) => ({ default: module.ColumnChrome })));
 
 // A table's columns (FLOW-254): the saved column set of the surrounding page's
 // layout, or the code's own columns when none is saved. A viewer never gets a
@@ -16,8 +18,9 @@ const TableChrome = lazy(() => import("./element-chrome").then((module) => ({ de
 // toolbar has Edit, Hide and Delete, and the inspector (FLOW-460) its columns,
 // filters and rows per page in one place.
 
-// hidden: left out until an Admin adds it in Columns (FLOW-404).
-export type CodeColumn = { key: string; header: string; hidden?: boolean };
+// hidden: left out until an Admin adds it in Columns (FLOW-404). field: the
+// registry field of the table's source it shows (its meta.field, FLOW-767).
+export type CodeColumn = { key: string; header: string; hidden?: boolean; field?: string };
 
 // A table's name in the editor: "Events table", or "Table" with no source.
 export const tableName = (tableKey: string) => {
@@ -68,7 +71,7 @@ export function useTableLayout(tableKey: string, codeColumns: CodeColumn[], page
     // FLOW-425: the Delete column, on a table whose rows can be deleted.
     (key === DELETE_COLUMN && Boolean(target.deletable)) ||
     target.code.includes(key) ||
-    (actor !== null && canReadField(actor, target.source, key)));
+    (actor !== null && canReadField(actor, target.source, codeColumns.find((column) => column.key === key)?.field ?? key)));
   const columns: ColumnConfig[] = withLocked(
     (saved ?? codeColumns.filter((column) => !column.hidden).map((column) => ({ key: column.key }))).filter((column) =>
       readable(column.key),
@@ -91,6 +94,63 @@ export function useTableLayout(tableKey: string, codeColumns: CodeColumn[], page
       columns.some((column) => column.key === key)
         ? columns.map((column) => (column.key === key ? { ...column, width: clamped } : column))
         : [...columns, { key, width: clamped }],
+    );
+  };
+  // FLOW-766: one column's settings, saved with the table's column set (a
+  // code column of a sourceless table that the set doesn't list yet is added).
+  const changeColumn = (key: string, patch: Partial<Omit<ColumnConfig, "key">>) =>
+    setColumns(
+      columns.some((column) => column.key === key)
+        ? columns.map((column) => (column.key === key ? patchColumn(column, patch) : column))
+        : [...columns, patchColumn({ key }, patch)],
+    );
+  // A table whose columns the Admin picks (a source, or codePicker) moves and
+  // hides them; a locked column stays put.
+  const picks = Boolean(target && (target.source || target.codePicker));
+  const moveColumn = (key: string, step: -1 | 1) => {
+    const from = columns.findIndex((column) => column.key === key);
+    const to = from + step;
+    if (from < 0 || to < 0 || to >= columns.length || target?.locked.includes(columns[to].key)) return;
+    const next = [...columns];
+    [next[from], next[to]] = [next[to], next[from]];
+    setColumns(next);
+  };
+  const columnLabel = (key: string, header?: string) =>
+    `${header?.trim() || codeColumns.find((column) => column.key === key)?.header || (target?.source ? fieldDef(target.source, key)?.label : undefined) || key} column`;
+  const columnHeader = (key: string, content: ReactNode) => {
+    if (!editing || !layout) return content;
+    const config = columns.find((column) => column.key === key) ?? { key };
+    const label = columnLabel(key, config.header);
+    const index = columns.findIndex((column) => column.key === key);
+    const locked = Boolean(target?.locked.includes(key));
+    const blocked = (step: -1 | 1) => {
+      const other = columns[index + step];
+      if (!other) return step < 0 ? "It is already the first column." : "It is already the last column.";
+      return target?.locked.includes(other.key) ? `${columnLabel(other.key, other.header)} stays where it is.` : undefined;
+    };
+    const required = Boolean(target?.source && fieldDef(target.source, key)?.required);
+    return (
+      <Selectable
+        as="span"
+        kind="column"
+        selectionKey={`column:${layout.pageKey ?? "page"}:${tableKey}:${key}`}
+        label={label}
+        className="layout-column-selectable"
+        data={{ "data-layout-column": key }}
+        chrome={
+          <ColumnChrome
+            label={label}
+            defaultHeader={columnLabel(key).replace(/ column$/, "")}
+            config={config}
+            onChange={(patch) => changeColumn(key, patch)}
+            moves={picks && !locked && index >= 0 ? { left: blocked(-1), right: blocked(1), onMove: (step) => moveColumn(key, step) } : undefined}
+            onHide={picks ? () => setColumns(columns.filter((column) => column.key !== key)) : undefined}
+            hideDisabled={locked ? "A locked column always shows." : required ? "This table always shows this column." : undefined}
+          />
+        }
+      >
+        {content}
+      </Selectable>
     );
   };
   const resetColumns = () =>
@@ -120,6 +180,8 @@ export function useTableLayout(tableKey: string, codeColumns: CodeColumn[], page
     titleShown: bar.shown,
     personalWidths: layout?.editing ? {} : personal.widths,
     editable: editing,
+    // FLOW-766: in edit mode, a header's content made selectable as its column.
+    columnHeader: editing ? columnHeader : undefined,
     // Only in edit mode, where a header's drag handle calls it.
     resize: target ? (layout?.editing ? resizeColumn : personal.resize) : undefined,
     // In edit mode, the table's tag in its toolbar: a press there selects it.
@@ -135,6 +197,7 @@ export function useTableLayout(tableKey: string, codeColumns: CodeColumn[], page
           press="background"
           className="layout-table-selectable"
           data={{ "data-layout-table": tableKey }}
+          owns
           chrome={
             <TableChrome
               layout={layout}

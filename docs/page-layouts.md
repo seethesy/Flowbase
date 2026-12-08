@@ -42,7 +42,7 @@ layout a page renders exactly as its code does.
 | Which blocks and tables are editable, and how (FLOW-392, FLOW-530 to 532) | `shared/layout-editability.ts` |
 | Parts of a built-in card (`CardParts`, FLOW-530 to 532) | `src/app/live-edit/layout-row.tsx`, `card-parts.tsx` |
 | Confirm dialogs (`confirmDialog`, FLOW-537) | `src/components/shared/dialog.tsx` |
-| Columns editor and layout-aware tables | `src/app/live-edit/column-picker.tsx`, `table-layout.tsx`, `DataTable` |
+| Columns editor and layout-aware tables | `src/app/live-edit/column-picker.tsx`, `column-chrome.tsx`, `table-layout.tsx`, `DataTable` |
 | Row items (FLOW-432) | `src/app/live-edit/layout-row.tsx` |
 | Nothing acts while editing (FLOW-525) | `src/app/live-edit/edit-guard.ts` |
 
@@ -314,7 +314,13 @@ in cards.
   four kinds: **Card** (`card.organizer: "card"`, holds Heading, Text, Button
   and List), **Note** (`organizer: "note"`, holds its notes doc), **Fields**
   (a boxes display: one record's fields, plus content) and **Table** (a table
-  display; the old "Rows"). Card and Note fetch no records (their `source` is
+  display; the old "Rows"). A Table organizer draws through `DataTable`
+  (`organizer-table.tsx`, FLOW-768): sortable headers where the field is
+  sortable, rows per page, the Search box and Export CSV (named after its
+  title), its rows opening their records. Its Content tab's **Columns** is the
+  built-in tables' Columns list, and its columns take the column settings
+  (FLOW-766), saved in its own `card.display.columns` (a built-in card's in
+  `data.display`); its filters, source and Row limit are unchanged. Card and Note fetch no records (their `source` is
   an unused events list) and don't count toward the 12 custom cards. There is
   no "Display as": a Fields organizer stays Fields and a Table stays a Table.
   A Card or Note can't hold field boxes or a table (`layoutProblems`).
@@ -447,12 +453,31 @@ in cards.
   `DataTable` takes `empty` (its empty message) and `stickyFirstColumn`
   (`.table-sticky-first`, also on the permission grids). Page defaults' table
   text and Compact rows apply to every table on the page.
-- **Columns** (FLOW-254): show, hide, drag to reorder, "+ Add column" from the
-  source's registry fields, Reset columns; locked columns are marked and a
-  built-in table's required column stays. Widths are dragged at the header's
-  handle (`role=separator`, arrow keys 10 px) and saved as `columns[].width`
-  (40 to 1200). The Columns list never shows two options with one name
-  (`columnPickerRows`, FLOW-423). Export CSV writes the visible columns.
+- **Columns** (FLOW-254, FLOW-767): the shown columns to hide, drag or move,
+  then **Not shown**: checking one is the one way to add a column (no "+ Add
+  column"); Reset columns; locked columns are marked and a built-in table's
+  required column stays. Each entry reads exactly as the table's header (the
+  Admin's header, else the code column's header as worded now, else the
+  field's label). A code column that shows a registry field (its
+  `meta.field`, e.g. Events' Guests for `guestCount`, Owner for the
+  salesperson) is the field's one entry, and it is readable when that field
+  is. Entries that read alike ("Manager" and "Managers") get a hint, "Tasks
+  field" or "This table's column", never a parenthesis (`columnPickerRows`).
+  Widths are dragged at the header's handle (`role=separator`, arrow keys
+  10 px) and saved as `columns[].width` (40 to 1200). Export CSV writes the
+  visible columns.
+- **Column settings** (FLOW-766, `column-chrome.tsx`): in the editor a click on
+  a column's header selects the column (kind `column`, inside its table: Esc
+  steps back to the table; the table is still selected from its frame and
+  toolbar). Its inspector has Header (empty: the default header), Width
+  (Auto, S 100, M 160, L 240 or an exact px; `COLUMN_WIDTHS`), Align (Left or
+  Right; numbers default right), Long text (Wrap, or Cut to one line with
+  "…" and the full text in the cell's tooltip) and Move left / Move right /
+  Hide (where the table's columns can be picked). Saved per column in
+  `columns[]` (`header`, `width`, `align`, `longText`) with the table's
+  settings, for every viewer; a renamed header shows as written and Export
+  CSV uses it. A sourceless table's columns take these settings too, without
+  moves or Hide. Number and date formats stay app-wide (FLOW-734).
 - **Delete column** (FLOW-425): a table whose rows can be deleted names its
   record type in `layoutTables` (`deletable`); its Columns list offers
   **Delete** (`DELETE_COLUMN`), a trash button per row (`RowDeleteButton`) that

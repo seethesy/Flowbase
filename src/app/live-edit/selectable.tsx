@@ -1,6 +1,6 @@
 import { elementName } from "./element-kinds";
 import { Suspense, useId, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
-import { useEditor, useEditorOwner, type Selection, type SelectionKind } from "./editor-context";
+import { EditorOwner, useEditor, useEditorOwner, type Selection, type SelectionKind } from "./editor-context";
 import { notePress, pressTarget } from "./selection-step";
 
 // An element inside a page block that live edit can select (FLOW-480): a
@@ -32,6 +32,9 @@ export type SelectableProps = {
   // The mini toolbar and inspector, while selected.
   chrome?: ReactNode;
   data?: Record<`data-${string}`, string | undefined>;
+  // FLOW-766: the elements inside it are its own (a table's columns): their
+  // breadcrumb runs through it and Esc steps back to it.
+  owns?: boolean;
   children: ReactNode;
 };
 
@@ -46,8 +49,9 @@ export function useSelectionOf(selectionKey: string, kind: SelectableProps["kind
   return { editor, selection, selected: current?.key === selectionKey && (!current.instance || current.instance === instance) };
 }
 
-export function Selectable({ selectionKey, kind, label, as = "span", className, style, chrome, data, children }: SelectableProps) {
+export function Selectable({ selectionKey, kind, label, as = "span", className, style, chrome, data, owns = false, children }: SelectableProps) {
   const { editor, selection, selected } = useSelectionOf(selectionKey, kind, label);
+  const inner = owns && editor ? <EditorOwner.Provider value={{ crumbs: selection.crumbs, selection }}>{children}</EditorOwner.Provider> : children;
   const Element = as;
   if (!editor) return <Element className={className} style={style} {...data}>{children}</Element>;
   const mine = (target: EventTarget) => (target as HTMLElement).closest?.("[data-selectable]");
@@ -78,7 +82,7 @@ export function Selectable({ selectionKey, kind, label, as = "span", className, 
       onPointerDown={onPointerDown}
       onKeyDown={onKeyDown}
     >
-      {children}
+      {inner}
       {selected && chrome && <Suspense fallback={null}>{chrome}</Suspense>}
     </Element>
   );

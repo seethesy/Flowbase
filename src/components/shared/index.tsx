@@ -4,7 +4,7 @@ import { CardParts, FilterRow, LayoutRow, splitHeadingActions, useInPartsCard } 
 import { isValidElement } from "react";
 import { Dropdown } from "../ui/Dropdown";
 import { LoadingIndicator, TableRefreshBar } from "./loading";
-import { createContext, lazy, Suspense, useContext, useId, useState, useRef, useEffect, useLayoutEffect, type KeyboardEvent, type ReactNode } from "react";
+import { createContext, lazy, Suspense, useContext, useId, useState, useRef, useEffect, useLayoutEffect, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 
 import * as Dialog from "@radix-ui/react-dialog";
 import { screenScale } from "./screen-scale";
@@ -28,8 +28,10 @@ import {
   getPaginationRowModel,
   getFilteredRowModel,
   flexRender,
+  type Cell,
   type Column,
   type ColumnDef,
+  type ColumnMeta,
   type RowData,
   type SortingState,
   type Table,
@@ -126,6 +128,15 @@ declare module "@tanstack/react-table" {
     // FLOW-387: the registry field a code column shows; the column is left out
     // where the Admin made that field unavailable (Settings › Fields).
     field?: { source: SourceKey; key: string };
+    // FLOW-766: the Admin's header for the column (shown and exported in place
+    // of the default), its alignment and its long text (wrap, or one line cut
+    // with "…" and the full text on hover).
+    header?: string;
+    align?: "left" | "right";
+    longText?: "wrap" | "cut";
+    // FLOW-768: the wording key of a header given as text, when it isn't
+    // <copyKey>.column.<header> (a Table organizer's field labels).
+    headerCopyId?: string;
   }
 }
 
@@ -221,9 +232,11 @@ export function EditableCell<Row>({
 // The header row and every filtered row in the current sort order, not just the
 // page on screen.
 function tableCsv<T>(table: Table<T>, actor: Actor | null): string {
+  // FLOW-766: a renamed column exports under its new header.
+  const headerOf = (column: Column<T, unknown>) => column.columnDef.meta?.header ?? column.columnDef.header;
   const columns = table.getVisibleLeafColumns().filter((column) => {
-    const { header, meta } = column.columnDef;
-    if (typeof header !== "string" || meta?.exportable === false) return false;
+    const { meta } = column.columnDef;
+    if (typeof headerOf(column) !== "string" || meta?.exportable === false) return false;
     if (!column.accessorFn && !meta?.csv) return false;
     return (
       !meta?.fieldGroup ||
@@ -231,7 +244,7 @@ function tableCsv<T>(table: Table<T>, actor: Actor | null): string {
     );
   });
   return toCsv(
-    columns.map((column) => column.columnDef.header as string),
+    columns.map((column) => headerOf(column) as string),
     table
       .getPrePaginationRowModel()
       .rows.map((row) =>
@@ -422,10 +435,29 @@ export function LoadingSkeleton({ label, compact }: { label?: ReactNode; compact
 }
 export { LoadingIndicator, TableRefreshBar, TopLoadingBar, useDelayedFlag, LOADING_DELAY_MS } from "./loading";
 // A column header given as text is editable like any other built-in string.
-function headerText(header: unknown, copyKey: string): ReactNode | null {
+// FLOW-766: a header the Admin renamed shows as written (it is the Admin's own
+// wording); FLOW-768: headerCopyId names a header's wording key.
+function headerText(header: unknown, copyKey: string, meta?: ColumnMeta<unknown, unknown>): ReactNode | null {
+  if (meta?.header) return meta.header;
   if (typeof header !== "string" || !/[A-Za-z]/.test(header)) return null;
-  return <T id={`${copyKey}.column.${copySlug(header)}`}>{header}</T>;
+  return <T id={meta?.headerCopyId ?? `${copyKey}.column.${copySlug(header)}`}>{header}</T>;
 }
+// FLOW-766: the full text of a cut cell, for its tooltip: its CSV text, as
+// Export writes it.
+function cellTitle<Row>(cell: Cell<Row, unknown>): string | undefined {
+  const meta = cell.column.columnDef.meta;
+  if (meta?.longText !== "cut") return undefined;
+  const value = cell.getValue();
+  const text = meta.csv ? meta.csv(cell.row.original, value) : value;
+  return typeof text === "string" || typeof text === "number" ? String(text) : undefined;
+}
+// FLOW-766: a cut column's cell holds its content in one line at the column's
+// width (a table cell itself ignores a max width).
+function CellCut({ cut, children }: { cut: boolean; children: ReactNode }) {
+  return cut ? <div className="cell-cut">{children}</div> : <>{children}</>;
+}
+// FLOW-766: a column's alignment: the Admin's, else numbers on the right.
+const alignOf = (meta: ColumnMeta<unknown, unknown> | undefined, numeric: boolean) => meta?.align ?? (numeric ? "right" : undefined);
 export type TableSelection<Row> = SelectionOptions & { rowId: (row: Row) => string };
 // Saved columns and the Columns editor (FLOW-254) load only on a page that has
 // a saved column set for this table or is in edit mode.
@@ -487,7 +519,17 @@ type DataTableProps<Row> = {
   // by this, in place of the table's columns. The card opens its record as
   // the row does; row selection is left to wider screens.
   phoneCard?: (row: Row) => ReactNode;
+  // FLOW-768: a Table organizer's table. Its columns and their settings come
+  // from the organizer, not from a page layout's table settings, and it has
+  // no header bar of its own (the organizer's title names it). In live edit
+  // `onColumnResize` saves a width dragged at a header.
+  organizer?: boolean;
+  onColumnResize?: (key: string, width: number) => void;
+  // FLOW-766: in live edit, each header's content wrapped so a click on it
+  // selects the column.
+  columnHeader?: ColumnHeaderWrap;
 };
+export type ColumnHeaderWrap = (columnId: string, content: ReactNode) => ReactNode;
 export type TableSearch = { value: string; onChange: (value: string) => void };
 export type TablePaging = { hasMore: boolean; loadingMore: boolean; loadMore: () => void; refreshing?: boolean };
 // A row's own Delete button (FLOW-345): deletes through the table's selection
@@ -552,22 +594,24 @@ export function DataTable<Row>(input: DataTableProps<Row>) {
   const props: DataTableProps<Row> = filterValues.length && filterSource
     ? { ...input, data: filterRows(actor, filterSource, input.data as unknown as Record<string, unknown>[], filterValues) as unknown as Row[] }
     : input;
-  if (!layout || !(layout.editing || layout.doc?.tables[tableKey])) {
+  if (input.organizer || !layout || !(layout.editing || layout.doc?.tables[tableKey])) {
     // Columns a table leaves out by default (FLOW-404) until a column set is
-    // saved, and columns of unavailable fields (FLOW-387).
+    // saved, and columns of unavailable fields (FLOW-387). A Table organizer's
+    // widths are the organizer's, the same for everyone (FLOW-768).
     const columns = availableColumns(props.columns).filter((column) => !column.meta?.defaultHidden).map((column) => {
       const key = column.id ?? (column as { accessorKey?: string }).accessorKey ?? "";
-      const width = personal.widths[key];
+      const width = input.organizer ? undefined : personal.widths[key];
       return width ? { ...column, meta: { ...column.meta, width } } : column;
     });
-    const view = <DataTableView {...props} tableKey={tableKey} columns={columns} onResize={layoutTables[tableKey] ? personal.resize : undefined}
+    const onResize = input.organizer ? input.onColumnResize : layoutTables[tableKey] ? personal.resize : undefined;
+    const view = <DataTableView {...props} tableKey={tableKey} columns={columns} onResize={onResize}
       searchQuery={search.query} searching={search.searching} filtered={filtered} />;
     // FLOW-698: a page table's header bar, here too when nothing is saved.
     // FLOW-702: the Search box sits in it, or in a bar of its own.
     return (
       <TableSearchContext.Provider value={bar}>
-        {/* Outside a page layout the table has no named bar. */}
-        <TableTitled tableKey={layout ? tableKey : ""} config={undefined}>{view}</TableTitled>
+        {/* Outside a page layout (or in an organizer) the table has no named bar. */}
+        <TableTitled tableKey={layout && !input.organizer ? tableKey : ""} config={undefined}>{view}</TableTitled>
       </TableSearchContext.Provider>
     );
   }
@@ -577,7 +621,8 @@ export function DataTable<Row>(input: DataTableProps<Row>) {
         <LayoutColumns copyKey={tableKey} columns={availableColumns(props.columns) as unknown as ColumnDef<unknown, unknown>[]}>
           {(columns, editor, resize, options) => (
             <DataTableView {...props} tableKey={tableKey} columns={columns as unknown as ColumnDef<Row, unknown>[]} editor={editor} onResize={resize}
-              defaultPageSize={options?.pageSize} headerHidden={options?.headerHidden} searchQuery={search.query} searching={search.searching} filtered={filtered} />
+              defaultPageSize={options?.pageSize} headerHidden={options?.headerHidden} columnHeader={options?.columnHeader}
+              searchQuery={search.query} searching={search.searching} filtered={filtered} />
           )}
         </LayoutColumns>
       </Suspense>
@@ -646,6 +691,7 @@ function DataTableView<Row>({
   searching = false,
   filtered = false,
   phoneCard,
+  columnHeader,
 }: DataTableProps<Row> & {
   editor?: ReactNode;
   // FLOW-702: what the rows are filtered by (folded, foldText), and whether
@@ -816,36 +862,41 @@ function DataTableView<Row>({
         <table className={[onResize && "table-with-resize", stickyFirstColumn && "table-sticky-first"].filter(Boolean).join(" ") || undefined}>
           <thead className={headerHidden ? "sr-only" : undefined}>
             <tr>
-              {table.getHeaderGroups()[0].headers.map((h) => (
-                <th
-                  key={h.id}
-                  aria-labelledby={`${headerId}-${h.index}`}
-                  style={h.column.columnDef.meta?.width ? { width: h.column.columnDef.meta.width, minWidth: h.column.columnDef.meta.width } : undefined}
-                  className={onResize ? "column-resizable" : undefined}
-                  data-numeric={numericColumns.has(h.column.id) || undefined}
-                  data-actions={h.column.id === "actions" || undefined}
-                >
-                  {h.column.getCanSort() ? (
-                    <button onClick={h.column.getToggleSortingHandler()}>
-                      <span id={`${headerId}-${h.index}`}>{headerText(h.column.columnDef.header, copyKey) ??
-                        flexRender(h.column.columnDef.header, h.getContext())}</span>
-                      <ArrowUpDown size={12} />
-                      {h.column.getIsSorted() === "asc"
-                        ? " ↑"
-                        : h.column.getIsSorted() === "desc"
-                          ? " ↓"
-                          : ""}
-                    </button>
-                  ) : (
-                    <span id={`${headerId}-${h.index}`}>{headerText(h.column.columnDef.header, copyKey) ??
-                    flexRender(h.column.columnDef.header, h.getContext())}</span>
-                  )}
-                  {onResize && <ColumnResizeHandle
-                    label={typeof h.column.columnDef.header === "string" ? h.column.columnDef.header : h.column.id}
-                    onResize={(width) => onResize(h.column.id, width)}
-                  />}
-                </th>
-              ))}
+              {table.getHeaderGroups()[0].headers.map((h) => {
+                const meta = h.column.columnDef.meta;
+                const label = headerText(h.column.columnDef.header, copyKey, meta as ColumnMeta<unknown, unknown> | undefined) ??
+                  flexRender(h.column.columnDef.header, h.getContext());
+                const content = h.column.getCanSort() ? (
+                  <button onClick={h.column.getToggleSortingHandler()}>
+                    <span id={`${headerId}-${h.index}`}>{label}</span>
+                    <ArrowUpDown size={12} />
+                    {h.column.getIsSorted() === "asc"
+                      ? " ↑"
+                      : h.column.getIsSorted() === "desc"
+                        ? " ↓"
+                        : ""}
+                  </button>
+                ) : (
+                  <span id={`${headerId}-${h.index}`}>{label}</span>
+                );
+                return (
+                  <th
+                    key={h.id}
+                    aria-labelledby={`${headerId}-${h.index}`}
+                    style={meta?.width ? { width: meta.width, minWidth: meta.width } : undefined}
+                    className={onResize ? "column-resizable" : undefined}
+                    data-numeric={numericColumns.has(h.column.id) || undefined}
+                    data-align={alignOf(meta as ColumnMeta<unknown, unknown> | undefined, numericColumns.has(h.column.id))}
+                    data-actions={h.column.id === "actions" || undefined}
+                  >
+                    {columnHeader ? columnHeader(h.column.id, content) : content}
+                    {onResize && <ColumnResizeHandle
+                      label={meta?.header ?? (typeof h.column.columnDef.header === "string" ? h.column.columnDef.header : h.column.id)}
+                      onResize={(width) => onResize(h.column.id, width)}
+                    />}
+                  </th>
+                );
+              })}
             </tr>
           </thead>
           <tbody {...selecting.bodyProps}>
@@ -860,7 +911,13 @@ function DataTableView<Row>({
                 className={[selecting.rowProps(index).className, onRow ? "table-row-openable" : "", rowClassName?.(row.original) ?? ""].filter(Boolean).join(" ") || undefined}
               >
                 {row.getVisibleCells().map((cell, i) => (
-                  <td key={cell.id} data-numeric={numericColumns.has(cell.column.id) || undefined} data-actions={cell.column.id === "actions" || undefined}>
+                  <td key={cell.id} data-numeric={numericColumns.has(cell.column.id) || undefined} data-actions={cell.column.id === "actions" || undefined}
+                    data-align={alignOf(cell.column.columnDef.meta as ColumnMeta<unknown, unknown> | undefined, numericColumns.has(cell.column.id))}
+                    data-long-text={cell.column.columnDef.meta?.longText}
+                    title={cellTitle(cell)}
+                    style={cell.column.columnDef.meta?.longText && cell.column.columnDef.meta.width
+                      ? { "--column-width": `${cell.column.columnDef.meta.width}px` } as CSSProperties : undefined}>
+                    <CellCut cut={cell.column.columnDef.meta?.longText === "cut"}>
                     {cell.column.columnDef.meta?.edit && cell.column.columnDef.meta.edit !== "none" && cell.column.columnDef.meta.onEdit &&
                       (cell.column.columnDef.meta.canEdit?.(row.original) ?? true) ? (
                       <EditableCell
@@ -892,6 +949,7 @@ function DataTableView<Row>({
                     ) : (
                       <CellBody render={cell.column.columnDef.cell} context={cell.getContext()} />
                     )}
+                    </CellCut>
                   </td>
                 ))}
               </tr>

@@ -20,7 +20,7 @@ test("Kitchen › Ingredients' Columns list shows fully in the inspector, scroll
   const card = page.locator(".table-card").first();
   const before = (await card.boundingBox())!.height;
   const picker = await tableSettings(page);
-  await expect(picker.locator(".layout-column-picker")).toBeVisible();
+  await expect(picker.getByRole("list", { name: "Columns" })).toBeVisible();
 
   // AC1/AC2: the inspector starts inside the viewport; the card's height is unchanged.
   const box = (await inspector(page).boundingBox())!;

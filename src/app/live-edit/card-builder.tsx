@@ -20,6 +20,7 @@ import { Button } from "../../components/ui/button";
 import { RoundCheck } from "../../components/ui/round-check";
 import { CustomCard } from "../../components/custom-card";
 import { addFieldBox, addTextBox, emptyBoxGrid, variantNames } from "./box-editor";
+import { ColumnPicker } from "./column-picker";
 import { usePermissions } from "../permissions";
 import { cardSourceKey } from "../../../shared/card-source";
 import { pickerSource, recordPickerNouns, recordPickerOffered } from "../../../shared/record-picker";
@@ -27,9 +28,10 @@ import { pickerSource, recordPickerNouns, recordPickerOffered } from "../../../s
 
 // An organizer's settings (FLOW-256/327), shown in the inspector's Content tab
 // since FLOW-459 (the card builder drawer is gone): its Title and Show header
-// (FLOW-582), Shows (the source), Fields, Which rows (filters, sort, rows) and
-// a live preview. A Table's fields are its columns, a Fields organizer's its
-// boxes; FLOW-580 retired "Display as". A Card or Note organizer has only its
+// (FLOW-582), Shows (the source), Columns or Fields, Which rows (filters, sort,
+// rows) and a live preview. A Table's Columns list is a built-in table's
+// (FLOW-768), a Fields organizer's fields are its boxes; FLOW-580 retired
+// "Display as". A Card or Note organizer has only its
 // title and "+ Add" for content. Edit chrome: its wording isn't wrapped in <T>.
 
 // The content a Card or Note organizer holds (FLOW-581).
@@ -435,20 +437,29 @@ export function CardContent({
           hint={`Each viewer picks ${recordPickerNouns[pickerSource(card)!]} to show here; their pick is remembered.`}
         />
       )}
-      {source && (
+      {source && card.display.type === "table" && (
+        // FLOW-768: a Table's columns, in the same Columns list as a built-in
+        // table's (FLOW-767): check a "Not shown" one to add it. A column's own
+        // settings are in its inspector: click its header on the page.
+        <fieldset className="layout-card-fields">
+          <legend>Columns</legend>
+          <ColumnPicker source={source} columns={card.display.columns} onChange={(columns) => update({ ...card, display: { type: "table", columns } })} />
+        </fieldset>
+      )}
+      {source && card.display.type === "boxes" && (
         <fieldset className="layout-card-fields">
           <legend>Fields</legend>
           <FieldPicker
             fields={fields}
             picked={picked}
-            noun={card.display.type === "table" ? "columns" : "fields"}
+            noun="fields"
             onChange={(keys) => update(withPickedFields(card, keys))}
             labels={labels}
           />
           {/* FLOW-533: one "+ Add" for a field, text or other content; it goes into the first empty cell, or a new row. */}
           <AddMenu
             fields={addable}
-            texts={card.display.type === "boxes"}
+            texts
             onField={(key) => update(withPickedFields(card, [...picked, key]))}
             onText={(variant) => setBoxes(addTextBox(container, variant))}
           />

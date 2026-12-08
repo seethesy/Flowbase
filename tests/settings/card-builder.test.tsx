@@ -152,8 +152,11 @@ describe("the card's Content tab", () => {
     fireEvent.click(within(content).getByRole("checkbox", { name: "Show Event" }));
     expect(onChange).not.toHaveBeenCalled();
     expect(within(content).getByText("Not applied yet: Pick at least one field to show.")).toBeTruthy();
-    // Picking a field through search applies it, with that field.
-    fireEvent.change(within(content).getByRole("searchbox", { name: "Search fields" }), { target: { value: "dat" } });
+    // FLOW-768: a Table's Columns list is a built-in table's: checking a "Not
+    // shown" entry adds it, and applies with that column.
+    expect(within(content).getByRole("group", { name: "Columns" })).toBeTruthy();
+    expect(within(content).queryByRole("searchbox", { name: "Search fields" })).toBeNull();
+    expect(within(within(content).getByRole("list", { name: "Not shown" })).getByRole("checkbox", { name: "Show Date" })).toBeTruthy();
     fireEvent.click(within(content).getByRole("checkbox", { name: "Show Date" }));
     expect(pickedFields(onChange.mock.lastCall?.[0])).toEqual(["date"]);
   });

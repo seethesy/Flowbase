@@ -406,7 +406,7 @@ export function staleOverride(overrides: CopyOverrides, id: string, defaultText:
 
 // The text a key shows now: a pending edit, else the saved override (when it
 // still fits the default's placeholders), else the default.
-function currentText(live: LiveEdit, id: string, defaultText: string) {
+export function copyText(live: LiveEdit, id: string, defaultText: string) {
   const edit = live.pending[id];
   if (edit) return edit.text ?? defaultText;
   if (staleOverride(live.overrides, id, defaultText)) return defaultText;
@@ -420,7 +420,7 @@ export function shownText(live: LiveEdit, node: ReactNode): string {
   if (Array.isArray(node)) return node.map((part) => shownText(live, part)).join("");
   if (!isValidElement<{ id?: string; children?: ReactNode }>(node)) return "";
   if (node.type === T && typeof node.props.id === "string" && typeof node.props.children === "string")
-    return currentText(live, node.props.id, node.props.children);
+    return copyText(live, node.props.id, node.props.children);
   return shownText(live, node.props.children);
 }
 
@@ -457,7 +457,7 @@ export function T({
 }) {
   const live = useLiveEdit();
   const layout = usePageLayoutContext();
-  const text = currentText(live, id, children);
+  const text = copyText(live, id, children);
   // FLOW-464: wording the Admin deleted from this page shows nothing here.
   const gone = layout?.doc?.texts?.[id];
   if (gone && (gone.deleted || gone.removed)) return null;
@@ -543,7 +543,7 @@ export const copyDefaults = new Map<string, string>();
 export function useCopy(id: string, defaultText: string, values?: Record<string, string | number>) {
   const live = useLiveEdit();
   copyDefaults.set(id, defaultText);
-  const text = currentText(live, id, defaultText);
+  const text = copyText(live, id, defaultText);
   if (!values) return text;
   return splitPlaceholders(text)
     .map((part) => ("text" in part ? part.text : part.name in values ? String(values[part.name]) : `{${part.name}}`))
