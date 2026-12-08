@@ -6,6 +6,7 @@ import { browserDb, seedRecords } from "../database";
 import { fallGala, juniper } from "../fixtures";
 import { choose } from "../dropdown";
 import { expectNoCrowding } from "../no-crowding";
+import { editEvent, eventBasics, eventHeader, saveEvent } from "../event-page";
 
 // batch-roles-invites on the real Worker and database:
 // - FLOW-688 AC1: a Part Time Staff person, whose role's Events level is Own
@@ -22,16 +23,16 @@ test("FLOW-688 AC1: a Part Time Staff person is offered as Salesperson and saved
   await seedRecords({ clients: [juniper()], events: [gala()] });
   await browserDb((db) => db.update(s.users).set({ name: "Robin Parks" }).where(eq(s.users.id, partTimer.id)));
   await page.goto(`/#/events/${gala().id}`);
-  const details = page.locator('[data-block-id="event-details"]').first();
-  await details.getByRole("button", { name: "Edit", exact: true }).click();
-  await choose(details.getByRole("combobox", { name: "Choose salesperson" }), { label: "Robin Parks" });
-  await expectNoCrowding(details);
-  await details.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(details.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
+  // FLOW-694: the page's one Edit; the salesperson is picked in the line under the name.
+  await editEvent(page);
+  const basics = eventBasics(page);
+  await choose(basics.getByRole("combobox", { name: "Choose salesperson" }), { label: "Robin Parks" });
+  await expectNoCrowding(basics);
+  await saveEvent(page);
   await expect
     .poll(async () => (await browserDb((db) => db.select().from(s.events).where(eq(s.events.id, gala().id))))[0].assignedSalespersonId)
     .toBe(partTimer.id);
-  await expect(details).toContainText("Robin Parks");
+  await expect(eventBasics(page)).toContainText("Robin Parks");
 });
 
 databaseTest("FLOW-689 AC1, AC2: Marketing sees every event read-only, with no payments or clients", async ({ page }) => {
@@ -46,8 +47,8 @@ databaseTest("FLOW-689 AC1, AC2: Marketing sees every event read-only, with no p
   await expect(page).toHaveURL(new RegExp(`#/events/${gala().id}$`));
   const details = page.locator('[data-block-id="event-details"]').first();
   await expect(details).toBeVisible();
-  // Read-only: no Edit, and no payment amounts.
-  await expect(details.getByRole("button", { name: "Edit", exact: true })).toHaveCount(0);
+  // Read-only: no Edit (FLOW-694: the page's one Edit, in its header), and no payment amounts.
+  await expect(eventHeader(page).getByRole("button", { name: "Edit", exact: true })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Payments", exact: true })).toHaveCount(0);
   // No Clients, no Payment tab, no leads table (FLOW-689 AC2).
   await page.goto("/#/sales/network?view=venues");
