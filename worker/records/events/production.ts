@@ -6,7 +6,7 @@ import { completion, type ProductionItem, type ProductionList, type ProductionOv
 import { addLocalDays, businessTimeToUtc, utcToBusinessTime } from "../../../shared/time";
 import { eventsHeadingStatuses } from "../../../shared/leads";
 import type { DbLike } from "../../db/client";
-import { consumableAllocations, eventShifts, eventStaffSlots, events, allInventoryItems, kitchenMenus, kitchenMenuLines, orderLists, pullListLines, pullListPullers, pullLists, reservationConflicts, taskAssignees, tasks, truckAssignments, trucks, vendorOrders } from "../../db/schema";
+import { consumableAllocations, eventShifts, eventStaffSlots, events, allInventoryItems, kitchenMenus, kitchenMenuLines, orderLists, pullListLines, pullListPullers, pullLists, recipes, reservationConflicts, taskAssignees, tasks, truckAssignments, trucks, vendorOrders } from "../../db/schema";
 import { forbidden, notFound } from "../../hono";
 import { visibleEvents } from "./events";
 import { getReadiness, getReadinessForEvents } from "./readiness";
@@ -78,8 +78,9 @@ export async function getProductionLists(db: DbLike, actor: Actor, eventIds: str
   const relevantLists = listRows.filter((list) => list.lines.some((line) => line.eventIds.some((id) => ids.includes(id))));
   const [lineRows, dishRows, orderRows, pullerRows] = await Promise.all([
     pullIds.length ? db.select().from(pullListLines).where(and(inArray(pullListLines.pullListId, pullIds), isNull(pullListLines.archivedAt))) : [],
-    menuIds.length ? db.select({ id: kitchenMenuLines.id, menuId: kitchenMenuLines.menuId, quantity: kitchenMenuLines.plannedQuantity })
-      .from(kitchenMenuLines).where(and(inArray(kitchenMenuLines.menuId, menuIds), isNull(kitchenMenuLines.archivedAt))) : [],
+    menuIds.length ? db.select({ id: kitchenMenuLines.id, menuId: kitchenMenuLines.menuId, quantity: kitchenMenuLines.plannedQuantity, name: recipes.name })
+      .from(kitchenMenuLines).innerJoin(recipes, eq(recipes.id, kitchenMenuLines.recipeId))
+      .where(and(inArray(kitchenMenuLines.menuId, menuIds), isNull(kitchenMenuLines.archivedAt))) : [],
     relevantLists.length ? db.select().from(vendorOrders).where(and(inArray(vendorOrders.orderListId, relevantLists.map((list) => list.id)), isNull(vendorOrders.archivedAt))) : [],
     pullIds.length ? db.select().from(pullListPullers).where(inArray(pullListPullers.pullListId, pullIds)) : [],
   ]);
@@ -120,7 +121,7 @@ export async function getProductionLists(db: DbLike, actor: Actor, eventIds: str
         complete, team: "Production", assignedUserIds: pullersOf(pull.id, line.list) });
     }
     const menu = menuByEvent.get(eventId);
-    if (menu) for (const dish of dishesByMenu.get(menu.id) ?? []) items.push({ ...base, id: `dish:${dish.id}`, type: "kitchen", title: "Set dish quantity",
+    if (menu) for (const dish of dishesByMenu.get(menu.id) ?? []) items.push({ ...base, id: `dish:${dish.id}`, type: "kitchen", title: `Set quantity: ${dish.name}`,
       due, complete: dish.quantity !== null, team: "Kitchen", assignedUserIds: [] });
     const slots = slotsByEvent.get(eventId) ?? [];
     for (const { slot, shift } of slots) items.push({ ...base, id: `slot:${slot.id}:${slot.updatedAt.toISOString()}`, type: "staff",

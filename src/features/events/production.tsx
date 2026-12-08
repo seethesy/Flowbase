@@ -70,6 +70,8 @@ const typeLabels: Record<Exclude<ProductionItem["type"], "readiness">, string> =
   setup: "Setup",
 };
 const workTypes = Object.keys(typeLabels) as (keyof typeof typeLabels)[];
+// FLOW-721: departments read in sentence case ("hot line" → "Hot line").
+const teamLabel = (team: string) => team.charAt(0).toUpperCase() + team.slice(1);
 const clockOf = (instant: string) => {
   const [hours, minutes] = utcToBusinessTime(new Date(instant)).time.split(":").map(Number);
   return `${hours % 12 || 12}:${String(minutes).padStart(2, "0")} ${hours < 12 ? "AM" : "PM"}`;
@@ -88,6 +90,8 @@ export function ProductionOverviewPage() {
     days: [days, setDays, 7], team: [team, setTeam, []], type: [type, setType, []], eventId: [eventId, setEventId, []],
   });
   const [error, setError] = useState("");
+  // FLOW-721: done work is hidden until Show done.
+  const [showDone, setShowDone] = useState(false);
   const overview = useResource(["production-overview", days], () => productionApi.overview(days));
   const today = utcToBusinessTime(new Date()).date;
   const items = overview.data?.days.flatMap((day) => day.items) ?? [];
@@ -124,11 +128,14 @@ export function ProductionOverviewPage() {
       navigate(`/inventory/orders/${list.id}`);
     });
   const readiness = (overview.data?.readiness ?? []).filter((check) => !eventId.length || eventId.includes(check.eventId));
-  const shownDays = (overview.data?.days ?? [])
+  const matching = (overview.data?.days ?? [])
     .map((day) => ({
       ...day,
       items: day.items.filter((item) => (!eventId.length || eventId.includes(item.eventId)) && (!team.length || team.includes(item.team)) && (!type.length || type.includes(item.type))),
-    }))
+    }));
+  const doneCount = matching.reduce((count, day) => count + day.items.filter((item) => isChecked(item)).length, 0);
+  const shownDays = matching
+    .map((day) => ({ ...day, items: showDone ? day.items : day.items.filter((item) => !isChecked(item)) }))
     .filter((day) => day.items.length || day.overcommitted || day.truckConflict || day.staffOvercommitted);
   return <>
     <EventsHeading tab="production" />
@@ -146,12 +153,16 @@ export function ProductionOverviewPage() {
           label: <T id="production.overview.next-days" values={{ days: value }}>{"Next {days} days"}</T>, text: `Next ${value} days` }))}
         onValueChange={(next) => setDays(Number(next) as ProductionWindow)} /></LayoutItem>
       <LayoutItem id="production.team" name="Team"><MultiFilter label="Team" value={team}
-        options={teams.map((value) => ({ value, label: value }))} onChange={setTeam} /></LayoutItem>
+        options={teams.map((value) => ({ value, label: teamLabel(value), text: teamLabel(value) }))} onChange={setTeam} /></LayoutItem>
       <LayoutItem id="production.type" name="Type"><MultiFilter label="Type" value={type}
         options={workTypes.map((value) => ({ value, label: <LabelT id="labels.production-type" value={value}>{typeLabels[value]}</LabelT>, text: typeLabels[value] }))}
         onChange={setType} /></LayoutItem>
       <LayoutItem id="production.event" name="Event"><MultiFilter label="Event" value={eventId}
         options={events.map(([id, title]) => ({ value: id, label: title }))} onChange={setEventId} /></LayoutItem>
+      {doneCount > 0 && <LayoutItem id="production.show-done" name="Show done"><Button variant="ghost" aria-pressed={showDone} onClick={() => setShowDone(!showDone)}>
+        {showDone ? <T id="production.overview.hide-done" values={{ count: doneCount }}>{"Hide done ({count})"}</T>
+          : <T id="production.overview.show-done" values={{ count: doneCount }}>{"Show done ({count})"}</T>}
+      </Button></LayoutItem>}
     </FilterBar>
     {overview.data && !shownDays.length && <p className="muted"><T id="production.production-overview-page.no-matching-work">No matching work.</T></p>}
     {shownDays.map((day) => <section key={day.date} className="production-day" aria-label={weekday(day.date)}>
@@ -173,7 +184,7 @@ export function ProductionOverviewPage() {
           </span>
           <span className="production-title">{item.title}</span>
           <span><Link className="production-event" to={`/events/${item.eventId}`}>{item.eventTitle}</Link> · <Link to={`/events/${item.eventId}/operations`}><T id="production.operations">Operations</T></Link></span>
-          <span className="production-team">{item.team}</span>
+          <span className="production-team">{teamLabel(item.team)}</span>
           {item.type === "shortage"
             ? <>
               <span className="production-due production-due--late">{formatBusinessDate(item.due)}</span>

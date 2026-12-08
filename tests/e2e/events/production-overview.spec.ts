@@ -6,6 +6,8 @@ import { fallGala, juniper } from "../fixtures";
 import { browserDb, seedRecords } from "../database";
 import { addLocalDays, businessTimeToUtc, utcToBusinessTime } from "../../../shared/time";
 import * as s from "../../../worker/db/schema";
+import { startEditing } from "../live-edit";
+import { expectNoCrowding } from "../no-crowding";
 
 test("production list percentage follows task completion", async ({ page }) => {
   const date = addLocalDays(utcToBusinessTime(new Date()).date, 2);
@@ -72,7 +74,50 @@ test("checks off a task in place, and the check stays after a reload", async ({ 
   await line.getByRole("checkbox", { name: "Complete Build arch" }).check();
   await expect.poll(() => browserDb(async (db) => (await db.select().from(s.tasks).where(eq(s.tasks.id, taskId)))[0].status)).toBe("done");
   await page.reload();
+  // FLOW-721: done rows wait behind "Show done (n)".
+  await expect(page.getByRole("listitem").filter({ hasText: "Build arch" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Show done (1)" }).click();
   await expect(page.getByRole("listitem").filter({ hasText: "Build arch" }).getByRole("checkbox")).toBeChecked();
+  await page.getByRole("button", { name: "Hide done (1)" }).click();
+  await expect(page.getByRole("listitem").filter({ hasText: "Build arch" })).toHaveCount(0);
+});
+
+// FLOW-721: open staff slots are one line per event with Assign; the questions
+// filter is chips only; a dish row names its dish; teams read in sentence case.
+test("groups open slots per event, names dishes and keeps chips only (FLOW-721)", async ({ page, isMobile }) => {
+  test.skip(isMobile, "The editor is desktop.");
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const date = addLocalDays(utcToBusinessTime(new Date()).date, 2);
+  const event = { ...fallGala(), date, title: "Holiday party" };
+  await seedRecords({ clients: [juniper()], events: [event] });
+  await browserDb(async (db) => {
+    const [shift] = await db.insert(s.eventShifts).values({ eventId: event.id, kind: "event_day",
+      startsAt: businessTimeToUtc(date, "12:00"), endsAt: businessTimeToUtc(date, "20:00") }).returning();
+    await db.insert(s.eventStaffSlots).values([
+      { shiftId: shift.id, position: "Server", department: "service" },
+      { shiftId: shift.id, position: "Bartender", department: "bar", sortOrder: 1 },
+    ]);
+    const [tart] = await db.insert(s.recipes).values({ name: "Synthetic lemon tart", category: "Desserts" }).returning();
+    const [menu] = await db.insert(s.kitchenMenus).values({ eventId: event.id, leavesKitchenAt: businessTimeToUtc(date, "16:00") }).returning();
+    await db.insert(s.kitchenMenuLines).values({ menuId: menu.id, recipeId: tart.id, course: "Desserts" });
+  });
+  await page.goto("/#/production");
+  // AC1: one line for the event's open slots, with Assign to its Staffing.
+  const slots = page.locator(".readiness-slots").filter({ hasText: "Holiday party: 2 open slots" });
+  await expect(slots).toHaveCount(1);
+  await expect(page.getByText(/Who fills the .* slot\?/)).toHaveCount(0);
+  await expect(slots.getByRole("link", { name: /^Assign/ })).toHaveAttribute("href", new RegExp(`#/events/${event.id}\\?tab=staff$`));
+  // Chips only: Open, Answered, Dismissed, All; no Show/Hide links.
+  const chips = page.getByRole("group", { name: "Question status" });
+  await expect(chips.getByRole("button")).toHaveText([/^Open/, /^Answered/, /^Dismissed/, "All"]);
+  await expect(page.getByRole("button", { name: /^(Show|Hide) (Answered|Dismissed)/ })).toHaveCount(0);
+  // AC2: the dish row names the dish.
+  await expect(page.getByRole("listitem").filter({ hasText: "Set quantity: Synthetic lemon tart" })).toHaveCount(1);
+  // Departments read in sentence case.
+  await expect(page.getByText("service", { exact: true })).toHaveCount(0);
+  await startEditing(page);
+  await expectNoCrowding(page.locator(".filter-row").first());
+  await expectNoCrowding(slots);
 });
 
 test("the Days filter reaches 30 days ahead", async ({ page }) => {
