@@ -27,9 +27,10 @@ const template = (id: string, action = "") =>
   `${base}/templates/${encodeURIComponent(id)}${action && `/${action}`}`;
 export const tasksApi = {
   // FLOW-703: `search` is the table's Search box, sent beside the filters.
-  list: (filter: TaskFilter = {}, cursor?: string, search?: string) => {
+  // FLOW-750: sort "due" lists the soonest due first (overdue, then the rest).
+  list: (filter: TaskFilter = {}, cursor?: string, search?: string, sort?: "due") => {
     const query = new URLSearchParams(
-      Object.entries({ ...filter, ...(search ? { search } : {}), ...(cursor ? { cursor } : {}) }).filter(
+      Object.entries({ ...filter, ...(search ? { search } : {}), ...(sort ? { sort } : {}), ...(cursor ? { cursor } : {}) }).filter(
         (entry): entry is [string, string] => typeof entry[1] === "string",
       ),
     ).toString();

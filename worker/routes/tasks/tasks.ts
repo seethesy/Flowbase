@@ -163,7 +163,9 @@ export function taskRoutes(options: { withDb?: RunWithDb }) {
       c,
       await record(c, (db, actor) =>
         // FLOW-703: the table's Search box; never part of a saved view.
-        listTasksPage(db, actor, { ...filter.data, search: queryParam(c, "search") }, pageRequest(c)),
+        // FLOW-750: sort=due lists the soonest due first (Team tasks).
+        listTasksPage(db, actor, { ...filter.data, search: queryParam(c, "search") }, pageRequest(c), new Date(),
+          queryParam(c, "sort") === "due" ? "due" : "newest"),
       ),
     );
   });
