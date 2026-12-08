@@ -3665,6 +3665,15 @@ tbody tr.is-selected:hover td { background: #d7e9dd; }
 .layout-toolbar-spacer {
   height: 96px;
 }
+/* FLOW-762: with nothing to say (its message gone after 3 s), the page
+   toolbar fades out and lets the pointer through. */
+.layout-toolbar {
+  transition: opacity 200ms ease;
+}
+.layout-toolbar:not(:has(> :not(.layout-grid-message:empty))) {
+  opacity: 0;
+  pointer-events: none;
+}
 .layout-grid-message {
   flex-basis: 100%;
   margin: 0;
@@ -4877,6 +4886,24 @@ button.layout-box-remove { color: var(--info); }
   gap: 4px;
   min-width: 0;
 }
+.editor-top-right {
+  margin-left: auto;
+}
+/* FLOW-677: when the three groups don't fit on one line (editor-shell.tsx
+   measures them), the middle group takes a second line of its own, centred
+   under the first, rather than squeezing to nothing and drawing over its
+   neighbours; the bar grows and the page moves down with it. */
+.editor-top-row.is-split > .editor-top-center {
+  order: 1;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+.editor-scope,
+.editor-unsaved {
+  white-space: nowrap;
+}
 .editor-scope {
   font-size: 12px;
   color: var(--muted);
@@ -5138,7 +5165,8 @@ body.workspace-editing .app-shell > .layout-toolbar {
 /* Scrolling an element into view leaves it clear of the sticky top bar and of
    the page grid's toolbar. */
 html:has(body.workspace-editing) {
-  scroll-padding-top: 80px;
+  /* FLOW-677: the top bar's height, two lines when it splits. */
+  scroll-padding-top: calc(var(--editor-top, 56px) + 24px);
   scroll-padding-bottom: 72px;
 }
 /* FLOW-576: and clear of the panel docked on the left, when the page scrolls sideways. */
@@ -5414,8 +5442,8 @@ html:has(body.workspace-dock) {
 }
 /* Its quick actions, on a bar flush on its top edge at its right end
    (FLOW-579): the bar is part of the row, so the pointer keeps it open on the
-   way up from the row; a selected element's mini toolbar sits inside the
-   element, below the bar. */
+   way up from the row; a selected element's mini toolbar sits above the
+   element, raised over the bar where they would meet (FLOW-760). */
 .layout-row-actions {
   position: absolute;
   bottom: 100%;
@@ -5715,13 +5743,16 @@ html:has(body.workspace-dock) {
 [data-free="true"].layout-card-box-frame {
   touch-action: none;
 }
-/* FLOW-579: inside the selected element's top-left corner, so it never covers
-   the row bar above the row. Just shown, it lets presses through to the page
-   (mini-toolbar.tsx), so a double-click still reaches the words under it. */
+/* FLOW-760: just above the selected element's top-left corner, so it never
+   covers the element's title or words; raised over an open row bar it would
+   cover (--mini-lift, FLOW-579). Only where there is no room above
+   (data-place, mini-toolbar.tsx): under a text's frame, else inside the
+   element's top-right corner. Just shown, it lets
+   presses through to the page, so a double-click still reaches the words. */
 .layout-mini-toolbar {
   position: absolute;
-  left: 4px;
-  top: 4px;
+  left: 0;
+  bottom: calc(100% + 4px + var(--mini-lift, 0px));
   z-index: var(--z-page-menu);
   display: flex;
   flex-wrap: wrap;
@@ -5737,11 +5768,15 @@ html:has(body.workspace-dock) {
 .layout-mini-toolbar.is-arming {
   pointer-events: none;
 }
-/* A free element may sit behind another in its cell, which would cover a
-   toolbar inside it: its toolbar stays above it. */
-[data-free="true"] > .layout-mini-toolbar {
-  top: auto;
-  bottom: calc(100% + 4px);
+.layout-mini-toolbar[data-place="inside"] {
+  left: auto;
+  right: 4px;
+  top: calc(4px + var(--mini-drop, 0px));
+  bottom: auto;
+}
+.layout-mini-toolbar[data-place="below"] {
+  top: calc(100% + 4px);
+  bottom: auto;
 }
 .layout-mini-button,
 .layout-mini-toolbar .layout-delete {
@@ -6251,7 +6286,9 @@ button.layout-delete.layout-delete--words {
 .layout-spacing-band.is-border .layout-spacing-value { background: var(--editor); left: auto; right: 0; }
 .layout-spacing-band.is-padding .layout-spacing-value { background: #15803d; transform: none; }
 .layout-px-link { display: inline-flex; align-items: center; gap: var(--gap-control); font-size: 12px; }
-/* FLOW-534: the empty space a row stretched a card by, labelled in edit mode. */
+/* FLOW-534: the empty space a row stretched a card by, labelled in edit mode.
+   FLOW-761: from just under what the card shows (top, stretch-note.tsx) to
+   its foot, so it never covers the card's content. */
 .layout-stretch-note {
   position: absolute;
   left: 8px;
@@ -6260,7 +6297,6 @@ button.layout-delete.layout-delete--words {
   display: flex;
   align-items: center;
   justify-content: center;
-  max-height: calc(100% - 16px);
   border: 1px dashed var(--editor);
   border-radius: 6px;
   background: var(--editor-soft);

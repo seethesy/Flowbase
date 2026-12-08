@@ -14,7 +14,6 @@ import {
   type Target,
 } from "../../../shared/page-grid";
 import {
-  addBlock,
   allSlots,
   boxGridDoc,
   type BoxGridDoc,
@@ -25,7 +24,7 @@ import {
 } from "../../../shared/page-grid-edit";
 import { Button } from "../../components/ui/button";
 import { BoxContent } from "../../components/layout-boxes";
-import { AddFieldMenu, AddTextMenu, fieldBox, textBox, variantNames } from "./box-editor";
+import { AddFieldMenu, AddTextMenu, addContentBlock, contentPlaceholder, fieldBox, textBox, variantNames } from "./box-editor";
 import { DeleteLayoutButton, useDeletion } from "./layout-deletion";
 import { styleClass, styleVars } from "./layout-style-view";
 import { StylePanel } from "./layout-style";
@@ -124,7 +123,7 @@ export default function CardGridEditor({
     setPlacing(null);
     const box = what.kind === "field" ? fieldBox(doc.blocks, what.field) : textBox(doc.blocks, what.variant);
     const added = what.kind === "field" ? (fieldDef(source, what.field)?.label ?? what.field) : variantNames[what.variant];
-    run(addBlock(doc, box, target, (id) => (id === box.id ? added : name(id))));
+    run(addContentBlock(doc, box, target, (id) => (id === box.id ? added : name(id))));
   };
   const startPlacing = (next: Placing) => {
     if (!emptySlots(doc).length) {
@@ -356,6 +355,7 @@ export default function CardGridEditor({
                       className={`layout-text-input layout-text-input--${box.kind}`}
                       label={`${boxName} text`}
                       value={box.text ?? ""}
+                      placeholder={contentPlaceholder(box.kind)}
                       single={box.kind === "button"}
                       typeToEdit={box.kind !== "note"}
                       onChange={(text) => patch(box.id, { text })}

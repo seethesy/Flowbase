@@ -216,7 +216,11 @@ Reserved keys in `ui_layout`: `app.palette` (Your colors, FLOW-456) and
   `.layout-card-empty`) centers in the space. A row too tall for its content
   is fixed with Fit content, never by shrinking organizers. "Fill the whole space" off (`fill: false`) keeps the element its
   own height, at least its row's. On `settings.*` pages cards don't fill
-  unless set to (`pageFillDefault`, FLOW-534).
+  unless set to (`pageFillDefault`, FLOW-534). In the editor the space a row
+  stretched a card by is labelled "Stretched to match row"
+  (`stretch-note.tsx`): measured against what the card shows (a selected
+  organizer's inner grid, else its body) and again whenever that changes, so
+  the band only fills empty space under the content (FLOW-761).
 - **Absent elements** (a role that can't see it, another tab, a condition): a
   row, column or stack row holding only absent elements collapses (FLOW-320
   A3); otherwise the cell stays empty so neighbours stay put. "Hide on phone"
@@ -257,7 +261,8 @@ Reserved keys in `ui_layout`: `app.palette` (Your colors, FLOW-456) and
   grid: with no saved layout (`.record-default-layout`) the two columns draw
   as `minmax(0, 1fr) 320px`, the last card in each column stretches to the
   column's foot, and below 680 px of content width the rail drops under the
-  wide column. A saved layout keeps its own grid. Which card sits in which
+  wide column; in the editor the row's column guides sit on those drawn
+  columns (FLOW-761, `record-page.css`). A saved layout keeps its own grid. Which card sits in which
   column is in each page's notes (`docs/features/`).
 - **At a glance** (FLOW-600, FLOW-607 to 610): a row of tiles (section
   "At a glance", one `.glance-tile` per fact with `data-glance="<field>"`, a
@@ -390,10 +395,16 @@ in cards.
   Fit / Spacious (6×4, 12×8, 20×14 px; `gap`, absent = Fit), then the same
   actions and layout map as the page's Grid tab, for its inner grid. While the
   organizer or a box in it is selected, the canvas draws its inner grid
-  (`OrganizerCanvas`). Content clicked in the Add panel goes at the end of a
-  selected organizer (its first empty cell while it is empty, else a new row at
-  its bottom); dragged onto an organizer it goes in at the insertion line
-  (`insertBoxRow`). An organizer can't go inside another.
+  (`OrganizerCanvas`). Content clicked in the Add panel or the Content tab's
+  "+ Add" goes into a selected organizer's first empty cell, else a new row at
+  its bottom (FLOW-762); a row new content lands in (new, or empty until then)
+  starts at the least height (`FIT_BOX_ROW`, 40 px), so it fits its content. A
+  new Heading, Text or Note has no words: its kind shows as a placeholder while
+  editing, is never saved, and an empty one shows nothing on the page (a
+  Button starts named "Button", a List with two items). An organizer added
+  from the Add panel is selected and scrolled into view. Content dragged onto
+  an organizer goes in at the insertion line (`insertBoxRow`). An organizer
+  can't go inside another.
 - **Field boxes on record pages** (FLOW-273/274): client, venue, vendor, staff,
   inventory item, proposal and event pages have field cards (`client-facts`,
   `venue-facts`, `vendor-facts`, `staff-facts`, `item-facts`,
@@ -649,13 +660,20 @@ the element's wrapper; the look reaches the card inside (`globals.css`).
   editing"), then the scope on record pages ("Applies to every event"). The
   center is kept for the page's quick buttons (FLOW-592, FLOW-593); the right
   has the zoom, **Hide panels**, **Cancel** (discards everything) and **Save
-  changes ▾** (Save and keep editing / Save and exit). There is no breadcrumb
-  and no status line. Edit chrome is indigo (`#4f46e5`).
+  changes ▾** (Save and keep editing / Save and exit). When the three groups
+  don't fit on one line (about 1600 px and wider they do), the center group
+  takes a second line of its own, centred under the first, and the bar, the
+  docked panel and the page move down with it; nothing in the bar overlaps
+  (FLOW-677, `useTopRowSplit`). There is no breadcrumb and no status line.
+  Edit chrome is indigo (`#4f46e5`).
 - Every edit applies at once and is one undo step (`edit-history.ts`, wording,
   layout and navigation alike, until Save or Cancel; typing into one field
-  within a second is one step). The editor's messages (a refused edit, a
-  row's new height) go to a screen-reader-only live region; nothing is drawn
-  for them (FLOW-577).
+  within a second is one step). Undo and Redo leave the canvas where it is,
+  scrolling only to bring the selected element back on screen (FLOW-762,
+  `stepInPlace`). The editor's messages (a refused edit, a row's new height)
+  go to a screen-reader-only live region (FLOW-577); the page toolbar under
+  the page shows what an edit did for about 3 s and a refusal until the next
+  message, then fades out (FLOW-762).
   Unsaved layout changes survive a reload (FLOW-468, `edit-draft.ts`).
 - **Nothing acts while editing** (FLOW-525): `guardPage()` stops clicks, Enter,
   Space, typing, `submit`, `change` and `beforeinput` on the page content
@@ -708,10 +726,13 @@ the element's wrapper; the look reaches the card inside (`globals.css`).
   organizer and Esc on an organizer clears the selection.
 - A selected element (a page block, a card's box, a heading or text, a button
   or row item, a filter bar, a layout-aware table) gets an indigo outline, a
-  **mini toolbar** inside its top-left corner (FLOW-579; for half a second
+  **mini toolbar** just above its top-left corner, so it never covers the
+  element's title or words (FLOW-760; raised over the row bar where they would
+  meet; only where there is no room above, under the editor top bar or a
+  scroller's edge: just under a heading's or text's frame, else inside the
+  element's top-right corner; for half a second
   after it appears it lets clicks through, so a double-click still reaches the
-  words under it; a free element's sits above it, where an element in front
-  can't cover it) and the **Inspector** tab, headed with its name. What each kind offers comes from the element registry
+  words under it) and the **Inspector** tab, headed with its name. What each kind offers comes from the element registry
   (`element-kinds.ts`, FLOW-524): its name, tabs, toolbar actions and style
   options. Mini toolbars: a block or box Edit, Move, Lock, Hide, Delete (texts
   add S / M / L); a heading or text Edit words, Style, Delete; a button or row
