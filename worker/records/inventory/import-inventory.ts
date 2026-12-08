@@ -464,7 +464,7 @@ export const kitchenInventoryImporter = inventoryImporter<KitchenRow>({
   // Q3: the item's default kitchen storage, which is also where its count goes.
   stock: (row) => ({ name: row.storage, kind: "storage" }),
   // FLOW-728: the sheet's category is the ingredient's Category when the list
-  // has it (migration 0163 added the ones in use); otherwise "Ingredient".
+  // has it (migration 0164 added the ones in use); otherwise "Ingredient".
   classification: (row) => ({ kind: "ingredient", category: row.category, fallback: "Ingredient" }),
   costError: (actor, row) =>
     row.costCents === null || canSeeField(actor, "internal_cost")
