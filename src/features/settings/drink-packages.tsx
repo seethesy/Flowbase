@@ -212,7 +212,7 @@ export function DrinkPackagesCard() {
                   </ol>
                   {line.itemId && line.backups.length < MAX_BACKUPS && (
                     <Dropdown searchable aria-label={`Add a backup to line ${index + 1}`} value=""
-                      placeholder={<T id="settings.drink-packages.add-backup">+ Add backup</T>}
+                      placeholder={<><Plus size={16} aria-hidden="true" /><T id="settings.drink-packages.add-backup">Add backup</T></>}
                       options={live.filter((item) => item.id !== line.itemId && !line.backups.includes(item.id)).map((item) => ({ value: item.id, label: item.name }))}
                       onValueChange={(itemId) => itemId && setLine(index, { backups: [...line.backups, itemId] })} />
                   )}
@@ -233,7 +233,7 @@ export function DrinkPackagesCard() {
               ))}
             </ul>
             <Dropdown searchable aria-label="Add a drink menu item" value=""
-              placeholder={<T id="settings.drink-packages.add-menu-item">+ Add drink menu item</T>}
+              placeholder={<><Plus size={16} aria-hidden="true" /><T id="settings.drink-packages.add-menu-item">Add drink menu item</T></>}
               options={drinkMenu.filter((recipe) => !draft.menuItems.includes(recipe.id)).map((recipe) => ({ value: recipe.id, label: recipe.name }))}
               onValueChange={(recipeId) => recipeId && setDraft((d) => ({ ...d, menuItems: [...d.menuItems, recipeId] }))} />
             <div className="form-actions">

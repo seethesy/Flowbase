@@ -11,7 +11,7 @@ afterEach(() => { vi.useRealTimers(); });
 const setup = () => render(
   <>
     <SearchAdd label="Add item" placeholder="Search" options={[]} disabled={false} onPick={() => undefined}
-      createLabel={(typed) => `+ Create a custom item "${typed}"`} onCreate={() => undefined} />
+      createLabel={(typed) => `Create a custom item "${typed}"`} onCreate={() => undefined} />
     <input aria-label="Elsewhere" />
   </>,
 );

@@ -1,7 +1,7 @@
 import { TrailBackLink } from "../../app/navigation-trail";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { taskDueBucketLabels, taskDueBuckets, taskFilterSchema, taskFilterValues, taskStatuses, taskStatusLabels, taskTypeLabels, taskTypes, type TaskFilter } from "../../../shared/tasks";
 import { type FlowEvent } from "../../../shared/core-records";
@@ -16,7 +16,7 @@ import { preparationApi } from "../../services/preparation";
 import { T, useCopy } from "../../app/copy";
 import { NewTaskDrawer, useActiveStaff, useUpcomingEvents } from "./task-form";
 import { TaskTable } from "./task-table";
-import { MultiFilter, type FilterState } from "../../components/filter-row";
+import { MultiFilter, SavedViewsMenu, type FilterState } from "../../components/filter-row";
 import { RoundCheck } from "../../components/ui/round-check";
 import "./tasks.css";
 
@@ -54,7 +54,6 @@ function filterFrom(params: URLSearchParams): TaskFilter {
 // /tasks/all: the communal list (FLOW-59). Roles limited to their own tasks see
 // those plus the open unassigned tasks (FLOW-272).
 export function TaskList() {
-  const nameTheseFiltersToSavePlaceholder = useCopy("task-lists.task-list.name-these-filters-to-save.placeholder", "Name these filters to save them as a view");
   const managerFilterLabel = useCopy("task-lists.task-list.manager-filter", "Manager");
   const { actor } = usePermissions();
   const [params, setParams] = useSearchParams();
@@ -62,7 +61,6 @@ export function TaskList() {
   const events = useUpcomingEvents();
   const views = useResource(["tasks", "views"], () => tasksApi.views());
   const [adding, setAdding] = useState(false);
-  const [viewName, setViewName] = useState("");
   const [error, setError] = useState("");
   // Everyone opens the list; roles limited to their own tasks also see the open
   // unassigned ones, which they can pick up (FLOW-272).
@@ -91,65 +89,32 @@ export function TaskList() {
     setFilter({ ...filter, [field]: values.join(",") || undefined });
   // FLOW-586: what Clear resets; the saved views are the server's (FLOW-59).
   const filters: FilterState = { value: filter, empty: {}, apply: (value) => setFilter(filterFrom(new URLSearchParams(value as Record<string, string>))) };
-  const saveView = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!viewName.trim()) return;
-    setError("");
-    try {
-      await tasksApi.saveView({ name: viewName.trim(), filter: filterFrom(params) });
-      setViewName("");
-      views.reload();
-    } catch (err) {
-      setError((err as Error).message);
-    }
-  };
+  // FLOW-735: the same Saved views menu as Leads, still kept on the server.
   const savedViews = (
-    <span className="task-views">
-      <Dropdown
-        variant="filter"
-        aria-label="Saved view"
-        value={matchingView?.id ?? ""}
-        onChange={(e) => {
-          const view = views.data?.find((option) => option.id === e.target.value);
-          setFilter(view ? view.filter : {});
-        }}
-      >
-        <option value="">{matchingView ? "All tasks" : "Saved views"}</option>
-        {views.data?.map((view) => (
-          <option key={view.id} value={view.id}>
-            {view.name}
-          </option>
-        ))}
-      </Dropdown>
-      <form className="task-inline-form" onSubmit={saveView}>
-        <input
-          aria-label="View name"
-          placeholder={nameTheseFiltersToSavePlaceholder} data-copy-id="task-lists.task-list.name-these-filters-to-save.placeholder"
-          maxLength={80}
-          value={viewName}
-          onChange={(e) => setViewName(e.target.value)}
-        />
-        <Button type="submit" variant="outline" disabled={!viewName.trim()}>
-          <T id="task-lists.task-list.save-view">Save view</T>
-        </Button>
-      </form>
-      {matchingView && (
-        <Button
-          variant="destructive"
-          onClick={async () => {
-            setError("");
-            try {
-              await tasksApi.deleteView(matchingView.id);
-              views.reload();
-            } catch (err) {
-              setError((err as Error).message);
-            }
-          }}
-        >
-          <T id="task-lists.task-list.delete-view" values={{ name: matchingView.name }}>{"Delete view “{name}”"}</T>
-        </Button>
-      )}
-    </span>
+    <SavedViewsMenu views={views.data ?? []} current={matchingView?.id}
+      onPick={(id) => {
+        const view = views.data?.find((option) => option.id === id);
+        setFilter(view ? view.filter : {});
+      }}
+      onSave={async (name) => {
+        setError("");
+        try {
+          const view = await tasksApi.saveView({ name: name.trim().slice(0, 80), filter: filterFrom(params) });
+          views.reload();
+          return view.id;
+        } catch (err) {
+          setError((err as Error).message);
+        }
+      }}
+      onDelete={async (id) => {
+        setError("");
+        try {
+          await tasksApi.deleteView(id);
+          views.reload();
+        } catch (err) {
+          setError((err as Error).message);
+        }
+      }} />
   );
   return (
     <>

@@ -15,7 +15,7 @@ import { proposalsApi, uploadProposalVersion } from "../../services/proposals";
 import { EventPicker } from "../events/event-picker";
 import type { FlowEvent } from "../../../shared/core-records";
 import { documentPath } from "../../../shared/documents";
-import { RowLinkHint } from "../../components/shared/row-link";
+import { rowLinkTip } from "../../components/shared/row-link";
 import { useBackState } from "../../app/back-state";
 import { STORAGE_UNREACHABLE, StorageUnreachableError } from "../../services/attachments";
 import { searchApi } from "../../services/search";
@@ -184,10 +184,9 @@ export function DocumentsPage({ onlyType }: { onlyType?: DocumentType } = {}) {
     </FilterBar>;
   const table = <>
     <ErrorText message={files.error} />
-    {files.loading && !files.data ? <LoadingSkeleton /> : <DataTable search={false} tableKey="documents.library" exportName={onlyType ? "templates" : "documents"} data={data} columns={columns} rowHref={documentPath}
+    {files.loading && !files.data ? <LoadingSkeleton /> : <DataTable search={false} tableKey="documents.library" exportName={onlyType ? "templates" : "documents"} data={data} columns={columns} rowHref={documentPath} tip={rowLinkTip}
       selection={{ rowId: (row) => row.id, onDelete: can("attachments.write") ? remove : undefined,
         onRestore: can("attachments.write") ? async (ids) => { await Promise.all(ids.map((id) => documentsApi.restore(id))); reload(); } : undefined }} />}
-    <RowLinkHint />
   </>;
   return <>
     {onlyType ? <>

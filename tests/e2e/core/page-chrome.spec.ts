@@ -1,0 +1,104 @@
+import { test, expect } from "../auth-fixture";
+import type { Locator, Page } from "@playwright/test";
+import { startEditing, cancelEditing } from "../live-edit";
+import { expectNoCrowding } from "../no-crowding";
+
+// batch-page-chrome (Dec 8 UI audit): page headers (FLOW-731), tables that fit
+// their page (FLOW-732), empty states (FLOW-733) and one filter bar (FLOW-735).
+
+const header = (page: Page) => page.locator(".fixed-page-header");
+const box = async (locator: Locator) => (await locator.boundingBox())!;
+
+async function editorOpenFits(page: Page, ...parts: Locator[]) {
+  await startEditing(page);
+  for (const part of parts) await expectNoCrowding(part);
+  await cancelEditing(page);
+}
+
+test("FLOW-731 AC1/AC4: Leads shows its tabs, then Leads once, and Skip to content only on Tab", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/#/leads");
+  const title = header(page).getByRole("heading", { name: "Leads", level: 1 });
+  await expect(title).toBeVisible();
+  await expect(header(page).locator(".eyebrow")).toHaveCount(0);
+  await expect(page.locator("#main-content").getByText("Leads", { exact: true })).toHaveCount(1);
+  const tabs = page.getByRole("navigation", { name: "Leads pages" });
+  if (await tabs.count()) expect((await box(tabs)).y).toBeLessThan((await box(title)).y);
+
+  // AC4: the skip link takes no room until focused.
+  const skip = page.locator(".skip-link");
+  expect((await box(skip)).width).toBeLessThanOrEqual(1);
+  await page.locator("body").focus();
+  await page.keyboard.press("Tab");
+  await expect(skip).toBeFocused();
+  expect((await box(skip)).width).toBeGreaterThan(40);
+  await page.keyboard.press("Escape");
+  await editorOpenFits(page, header(page));
+});
+
+test("FLOW-731 AC2: Settings tabs sit above Business settings", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/#/settings");
+  const title = page.getByRole("heading", { name: "Business settings", level: 1 });
+  await expect(title).toBeVisible();
+  const tabs = page.getByRole("tablist").first();
+  expect((await box(tabs)).y + (await box(tabs)).height).toBeLessThanOrEqual((await box(title)).y + 1);
+  await editorOpenFits(page, tabs);
+});
+
+test("FLOW-732: the six tables show their last column or a fade, and the pager is one line", async ({ page }) => {
+  test.setTimeout(3 * 60_000);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  for (const path of ["/leads", "/tasks/all", "/staff", "/inventory", "/events/overview", "/sales/invoices"]) {
+    await page.goto(`/#${path}`);
+    const scroll = page.locator(".table-scroll").first();
+    await expect(scroll, path).toBeAttached();
+    const fits = await scroll.evaluate((element) =>
+      element.scrollWidth <= element.clientWidth + 1 || element.hasAttribute("data-scroll-more"));
+    expect(fits, path).toBe(true);
+    for (const label of await page.locator(".pagination .table-page-size label").all()) {
+      const lines = await label.evaluate((element) => {
+        const style = getComputedStyle(element);
+        const line = parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.4;
+        return element.getBoundingClientRect().height / Math.max(line, 36);
+      });
+      expect(lines, path).toBeLessThan(1.5);
+    }
+  }
+});
+
+test("FLOW-733 AC1/AC2 and FLOW-735 AC2: Bar says what belongs there, the filter message only with a filter, one filter row", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/#/inventory/bar");
+  await expect(page.getByRole("heading", { name: "No bar items yet" })).toBeVisible();
+  await expect(page.getByText("No records found")).toHaveCount(0);
+  const row = page.locator('.filter-row[data-filter-row="inventory-lists.bar-list"]');
+  const pills = row.locator(".filter-search-pill, .search-input, [role=combobox], .checkbox-filter");
+  const tops = new Set<number>();
+  for (const pill of await pills.all()) if (await pill.isVisible()) tops.add(Math.round((await box(pill)).y / 10));
+  expect(tops.size).toBeLessThanOrEqual(1);
+  await page.getByPlaceholder("Distributor").fill("Nobody");
+  await expect(page.getByRole("heading", { name: "No records found" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "No bar items yet" })).toHaveCount(0);
+  await editorOpenFits(page, row);
+});
+
+test("FLOW-733: Contracts, Payment and Payroll say what belongs there", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  for (const path of ["/leads/contracts", "/leads/payment"]) {
+    await page.goto(`/#${path}`);
+    await expect(page.getByRole("heading", { name: "Signed proposals appear here" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Go to Proposals" })).toHaveAttribute("href", "#/proposals");
+  }
+  await page.goto("/#/staffing/payroll");
+  await expect(page.locator(".filter-date-pill").first()).toBeVisible();
+  // FLOW-735 AC1: no uppercase FROM/TO form labels.
+  await expect(page.locator("#main-content").getByText(/^(FROM|TO)$/)).toHaveCount(0);
+  await editorOpenFits(page, page.locator(".filter-date-pill").first().locator(".."));
+});
+
+test("FLOW-733: the notifications panel with nothing in it has no date & time toggle", async ({ page }) => {
+  await page.goto("/#/");
+  await page.getByRole("button", { name: /Notifications/ }).first().click();
+  await expect(page.getByText("View date & time")).toHaveCount(0);
+});

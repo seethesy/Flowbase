@@ -24,7 +24,8 @@ test("FLOW-588: each subtab names itself, keeps subheadings off, and fits with t
     await page.goto(`/#${path}`);
     const header = page.locator(".fixed-page-header");
     await expect(header.getByRole("heading", { level: 1 })).toHaveText(title);
-    await expect(header.locator(".eyebrow")).not.toBeEmpty();
+    // FLOW-731: the page name only repeated the title, so it starts hidden.
+    await expect(header.locator(".eyebrow")).toHaveCount(0);
     await expect(header.locator(".page-header-subheading")).toHaveCount(0);
     await startEditing(page);
     await selectElement(page, "Header");

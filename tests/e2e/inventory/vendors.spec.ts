@@ -5,7 +5,7 @@ import { test, expect } from "../auth-fixture";
 // the header search (AC4).
 test("creates a vendor and finds it in the global search", async ({ page }) => {
   await page.goto("/#/vendors");
-  await page.getByRole("button", { name: "New Vendor", exact: true }).click();
+  await page.getByRole("button", { name: "New vendor", exact: true }).click();
   const dialog = page.getByRole("dialog");
   // AC1: the form has no password field.
   await expect(dialog.locator('input[type="password"]')).toHaveCount(0);

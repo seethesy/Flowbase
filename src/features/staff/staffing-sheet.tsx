@@ -1,3 +1,4 @@
+import { Plus } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { listOptions } from "../../../shared/settings";
 import {
@@ -155,7 +156,7 @@ function SheetRow({ event, index, selected, focus, staff, availability, person, 
   const phasePlaceholder = useCopy("staffing-sheet.phase.placeholder", "e.g. 7AM–10AM Early load-in");
   const notesPlaceholder = useCopy("staffing-sheet.notes.placeholder", "Notes");
   const removePhase = useCopy("staffing-sheet.phase.remove", "Remove phase");
-  const addRole = useCopy("staffing-sheet.role.add", "+ Add role");
+  const addRole = useCopy("staffing-sheet.role.add", "Add role");
   const listId = `sheet-people-${event.id}`;
   const edit = (input: SheetEventUpdate) => onChange(() => scheduleApi.updateEvent(event.id, input), (row) => ({ ...row, ...input }));
   const setPhases = (phases: string[]) => edit({ phases });
@@ -190,7 +191,7 @@ function SheetRow({ event, index, selected, focus, staff, availability, person, 
               onSave={(text) => { setNewPhase(false); if (text) setPhases([...event.phases, text]); }} /></li>
           )}
         </ul>
-        <button type="button" className="link-button" onClick={() => setNewPhase(true)}><T id="staffing-sheet.phase.add">+ Add phase</T></button>
+        <button type="button" className="link-button" onClick={() => setNewPhase(true)}><Plus size={16} aria-hidden="true" /><T id="staffing-sheet.phase.add">Add phase</T></button>
       </td>
       <td className="sheet-staff">
         <ul className="sheet-roles">
@@ -213,7 +214,7 @@ function SheetRow({ event, index, selected, focus, staff, availability, person, 
           ))}
         </ul>
         <div className="sheet-role-actions">
-          <Dropdown searchable variant="filter" aria-label={addRole} value="" placeholder={<>{addRole}</>}
+          <Dropdown searchable variant="filter" aria-label={addRole} value="" placeholder={<><Plus size={16} aria-hidden="true" />{addRole}</>}
             onValueChange={(position) => position && onChange(() => scheduleApi.addRole(event.id, position))}
             options={positions.map((option) => ({ ...option, text: option.label }))} />
           <span className="sheet-filled">
@@ -491,7 +492,7 @@ export function StaffingSheet({ editing = false, focusEventId }: { editing?: boo
       {editing && (
         <EditingBar>
           {saved && <span role="status" className="sheet-saved"><T id="staffing-sheet.saved">Saved</T></span>}
-          <Button variant="outline" onClick={() => void addEvent()}><T id="staffing-sheet.add-event">+ Add event</T></Button>
+          <Button variant="outline" onClick={() => void addEvent()}><Plus size={16} aria-hidden="true" /><T id="staffing-sheet.add-event">Add event</T></Button>
           <Button variant="destructive" disabled={!selected.length} onClick={() => void deleteRows()}>
             {selected.length
               ? <Plural id="staffing-sheet.delete.button" count={selected.length} one="Delete {count} row" other="Delete {count} rows" />

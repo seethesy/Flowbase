@@ -1,3 +1,4 @@
+import { Plus } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import {
   ALL_WEEK,
@@ -212,7 +213,7 @@ export function AvailabilityCard({ userId, title }: { userId?: string; title: Re
     <Section title={title}
       action={loaded && <span className="availability-actions">
         <Button variant="outline" onClick={() => setWeek(true)}><T id="availability.edit-week">Edit usual week</T></Button>
-        <Button onClick={() => setAdding(true)}><T id="availability.add">+ Add unavailable</T></Button>
+        <Button onClick={() => setAdding(true)}><Plus size={16} aria-hidden="true" /><T id="availability.add">Add unavailable</T></Button>
       </span>}>
       <ErrorText message={error} />
       {data.error ? <ErrorText message={data.error} /> : !loaded ? <LoadingSkeleton /> : (

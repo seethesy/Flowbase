@@ -139,6 +139,8 @@ test("a recipe row opens the Recipe page, Ctrl or middle-click in a new tab (FLO
   const dish = await seedDish();
   await page.goto("/#/recipes");
   const row = page.getByRole("row", { name: /Braised short rib/ });
+  // FLOW-733: the hint is the table's info tip, its text shown on hover.
+  await page.getByRole("button", { name: "About this table" }).first().hover();
   await expect(page.getByText("Click opens the page · Ctrl or middle-click opens it in a new tab")).toBeVisible();
   for (const click of [{ modifiers: ["ControlOrMeta" as const] }, { button: "middle" as const }]) {
     const opened = page.context().waitForEvent("page");
@@ -153,10 +155,10 @@ test("a recipe row opens the Recipe page, Ctrl or middle-click in a new tab (FLO
   await (await cellUnder(row, "Updated")).click();
   await expect(page).toHaveURL(new RegExp(`#/recipes/${dish.id}$`));
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  // The list with the editor open at 1280×800: the hint is visible, uncrowded.
+  // The list with the editor open at 1280×800: the info tip is visible, uncrowded.
   await page.goBack();
   await startEditing(page);
-  await expectNoCrowding(page.locator(".row-link-hint").locator(".."));
+  await expectNoCrowding(page.locator(".info-tip").first().locator(".."));
 });
 
 // FLOW-729: Menus lists each upcoming event's kitchen menu (one with a dish)

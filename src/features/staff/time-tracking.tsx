@@ -1,7 +1,7 @@
 import { proposalPath } from "../../../shared/proposals";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { Link, useSearchParams } from "react-router-dom";
-import { paramFilters } from "../../components/filter-row";
+import { DateFilter, paramFilters } from "../../components/filter-row";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
   activityLabels,
@@ -20,7 +20,6 @@ import {
   DataTable,
   EmptyState,
   FilterBar,
-  FormField,
   LoadingSkeleton,
   PageHeader,
   Section,
@@ -201,22 +200,11 @@ export function TimeReports({ embedded = false }: { embedded?: boolean } = {}) {
   // Effort per booking.
   const filterRow = (
       <FilterBar state={filters} actionsOf={view === "by-date" ? "time-tracking.by-date" : "time-tracking.by-event"}>
-        <FormField label={<T id="time-tracking.time-reports.from">From</T>}>
-          <input
-            type="date"
-            value={from}
-            max={to}
-            onChange={(e) => e.target.value && setParam("from", e.target.value)}
-          />
-        </FormField>
-        <FormField label={<T id="time-tracking.time-reports.to">To</T>}>
-          <input
-            type="date"
-            value={to}
-            min={from}
-            onChange={(e) => e.target.value && setParam("to", e.target.value)}
-          />
-        </FormField>
+        {/* FLOW-735: date pills, as on every list page. */}
+        <DateFilter label={<T id="time-tracking.time-reports.from">From</T>} value={from} max={to}
+          onChange={(e) => e.target.value && setParam("from", e.target.value)} />
+        <DateFilter label={<T id="time-tracking.time-reports.to">To</T>} value={to} min={from}
+          onChange={(e) => e.target.value && setParam("to", e.target.value)} />
         {/* FLOW-444: only people who may see others' time get the Users filter.
             None chosen means everyone; Select all goes back to everyone. */}
         {everyone && (

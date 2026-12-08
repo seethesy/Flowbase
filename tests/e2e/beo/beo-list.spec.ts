@@ -100,6 +100,8 @@ test("a BEO row opens the BEO page and Back restores filters, sort and scroll (F
   }))).returning());
   const beoOf = (title: string) => beos.find((beo) => beo.eventId === events.find((event) => event.title === title)!.id)!;
   await page.goto("/#/beos");
+  // FLOW-733: the hint is the table's info tip, its text shown on hover.
+  await page.getByRole("button", { name: "About this table" }).first().hover();
   await expect(page.getByText("Click opens the page · Ctrl or middle-click opens it in a new tab")).toBeVisible();
   // Filter to Approved, sort by Event descending, show 25 rows and scroll down.
   await choose(page.getByRole("combobox", { name: "Status", exact: true }), ["approved"]);
@@ -144,7 +146,7 @@ test("a BEO row opens the BEO page and Back restores filters, sort and scroll (F
   await page.goto("/#/beos");
   await expect(page.getByRole("row", { name: /Synthetic party/ })).not.toHaveCount(12);
 
-  // The list with the editor open at 1280×800: the hint is visible, uncrowded.
+  // The list with the editor open at 1280×800: the info tip is visible, uncrowded.
   await startEditing(page);
-  await expectNoCrowding(page.locator(".row-link-hint").locator(".."));
+  await expectNoCrowding(page.locator(".info-tip").first().locator(".."));
 });

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { X } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import {
   drinkPackagePriceCents,
   drinkTypeLabels,
@@ -187,7 +187,7 @@ export function DrinksEditor({ context, document, editable, onChange, onError }:
       {creating === null ? (
         <SearchAdd label="Add drink package" placeholder={placeholder} options={options} disabled={!editable} browse
           onPick={pick}
-          createLabel={() => <T id="structured-editor.drinks.create-custom">+ Create a custom package</T>}
+          createLabel={() => <><Plus size={16} aria-hidden="true" /><T id="structured-editor.drinks.create-custom">Create a custom package</T></>}
           onCreate={(typed) => setCreating(typed)} />
       ) : (
         <div className="drinks-custom">

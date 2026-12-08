@@ -56,16 +56,17 @@ export function SettingsPage() {
     if (requested === "records") setParams({ view: view ?? "lists" }, { replace: true });
   }, [requested, view, setParams]);
   const current = views.find((entry) => entry.view === view) ?? views[0];
+  // FLOW-731: the tabs sit above the title, as every other section's do.
   return <>
-    <PageHeader pageKey={`settings.${current.view}`} title={titles[current.view]}
-      subtitle={manage
-        ? <T id="settings.settings-page.how-flowbase-works-for-the">How Flowbase works for the business. Changes apply without a deploy.</T>
-        : <T id="settings.settings-page.how-flowbase-works-for-you">How Flowbase works for you.</T>} />
     <Tabs copyKey="settings.views" tabs={views.map((entry) => entry.name)} value={current.name}
       onChange={(name) => {
         const next = views.find((entry) => entry.name === name) ?? views[0];
         setParams(next === views[0] ? {} : { view: next.view });
       }} />
+    <PageHeader pageKey={`settings.${current.view}`} title={titles[current.view]}
+      subtitle={manage
+        ? <T id="settings.settings-page.how-flowbase-works-for-the">How Flowbase works for the business. Changes apply without a deploy.</T>
+        : <T id="settings.settings-page.how-flowbase-works-for-you">How Flowbase works for you.</T>} />
     <div id="record-panel" role="tabpanel" aria-label={current.name}>{current.page}</div>
   </>;
 }

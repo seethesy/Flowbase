@@ -1,8 +1,9 @@
-import { Children, cloneElement, Fragment, isValidElement, lazy, type ReactNode, type ComponentProps } from "react";
+import { Children, cloneElement, Fragment, isValidElement, lazy, useState, type ReactNode, type ComponentProps } from "react";
 import { Allowed, usePermissions } from "../permissions";
 import { canCountItem, canMoveItem } from "../../../shared/policy";
 import { RecordEditActions, recordEditActions, UnsavedLeaveGuard } from "../../components/shared/record-edit";
-import { T } from "../copy";
+import { shownText, T, useLiveEdit } from "../copy";
+import { useRegisterPageTitle } from "./page-title";
 import { usePageLayout, usePageLayoutContext, type PageLayout } from "./layout-state";
 import { Selectable } from "./selectable";
 import { arrangedRow, rowItemOf } from "./layout-row";
@@ -61,6 +62,14 @@ function HeaderView({ title, titleAside, subtitle, eyebrow, eyebrowAside, belowT
   };
   const nameDefault = (layout && recordNames[layout.pageKey]) ?? headerText(title);
   const pageName = layout ? <T id={`page-header.${layout.pageKey}.name`}>{nameDefault}</T> : eyebrow ?? title;
+  // FLOW-731: the page name starts hidden when it only repeats the title; the
+  // Admin can show it. Tables on the page read the title to do the same.
+  const live = useLiveEdit();
+  const titleText = shownText(live, title).trim();
+  const repeated = shownText(live, pageName).trim().toLocaleLowerCase() === titleText.toLocaleLowerCase();
+  const nameShown = state?.pageNameShown ?? !repeated;
+  const [owner] = useState(() => ({}));
+  useRegisterPageTitle(owner, titleText);
   const all = flatten(children, permissions);
   const isGuard = (child: ReactNode): boolean => isValidElement<{ children?: ReactNode }>(child)
     && (child.type === UnsavedLeaveGuard || (child.type === Allowed && isGuard(child.props.children)));
@@ -71,7 +80,7 @@ function HeaderView({ title, titleAside, subtitle, eyebrow, eyebrowAside, belowT
   const actions = (side: "left" | "right") => placed.filter((entry) => (state?.buttons?.[entry.id]?.side ?? "right") === side).map((entry) =>
     <span key={entry.id} className="page-header-action" data-header-action={entry.id} data-variant={state?.buttons?.[entry.id]?.variant}>{entry.child}</span>);
   const body = state?.hidden ? <span className="page-header-placeholder">Header hidden · {entries.length} {entries.length === 1 ? "button hidden" : "buttons hidden"} with it</span> : <>
-    <div className="page-header-title"><span className="eyebrow">{pageName}{eyebrowAside}</span><div className="record-title-line"><h1>{title}</h1>{titleAside}</div>
+    <div className="page-header-title">{(nameShown || eyebrowAside) && <span className="eyebrow">{nameShown && pageName}{eyebrowAside}</span>}<div className="record-title-line"><h1>{title}</h1>{titleAside}</div>
       {belowTitle}
       {state?.subheadingShown && <p className="page-header-subheading">{subtitle ?? (layout && <T id={`page-header.${layout.pageKey}.subheading`}>{""}</T>)}</p>}
     </div>
@@ -84,7 +93,7 @@ function HeaderView({ title, titleAside, subtitle, eyebrow, eyebrowAside, belowT
   if (!layout?.editing) return <>{guards}<div className={className} data-page-header={layout?.pageKey}>{body}</div><TrackingNotice placement="header" /></>;
   return <Selectable as="div" kind="header" label="Header" selectionKey={`header:${layout.pageKey}`} className={className}
     data={{ "data-page-header": layout.pageKey }}
-    chrome={<HeaderInspector layout={layout} title={title} pageName={pageName} subtitle={subtitle} entries={placed} />}>
+    chrome={<HeaderInspector layout={layout} title={title} pageName={pageName} nameShown={nameShown} subtitle={subtitle} entries={placed} />}>
     {guards}{body}
   </Selectable>;
 }

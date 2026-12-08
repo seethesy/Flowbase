@@ -96,16 +96,16 @@ test("the Admin plans the crew on the staffing sheet: phases, a role with its de
   const row = rowOf(page, lunch);
   await expect(row).toBeVisible();
   // Phases.
-  await row.getByRole("button", { name: "+ Add phase" }).click();
+  await row.getByRole("button", { name: "Add phase", exact: true }).click();
   await row.getByLabel("Phase", { exact: true }).last().fill("7AM–10AM Early load-in");
   await row.getByLabel("Phase", { exact: true }).last().press("Enter");
   await expect(page.getByRole("status").filter({ hasText: "Saved" })).toBeVisible();
-  await row.getByRole("button", { name: "+ Add phase" }).click();
+  await row.getByRole("button", { name: "Add phase", exact: true }).click();
   await row.getByLabel("Phase", { exact: true }).last().fill("2PM–3PM Breakdown");
   await row.getByLabel("Phase", { exact: true }).last().press("Enter");
   await expect(row.getByLabel("Phase", { exact: true })).toHaveCount(2);
   // A role takes the phases' first and last times.
-  await choose(row.getByLabel("+ Add role"), "Server");
+  await choose(row.getByLabel("Add role", { exact: true }), "Server");
   await expect(row.getByLabel("Time", { exact: true })).toHaveValue("7AM–3PM");
   // The person field keeps free text and links an exact name.
   await row.getByLabel("Person", { exact: true }).fill("Ian or John");
@@ -135,7 +135,7 @@ test("the Admin plans the crew on the staffing sheet: phases, a role with its de
   await expect(again.getByLabel("Notes", { exact: true })).toHaveValue("Bring the long tables");
   // 1280×800 with the editor open: the toolbar and a row aren't crowded.
   await startEditing(page);
-  await expect(page.getByRole("button", { name: "+ Add event" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add event", exact: true })).toBeVisible();
   await expectNoCrowding(page.locator(".schedule-editing-bar"));
   await expectNoCrowding(page.locator(".sheet-toolbar").first());
   await expectNoCrowding(rowOf(page, lunch).locator(".sheet-role").first());
@@ -172,11 +172,11 @@ test("the Person filter shows one person's shifts as Date, Event, Role and time,
 test("dragging over date cells selects rows; Delete rows asks, then moves the events to Deleted records (FLOW-617 AC6, AC7)", async ({ page }) => {
   await seedShifts();
   await page.goto("/#/staffing/schedule");
-  // + Add event and Delete rows live on the editing bar (FLOW-663).
-  await expect(page.getByRole("button", { name: "+ Add event" })).toHaveCount(0);
+  // Add event and Delete rows live on the editing bar (FLOW-663).
+  await expect(page.getByRole("button", { name: "Add event", exact: true })).toHaveCount(0);
   await edit(page);
-  // + Add event makes a booked event, named in place.
-  await page.getByRole("button", { name: "+ Add event" }).click();
+  // Add event makes a booked event, named in place.
+  await page.getByRole("button", { name: "Add event", exact: true }).click();
   const name = page.getByLabel("Event name").and(page.locator(":focus"));
   await name.fill("Prep day");
   await name.press("Enter");
@@ -257,7 +257,7 @@ test("a staff member marks a day unavailable and the Grid greys it; an assignmen
   await mockBrowserAuth(staff, { userId: kitchenStaff.id });
   await staff.goto("/#/staffing/schedule");
   const availability = sectionOf(staff, "My availability");
-  await availability.getByRole("button", { name: "+ Add unavailable" }).click();
+  await availability.getByRole("button", { name: "Add unavailable", exact: true }).click();
   const dialog = staff.getByRole("dialog", { name: "Add unavailable" });
   await dialog.getByLabel("Unavailable from", { exact: true }).fill(day);
   await dialog.getByLabel("Unavailable to", { exact: true }).fill(day);
@@ -302,7 +302,7 @@ test("the sheet opens read-only in View; Edit shows the editing bar and inputs, 
   // Edit: the editing bar and the inputs; Done goes back to View.
   await edit(page);
   await expect(rowOf(page, gala).getByLabel("Event name")).toHaveValue("Fall gala");
-  await expect(page.getByRole("button", { name: "+ Add event" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add event", exact: true })).toBeVisible();
   // A change made in Edit shows in View without a reload (AC2).
   await rowOf(page, gala).getByLabel("Notes", { exact: true }).fill("Coats go in the back room");
   await rowOf(page, gala).getByLabel("Notes", { exact: true }).blur();

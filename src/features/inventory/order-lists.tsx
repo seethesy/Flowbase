@@ -1,3 +1,4 @@
+import { Plus } from "lucide-react";
 import { TrailBackLink } from "../../app/navigation-trail";
 import { useState } from "react";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
@@ -42,7 +43,7 @@ export function OrderLists() {
     <Block id="lists" name="Order lists" h={16}>
     {lists.error ? <ErrorText message={lists.error} /> : lists.loading && !lists.data ? <LoadingSkeleton /> :
       <ul>{lists.data?.map((list) => <li key={list.id}><Link to={`/inventory/orders/${list.id}`}>
-        <T id="order-lists.order-lists.lines" values={{ from: list.from, to: list.to, statusLabel: statusLabel(list.status), count: list.lines.length }}>{"{from} – {to} · {statusLabel} · {count} lines"}</T>
+        <T id="order-lists.order-lists.lines" values={{ from: shortDate(list.from), to: shortDate(list.to), statusLabel: statusLabel(list.status), count: list.lines.length }}>{"{from} – {to} · {statusLabel} · {count} lines"}</T>
       </Link></li>)}</ul>}
     </Block>
     </PageGrid>
@@ -139,10 +140,10 @@ export function OrderListDetail() {
       <Section title={<T id="order-lists.items.title">Items</T>}>
         <EmptyState title={<T id="order-lists.items.empty">No items on this list yet</T>}
           description={<T id="order-lists.items.empty-description">Add items at or below par from inventory, bar inventory or kitchen ingredients.</T>} />
-        {canAdd && <p><Button onClick={() => void openAdding()}><T id="order-lists.items.add-items">+ Add items</T></Button></p>}
+        {canAdd && <p><Button onClick={() => void openAdding()}><Plus size={16} aria-hidden="true" /><T id="order-lists.items.add-items">Add items</T></Button></p>}
         <p className="muted"><T id="order-lists.items.vendor-summary">Vendor totals show once items are added.</T></p>
       </Section>
-    ) : canAdd && <p><Button variant="outline" onClick={() => void openAdding()}><T id="order-lists.items.add-items">+ Add items</T></Button></p>}
+    ) : canAdd && <p><Button variant="outline" onClick={() => void openAdding()}><Plus size={16} aria-hidden="true" /><T id="order-lists.items.add-items">Add items</T></Button></p>}
     {groups.map((vendor) => <div key={vendor} className="order-vendor"><Section title={vendor}>
       <p>{lines.find((line) => line.vendorName === vendor)?.orderingInstructions || <T id="order-lists.order-list-detail.no-ordering-instructions-provided">No ordering instructions provided.</T>}</p>
       <div className="table-scroll"><table><thead><tr><th><T id="order-lists.order-list-detail.item">Item</T></th><th><T id="order-lists.order-list-detail.purchase-qty">Purchase qty</T></th><th><T id="order-lists.order-list-detail.order-by">Order by</T></th><th><T id="order-lists.order-list-detail.events">Events</T></th><th><T id="order-lists.order-list-detail.note">Note</T></th><th className="order-screen-only"> </th></tr></thead>

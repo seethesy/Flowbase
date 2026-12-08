@@ -8,7 +8,8 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import type { JSONContent } from "@tiptap/core";
 import { usePermissions } from "../../app/permissions";
 import { useResource } from "../../app/useResource";
-import { Button, DataTable, FormField, LoadingSkeleton, PageHeader, Section, ErrorText } from "../../components/shared";
+import { Button, DataTable, FilterBar, FormField, LoadingSkeleton, PageHeader, SearchInput, Section, ErrorText } from "../../components/shared";
+import { useFilterSet } from "../../components/filter-row";
 import { RichTextEditor } from "../../components/rich-text/RichTextEditor";
 import { RichTextView } from "../../components/rich-text/RichTextView";
 import { emptyRichText } from "../../components/rich-text/extensions";
@@ -21,11 +22,13 @@ import { RecordPageLayout } from "../../app/live-edit/record-page";
 import { Pencil } from "lucide-react";
 
 export function SopLibrary() {
-  const allCategoriesPlaceholder = useCopy("sops.sop-library.all-categories.placeholder", "All categories");
+  const allCategoriesPlaceholder = useCopy("sops.sop-library.all-categories.placeholder", "Area");
+  const searchPlaceholder = useCopy("sops.sop-library.search-sops", "Search SOPs");
   const { can } = usePermissions();
   const navigate = useNavigate();
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("");
+  const filters = useFilterSet({ search: [search, setSearch, ""], category: [category, setCategory, ""] });
   // FLOW-636: a search or category change keeps the rows on screen, dimmed.
   const sops = useResource(["sops", search, category], () => sopsApi.list(search, category), { keepPrevious: true });
   const deletable = useDeletable("sop", () => sops.reload());
@@ -53,19 +56,19 @@ export function SopLibrary() {
       {can("sops.write") && <Button asChild><Link to="/sops/new"><T id="sops.sop-library.new-sop">New SOP</T></Link></Button>}
     </PageHeader>
     <PageGrid pageKey="sops.library">
-    <Block id="search" name="Find a procedure" h={6}>
-    <Section title={<T id="sops.sop-library.find-a-procedure">Find a procedure</T>}>
-      <FormField label={<T id="sops.sop-library.search-sops">Search SOPs</T>}><input type="search" value={search} onChange={(e) => setSearch(e.target.value)} /></FormField>
-      <FormField label={<T id="sops.sop-library.category">Category</T>}><input value={category} onChange={(e) => setCategory(e.target.value)} placeholder={allCategoriesPlaceholder} data-copy-id="sops.sop-library.all-categories.placeholder" /></FormField>
-    </Section>
-    </Block>
     <Block id="procedures" name="Procedures" h={20}>
     <Section title={<T id="sops.sop-library.procedures">Procedures</T>}>
-      {!sops.data ? <LoadingSkeleton /> : sops.data.length ?
+      {/* FLOW-735: the pill filter bar, a Search pill and an Area pill (the
+          table calls the category Area). */}
+      <FilterBar state={filters} actionsOf="sops.library" views={false}>
+        <SearchInput value={search} onChange={setSearch} placeholder={searchPlaceholder} copyId="sops.sop-library.search-sops" />
+        <SearchInput className="filter-search-pill" value={category} onChange={setCategory} placeholder={allCategoriesPlaceholder} copyId="sops.sop-library.all-categories.placeholder" />
+      </FilterBar>
+      {!sops.data ? <LoadingSkeleton /> :
         <DataTable search={false} copyKey="sops.library" exportName="sops" data={sops.data} columns={columns} refreshing={sops.refreshing}
           onRow={(row) => navigate(`/sops/${row.id}`)}
-          selection={{ rowId: (row) => row.id, ...deletable }} />
-        : <p><T id="sops.sop-library.no-sops-found">No SOPs found.</T></p>}
+          empty={{ title: <T id="sops.sop-library.no-sops-found">No SOPs yet</T>, description: <T id="sops.sop-library.no-sops-description">Add the first with New SOP.</T> }}
+          selection={{ rowId: (row) => row.id, ...deletable }} />}
     </Section>
     </Block>
     </PageGrid>

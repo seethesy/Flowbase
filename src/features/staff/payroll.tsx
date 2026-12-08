@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { useFilterSet } from "../../components/filter-row";
+import { DateFilter, useFilterSet } from "../../components/filter-row";
 import { Link } from "react-router-dom";
+import { Info } from "lucide-react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { T } from "../../app/copy";
@@ -135,7 +136,7 @@ export function PayrollPage() {
     },
     { id: "hours", header: "Hours worked", accessorFn: (row) => hoursLabel(row.workedSeconds),
       meta: { csv: (row) => (row.workedSeconds / 3600).toFixed(2) } },
-    { id: "exceptions", header: "Exceptions", accessorFn: (row) => exceptionsOf(row.staffFullName).length || "" },
+    { id: "exceptions", header: "Exceptions", accessorFn: (row) => exceptionsOf(row.staffFullName).length || "—" },
   ];
   return (
     <>
@@ -150,20 +151,23 @@ export function PayrollPage() {
           <Section title={<T id="payroll.payroll-page.pay">Pay</T>}>
             {/* FLOW-586: the hours' dates sit in the Pay table's filter row. */}
             <FilterBar state={filters} actionsOf="payroll.pay">
-              <FormField label={<T id="payroll.payroll-page.from">Hours from</T>}>
-                <input type="date" value={from} max={to} onChange={(e) => e.target.value && setFrom(e.target.value)} />
-              </FormField>
-              <FormField label={<T id="payroll.payroll-page.to">to</T>}>
-                <input type="date" value={to} min={from} onChange={(e) => e.target.value && setTo(e.target.value)} />
-              </FormField>
+              <DateFilter label={<T id="payroll.payroll-page.from">Hours from</T>} value={from} max={to} onChange={(e) => e.target.value && setFrom(e.target.value)} />
+              <DateFilter label={<T id="payroll.payroll-page.to">to</T>} value={to} min={from} onChange={(e) => e.target.value && setTo(e.target.value)} />
             </FilterBar>
             {payroll.error ? (
               <ErrorText message={payroll.error} />
             ) : !payroll.data ? (
               <LoadingSkeleton />
             ) : (
-              <DataTable copyKey="payroll.pay" data={payroll.data.rows} columns={columns}
-                label={<T id="payroll.payroll-page.staff">staff</T>} exportName="payroll" />
+              <>
+                {/* FLOW-733: with no rates set anywhere, say where they're set. */}
+                {payroll.data.rows.length > 0 && payroll.data.rows.every((row) => row.rateCents == null) && (
+                  <p role="note" className="table-note"><Info size={14} aria-hidden="true" />
+                    <T id="payroll.payroll-page.no-rates">Set pay rates on each staff page.</T> <Link to="/staff"><T id="payroll.payroll-page.no-rates-link">Open staff</T></Link></p>
+                )}
+                <DataTable copyKey="payroll.pay" data={payroll.data.rows} columns={columns}
+                  label={<T id="payroll.payroll-page.staff">staff</T>} exportName="payroll" />
+              </>
             )}
           </Section>
         </Block>

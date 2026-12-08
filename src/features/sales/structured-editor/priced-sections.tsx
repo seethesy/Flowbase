@@ -248,7 +248,7 @@ export function CateringEditor({ context, document, editable, onChange, onError 
         ))}
       </ol>
       <SearchAdd label="Add item" placeholder={searchPlaceholder} options={options} disabled={!editable}
-        onPick={pick} createLabel={(typed) => <T id="structured-editor.catering.create-custom" values={{ typed }}>{'+ Create a custom item "{typed}"'}</T>}
+        onPick={pick} createLabel={(typed) => <><Plus size={16} aria-hidden="true" /><T id="structured-editor.catering.create-custom" values={{ typed }}>{'Create a custom item "{typed}"'}</T></>}
         onCreate={(typed) => { setForm({ name: typed, price: "", details: "" }); setFormError(""); }} />
       {form && (
         <form className="priced-custom-form" aria-label="Custom item" noValidate onSubmit={(event) => { event.preventDefault(); saveCustom(); }}>

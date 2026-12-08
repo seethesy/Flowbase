@@ -872,6 +872,28 @@ strong {
   width: 100%;
   overflow-x: auto;
 }
+/* FLOW-732: more columns to the right fade out at the box's edge. */
+.table-scroll[data-scroll-more] {
+  mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent);
+}
+/* FLOW-732: long text in a cell stays on one line, cut with an ellipsis (the
+   full value is its tooltip), so a column gives way before the table
+   overflows. */
+.cell-text {
+  display: block;
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+th[data-actions],
+td[data-actions] {
+  width: 1%;
+  white-space: nowrap;
+}
+td[data-actions] > * {
+  flex-wrap: nowrap;
+}
 .proposal-name small {
   display: block;
   font-size: 9px;
@@ -1047,6 +1069,91 @@ strong {
 }
 .search-input button {
   display: flex;
+}
+/* FLOW-735: a text filter in a filter bar (Vendor, Distributor) is a
+   fixed-width search pill, so the bar keeps one row. */
+.search-input.filter-search-pill {
+  min-width: 0;
+  width: 170px;
+  border-radius: 999px;
+}
+.search-input.filter-search-pill input {
+  min-width: 0;
+  flex: 1;
+}
+/* FLOW-735: a date filter is a pill with its label inside. */
+.filter-date-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: white;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.filter-date-pill input {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 12px;
+}
+/* FLOW-733: a small note above a table (where its values come from). */
+.table-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+/* FLOW-733: a table's how-to sentence, an (i) by its title. */
+.info-tip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.info-tip-button {
+  display: inline-flex;
+  padding: 2px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  cursor: help;
+}
+.info-tip-text {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: var(--z-menu);
+  width: max-content;
+  max-width: 320px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: 0 8px 20px #0002;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 400;
+  white-space: normal;
+  visibility: hidden;
+}
+.info-tip:hover .info-tip-text,
+.info-tip:focus-within .info-tip-text {
+  visibility: visible;
+}
+/* FLOW-733: an empty table's way to add the first one. */
+.empty-action {
+  display: flex;
+  justify-content: center;
+  margin-top: 14px;
 }
 .filter-bar select {
   font-size: 11px;
@@ -1277,6 +1384,8 @@ tbody tr.table-row-openable {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  /* FLOW-732: "Rows per page" never wraps. */
+  white-space: nowrap;
 }
 .empty {
   text-align: center;
@@ -1987,16 +2096,23 @@ dl > div > dd,
   font-size: 11px;
   margin-top: 5px;
 }
-.skip-link {
+/* FLOW-731: visually hidden (still read and reachable by Tab) until it has
+   focus, then at the top left of the page. */
+.skip-link:not(:focus) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.skip-link:focus {
   position: fixed;
-  top: -100px;
+  top: 12px;
   left: 260px;
   z-index: var(--z-toast);
   background: white;
   padding: 12px;
-}
-.skip-link:focus {
-  top: 12px;
 }
 .drawer-mobile-close,
 .sidebar-scrim {

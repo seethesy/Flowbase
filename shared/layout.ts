@@ -533,6 +533,8 @@ function schemasFor<G extends z.ZodType>(grid: G) {
     pageHeader: z.object({
       hidden: z.boolean().optional(),
       subheadingShown: z.boolean().optional(),
+      // FLOW-731: unset, the page name shows only when it differs from the title.
+      pageNameShown: z.boolean().optional(),
       order: z.array(layoutKeySchema).max(100).optional(),
       buttons: z.record(layoutKeySchema, z.object({
         side: z.enum(["left", "right"]).optional(),

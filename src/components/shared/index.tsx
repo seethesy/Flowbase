@@ -76,7 +76,7 @@ export { TABLE_SEARCH_MIN_ROWS } from "./table-search";
 import { layoutTables } from "../../../shared/layout";
 import { filterRows } from "../../../shared/table-filters";
 import { LayoutFilterBar, useTableFilterValues } from "../table-filters";
-import { FilterRowEnd, TableActions, type FilterState } from "../filter-row";
+import { FilterRowEnd, TableActions, useTableFiltering, type FilterState } from "../filter-row";
 import { fieldAvailable } from "../../../shared/field-availability";
 import { useTableWidths } from "./table-widths";
 import { usePhone } from "./use-phone";
@@ -84,6 +84,9 @@ export { usePhone, PHONE_QUERY } from "./use-phone";
 import type { SourceKey } from "../../../shared/fields/types";
 import { BlockFoldClaimContext, BlockFoldConfigContext, BlockFoldContext, FoldAllContext, SectionFoldContext, useCardFold } from "./card-fold";
 import { InsideRecordLink } from "./record-bubble";
+import { formatBusinessDate, formatBusinessTime } from "../../../shared/time";
+import { CellBody, InfoTip, TableScroll } from "./table-scroll";
+export { cellContent, CellBody, InfoTip, TableScroll } from "./table-scroll";
 export { Button };
 
 // List export (FLOW-48). A column's CSV value is its accessor's value unless meta.csv
@@ -161,9 +164,12 @@ export function EditableCell<Row>({
     catch (cause) { setDisplay(shown); setDraft(shown); setError(cause instanceof Error ? cause.message : String(cause)); }
     finally { setBusy(false); }
   };
+  // FLOW-733: an empty choice reads "—", never its "None" option. FLOW-734:
+  // dates and times in the shared format.
   const shownText = displayText !== undefined && display === shown ? displayText : edit === "select" ? multiple
     ? display.split(",").filter(Boolean).map((part) => options?.find((option) => option.value === part)?.label ?? part).join(", ")
-    : options?.find((option) => option.value === display)?.label : display;
+    : display === "" ? "" : options?.find((option) => option.value === display)?.label
+    : edit === "date" ? formatBusinessDate(display) : edit === "time" ? formatBusinessTime(display.slice(0, 5)) : display;
   const [datePart = "", timePart = ""] = (edit === "datetime" ? draft : "").split("T");
   if (!editing) return <>
     <button className="table-edit-trigger" type="button" disabled={busy} onClick={() => { cancelled.current = false; setEditing(true); }}
@@ -388,18 +394,26 @@ export { PageHeader } from "../../app/live-edit/page-header";
 export function EmptyState({
   title = <T id="shared.empty-state.title">No records found</T>,
   description = <T id="shared.empty-state.description">Try adjusting your search or filters.</T>,
+  action,
 }: {
   title?: ReactNode;
+  // null: the title alone.
   description?: ReactNode;
+  // FLOW-733: how to add the first one (a button or a link).
+  action?: ReactNode;
 }) {
   return (
     <div className="empty">
       <Inbox size={32} />
       <h3>{title}</h3>
-      <p>{description}</p>
+      {description != null && <p>{description}</p>}
+      {action && <div className="empty-action">{action}</div>}
     </div>
   );
 }
+// FLOW-733: what an empty table says while no filter or search is set: what
+// it holds and how to add the first one.
+export type TableEmpty = { title: ReactNode; description?: ReactNode; action?: ReactNode };
 // FLOW-450: the app's loading indicator (shared/loading.tsx): a spinner and
 // "Loading…" in place after 200 ms, with the top bar running.
 export function LoadingSkeleton({ label, compact }: { label?: ReactNode; compact?: boolean } = {}) {
@@ -451,8 +465,10 @@ type DataTableProps<Row> = {
   // A record page's own table (FLOW-424 A1): every row, no pager, so a
   // record's lines are never hidden on page 2.
   allRows?: boolean;
-  // FLOW-596: what an empty table says, when not the shared "No records found".
-  empty?: ReactNode;
+  // FLOW-733: what an empty table says while nothing is filtered (a title, or
+  // a title, a line and how to add the first one). With a filter or search set
+  // it says no rows match instead.
+  empty?: ReactNode | TableEmpty;
   // FLOW-596: the first column stays in view while the table scrolls sideways
   // (the permission grid's look).
   stickyFirstColumn?: boolean;
@@ -463,6 +479,9 @@ type DataTableProps<Row> = {
   // is searched, not just the rows loaded; it has no box without them. False on
   // a table whose page has its own search box.
   search?: TableSearch | false;
+  // FLOW-733: how to use the table (e.g. "Click a cell to edit it"), as an
+  // info tip in its header bar, by its title.
+  tip?: ReactNode;
   // FLOW-714: on a phone (640px and under) the rows show as cards, each drawn
   // by this, in place of the table's columns. The card opens its record as
   // the row does; row selection is left to wider screens.
@@ -507,16 +526,27 @@ function useTableSearch<Row>({ search, data, paging }: DataTableProps<Row>) {
   ) : null;
   return { box, query: server || !value ? "" : query, searching: value.trim() !== "" };
 }
+const isTableEmpty = (value: unknown): value is TableEmpty =>
+  typeof value === "object" && value !== null && !isValidElement(value) && "title" in value;
+// FLOW-733: nothing filtered, so the table says what belongs in it, never
+// "Try adjusting your filters".
+export function tableEmpty(empty: ReactNode | TableEmpty | undefined): TableEmpty {
+  if (isTableEmpty(empty)) return { description: null, ...empty };
+  return { title: empty ?? <T id="shared.data-table.nothing-yet">Nothing here yet</T>, description: null };
+}
 export function DataTable<Row>(input: DataTableProps<Row>) {
   const layout = usePageLayoutContext();
   const tableKey = input.tableKey ?? input.copyKey ?? "shared.data-table";
   const search = useTableSearch(input);
+  // FLOW-733: the header bar holds the table's info tip, then its Search box.
+  const bar = input.tip ? <>{<InfoTip>{input.tip}</InfoTip>}{search.box}</> : search.box;
   const personal = useTableWidths(tableKey);
   // The Admin's added filters (FLOW-391), as this viewer set them. A table that
   // pages from the API also sends them (tableWhere), so this only narrows rows
   // it already has.
   const { actor } = usePermissions();
   const filterValues = useTableFilterValues(layout ? tableKey : undefined);
+  const filtered = useTableFiltering(tableKey) || filterValues.length > 0;
   const filterSource = layoutTables[tableKey]?.source;
   const props: DataTableProps<Row> = filterValues.length && filterSource
     ? { ...input, data: filterRows(actor, filterSource, input.data as unknown as Record<string, unknown>[], filterValues) as unknown as Row[] }
@@ -530,23 +560,23 @@ export function DataTable<Row>(input: DataTableProps<Row>) {
       return width ? { ...column, meta: { ...column.meta, width } } : column;
     });
     const view = <DataTableView {...props} tableKey={tableKey} columns={columns} onResize={layoutTables[tableKey] ? personal.resize : undefined}
-      searchQuery={search.query} searching={search.searching} />;
+      searchQuery={search.query} searching={search.searching} filtered={filtered} />;
     // FLOW-698: a page table's header bar, here too when nothing is saved.
     // FLOW-702: the Search box sits in it, or in a bar of its own.
     return (
-      <TableSearchContext.Provider value={search.box}>
+      <TableSearchContext.Provider value={bar}>
         {/* Outside a page layout the table has no named bar. */}
         <TableTitled tableKey={layout ? tableKey : ""} config={undefined}>{view}</TableTitled>
       </TableSearchContext.Provider>
     );
   }
   return (
-    <TableSearchContext.Provider value={search.box}>
+    <TableSearchContext.Provider value={bar}>
       <Suspense fallback={<LoadingSkeleton />}>
         <LayoutColumns copyKey={tableKey} columns={availableColumns(props.columns) as unknown as ColumnDef<unknown, unknown>[]}>
           {(columns, editor, resize, options) => (
             <DataTableView {...props} tableKey={tableKey} columns={columns as unknown as ColumnDef<Row, unknown>[]} editor={editor} onResize={resize}
-              defaultPageSize={options?.pageSize} headerHidden={options?.headerHidden} searchQuery={search.query} searching={search.searching} />
+              defaultPageSize={options?.pageSize} headerHidden={options?.headerHidden} searchQuery={search.query} searching={search.searching} filtered={filtered} />
           )}
         </LayoutColumns>
       </Suspense>
@@ -613,6 +643,7 @@ function DataTableView<Row>({
   stickyFirstColumn = false,
   searchQuery = "",
   searching = false,
+  filtered = false,
   phoneCard,
 }: DataTableProps<Row> & {
   editor?: ReactNode;
@@ -620,6 +651,8 @@ function DataTableView<Row>({
   // the Search box holds any text (a paged list's search, FLOW-703, too).
   searchQuery?: string;
   searching?: boolean;
+  // FLOW-733: a filter is set on the table (its filter row's or the Admin's).
+  filtered?: boolean;
   // A drag handle on each header sets that column's width.
   onResize?: (key: string, width: number) => void;
   // FLOW-460: the Admin's rows per page default (a person's own choice wins)
@@ -778,7 +811,7 @@ function DataTableView<Row>({
             </li>
           ))}
         </ul>
-      ) : <div className="table-scroll">
+      ) : <TableScroll>
         <table className={[onResize && "table-with-resize", stickyFirstColumn && "table-sticky-first"].filter(Boolean).join(" ") || undefined}>
           <thead className={headerHidden ? "sr-only" : undefined}>
             <tr>
@@ -789,6 +822,7 @@ function DataTableView<Row>({
                   style={h.column.columnDef.meta?.width ? { width: h.column.columnDef.meta.width, minWidth: h.column.columnDef.meta.width } : undefined}
                   className={onResize ? "column-resizable" : undefined}
                   data-numeric={numericColumns.has(h.column.id) || undefined}
+                  data-actions={h.column.id === "actions" || undefined}
                 >
                   {h.column.getCanSort() ? (
                     <button onClick={h.column.getToggleSortingHandler()}>
@@ -825,7 +859,7 @@ function DataTableView<Row>({
                 className={[selecting.rowProps(index).className, onRow ? "table-row-openable" : "", rowClassName?.(row.original) ?? ""].filter(Boolean).join(" ") || undefined}
               >
                 {row.getVisibleCells().map((cell, i) => (
-                  <td key={cell.id} data-numeric={numericColumns.has(cell.column.id) || undefined}>
+                  <td key={cell.id} data-numeric={numericColumns.has(cell.column.id) || undefined} data-actions={cell.column.id === "actions" || undefined}>
                     {cell.column.columnDef.meta?.edit && cell.column.columnDef.meta.edit !== "none" && cell.column.columnDef.meta.onEdit &&
                       (cell.column.columnDef.meta.canEdit?.(row.original) ?? true) ? (
                       <EditableCell
@@ -843,7 +877,7 @@ function DataTableView<Row>({
                       /* FLOW-614: a real link, so the browser opens it in a new
                          tab on Ctrl/Cmd-click or a middle-click. */
                       <Link className="table-link" to={rowHref(row.original)}>
-                        <InsideRecordLink>{flexRender(cell.column.columnDef.cell, cell.getContext())}</InsideRecordLink>
+                        <InsideRecordLink><CellBody render={cell.column.columnDef.cell} context={cell.getContext()} /></InsideRecordLink>
                       </Link>
                     ) : i === 0 && onRow && !cell.column.columnDef.meta?.opensRecord ? (
                       /* FLOW-369: with no Open column a first cell that isn't an
@@ -852,13 +886,10 @@ function DataTableView<Row>({
                         className="table-link"
                         onClick={(event) => { if (!fromRowControl(event)) onRow(row.original); }}
                       >
-                        <InsideRecordLink>{flexRender(
-                          cell.column.columnDef.cell,
-                          cell.getContext(),
-                        )}</InsideRecordLink>
+                        <InsideRecordLink><CellBody render={cell.column.columnDef.cell} context={cell.getContext()} /></InsideRecordLink>
                       </button>
                     ) : (
-                      flexRender(cell.column.columnDef.cell, cell.getContext())
+                      <CellBody render={cell.column.columnDef.cell} context={cell.getContext()} />
                     )}
                   </td>
                 ))}
@@ -866,12 +897,13 @@ function DataTableView<Row>({
             ))}
           </tbody>
         </table>
-      </div>}
+      </TableScroll>}
       </TableRowIdContext.Provider>
       </TableRemoveContext.Provider>
       {!total && (searching
         ? <EmptyState title={<T id="shared.data-table.no-match">No rows match</T>} description={<T id="shared.data-table.no-match-description">Clear the search to see every row.</T>} />
-        : <EmptyState {...(empty ? { title: empty } : {})} />)}
+        : filtered ? <EmptyState />
+        : <EmptyState {...tableEmpty(empty)} />)}
       {selecting.toast}
       {!allRows && <TablePager pageIndex={pageIndex} pageSize={pageSize} total={total} label={label}
         more={more} nextDisabled={nextWanted} onPageSize={(size) => { setPageSize(size); setPageIndex(0); }}

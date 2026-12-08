@@ -1,3 +1,4 @@
+import { Plus } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import type { KitchenEventMenuRow } from "../../../shared/kitchen-overview";
@@ -94,7 +95,7 @@ export function MenusPage() {
           </Button>
         )}
         {can("attachments.write") && (
-          <Button onClick={() => setUploading(true)}><T id="kitchen-screen.menus.upload-menu">+ Upload menu</T></Button>
+          <Button onClick={() => setUploading(true)}><Plus size={16} aria-hidden="true" /><T id="kitchen-screen.menus.upload-menu">Upload menu</T></Button>
         )}
       </KitchenHeading>
       <PageGrid pageKey="kitchen.menus">

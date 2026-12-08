@@ -35,7 +35,7 @@ test("saves recipe associations and warns for an archived Master Item", async ({
   const recipe = await browserDb((db) => createRecipe(db, { userId: admin.id, role: admin.role }, recipeInputSchema.parse({ name: "Coconut Shrimp", category: "Mains" })));
   await page.goto(`/#/recipes/${recipe.id}`);
   for (const [index, item] of ["Heat Lamp", "Chafing Dish", "Serving Tongs"].entries()) {
-    await page.getByRole("button", { name: "+ Add associated item" }).click();
+    await page.getByRole("button", { name: "Add associated item", exact: true }).click();
     await choose(page.getByRole("combobox", { name: `Item ${index + 1}` }), { label: item });
   }
   await choose(page.getByRole("combobox", { name: "Basis 2" }), "guests");
@@ -61,7 +61,7 @@ test("saves a bar item's selected Subitem and uses the Settings buffer", async (
   await page.getByRole("spinbutton", { name: "Default buffer (%)" }).fill("20");
   await page.locator("section", { has: page.getByRole("heading", { name: "Pull list buffer" }) }).getByRole("button", { name: "Save buffer" }).click();
   await page.goto(`/#/inventory/${wine.id}`);
-  await page.getByRole("button", { name: "+ Add associated item" }).click();
+  await page.getByRole("button", { name: "Add associated item", exact: true }).click();
   await choose(page.getByRole("combobox", { name: "Item 1" }), { label: "Wine Glass" });
   await choose(page.getByRole("combobox", { name: "Subitem 1" }), { label: "Stemless" });
   await expect(page.getByText("Default (20%)")).toBeVisible();
@@ -91,7 +91,7 @@ test("a recipe viewer sees associated items without edit controls", async ({ bro
     await mockBrowserAuth(page, { userId: viewer.id });
     await page.goto(`/#/recipes/${recipe.id}`);
     await expect(page.getByRole("cell", { name: "Heat Lamp" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "+ Add associated item" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Add associated item", exact: true })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Save associated items" })).toHaveCount(0);
   } finally {
     await context.close();

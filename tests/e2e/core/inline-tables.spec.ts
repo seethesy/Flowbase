@@ -63,7 +63,7 @@ test("event table saves an inline field on the client page (FLOW-373: the calend
 
 test("venue table saves an inline address", async ({ page }) => {
   await page.goto("/#/sales/network?view=venues");
-  await page.getByRole("button", { name: "New Venue", exact: true }).click();
+  await page.getByRole("button", { name: "New venue", exact: true }).click();
   const drawer = page.getByRole("dialog");
   await drawer.getByLabel("Name *", { exact: true }).fill("Synthetic venue");
   await drawer.getByRole("button", { name: "Save venue" }).click();
@@ -149,7 +149,7 @@ test("SOP library saves an inline title", async ({ page }) => {
 // FLOW-369: the vendor's name opens it (renamed on its page); no Open column.
 test("vendor table opens a vendor from its name", async ({ page }) => {
   await page.goto("/#/vendors");
-  await page.getByRole("button", { name: "New Vendor", exact: true }).click();
+  await page.getByRole("button", { name: "New vendor", exact: true }).click();
   const drawer = page.getByRole("dialog");
   await drawer.getByLabel("Name *", { exact: true }).fill("Synthetic distributor");
   await drawer.getByRole("button", { name: "Save vendor" }).click();
@@ -163,7 +163,7 @@ test("vendor table opens a vendor from its name", async ({ page }) => {
 
 test("recipe table saves an inline dish name", async ({ page }) => {
   await page.goto("/#/recipes");
-  await page.getByRole("button", { name: "New Recipe", exact: true }).click();
+  await page.getByRole("button", { name: "New recipe", exact: true }).click();
   const drawer = page.getByRole("dialog");
   await drawer.getByLabel("Name *", { exact: true }).fill("Synthetic dish");
   await drawer.getByRole("button", { name: "Save recipe" }).click();

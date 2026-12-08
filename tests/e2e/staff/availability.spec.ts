@@ -50,7 +50,7 @@ test("My availability: Add unavailable opens on today and All day; the usual wee
   await expect(staff.getByRole("radio", { name: "Availability" })).toHaveCount(0);
 
   // AC1: the dialog opens on today and All day; Save adds a whole day for today.
-  await card.getByRole("button", { name: "+ Add unavailable" }).click();
+  await card.getByRole("button", { name: "Add unavailable", exact: true }).click();
   const dialog = staff.getByRole("dialog", { name: "Add unavailable" });
   await expect(dialog.getByLabel("Unavailable from", { exact: true })).toHaveValue(today);
   await expect(dialog.getByLabel("Unavailable to", { exact: true })).toHaveValue(today);
@@ -94,7 +94,7 @@ test("Admin adds part of a day for staff with no sign-in and edits a staff membe
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/#/staffing/schedule");
   const card = sectionOf(page, "My availability");
-  await card.getByRole("button", { name: "+ Add unavailable" }).click();
+  await card.getByRole("button", { name: "Add unavailable", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Add unavailable" });
   await dialog.getByRole("combobox", { name: "Who" }).click();
   await page.getByRole("option", { name: /Dana Brooks/ }).click();
@@ -142,8 +142,8 @@ test("staff pages: Admin sets a no-sign-in person's usual week and an entry, bot
   await week.getByRole("button", { name: "Save" }).click();
   await expect(card.getByRole("table", { name: "Usual week" }).locator('tr[data-day="Monday"]')).toContainText("Not available");
   await expect(card).toContainText(/Entered by /);
-  // + Add unavailable opens on today and All day; it is Dana's.
-  await card.getByRole("button", { name: "+ Add unavailable" }).click();
+  // Add unavailable opens on today and All day; it is Dana's.
+  await card.getByRole("button", { name: "Add unavailable", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Add unavailable" });
   await expect(dialog.getByRole("radio", { name: "All day" })).toBeChecked();
   await dialog.getByRole("button", { name: "Save" }).click();
@@ -177,7 +177,7 @@ test("a staff member marking a day they hold a role tells Admin and Sales Manage
   await staff.goto("/#/staffing/schedule");
   const card = sectionOf(staff, "My availability");
   const mark = async (day: string) => {
-    await card.getByRole("button", { name: "+ Add unavailable" }).click();
+    await card.getByRole("button", { name: "Add unavailable", exact: true }).click();
     const dialog = staff.getByRole("dialog", { name: "Add unavailable" });
     await dialog.getByLabel("Unavailable from", { exact: true }).fill(day);
     await dialog.getByLabel("Unavailable to", { exact: true }).fill(day);

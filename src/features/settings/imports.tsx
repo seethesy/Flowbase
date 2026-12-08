@@ -26,8 +26,8 @@ import {
   FilterBar,
 } from "../../components/shared";
 import { usePageLayoutContext } from "../../app/live-edit/layout-state";
-import { RowLinkHint, rowLinkProps } from "../../components/shared/row-link";
-import { LayoutRow } from "../../app/live-edit/layout-row";
+import { RowLinkHint, rowLinkProps, rowLinkTip } from "../../components/shared/row-link";
+import { LayoutItem, LayoutRow } from "../../app/live-edit/layout-row";
 import { readImportFile, type NamedSheet } from "../../services/import-files";
 import { usePermissions } from "../../app/permissions";
 import { importsApi } from "../../services/imports";
@@ -680,7 +680,8 @@ function ImportLogTable({
     { id: "createdByName", accessorFn: (row) => row.createdByName ?? "—", header: "By" },
   ];
   return (
-    <Section title={<T id="imports.import-log-table.recent-imports">Recent imports</T>}>
+    <Section title={<T id="imports.import-log-table.recent-imports">Recent imports</T>}
+      action={!tableMode && Boolean(logs.data?.length) ? <LayoutItem id="imports.import-log-table.hint" name="Hint"><RowLinkHint /></LayoutItem> : undefined}>
       {logs.error ? (
         <ErrorText message={logs.error} />
       ) : !logs.data ? (
@@ -688,7 +689,7 @@ function ImportLogTable({
       ) : !logs.data.length && !tableMode ? (
         <p className="muted"><T id="imports.import-log-table.no-imports-yet">No imports yet.</T></p>
       ) : tableMode ? <><FilterBar table="settings.import-log">{null}</FilterBar>
-        <DataTable copyKey="settings.import-log" data={logs.data} columns={columns} rowHref={(log) => importLogPath(log.id)} label={<T id="imports.import-log-table.recent-imports">Recent imports</T>} /></> : (
+        <DataTable copyKey="settings.import-log" data={logs.data} columns={columns} rowHref={(log) => importLogPath(log.id)} label={<T id="imports.import-log-table.recent-imports">Recent imports</T>} tip={rowLinkTip} /></> : (
         <div className="table-scroll">
           <table className="stock-table" aria-label="Recent imports">
             <thead>
@@ -721,7 +722,6 @@ function ImportLogTable({
           </table>
         </div>
       )}
-      {Boolean(logs.data?.length) && <RowLinkHint />}
     </Section>
   );
 }

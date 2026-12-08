@@ -39,7 +39,7 @@ test("FLOW-724 AC1, AC3: with nothing waiting Approvals says so, as a tab of Inv
 test("FLOW-724 AC2, AC4: an approver sees one waiting order list on the Dashboard and approves it from the table; others see no card", async ({ page, browser }) => {
   await seedInventory({ items: [napkins()] });
   await page.goto("/#/inventory/order");
-  await page.getByRole("button", { name: "+ New order list" }).click();
+  await page.getByRole("button", { name: "New order list", exact: true }).click();
   await page.getByRole("dialog", { name: "New order list" }).getByRole("button", { name: "Build list" }).click();
   await expect(page.getByLabel("Quantity for Synthetic napkins")).toBeVisible();
   await page.getByRole("button", { name: "Submit for approval" }).click();
@@ -83,7 +83,7 @@ test("FLOW-725: a new empty order list offers Add items, dates read month and da
   await expect(page.getByRole("link", { name: "Approvals" }).first()).toBeVisible();
   await expect(page.getByText("How an order list moves:")).toBeVisible();
   await expect(page.getByText("Status moves through Submit, Approve and Receive")).toHaveCount(0);
-  await page.getByRole("button", { name: "+ New order list" }).click();
+  await page.getByRole("button", { name: "New order list", exact: true }).click();
   await page.getByRole("dialog", { name: "New order list" }).getByRole("button", { name: "Build list" }).click();
   await expect(page).toHaveURL(/#\/inventory\/orders\/[0-9a-f-]{36}$/);
   // AC1: nothing is low, so the list is empty and offers Add items.
@@ -98,7 +98,7 @@ test("FLOW-725: a new empty order list offers Add items, dates read month and da
   await page.reload();
   // Something runs low; Add items puts it on this list.
   await seedInventory({ items: [napkins()] });
-  await page.getByRole("button", { name: "+ Add items" }).click();
+  await page.getByRole("button", { name: "Add items", exact: true }).click();
   const drawer = page.getByRole("dialog", { name: "Add items" });
   await drawer.getByRole("button", { name: "Add Synthetic napkins to order list" }).click();
   await expect(drawer.getByText("Added to this order list.")).toBeVisible();
