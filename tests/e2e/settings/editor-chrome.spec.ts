@@ -23,6 +23,9 @@ const stored = async (pageKey: string) =>
   browserDb(async (db) => (await db.select().from(uiLayout).where(eq(uiLayout.pageKey, pageKey)))[0]?.layout as LayoutDoc | undefined);
 // The selected organizer's frame (the one just added is selected, FLOW-459).
 const selectedFrame = (page: Page) => page.locator(`[data-grid-key="page:${KEY}"][data-block-id][data-selected="true"]`);
+// The page's own toolbar message (portaled after the page, so not the first
+// `.layout-grid-message`: each organizer's grid has its own).
+const pageMessage = (page: Page) => page.getByRole("toolbar", { name: "Page layout" }).locator(".layout-grid-message");
 // The Content tab's one "+ Add" into the selected organizer.
 async function addContent(page: Page, kind: "Heading" | "Text") {
   await inspector(page).getByRole("button", { name: "+ Add" }).click();
@@ -37,6 +40,8 @@ test("FLOW-760 AC1, FLOW-762 AC3: a new Card is scrolled into view and selected,
   await page.goto("/#/");
   await startEditing(page);
   await addTile(page, "Card");
+  // FLOW-762: what the add did shows (for about 3 s, checked at the end).
+  await expect(pageMessage(page)).toHaveText(/goes into/);
   const frame = selectedFrame(page);
   await expect(frame).toBeVisible();
   // On screen: under the top bar and above the window's foot.
@@ -51,9 +56,9 @@ test("FLOW-760 AC1, FLOW-762 AC3: a new Card is scrolled into view and selected,
   expect(meets(await boxOf(tools), await boxOf(title))).toBe(false);
   expect((await boxOf(tools)).y + (await boxOf(tools)).height).toBeLessThanOrEqual(card.y + 1);
   await expectNoCrowding(tools);
-  // FLOW-762: what the add did shows for about 3 s, then the page toolbar fades out.
-  await expect(page.locator(".layout-grid-message").first()).toHaveText(/goes into/);
-  await expect(page.locator(".layout-grid-message").first()).toBeEmpty({ timeout: 6000 });
+  // FLOW-762: the message clears after about 3 s, and the page toolbar fades out.
+  await expect(pageMessage(page)).toBeEmpty({ timeout: 6000 });
+  await expect(page.getByRole("toolbar", { name: "Page layout" })).toHaveCSS("opacity", "0");
 });
 
 test("FLOW-760 AC2, AC4: a built-in card's heading stays visible, also right under the top bar", async ({ page }) => {
@@ -61,7 +66,8 @@ test("FLOW-760 AC2, AC4: a built-in card's heading stays visible, also right und
   await startEditing(page);
   const frame = editBlock(page, KEY, "my-leads");
   const tools = await select(page, frame, "My Leads");
-  const heading = frame.getByText(/^My Leads/).first();
+  // The card's own heading (not the editor's name tag on the frame).
+  const heading = frame.getByRole("heading", { name: /^My Leads/ });
   await expect(heading).toBeVisible();
   await expect(tools).toHaveAttribute("data-place", "above");
   expect(meets(await boxOf(tools), await boxOf(heading))).toBe(false);
@@ -83,8 +89,9 @@ test("FLOW-762 AC1, AC2, FLOW-760 AC3: Heading then Text fill the card's rows; t
   await page.goto("/#/");
   await startEditing(page);
   await addTile(page, "Card");
-  const frame = selectedFrame(page);
-  const id = await frame.getAttribute("data-block-id");
+  const id = await selectedFrame(page).getAttribute("data-block-id");
+  // By its id: once a box inside is picked, the card itself is no longer the selected frame.
+  const frame = editBlock(page, KEY, id!);
   await addContent(page, "Heading");
   await addContent(page, "Text");
   // Two rows, the heading in the first, no empty row; each row fits its content (40 px least).
