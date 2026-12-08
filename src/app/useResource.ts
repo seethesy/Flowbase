@@ -91,9 +91,14 @@ export function useResource<T>(
   // again with data on screen (a reload, a kept previous result) is
   // `refreshing`, so a screen keeps what it shows instead of a spinner.
   const shown = query.data !== undefined;
+  // FLOW-717: the failed load's HTTP status and request reference, so a record
+  // page can tell "you can't open this" (403) from other errors.
+  const failure = query.error instanceof ApiRequestError ? query.error : null;
   return {
     data,
     error: query.error?.message,
+    errorStatus: failure?.status,
+    errorReference: failure?.requestId ?? undefined,
     loading:
       !shown && (query.isFetching || (query.isPending && options.enabled !== false)),
     refreshing: shown && query.isFetching,

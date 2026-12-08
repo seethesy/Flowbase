@@ -8,6 +8,7 @@ import {
   lazy,
   Suspense,
   useCallback,
+  useContext,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -49,6 +50,7 @@ import { roleKeyOf, type Actor } from "../../../shared/access";
 import { conditionsMet, type Condition } from "../../../shared/show-when";
 import { betweenPx, organizerStyle, pageDefaultsCss, pageTitleCss, type PageDefaults } from "../../../shared/page-defaults";
 import { usePageDefaults } from "./app-defaults";
+import { NothingForRole } from "./nothing-for-role";
 
 // The entire layout toolbar and editor are loaded only when an Admin edits.
 const PageGridEditor = lazy(() => import("./page-grid-editor"));
@@ -148,6 +150,23 @@ export function blockVisible(pageKey: string, block: LayoutBlock, role: string |
   return true;
 }
 
+// FLOW-716: whether the viewer's role sees none of a page's parts: nothing is
+// left to show, and either a part was hidden from the role or the code left
+// the page's content out for the role (`withheld`). Parts the code didn't
+// render this time (still loading, another tab) don't count as hidden, so a
+// page that is only empty for now stays as it is.
+export function roleSeesNothing(
+  pageKey: string,
+  blocks: readonly LayoutBlock[],
+  rendered: { has: (id: string) => boolean },
+  role: string | undefined,
+  withheld = false,
+): boolean {
+  const visible = (block: LayoutBlock) => blockVisible(pageKey, block, role);
+  if (blocks.some((block) => visible(block) && (block.kind !== "builtin" || rendered.has(block.id)))) return false;
+  return withheld || blocks.some((block) => !visible(block));
+}
+
 // A block's wrapper classes as everyone sees it (FLOW-278): "Hide on phone"
 // hides it below 900px and its cell stays empty (FLOW-319 A4).
 // FLOW-584: `kind`, the organizer it is, so its preset is drawn for that kind.
@@ -194,8 +213,13 @@ export function PageGrid({
   columns,
   hiddenHere = noneHidden,
   onVisibleIds,
+  withheld = false,
   children,
 }: {
+  // FLOW-716: the code left the page's content out because the viewer's role
+  // can't read it. With nothing else shown (no card the Admin added that the
+  // role sees), the page says "Nothing here for your role".
+  withheld?: boolean;
   // FLOW-483: told the ids of the code's blocks this viewer could see here
   // (role visibility and "Show only when" applied), e.g. for the event's Cards menu.
   onVisibleIds?: (ids: string[]) => void;
@@ -242,6 +266,16 @@ export function PageGrid({
     onVisibleIds?.(visibleKey ? visibleKey.split(",") : []);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the ids, not the callback, decide.
   }, [visibleKey]);
+  const nested = useContext(GridNesting);
+  const doc = layout.doc ? withBuiltins(layout.doc, builtins) : codeDefault(builtins, columns);
+  // FLOW-716: a top-level page with nothing for this role says so (view mode
+  // only: live edit shows every part, and "Preview as…" a role edits).
+  if (!layout.editing && !nested) {
+    const authored = doc.blocks.filter((block) => blockShown(block) && recordMeets(layout.record, block.showWhen, actor)
+      && !(block.kind === "builtin" && hiddenHere.has(block.id)));
+    if (roleSeesNothing(pageKey, authored, content, role, withheld))
+      return <PageLayoutProvider value={layout}><NothingForRole /></PageLayoutProvider>;
+  }
   // No saved layout: the page as its code lays it out, minus the cards this role
   // can't read (FLOW-269).
   if (!layout.doc && !layout.editing && !columns)
@@ -256,7 +290,6 @@ export function PageGrid({
         )}
       </PageLayoutProvider>
     );
-  const doc = layout.doc ? withBuiltins(layout.doc, builtins) : codeDefault(builtins, columns);
   return (
     <PageLayoutProvider value={layout}>
       {layout.editing ? (

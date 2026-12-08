@@ -1,4 +1,4 @@
-import { PageHeader } from "../../components/shared";
+import { PageHeader, RecordLoadError } from "../../components/shared";
 import { TrailBackLink } from "../../app/navigation-trail";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { Allowed } from "../../app/permissions";
@@ -224,13 +224,10 @@ export function RecipeDetail() {
       <T id="recipes.recipe-detail.recipe-book">← Recipe book</T>
     </TrailBackLink>
   );
+  // FLOW-717: a 403 is the no-access page; other errors keep the error line.
   if (recipe.error)
-    return (
-      <>
-        {back}
-        <ErrorText message={recipe.error} />
-      </>
-    );
+    return <RecordLoadError load={recipe} backTo="/recipes" trail={back}
+      title={<T id="recipes.recipe-detail.no-access">You can't open this recipe</T>} />;
   const r = recipe.data;
   if (!r) return <LoadingSkeleton />;
   const editButton = (part: RecipePart) => editing ? null : (

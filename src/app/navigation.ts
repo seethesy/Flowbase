@@ -32,6 +32,9 @@ export type NavTab = {
   // heading's id here (its "Who sees this" key); and the icon chosen for it.
   home?: string;
   icon?: NavIconName;
+  // The Overview that opens a heading (withOverview): never a reason on its
+  // own to show the heading (FLOW-716).
+  opener?: boolean;
 };
 export type NavGroup = { copyId: string; name: string; tabs: NavTab[]; custom?: boolean; removed?: NavRemoval; icon?: NavIconName };
 
@@ -47,6 +50,7 @@ const withOverview = (groupId: string, to: string, tabs: NavTab[]): NavTab[] => 
     copyId: "overview",
     name: "Overview",
     to,
+    opener: true,
     visible: (actor) => tabs.some((tab) => canSee(tab, actor) && !navHides(navHidden(), roleKeyOf(actor), groupId, tab.copyId)),
   },
   ...tabs,
@@ -353,11 +357,13 @@ export function navHiddenFor(group: NavGroup, tab: NavTab, actor: Actor | null) 
 }
 export const visibleTabs = (group: NavGroup, actor: Actor | null) =>
   group.tabs.filter((tab) => !tab.removed && canSee(tab, actor) && !navHiddenFor(group, tab, actor));
-// Headings with no tab the user may open are hidden (FLOW-246 AC4).
+// Headings with no tab the user may open are hidden (FLOW-246 AC4). Its
+// Overview alone doesn't count (FLOW-716): a heading whose other tabs are all
+// hidden from the role, or moved under another heading, is hidden too.
 export const visibleGroups = (actor: Actor | null) =>
   arrangedGroups()
     .map((group) => ({ ...group, tabs: visibleTabs(group, actor) }))
-    .filter((group) => group.tabs.length > 0);
+    .filter((group) => group.tabs.some((tab) => !tab.opener));
 
 // The first page a role may open: its landing page when the Dashboard's
 // Overview is hidden from it (FLOW-284).

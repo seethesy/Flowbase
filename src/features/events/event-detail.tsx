@@ -1,4 +1,5 @@
 import { AddressInput } from "./address-input";
+import { RecordLoadError } from "../../components/shared";
 import { RecordPageLayout } from "../../app/live-edit/record-page";
 import { EventGlance } from "./event-glance";
 import { SalespersonName, SalespersonPicker } from "./event-salesperson";
@@ -226,13 +227,10 @@ export function EventDetail() {
   if (legacyProposal) return <Navigate to={legacyProposal} replace />;
   if (tab && ["timeline", "trucks", "closeout", "files", "history", "activity", "tasks", "inventory", "planning", "preparation", "beo", "booking", "communication-log"].includes(tab))
     return <Navigate to={`/events/${id}/operations?${params}`} replace />;
+  // FLOW-717: a 403 is the no-access page; other errors keep the error line.
   if (hub.error)
-    return (
-      <>
-        {back}
-        <ErrorText message={hub.error} />
-      </>
-    );
+    return <RecordLoadError load={hub} backTo="/events/overview" trail={back}
+      title={<T id="events.event-detail.no-access">You can't open this event</T>} />;
   if (!hub.data) return <LoadingSkeleton />;
   const { event: e, client, sections, canEdit, canChangeStatus } = hub.data;
   const hiddenHere = new Set(cards.data?.hidden ?? []);
