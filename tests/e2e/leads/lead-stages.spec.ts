@@ -9,7 +9,7 @@ import { seedLeads } from "../database";
 const leadRow = (page: Page, name: string) =>
   page.getByRole("row").filter({ has: page.getByRole("link", { name, exact: true }) });
 
-test("Leads › Overview lists Inquiry and Pitching, Sales › Overview the rest (FLOW-399 AC1, AC2)", async ({ page }) => {
+test("Leads › Overview lists Inquiry and Pitching, Sales › Pipeline the rest (FLOW-399 AC1, AC2)", async ({ page }) => {
   await seedLeads([
     lead({ name: "Iris Inquiry", status: "inquiry" }),
     lead({ name: "Pia Pitching", status: "pitching" }),
@@ -41,7 +41,7 @@ test("Leads › Overview lists Inquiry and Pitching, Sales › Overview the rest
   await choose(page.getByLabel("Statuses", { exact: true }), ["Lost"]);
   await expect(leadRow(page, "Lou Lost")).toBeVisible();
   await expect(leadRow(page, "Nia Negotiation")).toHaveCount(0);
-  await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toHaveText(/Workspace\s*\/\s*Sales\s*\/\s*Overview/);
+  await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toHaveText(/Workspace\s*\/\s*Sales\s*\/\s*Pipeline/);
 });
 
 test("a record moved past Pitching leaves Leads › Overview for Sales › Overview", async ({ page }) => {
