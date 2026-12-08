@@ -16,8 +16,10 @@ test("FLOW-710 AC1: Help & resources and Page not found, with no demo wording, a
   await page.goto("/#/help");
   await expect(page.getByRole("heading", { name: "Help & resources", level: 1 })).toBeVisible();
   await expect(page.getByRole("link", { name: /Add a lead and send a proposal/ })).toHaveAttribute("href", "#/leads");
-  await expect(page.getByRole("region", { name: "Who to contact" })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Shortcuts" })).toContainText("search anything");
+  // Section cards have no landmark name: find them by their headings.
+  await expect(page.getByRole("heading", { name: "Who to contact" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Shortcuts" })).toBeVisible();
+  await expect(page.locator(".help-shortcuts")).toContainText("search anything");
   await expect(page.locator("#main-content")).not.toContainText(demoWords);
   await expect(page.getByRole("heading", { name: "Room to grow" })).toHaveCount(0);
   // Ctrl+K, as Help lists, opens Search anything.
