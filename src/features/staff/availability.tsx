@@ -111,7 +111,9 @@ export function UnavailableDialog({ people, userId, date, entry, onClose, onSave
           <input type="date" aria-label="Unavailable to" value={to} min={from} onChange={(event) => event.target.value && setTo(event.target.value)} />
         </FormField>
       </div>
-      <FormField label={<T id="availability.dialog.hours">Hours</T>}>
+      {/* Not a <label>: clicking a choice inside one would also click the first. */}
+      <div className="form-field">
+        <span><T id="availability.dialog.hours">Hours</T></span>
         <div className="availability-hours">
           <SegmentedControl label="Hours" value={part} onChange={setPart}
             options={[{ value: "all", label: allDay }, { value: "part", label: partOfDay }]} />
@@ -121,7 +123,7 @@ export function UnavailableDialog({ people, userId, date, entry, onClose, onSave
             <TimeInput aria-label="Unavailable until time" value={end} onChange={(event) => setEnd(event.target.value)} />
           </>}
         </div>
-      </FormField>
+      </div>
       {part === "part" && <p className="settings-hint"><T id="availability.dialog.part-hint">Leave the first time empty for "until", or the second for "from".</T></p>}
       <FormField label={<T id="availability.dialog.note">Note (optional)</T>}>
         <input aria-label="Note" value={note} maxLength={500} onChange={(event) => setNote(event.target.value)} />

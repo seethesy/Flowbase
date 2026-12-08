@@ -233,7 +233,8 @@ test("the Availability view shows each person's day; a cell opens Add unavailabl
   const option = (name: string) => page.locator(`datalist[id="${listId}"] option[value="${name}"]`);
   await expect(option(kitchenStaff.name)).toHaveAttribute("label", /^Part of the day · Free from 4PM/);
   await expect(option("Dana Brooks")).toHaveAttribute("label", /^Unavailable/);
-  await expect(option(seedUsers[0].name)).toHaveAttribute("label", "Available");
+  // The seeded Admin is renamed "Test Admin" (tests/e2e/database.ts).
+  await expect(option("Test Admin")).toHaveAttribute("label", "Available");
 
   // AC4: assigning someone unavailable is allowed with no dialog; the role shows the badge.
   await role.getByLabel("Person", { exact: true }).fill("Dana Brooks");
