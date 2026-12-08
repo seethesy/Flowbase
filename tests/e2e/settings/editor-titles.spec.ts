@@ -6,7 +6,7 @@ import type { LayoutDoc } from "../../../shared/layout";
 import { seedUsers } from "../../../worker/db/seed";
 import { createTask } from "../../../worker/records/tasks/tasks";
 import { taskInputSchema } from "../../../shared/tasks";
-import { boxOf, editBlock, viewBlock } from "./page-grid-helpers";
+import { boxOf, builtin, editBlock, putLayout, row, rowsDoc, viewBlock } from "./page-grid-helpers";
 import { addCard, blockTab, inspector, inspectorTab, saveAndExit, selectElement, startEditing } from "../live-edit";
 import { expectNoCrowding } from "../no-crowding";
 
@@ -28,14 +28,26 @@ const addTasks = (titles: string[]) =>
     for (const title of titles) await createTask(db, null, taskInputSchema.parse({ title, managerIds: [], assigneeIds: [seedUsers[0].id] }));
   });
 
+// A saved page grid, so view mode draws the page's blocks in its grid (with no
+// saved layout, a page draws its code's own arrangement).
+async function seed(page: Page, path: string, pageKey: string, ids: string[]) {
+  await page.goto(path);
+  const doc = rowsDoc(ids.map(() => row([10000], 3000)), ids.map((id, y) => builtin(id, 0, y)));
+  const result = await putLayout(page, pageKey, doc);
+  expect(result.status, JSON.stringify(result.body)).toBe(200);
+  await page.reload({ waitUntil: "networkidle" });
+  await expect(viewBlock(page, pageKey, ids[0])).toBeVisible();
+}
+const seedDashboard = (page: Page) => seed(page, "/#/", DASH, ["working-staff"]);
+const seedTasks = (page: Page) => seed(page, "/#/tasks", TASKS, ["all-tasks", "my-tasks"]);
+
 test.beforeEach(async ({ page, isMobile }) => {
   test.skip(isMobile, "The editor is desktop.");
   await page.setViewportSize({ width: 1280, height: 800 });
 });
 
 test("FLOW-763 AC1: a new Card under a built-in dashboard card has its heading size and its left and right edges", async ({ page }) => {
-  await page.goto("/#/");
-  await expect(viewBlock(page, DASH, "working-staff")).toBeVisible();
+  await seedDashboard(page);
   await startEditing(page);
   await addCard(page, "Card");
   await saveAndExit(page);
@@ -50,7 +62,7 @@ test("FLOW-763 AC1: a new Card under a built-in dashboard card has its heading s
 });
 
 test("FLOW-763 AC2–AC4: a new Note says Note once; its Grid tab is Inside this card with one + Column and hints; Show header has room", async ({ page }) => {
-  await page.goto("/#/");
+  await seedDashboard(page);
   await startEditing(page);
   const content = await addCard(page, "Note");
   const id = (await page.locator(`[data-grid-key="page:${DASH}"][data-block-id^=note-]`).first().getAttribute("data-block-id"))!;
@@ -64,8 +76,9 @@ test("FLOW-763 AC2–AC4: a new Note says Note once; its Grid tab is Inside this
   const grid = await inspectorTab(page, "Grid");
   await expect(grid.getByText("Inside this card", { exact: true })).toBeVisible();
   await expect(grid.getByText(/^Grid: /)).toHaveCount(0);
-  await expect(grid.getByRole("button", { name: "+ Column", exact: true })).toHaveCount(1);
-  await expect(grid.getByRole("group", { name: "Row 1 quick actions" }).getByRole("button", { name: "+ Column" })).toHaveCount(0);
+  // The row's own "+ Column" (named "Add a column to row 1"), and no second one in its quick actions.
+  await expect(grid.getByRole("button", { name: /^Add a column to/ })).toHaveCount(1);
+  await expect(grid.getByRole("button", { name: "+ Column", exact: true })).toHaveCount(0);
   await expect(grid.getByText("Merge down: the picked cell takes in the cell below it.")).toBeVisible();
   await expect(grid.getByText("Split a cell: one cell of this row becomes two, one above the other.")).toBeVisible();
   await expectNoCrowding(inspector(page));
@@ -80,7 +93,7 @@ test("FLOW-763 AC2–AC4: a new Note says Note once; its Grid tab is Inside this
 
 test("FLOW-764 AC1, AC2: a built-in card's Content tab starts with Title, which renames its heading; no internal key shows", async ({ page }) => {
   await addTasks(["Stack chairs"]);
-  await page.goto("/#/tasks");
+  await seedTasks(page);
   await expect(viewBlock(page, TASKS, "my-tasks")).toBeVisible();
   await startEditing(page);
   const content = await blockTab(page, "My tasks", "Content");
@@ -109,7 +122,7 @@ test("FLOW-764 AC1, AC2: a built-in card's Content tab starts with Title, which 
 test("FLOW-764 AC3, AC4: a table's name, Search and Export CSV are one line inside its card; a titled card shows one title", async ({ page }) => {
   await addTasks(["Stack chairs", "Fold linens", "Polish trays", "Load the truck", "Count glasses", "Sweep the dock", "Charge radios", "Label coolers", "Café order"]);
   // AC4: each Tasks dashboard card's heading is its table's only title.
-  await page.goto("/#/tasks");
+  await seedTasks(page);
   const all = viewBlock(page, TASKS, "all-tasks");
   await expect(all.getByRole("row", { name: /Stack chairs/ })).toBeVisible();
   await expect(all.getByText("All tasks", { exact: true })).toHaveCount(1);
@@ -130,7 +143,7 @@ test("FLOW-764 AC3, AC4: a table's name, Search and Export CSV are one line insi
 test("FLOW-765 AC1–AC3: hiding a column in one Tasks dashboard card leaves the other cards as they were", async ({ page }) => {
   await addTasks(["Stack chairs"]);
   // Saved before FLOW-765: one shared setting, still applied to every card (AC3).
-  await page.goto("/#/tasks");
+  await seedTasks(page);
   const mine = viewBlock(page, TASKS, "my-tasks");
   const all = viewBlock(page, TASKS, "all-tasks");
   await expect(mine.getByRole("columnheader", { name: /Priority/ })).toBeVisible();
