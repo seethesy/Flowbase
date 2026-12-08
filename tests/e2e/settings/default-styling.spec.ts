@@ -221,7 +221,7 @@ test.describe("FLOW-596: one table look", () => {
 
   test("the permission grid keeps its sticky first column and its checkboxes (AC3)", async ({ page }) => {
     await page.setViewportSize(desktop);
-    await page.goto("/#/settings?view=staff");
+    await page.goto("/#/settings?view=staff&tab=roles");
     const grid = page.getByRole("table", { name: "Area permissions by role" });
     await expect(grid).toBeVisible();
     expect(await grid.locator("tbody tr").first().locator(":is(th, td)").first().evaluate((cell) => getComputedStyle(cell).position)).toBe("sticky");

@@ -41,12 +41,14 @@ export type MiniAction = {
 // grid, a row of a grid (Esc from a block), an empty cell, and the elements
 // inside a block: headings and static text, buttons (row items), filter bars
 // and layout-aware tables.
-export type SelectionKind = "block" | "box" | "row" | "cell" | "header" | "heading" | "text" | "button" | "filters" | "table";
+// FLOW-766: a column of a table, selected by its header.
+export type SelectionKind = "block" | "box" | "row" | "cell" | "header" | "heading" | "text" | "button" | "filters" | "table" | "column";
 // The kinds whose settings show in the inspector (a row and a cell have none).
 export const inspectable = (kind: SelectionKind | undefined) => Boolean(kind && kind !== "row" && kind !== "cell");
 export type Selection = {
   // Unique on the page: "block:<page>:<id>", "box:<card>:<id>", "cell:<grid>:<slot>",
-  // "row:<grid>:<y>", "heading:<key>", "item:<row>:<id>", "filters:<key>", "table:<key>".
+  // "row:<grid>:<y>", "heading:<key>", "item:<row>:<id>", "filters:<key>", "table:<key>",
+  // "column:<table>:<key>".
   key: string;
   kind: SelectionKind;
   label: string;

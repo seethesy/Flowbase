@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
 import { useInRouterContext } from "react-router-dom";
 import { ChevronDown, Minus, PanelLeftClose, Plus, Redo2, Undo2 } from "lucide-react";
 import { Button } from "../../components/ui/button";
@@ -121,8 +121,8 @@ export default function EditorShell({ pageName }: { pageName: string }) {
       }
       if (mod && !editable(event.target) && (event.key === "z" || event.key === "Z" || event.key === "y")) {
         event.preventDefault();
-        if (event.key === "y" || event.shiftKey) live.redo();
-        else live.undo();
+        if (event.key === "y" || event.shiftKey) stepInPlace(live.redo);
+        else stepInPlace(live.undo);
         return;
       }
       // FLOW-467: Ctrl/Cmd+A selects every element of the selection's grid (the page's own with nothing selected).
@@ -200,6 +200,8 @@ export default function EditorShell({ pageName }: { pageName: string }) {
   const [dockDraft, setDockDraft] = useState<number | null>(null);
   const dockWidth = dockDraft ?? prefs?.dockWidth ?? DOCK_MIN;
   const topBar = useRef<HTMLElement>(null);
+  const topRow = useRef<HTMLDivElement>(null);
+  useTopRowSplit(topRow);
   useEffect(() => {
     document.body.classList.add("workspace-editing");
     document.body.classList.toggle("workspace-dock", docked);
@@ -270,12 +272,12 @@ export default function EditorShell({ pageName }: { pageName: string }) {
   return (
     <>
       <header ref={topBar} className="editor-top-bar" role="toolbar" aria-label="Page editor">
-        <div className="editor-top-row">
+        <div ref={topRow} className="editor-top-row">
           <div className="editor-top-left">
-            <button type="button" className="editor-icon-button" aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!live.canUndo} onClick={live.undo}>
+            <button type="button" className="editor-icon-button" aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!live.canUndo} onClick={() => stepInPlace(live.undo)}>
               <Undo2 size={16} aria-hidden="true" />
             </button>
-            <button type="button" className="editor-icon-button" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled={!live.canRedo} onClick={live.redo}>
+            <button type="button" className="editor-icon-button" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled={!live.canRedo} onClick={() => stepInPlace(live.redo)}>
               <Redo2 size={16} aria-hidden="true" />
             </button>
             {inRouter ? (
@@ -653,6 +655,76 @@ function EditorPanel({
       ))}
     </aside>
   );
+}
+
+// FLOW-677: the top bar's middle group (Fit content, Equal columns, Page
+// defaults) gets a line of its own, centred under the first, when the three
+// groups don't fit on one line; the left and right groups stay on the first.
+// Measured from each control's own width, so it never squeezes or overlaps.
+const TOP_ROW_GAP = 8;
+function naturalWidth(group: Element | null, gap: number) {
+  const parts = group ? ([...group.children] as HTMLElement[]).filter((part) => part.offsetParent !== null && getComputedStyle(part).position !== "absolute") : [];
+  return parts.reduce((total, part) => total + part.getBoundingClientRect().width, 0) + Math.max(0, parts.length - 1) * gap;
+}
+export function topRowFits(row: HTMLElement): boolean {
+  const left = row.querySelector(":scope > .editor-top-left");
+  const center = row.querySelector(":scope > .editor-top-center");
+  const right = row.querySelector(":scope > .editor-top-right");
+  const gapOf = (group: Element | null, fallback: number) => (group ? Number.parseFloat(getComputedStyle(group).columnGap) || fallback : fallback);
+  const groups = [left, center, right].filter(Boolean).length;
+  const needed = naturalWidth(left, gapOf(left, 6)) + naturalWidth(center, gapOf(center, 4)) + naturalWidth(right, gapOf(right, 6)) + Math.max(0, groups - 1) * TOP_ROW_GAP;
+  return needed <= row.clientWidth;
+}
+function useTopRowSplit(ref: RefObject<HTMLDivElement | null>) {
+  useLayoutEffect(() => {
+    const row = ref.current;
+    if (!row) return;
+    let queued = 0;
+    const check = () => {
+      queued = 0;
+      row.classList.toggle("is-split", !topRowFits(row));
+    };
+    const queue = () => {
+      if (!queued) queued = window.requestAnimationFrame(check);
+    };
+    check();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(queue);
+    observer?.observe(row);
+    for (const group of row.children) observer?.observe(group);
+    // A control coming or going (the unsaved count, an error, Back to editing).
+    const changed = typeof MutationObserver === "undefined" ? null : new MutationObserver(queue);
+    changed?.observe(row, { childList: true, subtree: true, characterData: true });
+    window.addEventListener("resize", queue);
+    return () => {
+      if (queued) window.cancelAnimationFrame(queued);
+      observer?.disconnect();
+      changed?.disconnect();
+      window.removeEventListener("resize", queue);
+    };
+  }, [ref]);
+}
+
+// FLOW-762: Undo and Redo leave the canvas where it is; they scroll only to
+// bring the selected element back on screen when it ends up off it.
+const HOLD_FRAMES = 3;
+export function stepInPlace(step: () => void) {
+  const x = window.scrollX;
+  const y = window.scrollY;
+  step();
+  let frames = 0;
+  const hold = () => {
+    if (window.scrollX !== x || window.scrollY !== y) window.scrollTo(x, y);
+    frames += 1;
+    if (frames < HOLD_FRAMES) {
+      window.requestAnimationFrame(hold);
+      return;
+    }
+    const selected = document.querySelector<HTMLElement>("[data-selected='true']");
+    const box = selected?.getBoundingClientRect();
+    const top = document.querySelector(".editor-top-bar")?.getBoundingClientRect().bottom ?? 0;
+    if (selected && box && (box.bottom < top || box.top > window.innerHeight)) selected.scrollIntoView({ block: "nearest" });
+  };
+  window.requestAnimationFrame(hold);
 }
 
 // ---- The top bar's center (FLOW-592, FLOW-593) -------------------------------------------

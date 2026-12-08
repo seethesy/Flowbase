@@ -20,7 +20,7 @@ export function DeleteProposalButton({
   // Clicks and keys (also from the dialog, a portal) stay out of an openable row.
   return <span className="proposal-delete" onClick={(event) => event.stopPropagation()}
     onKeyDown={(event) => event.stopPropagation()}>
-    <Button variant="destructive" aria-label={`Delete ${proposal.title}`} onClick={() => setConfirming(true)}>
+    <Button variant="destructive-outline" aria-label={`Delete ${proposal.title}`} onClick={() => setConfirming(true)}>
       <Trash2 size={14} aria-hidden /><T id="proposals.delete.button">Delete</T>
     </Button>
     {confirming && <DeleteProposalDialog proposal={proposal} onClose={() => setConfirming(false)} onDeleted={onDeleted} />}

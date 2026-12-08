@@ -1,5 +1,5 @@
 import { setTime, shownTime } from "../time-input";
-import { choose } from "../dropdown";
+import { choose, optionTexts } from "../dropdown";
 import { test, expect, databaseTest, mockBrowserAuth } from "../auth-fixture";
 import { browserDb, seedRecords } from "../database";
 import { fallGala, juniper } from "../fixtures";
@@ -126,7 +126,7 @@ test("FLOW-366: new tasks default to me, then FLOW-324's saved managers for othe
   await drawer.getByRole("button", { name: "Cancel" }).click();
 
   const admins = seedUsers.filter((user) => user.role === "admin");
-  await page.goto("/#/settings");
+  await page.goto("/#/settings?view=company&tab=defaults");
   await choose(page.getByLabel("Default task managers"), { label: "Specific people" });
   const named = admins.slice(0, 2);
   await choose(page.getByLabel("Specific task managers"), named.map((user) => user.id));
@@ -172,11 +172,13 @@ databaseTest("part-time staff see their own and unassigned tasks, and pick one u
   await page.getByRole("region", { name: "All Tasks" }).getByRole("link", { name: "View all" }).click();
   await expect(page.getByRole("heading", { name: "All tasks" })).toBeVisible();
   const tasks = page.getByRole("region", { name: "Tasks" });
-  await expect(tasks.locator("a.task-title")).toHaveText(["Sweep the loading dock", "Fold napkins"]);
-  // Nothing on someone else's task offers a way to take it; their own offers Drop.
+  // FLOW-750: soonest due first; a task with no due date last.
+  await expect(tasks.locator("a.task-title")).toHaveText(["Fold napkins", "Sweep the loading dock"]);
+  // Nothing on someone else's task offers a way to take it; their own offers
+  // Drop in its row menu (FLOW-750).
   await expect(page.getByRole("button", { name: /^Pick up Someone else's task/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Pick up Fold napkins" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Drop Fold napkins" })).toBeVisible();
+  expect(await optionTexts(page.getByRole("combobox", { name: "More for Fold napkins" }))).toEqual(["Drop"]);
   await page.getByRole("button", { name: "Pick up Sweep the loading dock" }).click();
   await expect(page.getByRole("button", { name: "Pick up Sweep the loading dock" })).toHaveCount(0);
   await page.goto("/#/tasks");
@@ -189,10 +191,11 @@ databaseTest("a Sales Manager can join a task someone else holds (FLOW-344 AC2)"
   const [taskId] = await seedTasks([{ title: "Hold the door", assigneeIds: [fullTimeStaff.id] }]);
   await page.goto("/#/tasks/all");
   await page.getByRole("button", { name: "Pick up Hold the door" }).click();
-  await expect(page.getByRole("button", { name: "Drop Hold the door" })).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "More for Hold the door" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Pick up Hold the door" })).toHaveCount(0);
   await page.goto(`/#/tasks/${taskId}`);
-  await expect(page.locator("dd").filter({ hasText: manager.name })).toBeVisible();
-  await expect(page.locator("dd").filter({ hasText: fullTimeStaff.name })).toBeVisible();
+  await expect(page.locator('[data-glance="assignees"] .field-value').filter({ hasText: manager.name })).toBeVisible();
+  await expect(page.locator('[data-glance="assignees"] .field-value').filter({ hasText: fullTimeStaff.name })).toBeVisible();
 });
 
 test("delegates from Needs delegation, then reassigns on the task (FLOW-60/61)", async ({
@@ -231,8 +234,8 @@ test("delegates from Needs delegation, then reassigns on the task (FLOW-60/61)",
   await choose(detailsForm.getByLabel("Assigned to"), [kitchenLead.id]);
   await details.getByRole("button", { name: "Save", exact: true }).click();
   await expect(detailsForm).toHaveCount(0);
-  await expect(page.locator("dd").filter({ hasText: kitchenLead.name })).toBeVisible();
-  await expect(page.locator("dd").filter({ hasText: fullTimeStaff.name })).toHaveCount(0);
+  await expect(page.locator('[data-glance="assignees"] .field-value').filter({ hasText: kitchenLead.name })).toBeVisible();
+  await expect(page.locator('[data-glance="assignees"] .field-value').filter({ hasText: fullTimeStaff.name })).toHaveCount(0);
 });
 
 test("builds a task template and applies it to an event once (FLOW-62)", async ({ page }) => {
@@ -301,16 +304,17 @@ test("task tables: done turns the row green, Pick up becomes Drop, Delete has Un
   await all.getByRole("checkbox", { name: "Done: Today task" }).uncheck();
   await expect(all.getByRole("row", { name: /Today task/ })).not.toHaveClass(/task-row--done/);
 
-  // AC4: Pick up adds me, then Drop removes only me.
+  // AC4: Pick up adds me, then Drop (in the row menu, FLOW-750) removes only me.
+  const menu = all.getByRole("combobox", { name: "More for Open task" });
   await all.getByRole("button", { name: "Pick up Open task" }).click();
-  await expect(all.getByRole("button", { name: "Drop Open task" })).toBeVisible();
+  await expect(all.getByRole("button", { name: "Pick up Open task" })).toHaveCount(0);
   await expect(all.getByRole("row", { name: /Open task/ })).toContainText(fullTimeStaff.name);
-  await all.getByRole("button", { name: "Drop Open task" }).click();
+  await choose(menu, { label: "Drop" });
   await expect(all.getByRole("button", { name: "Pick up Open task" })).toBeVisible();
   await expect(all.getByRole("row", { name: /Open task/ })).toContainText(fullTimeStaff.name);
 
-  // AC5: Delete removes the row; Undo restores it.
-  await all.getByRole("button", { name: "Delete Open task" }).click();
+  // AC5: Delete (in the row menu) removes the row; Undo restores it.
+  await choose(menu, { label: "Delete" });
   await expect(all.getByRole("row", { name: /Open task/ })).toHaveCount(0);
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(all.getByRole("row", { name: /Open task/ })).toBeVisible();
@@ -332,11 +336,11 @@ test("assignees edit inline with the searchable multi-select, staff without acco
   await row.getByRole("button", { name: "Save" }).click();
   expect((await saved).ok()).toBeTruthy();
   await page.goto(`/#/tasks/${taskId}`);
-  await expect(page.locator("dd").filter({ hasText: "Robin Driver" })).toContainText(fullTimeStaff.name);
+  await expect(page.locator('[data-glance="assignees"] .field-value').filter({ hasText: "Robin Driver" })).toContainText(fullTimeStaff.name);
 });
 
-// FLOW-346 and FLOW-345 A1: the task page saves people and notes, lists history
-// newest first, and has Delete task at the bottom, which asks first and offers Undo.
+// FLOW-346: the task page saves people and notes, lists history newest first,
+// and More › Delete task (FLOW-738) asks first and offers Undo.
 // FLOW-609: people are saved by the Details card's Edit and notes by the Notes
 // card's Edit, each with its own Save.
 test("the task page saves assignees, managers and notes, and deletes with a confirm and Undo (FLOW-346)", async ({ page }) => {
@@ -358,7 +362,7 @@ test("the task page saves assignees, managers and notes, and deletes with a conf
   await choose(detailsForm.getByLabel("Managers"), [admin.id]);
   await details.getByRole("button", { name: "Save", exact: true }).click();
   await expect(detailsForm).toHaveCount(0);
-  await expect(page.locator("dd").filter({ hasText: kitchenLead.name })).toContainText(fullTimeStaff.name);
+  await expect(page.locator('[data-glance="assignees"] .field-value').filter({ hasText: kitchenLead.name })).toContainText(fullTimeStaff.name);
 
   const notes = page.locator('[data-block-id="notes"]');
   await notes.getByRole("button", { name: "Edit", exact: true }).click();
@@ -369,18 +373,20 @@ test("the task page saves assignees, managers and notes, and deletes with a conf
   await expect(notes).toContainText("Use the cream card stock.");
   await expect(page.getByRole("list", { name: "Assignment history" }).getByRole("listitem").first()).toContainText(kitchenLead.name);
 
-  // Delete task is the page's last control, after every card.
-  const remove = page.getByRole("button", { name: "Delete task" });
-  await expect(page.locator(".task-delete-footer")).toBeVisible();
-  await remove.click();
-  const confirm = page.getByRole("group", { name: "Delete this task?" });
+  // FLOW-738: Delete task sits in More (no footer button); it asks first, then offers Undo.
+  await expect(page.locator(".task-delete-footer")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Delete task" })).toHaveCount(0);
+  const more = page.getByRole("combobox", { name: "More", exact: true });
+  await choose(more, { label: "Delete task" });
+  const confirm = page.getByRole("alertdialog", { name: "Delete this task?" });
   await confirm.getByRole("button", { name: "Cancel" }).click();
-  await expect(remove).toBeVisible();
-  await remove.click();
-  await page.getByRole("group", { name: "Delete this task?" }).getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(confirm).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Print menus" })).toBeVisible();
+  await choose(more, { label: "Delete task" });
+  await page.getByRole("alertdialog", { name: "Delete this task?" }).getByRole("button", { name: "Delete", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Task deleted." })).toBeVisible();
   await page.getByRole("button", { name: "Undo" }).click();
-  await expect(page.getByRole("button", { name: "Delete task" })).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "More", exact: true })).toBeVisible();
 });
 
 databaseTest("someone who doesn't manage a task sees no Delete task, and Drop removes only them (FLOW-346)", async ({ page }) => {
@@ -388,7 +394,8 @@ databaseTest("someone who doesn't manage a task sees no Delete task, and Drop re
   const [taskId] = await seedTasks([{ title: "Wipe tables", assigneeIds: [partTimeStaff.id, kitchenLead.id], managerIds: [admin.id] }]);
   await page.goto(`/#/tasks/${taskId}`);
   await expect(page.getByRole("heading", { name: "Wipe tables" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Delete task" })).toHaveCount(0);
+  // FLOW-738: Delete task is only in More, which they don't get (no SOP, not a manager).
+  await expect(page.getByRole("combobox", { name: "More", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Drop Wipe tables" }).click();
   // Only they leave. The task is no longer theirs to see, so the page returns
   // to the Tasks subtab, where it is gone from My Tasks.

@@ -21,6 +21,10 @@ test("New event creates a Closed event from the required fields, picking the cli
 
   const form = page.getByRole("dialog", { name: "New event" });
   await expect(form.getByText("Fill in the required fields. The rest is optional and can wait.")).toBeVisible();
+  // FLOW-739 AC2: opening it shows no error, and Cancel then Create event sit in the footer.
+  await expect(form.getByText(/Fill in \d+ required field/)).toHaveCount(0);
+  await expect(form.getByRole("alert")).toHaveCount(0);
+  await expect(form.locator(".drawer-foot").getByRole("button")).toHaveText(["Cancel", "Create event"]);
   // AC1: exactly these fields.
   await expect(form.getByRole("region", { name: "Required" }).locator(".new-event__label")).toHaveText([/^Title/, /^Date/, /^Start time/]);
   await expect(form.getByRole("region", { name: "Optional" }).locator(".new-event__label")).toHaveText(["Client", "End time", "Venue", "Address"]);

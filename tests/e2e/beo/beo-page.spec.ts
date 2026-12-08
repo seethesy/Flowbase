@@ -1,3 +1,5 @@
+import { eq } from "drizzle-orm";
+import { DOCX_TYPE } from "../../../shared/proposals";
 import { setTime } from "../time-input";
 import { choose } from "../dropdown";
 import { cancelEditing, startEditing } from "../live-edit";
@@ -143,6 +145,7 @@ test("FLOW-612: a guest count changed after approval shows on the Guests tile an
 // FLOW-634: the BEO page links to the proposal it was built from.
 const source = "f0000000-0000-4000-8000-000000000634";
 const other = "f0000000-0000-4000-8000-000000000635";
+const sourceVersion = "a0000000-0000-4000-8000-000000000744";
 async function seedLinked({ sourceActive = true, withSource = true } = {}) {
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
   return browserDb(async (db) => {
@@ -150,17 +153,35 @@ async function seedLinked({ sourceActive = true, withSource = true } = {}) {
       { id: source, eventId: fallGala().id, clientId: juniper().id, title: "Gala proposal", stage: "closing", active: sourceActive },
       { id: other, eventId: fallGala().id, clientId: juniper().id, title: "Buffet proposal", stage: "negotiation", active: !sourceActive },
     ]);
-    const [beo] = await db.insert(s.beos).values({ eventId: fallGala().id, ...(withSource && { sourceProposalId: source }) }).returning();
+    // FLOW-744: the version the BEO was built from, for "(v1, active)".
+    await db.insert(s.proposalVersions).values({ id: sourceVersion, proposalId: source, number: 1, status: "ready", completedAt: new Date(),
+      docx: { key: "proposal/gala/v1/proposal.docx", fileName: "Gala.docx", contentType: DOCX_TYPE, size: 1 } });
+    await db.update(s.proposals).set({ currentVersionId: sourceVersion }).where(eq(s.proposals.id, source));
+    const [beo] = await db.insert(s.beos).values({ eventId: fallGala().id, ...(withSource && { sourceProposalId: source, sourceVersionId: sourceVersion }) }).returning();
     return beo;
   });
 }
 
-test("FLOW-634: Open proposal opens the source, which the Proposal tile stars when it is active", async ({ page }) => {
+test("FLOW-634, FLOW-744: Open proposal opens the source, which the Proposal tile names plainly", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
   const beo = await seedLinked();
   await page.goto(`/#/events/${fallGala().id}/beo/${beo.id}`);
   const tile = page.locator('[data-glance="proposal"]');
-  await expect(tile.getByRole("link", { name: /Gala proposal/ })).toContainText("★");
-  await expect(tile.locator(".status-pill--closing")).toBeVisible();
+  // FLOW-744 AC2: "From proposal: <name> (v<n>, active)".
+  await expect(tile).toContainText("From proposal: Gala proposal (v1, active)");
+  await expect(tile).not.toContainText("★");
+  await expect(tile.getByRole("link", { name: "Gala proposal" })).toHaveAttribute("href", `#/proposals/${source}`);
+  // The Event and Client cards don't repeat the glance's event, date, guests
+  // and client: the venue, and the contact.
+  const main = page.locator("#main-content");
+  const eventCard = main.locator('[data-block-id="event"]');
+  await expect(eventCard).toContainText("Venue");
+  await expect(eventCard.getByText("Guests", { exact: true })).toHaveCount(0);
+  await expect(eventCard.getByRole("link", { name: "Fall gala" })).toHaveCount(0);
+  await expect(main.locator('[data-block-id="client"]').getByRole("link", { name: juniper().name })).toHaveCount(0);
+  await startEditing(page);
+  await expectNoCrowding(page.locator(".glance-tiles"));
+  await cancelEditing(page);
   await page.getByRole("link", { name: "Open proposal" }).click();
   await expect(page).toHaveURL(new RegExp(`#/proposals/${source}$`));
 });
@@ -169,18 +190,18 @@ test("FLOW-634: a source that is no longer active says so and links to the activ
   const beo = await seedLinked({ sourceActive: false });
   await page.goto(`/#/events/${fallGala().id}/beo/${beo.id}`);
   const tile = page.locator('[data-glance="proposal"]');
-  await expect(tile).toContainText("Gala proposal");
-  await expect(tile).not.toContainText("★");
+  await expect(tile).toContainText("From proposal: Gala proposal (v1)");
+  await expect(tile).not.toContainText("active)");
   await expect(tile).toContainText("No longer the active proposal.");
   await tile.getByRole("link", { name: "Open the active proposal" }).click();
   await expect(page).toHaveURL(new RegExp(`#/proposals/${other}$`));
 });
 
-test("FLOW-634: with no source the tile shows the active proposal, not the source", async ({ page }) => {
+test("FLOW-634: with no source the tile shows the active proposal, and that the BEO wasn't built from it", async ({ page }) => {
   const beo = await seedLinked({ withSource: false });
   await page.goto(`/#/events/${fallGala().id}/beo/${beo.id}`);
   const tile = page.locator('[data-glance="proposal"]');
-  await expect(tile).toContainText("Gala proposal");
-  await expect(tile).toContainText("Active proposal · not the source");
+  await expect(tile).toContainText("Active proposal: Gala proposal (v1, active)");
+  await expect(tile).toContainText("This BEO wasn't built from it.");
   await expect(page.getByRole("link", { name: "Open proposal" })).toHaveAttribute("href", `#/proposals/${source}`);
 });

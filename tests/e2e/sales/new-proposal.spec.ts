@@ -14,8 +14,11 @@ test("New proposal for a chosen event creates it and it shows on the event", asy
   await page.goto("/#/proposals");
   await page.getByRole("button", { name: "New proposal" }).click();
   const drawer = page.getByRole("dialog", { name: "New proposal" });
-  await drawer.getByRole("searchbox").fill("Fall");
+  // FLOW-743: one Event list, searched from its own search box.
+  await drawer.getByRole("combobox", { name: "Event" }).click();
+  await page.getByRole("searchbox", { name: "Search options" }).fill("Fall");
   await choose(drawer.getByRole("combobox", { name: "Event" }), fallGala().id);
+  await expect(drawer.getByRole("searchbox")).toHaveCount(0);
   await expect(drawer.getByLabel("Title")).toHaveValue("Fall gala");
   await drawer.getByLabel("Title").fill("Gala menu proposal");
   await drawer.getByRole("button", { name: "Save proposal" }).click();
@@ -54,7 +57,6 @@ test("a failed first-version upload shows the storage message and a retry makes 
   await page.goto("/#/proposals");
   await page.getByRole("button", { name: "New proposal" }).click();
   const drawer = page.getByRole("dialog", { name: "New proposal" });
-  await drawer.getByRole("searchbox").fill("Fall");
   await choose(drawer.getByRole("combobox", { name: "Event" }), fallGala().id);
   await drawer.getByLabel("Title").fill("Upload retry proposal");
   await drawer.getByLabel("Proposal files").setInputFiles([

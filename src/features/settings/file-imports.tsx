@@ -26,7 +26,7 @@ import {
 import { useResource } from "../../app/useResource";
 import { usePermissions } from "../../app/permissions";
 import { LabelT, T } from "../../app/copy";
-import { Button, ErrorText, FormDrawer, LoadingSkeleton, PageHeader, Section } from "../../components/shared";
+import { Button, ErrorText, FormDrawer, LoadingSkeleton, PageHeader, Section, UploadDropZone } from "../../components/shared";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { allPages, eventsApi, venuesApi } from "../../services/core";
@@ -152,9 +152,9 @@ function FilePicker({ label, onFiles, busy }: { label: string; onFiles: (files: 
   return (
     <Section title={<T id="imports.files.choose-files">Choose files</T>}>
       <p className="muted"><T id="imports.files.choose-files-hint">Word (.docx) and PDF files. Nothing is saved until you confirm.</T></p>
-      <input aria-label={label} type="file" multiple disabled={busy}
+      <UploadDropZone label={label} multiple disabled={busy}
         accept=".docx,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-        onChange={(e) => onFiles([...(e.target.files ?? [])])} />
+        onFiles={(files) => files.length > 0 && onFiles(files)} />
       {busy && <p role="status"><T id="imports.files.reading">Reading the files…</T></p>}
     </Section>
   );

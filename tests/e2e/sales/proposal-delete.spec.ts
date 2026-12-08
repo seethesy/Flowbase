@@ -27,6 +27,11 @@ test("deletes a proposal from Leads › Proposals and restores it from Settings 
   const table = page.getByRole("table", { name: "Proposal files" });
   await expect(table.getByRole("row", { name: /Gala proposal/ })).toBeVisible();
 
+  // FLOW-738: the row's Delete is outlined red (red text and border, no fill).
+  await expect(table.getByRole("button", { name: "Delete Gala proposal" })).toHaveClass(/btn-danger-outline/);
+  await page.goto(`/#/events/${fallGala().id}`);
+  await expect(page.locator(".proposal-row", { hasText: "Gala proposal" }).getByRole("button", { name: "Delete Gala proposal" })).toHaveClass(/btn-danger-outline/);
+  await page.goto("/#/proposals");
   await table.getByRole("button", { name: "Delete Gala proposal" }).click();
   await expect(page.getByText('"Gala proposal" and all its versions will be deleted.', { exact: false })).toBeVisible();
   await page.getByRole("button", { name: "Delete proposal" }).click();

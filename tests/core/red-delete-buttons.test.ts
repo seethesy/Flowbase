@@ -46,13 +46,14 @@ describe("red Delete buttons (FLOW-449)", () => {
       export const Native = () => <button type="button" aria-label={\`Delete \${name}\`}>x</button>;
       export const Red = () => <Button variant="destructive">Delete</Button>;
       export const RedIcon = () => <Button variant="destructive-ghost" aria-label="Remove"><Trash2 /></Button>;
+      export const RedRow = () => <Button variant="destructive-outline">Delete</Button>;
       export const LiveEdit = () => <button className="layout-delete" aria-label="Remove box"><Trash2 /></button>;
       export const Cancel = () => <Button variant="outline"><T id="tasks.delete-cancel">Cancel</T></Button>;
       export const Save = () => <Button>Save</Button>;
     `;
     const found = findDeleteButtons("fixture.tsx", fixture);
     expect(found.filter((button) => !button.red).map((button) => button.line)).toEqual([2, 3, 4]);
-    expect(found.filter((button) => button.red)).toHaveLength(3);
+    expect(found.filter((button) => button.red)).toHaveLength(4);
   });
 
   // FLOW-456: the app's red is #a91e34 everywhere (AC1); hover and pressed #8a1829.

@@ -1,13 +1,16 @@
 import { useMemo, type ReactNode } from "react";
+import { copySlug } from "../../shared/copy";
 import type { ColumnDef } from "@tanstack/react-table";
 import { fieldDef, fieldRegistry } from "../../shared/fields";
 import { DELETE_COLUMN, layoutTables } from "../../shared/layout";
 import { deletePermission } from "../../shared/deletions";
 import { usePermissions } from "../app/permissions";
-import { T } from "../app/copy";
+import { copyText, T, useLiveEdit } from "../app/copy";
+import { columnKey, withColumnSettings } from "./shared/column-settings";
+import type { ColumnHeaderWrap } from "./shared";
 import { DataTableRowDelete } from "./shared/row-delete";
 import { useTableLayout } from "../app/live-edit/table-layout";
-import { FieldValue, fieldText } from "./layout-fields";
+import { registryColumn } from "./layout-fields";
 
 // A layout-aware table's columns (FLOW-254), loaded only when the page has a
 // saved column set or is in edit mode, so the field registry and the Columns
@@ -15,9 +18,6 @@ import { FieldValue, fieldText } from "./layout-fields";
 // column set is saved for the table; then the saved set in its order, the
 // code's own cell for a column it has and a registry cell for one it doesn't,
 // sorting only where the field is sortable.
-
-const columnKey = <Row,>(column: ColumnDef<Row, unknown>) =>
-  column.id ?? (column as { accessorKey?: string }).accessorKey ?? "";
 
 const pickerName = (key: string) => key.charAt(0).toUpperCase() + key.slice(1);
 
@@ -33,15 +33,22 @@ export default function LayoutColumns<Row>({
     editor: ReactNode,
     resize?: (key: string, width: number) => void,
     // FLOW-460: the saved rows per page default and the header row hidden.
-    options?: { pageSize?: number; headerHidden: boolean },
+    // FLOW-766: in live edit, a header's content made selectable as its column.
+    options?: { pageSize?: number; headerHidden: boolean; columnHeader?: ColumnHeaderWrap },
   ) => ReactNode;
 }) {
   const target = layoutTables[copyKey];
+  const live = useLiveEdit();
   const codeColumns = columns.map((column) => ({
     key: columnKey(column),
-    // A control column with no header text (a task's Done check) is named by its key.
-    header: typeof column.header === "string" && column.header ? column.header : pickerName(columnKey(column)),
+    // A control column with no header text (a task's Done check) is named by its
+    // key; a header's text as worded now (FLOW-767: the Columns list reads as the table).
+    header: typeof column.header === "string" && column.header
+      ? copyText(live, `${copyKey}.column.${copySlug(column.header)}`, column.header)
+      : pickerName(columnKey(column)),
     hidden: Boolean(column.meta?.defaultHidden),
+    // FLOW-767: the registry field it shows, so the Columns list offers it once.
+    field: column.meta?.field && column.meta.field.source === target?.source ? column.meta.field.key : undefined,
   }));
   const layout = useTableLayout(copyKey, codeColumns, true);
   // FLOW-425 AC3: no Delete column for a viewer who can't delete these records.
@@ -57,15 +64,12 @@ export default function LayoutColumns<Row>({
     if (!source && target.codePicker)
       return layout.columns.flatMap((config) => {
         const existing = columns.find((column) => columnKey(column) === config.key);
-        return existing ? [{ ...existing, meta: { ...existing.meta, width: config.width } }] : [];
+        return existing ? [withColumnSettings(existing, config)] : [];
       });
     // A table with no source (FLOW-296) keeps its code's columns in their order;
     // only the saved widths apply.
     if (!source)
-      return columns.map((column) => {
-        const width = layout.columns.find((config) => config.key === columnKey(column))?.width;
-        return width ? { ...column, meta: { ...column.meta, width } } : column;
-      });
+      return columns.map((column) => withColumnSettings(column, layout.columns.find((config) => config.key === columnKey(column))));
     return layout.columns.flatMap((config): ColumnDef<Row, unknown>[] => {
       // FLOW-425: a trash button per row; never sorted, exported or opening the row.
       if (config.key === DELETE_COLUMN) {
@@ -79,25 +83,15 @@ export default function LayoutColumns<Row>({
             cell: ({ row }) => (
               <DataTableRowDelete row={row.original} name={String((row.original as Record<string, unknown>)[titleField] ?? "")} />
             ),
-            meta: { width: config.width, exportable: false, opensRecord: true },
+            meta: { width: config.width, header: config.header, align: config.align, exportable: false, opensRecord: true },
           },
         ];
       }
       const def = fieldDef(source, config.key);
       const existing = columns.find((column) => columnKey(column) === config.key);
-      const meta = { ...existing?.meta, width: config.width };
-      if (existing) return [{ ...existing, meta, ...(def ? { enableSorting: Boolean(def.sortable) } : {}) }];
+      if (existing) return [withColumnSettings({ ...existing, ...(def ? { enableSorting: Boolean(def.sortable) } : {}) }, config)];
       if (!def) return [];
-      return [
-        {
-          id: def.key,
-          header: def.label,
-          accessorFn: (row) => fieldText(source, def.key, row as Record<string, unknown>),
-          cell: ({ row }) => <FieldValue source={source} field={def.key} row={row.original as Record<string, unknown>} />,
-          enableSorting: Boolean(def.sortable),
-          meta,
-        },
-      ];
+      return [withColumnSettings(registryColumn<Row>(source, def), config)];
     });
     // configKey stands for layout.columns.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -106,5 +100,5 @@ export default function LayoutColumns<Row>({
     const width = layout.personalWidths[columnKey(column)];
     return width ? { ...column, meta: { ...column.meta, width } } : column;
   });
-  return layout.deleted || layout.hidden ? null : <>{layout.wrap(children(sized, layout.editor, layout.resize, { pageSize: layout.pageSize, headerHidden: layout.headerHidden }))}</>;
+  return layout.deleted || layout.hidden ? null : <>{layout.wrap(children(sized, layout.editor, layout.resize, { pageSize: layout.pageSize, headerHidden: layout.headerHidden, columnHeader: layout.columnHeader }))}</>;
 }

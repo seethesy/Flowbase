@@ -12,7 +12,9 @@ test("FLOW-627 AC1, AC2: an Admin sees a card per service with its status and se
   await page.goto("/#/settings?view=connections");
   await expect(page.getByRole("heading", { name: "Connections", level: 1 })).toBeVisible();
   const panel = page.locator("#record-panel");
-  await expect(panel.locator("section.panel h2")).toHaveText(["System status", ...services]);
+  // FLOW-748: System status, Collector, SMS outbox and Usage are sub-tabs.
+  await expect(panel.getByRole("tab")).toHaveText(["Integrations", "System status", "Collector", "SMS outbox", "Usage"]);
+  await expect(panel.locator("section.panel h2")).toHaveText(services);
   await expect(panel.locator("[data-status='not_set_up']")).toHaveCount(7);
   const square = panel.locator("[data-connection='square']");
   await expect(square.getByRole("status")).toHaveText("Not set up");
@@ -30,7 +32,7 @@ test("FLOW-627: the Connections cards fit at 1280×800 with the editor open", as
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/#/settings?view=connections");
   const panel = page.locator("#record-panel");
-  await expect(panel.locator("section.panel h2")).toHaveCount(8);
+  await expect(panel.locator("section.panel h2")).toHaveCount(7);
   await startEditing(page);
   for (const card of await panel.locator(".connection-card").all()) {
     await card.scrollIntoViewIfNeeded();
@@ -49,7 +51,8 @@ test("FLOW-627 AC1: a Sales Manager has no Connections tab and the API refuses t
     const anyApi = page.waitForRequest((request) => request.url().includes("/api/") && Boolean(request.headers().authorization));
     await page.goto("/#/settings?view=connections");
     const authorization = (await anyApi).headers().authorization ?? "";
-    await expect(page.getByRole("tab", { name: "Company" })).toHaveAttribute("aria-selected", "true");
+    // FLOW-745: their Settings is My settings, one tab.
+    await expect(page.getByRole("tab", { name: "My notifications" })).toHaveAttribute("aria-selected", "true");
     await expect(page.getByRole("tab", { name: "Connections" })).toHaveCount(0);
     const refused = await page.request.get("/api/admin/connections", { headers: { authorization } });
     expect(refused.status()).toBe(403);

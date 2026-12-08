@@ -821,9 +821,24 @@ describe("Generated proposal drafts and duplicate proposals (FLOW-377)", () => {
   it("makes no proposal without a template and reports the template missing", async () => {
     const event = await newEvent();
     expect(await db.select().from(schema.proposals).where(eq(schema.proposals.eventId, event.id))).toEqual([]);
-    expect(await admin.send("GET", "/api/proposals/template")).toEqual({ exists: false });
+    expect(await admin.send("GET", "/api/proposals/template")).toMatchObject({ exists: false });
     await uploadTemplate();
-    expect(await admin.send("GET", "/api/proposals/template")).toEqual({ exists: true });
+    expect(await admin.send("GET", "/api/proposals/template")).toMatchObject({ exists: true });
+  });
+
+  // FLOW-742: the Proposals list's notice follows the structured default
+  // template (Settings › Templates), seeded as the base default.
+  it("reports whether a default structured proposal template exists", async () => {
+    expect(await admin.send("GET", "/api/proposals/template")).toMatchObject({ structured: true });
+    const [base] = await db.select({ id: schema.documentTemplates.id }).from(schema.documentTemplates)
+      .where(sql`${schema.documentTemplates.documentType} = 'proposal' and ${schema.documentTemplates.isDefault}`);
+    await db.update(schema.documentTemplates).set({ isDefault: false }).where(eq(schema.documentTemplates.id, base.id));
+    try {
+      expect(await admin.send("GET", "/api/proposals/template")).toMatchObject({ structured: false });
+    } finally {
+      // Not truncated between tests: the base default comes back.
+      await db.update(schema.documentTemplates).set({ isDefault: true }).where(eq(schema.documentTemplates.id, base.id));
+    }
   });
 
   it("makes no draft without a template", async () => {

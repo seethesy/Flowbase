@@ -24,6 +24,7 @@ import {
   ErrorText,
   DataTable,
   FilterBar,
+  UploadDropZone,
 } from "../../components/shared";
 import { usePageLayoutContext } from "../../app/live-edit/layout-state";
 import { RowLinkHint, rowLinkProps, rowLinkTip } from "../../components/shared/row-link";
@@ -315,18 +316,10 @@ function ImportFlow({ module }: { module: ImportModuleInfo }) {
       <PageGrid pageKey="imports.detail">
       <Block id="file" name="Import file" h={8}>
       <Section title={<T id="imports.import-flow.file">File</T>}>
-        <label className="form-field">
-          <span><T id="imports.import-flow.file">File</T></span>
-          <input
-            type="file"
-            accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-            onChange={(event) => {
-              void choose(event.target.files?.[0]);
-              // Lets the same file be chosen again after it changes on disk.
-              event.target.value = "";
-            }}
-          />
-        </label>
+        <UploadDropZone label="File"
+          accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+          hint={<T id="imports.import-flow.file-hint">CSV or Excel (.xlsx)</T>}
+          onFiles={(files) => void choose(files[0])} />
         {file && file.sheets.length > 1 && (
           <label className="form-field">
             <span><T id="imports.import-flow.sheet">Sheet</T></span>

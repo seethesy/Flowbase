@@ -14,7 +14,7 @@ const saveSettings = async (page: Page) => {
 const venuesCell = (page: Page) => page.getByLabel("Sales › Network for Part Time Staff", { exact: true });
 
 test("Admin hides Sales › Network, Past Events and Time Tracking from Part-time Staff (AC1, AC2)", async ({ page, browser }) => {
-  await page.goto("/#/settings?view=staff");
+  await page.goto("/#/settings?view=staff&tab=navigation");
   const grid = page.getByRole("table", { name: "Navigation by role" });
   // Admin's column can be changed: it hides things from Admin's normal view
   // only (FLOW-406).
@@ -70,7 +70,7 @@ test("the live-edit popover and the Settings grid show and save the same values 
   await saveAndExit(page);
 
   // The grid shows what the popover saved.
-  await page.goto("/#/settings?view=staff");
+  await page.goto("/#/settings?view=staff&tab=navigation");
   await expect(venuesCell(page)).not.toBeChecked();
   // And the popover shows what the grid saves.
   await venuesCell(page).check();

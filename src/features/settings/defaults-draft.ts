@@ -58,9 +58,8 @@ const numberKeys: NumberKey[] = [
   "runOfShowGuestThreshold",
 ];
 
-export type DefaultsDraft = Omit<BusinessDefaults, NumberKey | "beoKeyFields" | "cleanupTemplate" | "ratioDefaults"> &
+export type DefaultsDraft = Omit<BusinessDefaults, NumberKey | "cleanupTemplate" | "ratioDefaults"> &
   Record<NumberKey, string> & {
-    beoKeyFields: string;
     cleanupTemplate: string;
     ratioDefaults: { category: string; quantity: string; basis: string }[];
   };
@@ -91,7 +90,6 @@ const numberOf = (value: string) => (value.trim() === "" ? NaN : Number(value));
 export const draftOf = (defaults: BusinessDefaults): DefaultsDraft => ({
   ...defaults,
   ...(Object.fromEntries(numberKeys.map((key) => [key, String(defaults[key])])) as Record<NumberKey, string>),
-  beoKeyFields: defaults.beoKeyFields.join("\n"),
   cleanupTemplate: templateText(defaults.cleanupTemplate),
   ratioDefaults: defaults.ratioDefaults.map((row) => ({
     category: row.category,
@@ -104,7 +102,6 @@ export const draftOf = (defaults: BusinessDefaults): DefaultsDraft => ({
 export const valuesOf = (draft: DefaultsDraft): Record<keyof BusinessDefaults, unknown> => ({
   ...draft,
   ...Object.fromEntries(numberKeys.map((key) => [key, numberOf(draft[key])])),
-  beoKeyFields: lines(draft.beoKeyFields),
   cleanupTemplate: templateOf(draft.cleanupTemplate),
   ratioDefaults: draft.ratioDefaults.map((row) => ({ ...row, quantity: numberOf(row.quantity) })),
 });

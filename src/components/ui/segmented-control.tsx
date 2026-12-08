@@ -11,12 +11,16 @@ export function SegmentedControl<V extends string>({
   options,
   onChange,
   disabled = false,
+  quiet = false,
 }: {
   label: string;
   value: V;
   options: readonly SegmentedOption<V>[];
   onChange: (value: V) => void;
   disabled?: boolean;
+  // FLOW-743: the chosen option is a soft fill, not the primary color, for a
+  // view switch beside a page's primary button.
+  quiet?: boolean;
 }) {
   const index = options.findIndex((option) => option.value === value);
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -29,7 +33,9 @@ export function SegmentedControl<V extends string>({
     buttons[options.indexOf(next)]?.focus();
   };
   return (
-    <div className="segmented-control" role="radiogroup" aria-label={label} onKeyDown={onKeyDown}>
+    // One control drawn as joined parts (data-joined, for the crowding check).
+    <div className={quiet ? "segmented-control segmented-control--quiet" : "segmented-control"} role="radiogroup" aria-label={label}
+      onKeyDown={onKeyDown} data-joined="">
       {options.map((option, i) => {
         const checked = option.value === value;
         return (

@@ -63,7 +63,9 @@ const MAP_GAP = 8;
 const mapRowPx = (line: GridLine) => Math.max(MAP_ROW_MIN, Math.round(line.height * MAP_SCALE));
 const gapNames: Record<BoxGap, string> = { compact: "Compact", fit: "Fit", spacious: "Spacious" };
 
-export function GridTab({ grid, gap, prefs = false }: { grid: GridHandle; gap?: { value: BoxGap; onChange: (gap: BoxGap) => void }; prefs?: boolean }) {
+// `heading`: what the panel is the grid of, in words ("Inside this card",
+// FLOW-763); else the grid's own label.
+export function GridTab({ grid, gap, prefs = false, heading }: { grid: GridHandle; gap?: { value: BoxGap; onChange: (gap: BoxGap) => void }; prefs?: boolean; heading?: string }) {
   const editor = useEditor();
   // The row last clicked in the map, and the cell held then: a row clicked
   // after a selection or pick wins until the selection or pick changes.
@@ -87,7 +89,7 @@ export function GridTab({ grid, gap, prefs = false }: { grid: GridHandle; gap?: 
   return (
     <div className="editor-grid-panel">
       <section className="editor-grid-actions" aria-label="Grid actions">
-        <p className="editor-grid-of">{`Grid: ${grid.label}`}</p>
+        <p className="editor-grid-of">{heading ?? `Grid: ${grid.label}`}</p>
         {prefs && editor && (
           <div className="editor-grid-prefs">
             <label className="editor-switch">
@@ -130,6 +132,8 @@ export function GridTab({ grid, gap, prefs = false }: { grid: GridHandle; gap?: 
             ) : null}
           </div>
         </div>
+        {/* FLOW-763: the two actions named in jargon, each in one line. */}
+        <p className="muted layout-inspector-hint editor-grid-hint">Merge down: the picked cell takes in the cell below it.</p>
         {row && (
           <div className="editor-grid-active" role="group" aria-label={`Row ${y + 1}`}>
             <LineControls grid={grid} refAt={{ y }} line={row} title={`Row ${y + 1}`} />
@@ -153,9 +157,11 @@ export function GridTab({ grid, gap, prefs = false }: { grid: GridHandle; gap?: 
                 {`Remove row ${y + 1}`}
               </Button>
             </div>
+            <p className="muted layout-inspector-hint editor-grid-hint">Split a cell: one cell of this row becomes two, one above the other.</p>
             {/* FLOW-528: the canvas bar's quick actions, for this row (Merge down is under Picked cells). */}
             <div className="editor-grid-row-quick" role="group" aria-label={`Row ${y + 1} quick actions`}>
-              {rowActions(doc, y, grid.names, () => contentHeight(rowElement(grid.key, y))).map((action) => (
+              {/* FLOW-763: + Column is the row's own button above, once. */}
+              {rowActions(doc, y, grid.names, () => contentHeight(rowElement(grid.key, y))).filter((action) => action.label !== "+ Column").map((action) => (
                 <Button key={action.label} variant="ghost" disabled={Boolean(action.disabled)} title={action.disabled} onClick={() => run(action.run())}>
                   {action.label}
                 </Button>

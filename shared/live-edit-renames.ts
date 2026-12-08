@@ -127,6 +127,33 @@ export const liveEditRenames: LiveEditRenames = {
     // links and search box the Inventory screen's tabs, shortcut cards and
     // filters replace.
     copy: [
+      // FLOW-742: a proposal with no version opens the editor from the default
+      // template; the Proposals list's notice follows the structured template.
+      "proposal-editor.page.no-version",
+      "proposal-editor.page.no-version-hint",
+      "proposals.library.no-template",
+      "proposals.library.upload-template",
+      // FLOW-743: Status shows once, as the header's bubble; one searchable
+      // Event list; the client card counts every event, not past ones.
+      "proposal-page.details.status",
+      "events.event-picker.find-event",
+      "events.event-picker.search.placeholder",
+      "document-page.client.past-events",
+      // FLOW-744: Events › BEOs and Documents › BEOs show the one BEO list
+      // (beo-list.table); the BEO glance says plainly which proposal it is from.
+      "beo-library.event-date",
+      "beo-library.file",
+      "beo-library.file.pdf",
+      "beo-library.grid-view",
+      "beo-library.labels.structured",
+      "beo-library.list-view",
+      "beo-library.name",
+      "beo-library.no-file",
+      "beo-library.none",
+      "beo-library.none-description",
+      "beo-library.search.placeholder",
+      "beo-library.updated",
+      "beo-page.glance.not-the-source",
       // FLOW-709: the Sales tracker has no "Sales reports" link of its own (its
       // tab opens the reports).
       "sales.sales-tracker.sales-reports",
@@ -919,6 +946,22 @@ export const liveEditRenames: LiveEditRenames = {
       "task-lists.task-list.name-these-filters-to-save.placeholder",
       "task-lists.task-list.save-view",
       "task-lists.task-list.delete-view",
+      // FLOW-745: BEO key fields is a checklist of field names, with its own hint.
+      "settings.default-settings.one-field-key-per-line",
+      // FLOW-746: Staff access is always a table (role and actions in columns).
+      "users.user-list.assigned-role",
+      "users.user-list.primary-email",
+      // FLOW-748: Collector, Usage and Operations are Settings › Connections'
+      // sub-tabs, with no page heading of their own.
+      "collector-health.collector-health-page.collector-health",
+      "collector-health.collector-health-page.recent-site-runs-and-alert",
+      "usage.usage-page.free-tier-usage",
+      "usage.usage-page.approximate-current-usage-and-configurable",
+      "operations.operations-page.operations",
+      "operations.operations-page.failed-background-work-and-ingest",
+      "operations.operations-page.failed-jobs",
+      "operations.operations-page.failed",
+      "operations.operations-page.you-do-not-have-access",
     ],
     blocks: [
       // FLOW-708: the pipeline table is its own tab, Sales › Pipeline (block
@@ -1066,6 +1109,22 @@ export const liveEditRenames: LiveEditRenames = {
       // FLOW-735: saved views and search moved into the filter row.
       "sales.tracker/views",
       "sops.library/search",
+      // FLOW-745: Company's sub-tabs are pages of their own: Notifications
+      // (settings.notifications), Defaults (settings.defaults), SMS (settings.sms).
+      "settings.company/email-settings",
+      "settings.company/defaults",
+      "settings.company/sms-settings",
+      // FLOW-746: Staff's Roles & access (settings.roles) and Navigation
+      // (settings.staff-navigation) sub-tabs.
+      "settings.staff/roles",
+      "settings.staff/areas",
+      "settings.staff/cards",
+      "settings.staff/navigation",
+      // FLOW-748: the SMS outbox is its own sub-tab (settings.sms-outbox); System
+      // status lists failed jobs, so the Operations page's list went.
+      "settings.collector/sms",
+      "settings.operations/jobs",
+      "settings.connections/system-status",
     ],
   },
 };

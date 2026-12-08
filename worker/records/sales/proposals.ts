@@ -1,5 +1,5 @@
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
-import { publishedTemplateVersion } from "../settings/document-templates";
+import { hasDefaultTemplate, publishedTemplateVersion } from "../settings/document-templates";
 import { rentalItems, writeLinkedFromProposal } from "../events/linked-inventory";
 import { checkEventDrinks, savedValue as savedEventDrinks, writeEventDrinks } from "../events/drinks";
 import { structuredDocumentSchema, structuredPricing } from "../../../shared/structured-document";
@@ -510,9 +510,11 @@ export async function draftEventProposals(db: Db, env: Partial<Bindings>, eventI
   }
 }
 
-// FLOW-376 AC4: whether the Admin has uploaded a proposal template.
-export async function proposalTemplateStatus(db: DbLike) {
-  return { exists: (await findProposalTemplate(db)) !== null };
+// FLOW-376 AC4: whether the Admin has uploaded a proposal template (Word
+// drafts). FLOW-742: whether a default structured proposal template exists
+// (Settings › Templates), which the proposal editor starts from.
+export async function proposalTemplateStatus(db: Db) {
+  return { exists: (await findProposalTemplate(db)) !== null, structured: await hasDefaultTemplate(db, "proposal") };
 }
 
 export async function updateProposal(

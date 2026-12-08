@@ -89,15 +89,12 @@ export function DeletedRecordsCard() {
     { id: "actions", header: "", enableSorting: false, cell: ({ row }) => <span className="settings-actions">
       <Button variant="outline" disabled={busy === row.original.id} aria-label={`Restore ${row.original.name}`}
         onClick={() => void restore(row.original)}><T id="settings.deleted-records.restore">Restore</T></Button>
-      <Button variant="destructive" disabled={busy === row.original.id} aria-label={`Delete ${row.original.name} permanently`}
+      <Button variant="destructive-outline" disabled={busy === row.original.id} aria-label={`Delete ${row.original.name} permanently`}
         onClick={() => setPurging(row.original)}><T id="settings.deleted-records.purge">Delete permanently</T></Button>
     </span> },
   ];
   return (
-    <Section title={title} collapsible
-      action={<Button variant="destructive" disabled={!all.length} onClick={() => setClearing(true)}>
-        <Trash2 size={16} /><T id="settings.deleted-records.clear">Clear history</T>
-      </Button>}>
+    <Section title={title} collapsible>
       <LayoutRow rowKey="deleted-records.hint"><p className="settings-hint"><T id="settings.deleted-records.hint">Records deleted from a table. Restore puts one back where it was; Delete permanently removes it and its files for good.</T></p></LayoutRow>
       <SaveMessages error={error || deleted.error || ""} notice={notice} />
       {!deleted.data ? <LoadingSkeleton /> : !all.length && !editing ? (
@@ -113,6 +110,12 @@ export function DeletedRecordsCard() {
         </FilterBar>
         <DataTable search={false} copyKey="settings.deleted-records" data={rows} columns={columns} label={<T id="settings.deleted-records.label">deleted records</T>} />
       </>}
+      {/* FLOW-738: Clear history at the bottom of the card, after the records it deletes. */}
+      <LayoutRow rowKey="deleted-records.clear"><div className="deleted-records__clear">
+        <Button variant="destructive" disabled={!all.length} onClick={() => setClearing(true)}>
+          <Trash2 size={16} /><T id="settings.deleted-records.clear">Clear history</T>
+        </Button>
+      </div></LayoutRow>
       <ConfirmationDialog
         open={!!purging}
         onClose={() => setPurging(null)}

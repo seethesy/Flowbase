@@ -1,14 +1,44 @@
 import { test, expect } from "../auth-fixture";
+import { startEditing } from "../live-edit";
+import { expectNoCrowding } from "../no-crowding";
 
-// FLOW-503 on the real Worker and database: Settings › Usage shows Supabase
-// Storage against the Supabase Pro plan's 100 GB, and no R2 row.
+// FLOW-503 on the real Worker and database: Settings › Connections › Usage
+// (FLOW-748; /settings/usage before) shows Supabase Storage against the Supabase
+// Pro plan's 100 GB, and no R2 row.
 test("the usage page shows Supabase Storage and the Pro plan limits (AC1, AC4)", async ({ page }) => {
   await page.goto("/#/settings/usage");
+  await expect(page).toHaveURL(/#\/settings\?view=connections&tab=usage$/);
   const rows = page.getByRole("listitem");
   const storage = rows.filter({ hasText: "Supabase Storage:" });
   await expect(storage).toHaveCount(1);
   await expect(storage).toContainText("/ 102400.0 MB");
   await expect(rows.filter({ hasText: "Supabase database:" })).toContainText("/ 8192.0 MB");
   await expect(page.getByText(/R2 storage/)).toHaveCount(0);
-  await expect(page.getByLabel("Supabase Storage bytes")).toHaveValue(String(100 * 1024 ** 3));
+  // FLOW-748: storage limits are entered in GB.
+  await expect(page.getByLabel(/^Supabase Storage/)).toHaveValue("100");
+  await expect(page.getByLabel(/^Supabase database/)).toHaveValue("8");
+});
+
+// FLOW-748 AC3: a 100 GB limit saves as 107374182400 bytes, with a real Save
+// limits button; the form fits at 1280×800 with the editor open.
+test("a 100 GB limit saves as 107374182400 bytes", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/#/settings?view=connections&tab=usage");
+  const database = page.getByLabel(/^Supabase database/);
+  await database.fill("100");
+  const saved = page.waitForRequest((r) => r.url().endsWith("/api/settings/defaults") && r.method() === "PUT");
+  await page.getByRole("button", { name: "Save limits", exact: true }).click();
+  const limits = (await saved).postDataJSON().freeTierLimits;
+  expect(limits.supabaseBytes).toBe(107374182400);
+  expect(limits.storageBytes).toBe(107374182400);
+  await expect(page.getByRole("status").filter({ hasText: "Limits saved." })).toBeVisible();
+  await page.reload();
+  await expect(database).toHaveValue("100");
+  await expect(page.getByRole("listitem").filter({ hasText: "Supabase database:" })).toContainText("/ 102400.0 MB");
+
+  await startEditing(page);
+  const form = page.locator("form.usage-limits");
+  await form.scrollIntoViewIfNeeded();
+  await expect(form.getByRole("button", { name: "Save limits", exact: true })).toBeVisible();
+  for (const field of await form.locator(".usage-limit").all()) await expectNoCrowding(field);
 });

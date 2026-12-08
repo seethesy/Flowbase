@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { FlowEvent } from "../../../shared/core-records";
 import { proposalsApi, uploadProposalVersion } from "../../services/proposals";
-import { Button, FormDrawer, FormField } from "../../components/shared";
+import { Button, FormDrawer, FormField, UploadField } from "../../components/shared";
 import { Allowed } from "../../app/permissions";
 import { T } from "../../app/copy";
 import { EventPicker } from "../events/event-picker";
@@ -73,13 +73,9 @@ export function NewProposalDrawer({ onClose, onCreated }: { onClose: () => void;
       <FormField label={<T id="proposals.new-proposal.notes">Notes</T>}>
         <textarea aria-label="Notes" value={draft.notes} maxLength={5000} onChange={(e) => setDraft({ ...draft, notes: e.target.value })} />
       </FormField>
-      <FormField
-        label={<T id="proposals.new-proposal.files">First version (optional)</T>}
+      <UploadField heading={<T id="proposals.new-proposal.files">First version (optional)</T>}
         hint={<T id="proposals.new-proposal.files-hint">A Word (.docx) file, a PDF, or one of each.</T>}
-      >
-        <input aria-label="Proposal files" type="file" multiple accept=".docx,.pdf"
-          onChange={(e) => setFiles([...(e.target.files ?? [])])} />
-      </FormField>
+        label="Proposal files" multiple accept=".docx,.pdf" files={files} onFiles={setFiles} />
     </FormDrawer>
   );
 }

@@ -340,7 +340,9 @@ function NavigationSection({ hidden, onChange }: { hidden: NavHidden | null; onC
           disabled={!!blocked}
           onChange={(event) => onChange(withCell(hidden, role, keyOf(group, tab), event.target.checked))}
         />
-        {blocked && <small className="muted">{blocked}</small>}
+        {/* FLOW-746: the reason is the cell's tip (and read aloud), so the
+            grid keeps every role's column in view at 1280px. */}
+        {blocked && <small className="sr-only">{blocked}</small>}
       </span>
     );
   };

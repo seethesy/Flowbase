@@ -13,13 +13,19 @@ import { fillStyle, pageFillDefault } from "../../src/app/live-edit/grid-layout"
 const even = (px: number) => ({ top: px, right: px, bottom: px, left: px });
 
 describe("spacing quick actions", () => {
-  it("Compact, Fit and Spacious set margin / padding to 4/8, 8/14 and 16/24 px (AC2)", () => {
-    expect(spacingPresets).toEqual({ compact: { margin: 4, padding: 8 }, fit: { margin: 8, padding: 14 }, spacious: { margin: 16, padding: 24 } });
-    for (const preset of ["compact", "fit", "spacious"] as const) {
+  it("Compact and Spacious set margin / padding to 4/8 and 16/24 px (AC2); Fit is no spacing of its own (FLOW-763)", () => {
+    expect(spacingPresets).toEqual({ compact: { margin: 4, padding: 8 }, fit: { margin: 0, padding: 20 }, spacious: { margin: 16, padding: 24 } });
+    for (const preset of ["compact", "spacious"] as const) {
       const style = cleanStyle(spacingPresetStyle(preset));
       expect(style).toEqual({ paddingPx: even(spacingPresets[preset].padding), margin: even(spacingPresets[preset].margin) });
       expect(spacingPresetOf(style)).toBe(preset);
     }
+    // Fit: the card's own spacing, like the page's built-in cards.
+    expect(cleanStyle(spacingPresetStyle("fit"))).toBeUndefined();
+    expect(cleanStyle({ ...cleanStyle(spacingPresetStyle("compact")), ...spacingPresetStyle("fit") })).toBeUndefined();
+    expect(spacingPresetOf(undefined)).toBe("fit");
+    // A FLOW-593 organizer saved at the old Fit (8/14) keeps its look, as Custom.
+    expect(spacingPresetOf({ paddingPx: even(14), margin: even(8) })).toBe("custom");
   });
 
   it("Custom with sides unlinked saves four values (AC2)", () => {
@@ -32,11 +38,11 @@ describe("spacing quick actions", () => {
     expect(screen.getByRole("button", { name: "Fit" })).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(screen.getByRole("button", { name: "Custom" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "Link sides" }));
-    fireEvent.change(screen.getByRole("spinbutton", { name: "Padding left px" }), { target: { value: "20" } });
+    fireEvent.change(screen.getByRole("spinbutton", { name: "Padding left px" }), { target: { value: "30" } });
     fireEvent.change(screen.getByRole("spinbutton", { name: "Margin top px" }), { target: { value: "2" } });
     const saved = styleSchema.parse(seen.at(-1));
-    expect(saved.paddingPx).toEqual({ top: 14, right: 14, bottom: 14, left: 20 });
-    expect(saved.margin).toEqual({ top: 2, right: 8, bottom: 8, left: 8 });
+    expect(saved.paddingPx).toEqual({ top: 20, right: 20, bottom: 20, left: 30 });
+    expect(saved.margin).toEqual({ top: 2, right: 0, bottom: 0, left: 0 });
     expect(spacingPresetOf(saved)).toBe("custom");
     expect(screen.getByRole("button", { name: "Custom" })).toHaveAttribute("aria-pressed", "true");
   });

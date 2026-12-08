@@ -11,6 +11,12 @@ import { allRoleKeys, roles, type Role } from "./access";
 
 export const navTabKey = (groupId: string, tabId: string) => `${groupId}.${tabId}`;
 
+// FLOW-752: Marketing tabs that hold only notes (FLOW-341). Migration 0165
+// added them to every role's list, so they start hidden; an Admin shows them
+// in Settings › Navigation.
+export const marketingTabsHiddenByDefault = ["socials", "movies", "other-events", "seo", "website"]
+  .map((tab) => navTabKey("marketing", tab));
+
 // One list per stored role key: the built-in roles and any custom role (FLOW-393).
 export type NavHidden = Record<Role, string[]> & Record<string, string[]>;
 

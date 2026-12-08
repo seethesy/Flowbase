@@ -131,8 +131,9 @@ export function EventForm({ onClose, onSaved }: { onClose: () => void; onSaved: 
       onSubmit={save}
       error={error}
       saving={saving}
+      // FLOW-739 AC2: nothing red until the first Create event.
       footerNote={missing.length
-        ? <span className="new-event__left"><Plural id="events.new-event.fill-in" count={missing.length} one="Fill in {count} required field" other="Fill in {count} required fields" /></span>
+        ? tried && <span className="new-event__left"><Plural id="events.new-event.fill-in" count={missing.length} one="Fill in {count} required field" other="Fill in {count} required fields" /></span>
         : <T id="events.new-event.all-filled">Required fields filled</T>}
       saveLabel={<T id="events.new-event.create">Create event</T>}
       cancelLabel={<T id="events.event-form-fields.cancel">Cancel</T>}

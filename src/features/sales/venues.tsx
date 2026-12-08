@@ -1,5 +1,5 @@
 import { AddressInput } from "../events/address-input";
-import { RecordLoadError } from "../../components/shared";
+import { EmailText, RecordLoadError } from "../../components/shared";
 import { TrailBackLink } from "../../app/navigation-trail";
 import { formatPhone } from "../../../shared/phone";
 import { useDeletable } from "../../app/live-edit/deletable";
@@ -612,7 +612,7 @@ export function VenueDetail() {
       <RecordPageLayout pageKey="venues.detail">
         <RecordEditing source="venues" editor={null}>
         <PageGrid pageKey="venues.detail" record={{ source: "venues", id: v.id, row }}
-          columns={{ above: ["at-a-glance"], columns: [["venue-facts", "floor-plans", "aerial-images"], ["venue-contacts", "event-history"]], weights: [2, 1] }}>
+          columns={{ above: ["at-a-glance", "event-history"], columns: [["venue-facts", "floor-plans", "aerial-images"], ["venue-contacts"]], weights: [2, 1] }}>
         <Block id="at-a-glance" name="At a glance" h={4}>
           <AtAGlance source="venues" row={row} values={{
             jurisdiction: v.jurisdiction ?? "—",
@@ -669,7 +669,7 @@ export function VenueDetail() {
                 <div>
                   <strong>{contact.name}</strong>
                   <small>
-                    <LabelT id="labels.venue-contact-role" value={contact.role}>{contactRoleLabels[contact.role]}</LabelT> · {contact.email || "—"} ·{" "}
+                    <LabelT id="labels.venue-contact-role" value={contact.role}>{contactRoleLabels[contact.role]}</LabelT> · <EmailText email={contact.email} /> ·{" "}
                     {formatPhone(contact.phone) || "—"}
                   </small>
                 </div>

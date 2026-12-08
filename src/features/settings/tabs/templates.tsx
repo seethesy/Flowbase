@@ -27,6 +27,8 @@ import { formatBusinessDateTime } from "../../../../shared/time";
 import { T, useCopy } from "../../../app/copy";
 import { Block, PageGrid } from "../../../app/live-edit/page-grid";
 import { useResource } from "../../../app/useResource";
+import { usePermissions } from "../../../app/permissions";
+import { Link } from "react-router-dom";
 import { Button, EmptyState, ErrorText, LoadingSkeleton } from "../../../components/shared";
 import { Dropdown } from "../../../components/ui/Dropdown";
 import { RoundCheck } from "../../../components/ui/round-check";
@@ -65,6 +67,7 @@ const listName = (block: Parameters<typeof blockTitle>[0]) => {
   return title === title.toUpperCase() ? title.charAt(0) + title.slice(1).toLowerCase() : title;
 };
 export function TemplatesTab() {
+  const { can } = usePermissions();
   const list = useResource(["document-templates"], documentTemplatesApi.list);
   const [selected, setSelected] = useState<string | null>(null);
   const current = selected ?? list.data?.[0]?.id ?? null;
@@ -73,6 +76,8 @@ export function TemplatesTab() {
       <Block id="templates" name="Templates" h={14}>
         <section className="template-list" aria-label="Templates">
           <h2><T id="templates.list.title">Templates</T></h2>
+          {/* FLOW-753: uploaded template files live in Documents › Templates. */}
+          {can("attachments.read") && <Link className="template-list-files" to="/documents/templates"><T id="templates.list.files-link">Uploaded template files</T></Link>}
           {list.error ? <ErrorText message={list.error} /> : !list.data ? <LoadingSkeleton compact /> : (
             documentTypes.map((type) => (
               <div key={type}>

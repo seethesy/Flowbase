@@ -63,7 +63,7 @@ import { labelMatches } from "../../../shared/text-search";
 import { contains } from "../core/text-search";
 import { findItem } from "../inventory/inventory-items";
 import { findSop } from "./sops";
-import { groupBy, indexBy, keyset, type Page, type PageRequest } from "../core/paging";
+import { groupBy, indexBy, keyset, type Page, type PageRequest, type SortKey } from "../core/paging";
 
 // Task engine (FLOW-58). This is the service every module uses to create and
 // update tasks; there are no task tables per module. createTask and updateTask
@@ -1031,7 +1031,13 @@ export async function getTask(db: DbLike, actor: Actor, id: string): Promise<Tas
   };
 }
 
-// Every task the actor can see, whichever module created it (AC1), newest first.
+// A task with no due date sorts after every dated one (FLOW-750).
+const NO_DUE_DATE = new Date("9999-12-31T00:00:00.000Z");
+export type TaskListOrder = "newest" | "due";
+
+// Every task the actor can see, whichever module created it (AC1), newest first,
+// or with order "due" (FLOW-750, Team tasks) soonest due first, so overdue tasks
+// lead and tasks with no due date come last.
 // Without mine=true this is the communal list (FLOW-59): FT+ see every task;
 // everyone else sees the tasks they're on plus the open unassigned ones
 // (FLOW-272), which they can pick up.
@@ -1041,12 +1047,16 @@ export async function listTasksPage(
   filter: TaskListFilter,
   page: PageRequest = {},
   now = new Date(),
+  order: TaskListOrder = "newest",
 ): Promise<Page<TaskSummary>> {
+  const newest: SortKey<TaskRow>[] = [
+    { column: tasks.createdAt, type: "timestamp", desc: true, of: (row) => row.createdAt },
+    { column: tasks.id, type: "uuid", desc: true, of: (row) => row.id },
+  ];
   const paging = keyset<TaskRow>(
-    [
-      { column: tasks.createdAt, type: "timestamp", desc: true, of: (row) => row.createdAt },
-      { column: tasks.id, type: "uuid", desc: true, of: (row) => row.id },
-    ],
+    order === "due"
+      ? [{ column: sql`coalesce(${tasks.dueAt}, ${NO_DUE_DATE.toISOString()}::timestamptz)`, type: "timestamp", of: (row) => row.dueAt ?? NO_DUE_DATE }, ...newest]
+      : newest,
     page,
   );
   const rows = await db

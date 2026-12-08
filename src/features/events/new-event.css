@@ -54,16 +54,8 @@
   background: #fdf6e7;
   color: #7a4d00;
 }
-.new-event-form .form-actions {
-  position: sticky;
-  bottom: -24px;
-  margin: 20px -24px -24px;
-  padding: 16px 24px;
-  align-items: center;
-  background: var(--surface);
-}
-.new-event-form .form-actions__note { margin-right: auto; color: var(--muted); font-size: 13px; }
-.new-event-form .new-event__left { color: var(--error); }
+/* The footer sits outside the form (FLOW-739's shared drawer footer). */
+.drawer-foot .new-event__left { color: var(--error); }
 @media (max-width: 520px) {
   .new-event-form .new-event__row { grid-template-columns: minmax(0, 1fr); }
 }

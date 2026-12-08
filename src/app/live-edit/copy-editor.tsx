@@ -12,8 +12,9 @@ import { useDeletion } from "./layout-deletion";
 // Edit chrome, so its wording isn't wrapped in <T>.
 
 // One wording key's text in the editor: the chip box (FLOW-457), its checks,
-// the stale-override note and Use original.
-function WordingField({
+// the stale-override note and Use original. Also a built-in card's Title in
+// its Content tab (FLOW-764).
+export function WordingField({
   id,
   defaultText,
   label,
@@ -149,7 +150,7 @@ export function CopyEditor({ target }: { target: EditorTarget }) {
         ))}
       </div>
       <div className="live-copy-editor-actions">
-        <small>{target.plural ? target.id.replace(/\.(one|other)$/, "") : target.id}</small>
+        {/* FLOW-764: no internal wording key here; the words are what the Admin edits. */}
         {target.remove && (
           <Button
             variant="destructive-ghost"

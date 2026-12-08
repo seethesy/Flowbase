@@ -3,13 +3,13 @@ import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { FieldCard } from "../../app/live-edit/field-card";
 import { recordFieldEditor, RecordEditing } from "../../app/live-edit/record-editing";
 import { CardEditActions, useRecordEdit } from "../../components/shared/record-edit";
-import { AtAGlance } from "../../app/live-edit/glance";
+import { AtAGlance, UnlessInGlance } from "../../app/live-edit/glance";
 import { RecordPageLayout } from "../../app/live-edit/record-page";
 import { LayoutItem } from "../../app/live-edit/layout-row";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { formatPhone } from "../../../shared/phone";
 
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import type { ColumnDef } from "@tanstack/react-table";
 import { usePermissions } from "../../app/permissions";
@@ -25,6 +25,7 @@ import {
   Button,
   DataTable,
   DetailDrawer,
+  DrawerFooter,
   FilterBar,
   FormField,
   LoadingSkeleton,
@@ -35,6 +36,7 @@ import {
   Section,
   ErrorText,
   InfoItem,
+  EmailText,
 } from "../../components/shared";
 import { FilterItem } from "../../components/table-filters";
 import { ListCheckboxes, useListLabels } from "../common/list-fields";
@@ -281,6 +283,7 @@ function AddStaffForm({ onClose, onSaved }: { onClose: () => void; onSaved: (mem
   const [positions, setPositions] = useState<string[]>([]);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const formId = useId();
   const save = async () => {
     if (!name.trim()) return setError("Name is required.");
     setSaving(true); setError("");
@@ -291,16 +294,14 @@ function AddStaffForm({ onClose, onSaved }: { onClose: () => void; onSaved: (mem
   return (
     <DetailDrawer open onClose={onClose}
       title={<T id="staff.add-staff-form.add-staff-without-account">Add staff without an account</T>}
-      description={<T id="staff.add-staff-form.no-invite-no-sign-in">No invite is sent and they can't sign in. They can be scheduled on shifts and never get notifications.</T>}>
-      <form className="settings-form" noValidate onSubmit={(event) => { event.preventDefault(); void save(); }}>
+      description={<T id="staff.add-staff-form.no-invite-no-sign-in">No invite is sent and they can't sign in. They can be scheduled on shifts and never get notifications.</T>}
+      footer={<DrawerFooter form={formId} onCancel={onClose} cancelLabel={<T id="staff.add-staff-form.cancel">Cancel</T>}
+        saveLabel={<T id="staff.add-staff-form.add-staff">Add staff</T>} saveDisabled={saving} />}>
+      <form id={formId} className="settings-form" noValidate onSubmit={(event) => { event.preventDefault(); void save(); }}>
         <ErrorText message={error} />
         <FormField label="Name"><input value={name} maxLength={200} onChange={(event) => setName(event.target.value)} /></FormField>
         <FormField label="Phone number"><input type="tel" value={mobile} maxLength={40} onChange={(event) => setMobile(event.target.value)} /></FormField>
         <ListCheckboxes list="staff_position" legend="Positions" values={positions} onChange={setPositions} />
-        <div className="form-actions">
-          <Button type="submit" disabled={saving}><T id="staff.add-staff-form.add-staff">Add staff</T></Button>
-          <Button type="button" variant="outline" onClick={onClose}><T id="staff.add-staff-form.cancel">Cancel</T></Button>
-        </div>
       </form>
     </DetailDrawer>
   );
@@ -599,7 +600,7 @@ function StaffSummary({ member, manage, own, edit, onSave, onChanged }: {
             // FLOW-608: names only, no counts.
             positions: member.positions.join(", ") || "—",
             mobile: mobileLabel(member.mobile),
-            email: member.email || "—",
+            email: <EmailText email={member.email} />,
             drives: yesNoLabel(member.drives),
             status: <StaffStatusPill member={member} />,
           }}
@@ -628,11 +629,12 @@ function StaffSummary({ member, manage, own, edit, onSave, onChanged }: {
             </InfoItem>
           </div>
         ) : (
+          // FLOW-749: the name is the page title and the glance shows email and
+          // phone, so read, the card keeps only what is nowhere else.
           <dl className="employee-profile-grid staff-profile-readonly">
-            <div><dt><T id="staff.staff-summary.name">Name</T></dt><dd>{member.name}</dd></div>
-            <div><dt><T id="staff.staff-summary.primary-email">Primary email</T></dt><dd>{member.email || "—"}</dd></div>
-            <div><dt><T id="staff.staff-summary.mobile">Phone number</T></dt><dd>{mobileLabel(member.mobile)}</dd></div>
-            <div><dt><T id="staff.staff-summary.secondary-email">Secondary email (optional)</T></dt><dd>{member.secondaryEmail || "—"}</dd></div>
+            <UnlessInGlance source="staff" field="email"><div><dt><T id="staff.staff-summary.primary-email">Primary email</T></dt><dd><EmailText email={member.email} /></dd></div></UnlessInGlance>
+            <UnlessInGlance source="staff" field="mobile"><div><dt><T id="staff.staff-summary.mobile">Phone number</T></dt><dd>{mobileLabel(member.mobile)}</dd></div></UnlessInGlance>
+            <div><dt><T id="staff.staff-summary.secondary-email">Secondary email (optional)</T></dt><dd><EmailText email={member.secondaryEmail} /></dd></div>
           </dl>
         )}
       </Section>

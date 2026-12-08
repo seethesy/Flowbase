@@ -17,6 +17,7 @@ import {
   FormDrawer,
   RecordBubble,
   rowOpenProps,
+  UploadField,
 } from "../../components/shared";
 import { proposalsApi, uploadProposalVersion } from "../../services/proposals";
 import { DeleteProposalButton } from "../sales/delete-proposal";
@@ -239,11 +240,9 @@ function ProposalForm({
           onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
         />
       </FormField>
-      <FormField label={<T id="event-proposals.proposal-form.files">First version (optional)</T>}
-        hint={<T id="event-proposals.proposal-form.files-hint">A Word (.docx) file, a PDF, or one of each.</T>}>
-        <input aria-label="Proposal files" type="file" multiple accept=".docx,.pdf"
-          onChange={(e) => setFiles([...(e.target.files ?? [])])} />
-      </FormField>
+      <UploadField heading={<T id="event-proposals.proposal-form.files">First version (optional)</T>}
+        hint={<T id="event-proposals.proposal-form.files-hint">A Word (.docx) file, a PDF, or one of each.</T>}
+        label="Proposal files" multiple accept=".docx,.pdf" files={files} onFiles={setFiles} />
     </FormDrawer>
   );
 }

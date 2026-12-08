@@ -55,7 +55,11 @@ test("the Notes tabs list the same docs, and the pinned one fills every Notes ca
   await page.getByLabel("New title for Kitchen rules").fill("Kitchen house rules");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(rows.filter({ hasText: "Kitchen house rules" })).toHaveCount(1);
-  await rows.filter({ hasText: "Kitchen house rules" }).getByRole("button", { name: "Delete" }).click();
+  // FLOW-738: the row's Delete is outlined red, not filled.
+  const noteDelete = rows.filter({ hasText: "Kitchen house rules" }).getByRole("button", { name: "Delete" });
+  await expect(noteDelete).toHaveClass(/btn-danger-outline/);
+  await expect(noteDelete).not.toHaveClass(/btn-danger(\s|$)/);
+  await noteDelete.click();
   await expect(rows).toHaveCount(1);
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(rows).toHaveCount(2);

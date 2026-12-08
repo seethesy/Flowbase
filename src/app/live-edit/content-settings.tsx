@@ -99,7 +99,8 @@ export function ContentSettings({ name, values, onChange }: { name: string; valu
 // end, never replacing the words, Q2 A). Blur or Esc ends editing. A single
 // click only selects its block or box.
 // typeToEdit false (a Note, FLOW-525): only a double click opens it, never a key.
-export function CanvasTextInput({ label, value, onChange, className, single = false, typeToEdit = true }: { label: string; value: string; onChange: (text: string) => void; className?: string; single?: boolean; typeToEdit?: boolean }) {
+// placeholder (FLOW-762): the hint an empty text shows while editing (its kind), never saved.
+export function CanvasTextInput({ label, value, onChange, className, single = false, typeToEdit = true, placeholder }: { label: string; value: string; onChange: (text: string) => void; className?: string; single?: boolean; typeToEdit?: boolean; placeholder?: string }) {
   const [active, setActive] = useState(false);
   const box = useRef<HTMLTextAreaElement>(null);
   const start = (append = "") => {
@@ -135,6 +136,7 @@ export function CanvasTextInput({ label, value, onChange, className, single = fa
       data-editing={active ? "true" : undefined}
       readOnly={!active}
       value={value}
+      placeholder={placeholder}
       maxLength={single ? 120 : 2000}
       rows={single ? 1 : undefined}
       onDoubleClick={(event) => {

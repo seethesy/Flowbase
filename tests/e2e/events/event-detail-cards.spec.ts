@@ -88,6 +88,9 @@ test("each Inventory card is its own block: Consumable needs moves above Equipme
 test("folding one Inventory card leaves the others as they were (AC3)", async ({ page }) => {
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
   await page.goto(`/#/events/${fallGala().id}/operations`);
+  // The lead's cards load last and re-mount the blocks around them; wait for
+  // them before scrolling, as the test above does.
+  await expect(card(page, "Lead contact").last()).toBeVisible();
   await page.getByRole("heading", { name: "Consumable needs", exact: true }).scrollIntoViewIfNeeded();
   // Specs see every card open (auth-fixture); folding Consumable needs folds only it.
   await card(page, "Consumable needs").getByRole("button", { name: "Fold Consumable needs" }).click();

@@ -1,5 +1,5 @@
 import { LayoutHeader } from "../app/live-edit/layout-deletion";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 // The app's client, named so pages render without a QueryClientProvider too (tests mount pages bare).
 import { queryClient } from "../app/queryClient";
@@ -13,9 +13,9 @@ import { BoxesView, FieldEditorContext } from "./layout-boxes";
 import { PickRecordPrompt, RecordPicker, useRecordPick } from "./record-picker";
 import { recordPickerDetailPath, recordPickerShown } from "../../shared/record-picker";
 import { ApiRequestError } from "../services/core";
-import { FieldLabel, FieldValue } from "./layout-fields";
+import { OrganizerTable } from "./organizer-table";
 import { CONTENT_ORGANIZER_SOURCE } from "../../shared/organizers";
-import { ErrorText, FoldBody, InsideRecordLink, LoadingIndicator, rowOpenProps, useCardFolding } from "./shared";
+import { ErrorText, FoldBody, LoadingIndicator, rowOpenProps, useCardFolding } from "./shared";
 
 // A custom card (FLOW-256): a title, a source (this record, a related list or a
 // main list), and a table or boxes. The config is the same for everyone; the
@@ -135,46 +135,8 @@ export function CustomCard({ card, cardId, record, pageKey = "preview", preview 
           <T id="layout.custom-card.no-fields">None of this card's fields can be shown. Edit the card and choose its fields again.</T>
         </p>
       ) : card.display.type === "table" ? (
-        <div className="table-scroll layout-card-scroll">
-          <table>
-            <thead>
-              <tr>
-                {card.display.columns
-                  .filter((column) => actor !== null && canReadField(actor, source, column.key))
-                  .map((column) => (
-                    <th key={column.key} style={column.width ? { width: column.width } : undefined}>
-                      <FieldLabel source={source} field={column.key} />
-                    </th>
-                  ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.data.map((row, index) => {
-                const href = fieldRegistry[source].recordRoute(row);
-                return (
-                  <tr key={typeof row.id === "string" ? row.id : index}
-                    className={href ? "table-row-openable" : undefined}
-                    {...(href ? rowOpenProps(() => navigate(href)) : {})}>
-                    {card.display.type === "table" &&
-                      card.display.columns
-                        .filter((column) => actor !== null && canReadField(actor, source, column.key))
-                        .map((column, i) => (
-                          <td key={column.key}>
-                            {i === 0 && href ? (
-                              <Link to={href}>
-                                <InsideRecordLink><FieldValue source={source} field={column.key} row={row} /></InsideRecordLink>
-                              </Link>
-                            ) : (
-                              <FieldValue source={source} field={column.key} row={row} />
-                            )}
-                          </td>
-                        ))}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        // FLOW-768: the full table: sorting, widths, rows per page, Search and Export.
+        <OrganizerTable source={source} cardId={cardId} title={title} columns={card.display.columns} rows={rows.data} preview={preview} />
       ) : (
         <div className="layout-card-scroll">
           {rows.data.map((row, index) => {

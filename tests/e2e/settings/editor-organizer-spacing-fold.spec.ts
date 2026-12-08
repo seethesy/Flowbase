@@ -51,18 +51,19 @@ test("FLOW-534: hovering a card's Spacing shows its margin, border and padding, 
   await addTile(page, "Table");
   const layout = await inspectorTab(page, "Layout");
   const spacing = layout.getByRole("group", { name: "Spacing" });
-  // A new card starts at Fit: margin 8, padding 14.
+  // A new card starts at Fit (FLOW-763: no spacing of its own, so it lines up
+  // with the page's cards): margin 0 and a card's own padding, 20.
   await expect(spacing.getByRole("button", { name: "Fit" })).toHaveAttribute("aria-pressed", "true");
   await spacing.hover();
   const overlay = page.getByTestId("spacing-overlay");
   await expect(overlay).toBeVisible();
-  await expect(overlay.getByText("margin 8")).toBeVisible();
-  await expect(overlay.getByText("padding 14")).toBeVisible();
+  await expect(overlay.getByText("margin 0")).toBeVisible();
+  await expect(overlay.getByText("padding 20")).toBeVisible();
   await spacing.getByRole("button", { name: "Custom" }).click();
   await spacing.getByRole("button", { name: "Increase Padding px" }).click();
-  await expect(overlay.getByText("padding 15")).toBeVisible();
+  await expect(overlay.getByText("padding 21")).toBeVisible();
   await spacing.getByRole("button", { name: "Increase Padding px" }).click();
-  await expect(overlay.getByText("padding 16")).toBeVisible();
+  await expect(overlay.getByText("padding 22")).toBeVisible();
 });
 
 test("FLOW-534: on Settings › Inventory a short card is only as tall as its content; a stretched card says so in edit mode (AC3, AC4)", async ({ page }) => {
@@ -87,58 +88,59 @@ test("FLOW-534: on Settings › Inventory a short card is only as tall as its co
   await expect(editBlock(page, KEY, "locations").getByText("Stretched to match row")).toBeHidden();
 });
 
-// Row 1: Company over columns 1–2 and Defaults in column 3; row 2: Email
-// settings over columns 1–2 and SMS settings in column 3.
-const KEY = "settings.company";
+// Settings › Inventory (Company has one card per sub-tab since FLOW-745).
+// Row 1: Per-guest ratio defaults over columns 1–2 and Locations in column 3;
+// row 2: Categories and types over columns 1–2 and Pull list buffer in column 3.
+const KEY = "settings.inventory";
 const merged = () => row([3333, 3333, 3334], 3000, { merges: [{ x: 0, w: 2 }] });
 const blocks: LayoutBlock[] = [
-  builtin("company", 0, 0, 2, 1, { fold: open }),
-  builtin("defaults", 2, 0, 1, 1, { fold: open }),
-  builtin("email-settings", 0, 1, 2, 1, { fold: open }),
-  builtin("sms-settings", 2, 1, 1, 1, { fold: open }),
+  builtin("ratio-defaults", 0, 0, 2, 1, { fold: open }),
+  builtin("locations", 2, 0, 1, 1, { fold: open }),
+  builtin("categories", 0, 1, 2, 1, { fold: open }),
+  builtin("pull-list-buffer", 2, 1, 1, 1, { fold: open }),
 ];
-async function seedCompany(page: Page, extra: LayoutBlock[] = [], rows = [merged(), merged()]) {
+async function seedInventory(page: Page, extra: LayoutBlock[] = [], rows = [merged(), merged()]) {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/#/settings");
+  await page.goto("/#/settings?view=inventory");
   expect((await putLayout(page, KEY, rowsDoc(rows, [...blocks, ...extra]))).status).toBe(200);
   await page.reload({ waitUntil: "networkidle" });
-  await expect(viewBlock(page, KEY, "email-settings")).toBeVisible();
+  await expect(viewBlock(page, KEY, "categories")).toBeVisible();
 }
 const fold = (page: Page, title: string) => page.getByRole("button", { name: `Fold ${title}`, exact: true }).click();
 const unfold = (page: Page, title: string) => page.getByRole("button", { name: `Unfold ${title}`, exact: true }).click();
 
 test("FLOW-535: folding the card above both columns moves the card below up; folding only the other column moves nothing (AC1, AC2, AC4)", async ({ page }) => {
-  await seedCompany(page);
-  const email = viewBlock(page, KEY, "email-settings");
-  const before = await boxOf(email);
-  // Only Defaults (column 3) folded: Email settings stays.
-  await fold(page, "Defaults");
-  await expect(viewBlock(page, KEY, "defaults")).toHaveAttribute("data-folded", "true");
-  expect(Math.abs((await boxOf(email)).y - before.y)).toBeLessThanOrEqual(1);
-  await unfold(page, "Defaults");
-  // Company (columns 1–2) folded: Email settings moves up under its header.
-  await fold(page, "Company profile");
-  await expect(email).toHaveAttribute("data-lifted", "true");
-  const company = await boxOf(viewBlock(page, KEY, "company"));
-  const lifted = await boxOf(email);
-  expect(Math.abs(lifted.y - (company.y + company.height + GAP))).toBeLessThanOrEqual(2);
+  await seedInventory(page);
+  const below = viewBlock(page, KEY, "categories");
+  const before = await boxOf(below);
+  // Only Locations (column 3) folded: Categories and types stays.
+  await fold(page, "Locations");
+  await expect(viewBlock(page, KEY, "locations")).toHaveAttribute("data-folded", "true");
+  expect(Math.abs((await boxOf(below)).y - before.y)).toBeLessThanOrEqual(1);
+  await unfold(page, "Locations");
+  // Ratio defaults (columns 1–2) folded: Categories and types moves up under its header.
+  await fold(page, "Per-guest ratio defaults");
+  await expect(below).toHaveAttribute("data-lifted", "true");
+  const above = await boxOf(viewBlock(page, KEY, "ratio-defaults"));
+  const lifted = await boxOf(below);
+  expect(Math.abs(lifted.y - (above.y + above.height + GAP))).toBeLessThanOrEqual(2);
   // AC4: edit mode shows the saved layout; nothing moves.
   await startEditing(page);
-  const editCompany = await boxOf(editBlock(page, KEY, "company"));
-  const editEmail = await boxOf(editBlock(page, KEY, "email-settings"));
-  expect(editEmail.y).toBeGreaterThan(editCompany.y + 100);
+  const editAbove = await boxOf(editBlock(page, KEY, "ratio-defaults"));
+  const editBelow = await boxOf(editBlock(page, KEY, "categories"));
+  expect(editBelow.y).toBeGreaterThan(editAbove.y + 100);
   await expect(page.locator("[data-lifted]")).toHaveCount(0);
   await cancelEditing(page);
   await page.reload({ waitUntil: "networkidle" });
   // AC2: unfolding puts it back.
-  await unfold(page, "Company profile");
-  await expect(email).not.toHaveAttribute("data-lifted", "true");
-  expect(Math.abs((await boxOf(email)).y - before.y)).toBeLessThanOrEqual(1);
+  await unfold(page, "Per-guest ratio defaults");
+  await expect(below).not.toHaveAttribute("data-lifted", "true");
+  expect(Math.abs((await boxOf(below)).y - before.y)).toBeLessThanOrEqual(1);
 });
 
 test("FLOW-535: a Notes organizer set collapsible shows a chevron, folds to its header and remembers it (AC3)", async ({ page }) => {
   const note = { kind: "text", id: "note-kitchen", variant: "note", text: "Prep starts at 3", noteTitle: "Kitchen notes", x: 0, y: 2, w: 1, h: 1, fold: open } as unknown as LayoutBlock;
-  await seedCompany(page, [note], [merged(), merged(), row([10000], 2000)]);
+  await seedInventory(page, [note], [merged(), merged(), row([10000], 2000)]);
   const block = viewBlock(page, KEY, "note-kitchen");
   await expect(block.getByRole("button", { name: "Fold Kitchen notes" })).toBeVisible();
   await block.getByRole("button", { name: "Fold Kitchen notes" }).click();

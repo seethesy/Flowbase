@@ -1,6 +1,4 @@
 .document-type-tabs { display: flex; flex-wrap: wrap; gap: 7px; margin: 16px 0; }
-.document-drop-zone { display: block; border: 2px dashed var(--border); border-radius: 12px; padding: 24px; margin-bottom: 18px; }
-.document-drop-zone input { display: block; margin-top: 10px; }
 .document-picker { margin: 18px 0; }
 .document-picker-results { max-height: 180px; overflow: auto; padding: 0; list-style: none; }
 .document-picker-results button { width: 100%; text-align: left; padding: 7px; border-radius: 6px; }
@@ -17,3 +15,6 @@
 .document-page-unavailable { display: grid; justify-items: start; gap: 10px; padding: 24px; border: 1px dashed var(--border); border-radius: 10px; }
 .document-history summary { cursor: pointer; font-weight: 600; }
 .document-history ul { margin: 10px 0 0; padding-left: 18px; display: grid; gap: 6px; }
+
+/* FLOW-753: where proposals and BEOs made in Flowbase are listed. */
+.document-made-note { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0 0 8px; color: var(--muted); font-size: 0.875rem; }

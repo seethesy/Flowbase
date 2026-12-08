@@ -45,6 +45,7 @@ export function StartCount({ kind = "location" }: { kind?: SectionKind }) {
     () => sectionsApi.list({ kind }),
     { reference: true },
   );
+  const whichLocations = useCopy("stock-counts.start-count.which-locations", "Count which locations?");
   const [error, setError] = useState("");
   const start = async (sectionId: string) => {
     setError("");
@@ -57,14 +58,14 @@ export function StartCount({ kind = "location" }: { kind?: SectionKind }) {
   };
   return (
     <>
+      {/* FLOW-739: the menu asks "Count which locations?" above the
+          locations instead of repeating its own label as a ticked option. */}
       <Dropdown
         variant="filter"
         aria-label="Start stock count"
         value=""
-        options={[
-          { value: "", label: <T id="stock-counts.start-count.start-stock-count">Start stock count</T>, text: "Start stock count" },
-          ...(sections.data ?? []).map((section) => ({ value: section.id, label: section.name })),
-        ]}
+        summary={<T id="stock-counts.start-count.start-stock-count">Start stock count</T>}
+        options={(sections.data ?? []).map((section) => ({ value: section.id, label: section.name, group: whichLocations }))}
         onValueChange={(next) => next && void start(next)}
       />
       <ErrorText message={error} />

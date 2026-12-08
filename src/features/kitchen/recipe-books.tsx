@@ -63,8 +63,15 @@ export function ClientRecipeBook() {
   return <>
     <TrailBackLink to="/recipes"><T id="recipe-books.client-recipe-book.recipe-book">← Recipe book</T></TrailBackLink>
     <PageHeader pageKey="recipes.client-book" title={<T id="recipe-books.client-recipe-book.client-recipe-book">Client recipe book</T>} subtitle={<T id="recipe-books.client-recipe-book.choose-dishes-to-show-your">Choose dishes to show your client or save as a branded PDF.</T>}>
-      <LayoutItem id="recipe-books.print" name="Print"><Button asChild variant="outline"><Link to={`/print/recipes/client${category ? `?category=${encodeURIComponent(category)}` : ""}`}>{category ? <T id="recipe-books.client-recipe-book.print-category">Print category</T> : <T id="recipe-books.client-recipe-book.print-all-dishes">Print all dishes</T>}</Link></Button></LayoutItem>
-      {selected.length > 0 && <Button asChild><Link to={printSelection}><T id="recipe-books.client-recipe-book.print-selected" values={{ selectedCount: selected.length }}>{"Print selected ({selectedCount})"}</T></Link></Button>}
+      {/* FLOW-740: one Print button that says what it prints: the selected
+          dishes, else the category, else every dish. */}
+      <LayoutItem id="recipe-books.print" name="Print"><Button asChild variant={selected.length ? "default" : "outline"}>
+        <Link to={selected.length ? printSelection : `/print/recipes/client${category ? `?category=${encodeURIComponent(category)}` : ""}`}>
+          {selected.length ? <T id="recipe-books.client-recipe-book.print-selected" values={{ selectedCount: selected.length }}>{"Print {selectedCount} selected"}</T>
+            : category ? <T id="recipe-books.client-recipe-book.print-category">Print category</T>
+              : <T id="recipe-books.client-recipe-book.print-all-dishes">Print all dishes</T>}
+        </Link>
+      </Button></LayoutItem>
       {can("attachments.write") && <Button variant="outline" disabled={saving} onClick={() => void saveBook()}><T id="recipe-books.client-recipe-book.save-to-menus">Save PDF to Menus</T></Button>}
     </PageHeader>
     {saved && <p role="status"><T id="recipe-books.client-recipe-book.saved-to-menus">Saved. The PDF is on Kitchen › Menus under Recipe books.</T> <Link to="/kitchen/menus"><T id="recipe-books.client-recipe-book.open-menus">Open menus</T></Link></p>}

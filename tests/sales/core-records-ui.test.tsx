@@ -239,7 +239,8 @@ it("creates a Closed event from just a title, date, time and client (FLOW-693 AC
   expect(within(dialog).getByRole("combobox", { name: "Address" })).toBeInTheDocument();
   for (const gone of ["Status", "Point of contact", "Arrival time at venue", "Event type", "Guest count", "Areas"])
     expect(within(dialog).queryByLabelText(gone)).not.toBeInTheDocument();
-  expect(within(dialog).getByText("Fill in 3 required fields")).toBeInTheDocument();
+  // FLOW-739 AC2: nothing red on open; the count shows after the first Create event.
+  expect(within(dialog).queryByText("Fill in 3 required fields")).not.toBeInTheDocument();
 
   await user.type(within(dialog).getByRole("textbox", { name: "Title" }), "Fall gala");
   await user.type(within(dialog).getByLabelText("Date"), "2026-11-14");

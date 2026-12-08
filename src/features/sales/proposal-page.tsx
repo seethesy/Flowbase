@@ -266,9 +266,10 @@ export function ProposalPage() {
   const beoView = beo.data;
   const beoUrl = docs.data?.beo.url ?? null;
   // Edit document: the document editor (FLOW-401, FLOW-517) for a version it
-  // can edit, else the page's own Edit mode (FLOW-420).
+  // can edit, or (FLOW-742) for no version yet, where it starts from the
+  // default template; else the page's own Edit mode (FLOW-420).
   const editDocument = canWrite && mayUpload
-    ? (currentVersion?.docx || currentVersion?.structured
+    ? (!currentVersion || currentVersion.docx || currentVersion.structured
       ? <Button variant="outline" asChild><Link to={`/proposals/${p.id}/edit`}><FilePenLine size={14} aria-hidden /><T id="event-proposals.proposal-drawer.edit-document">Edit document</T></Link></Button>
       : <Button variant="outline" disabled={busy || editing} onClick={() => void startEditing()}><FilePenLine size={14} aria-hidden /><T id="event-proposals.proposal-drawer.edit-document">Edit document</T></Button>)
     : null;
@@ -338,7 +339,8 @@ export function ProposalPage() {
           columns={{ columns: [["document", "proposal-facts"], ["event", "client", "versions", "change-log"]], above: ["at-a-glance"], weights: [2, 1] }}
           blockIds={["at-a-glance", "document", "proposal-facts", "event", "client", "versions", "change-log"]}>
           <Block id="at-a-glance" name="At a glance" h={4}>
-            {/* FLOW-611: Event, Client, Status, Total, Version; FLOW-634: BEO. */}
+            {/* FLOW-611: Event, Client, Total, Version; FLOW-634: BEO. FLOW-743:
+                Status only as the header's bubble (an Admin can still add it). */}
             <AtAGlance source="proposals" row={p as unknown as Record<string, unknown>} values={{
               event: e ? <Link to={`/events/${e.id}`}>{e.title}</Link> : "—",
               client: e?.client ? <Link to={`/clients/${e.client.id}`}>{e.client.name}</Link> : "—",
@@ -349,11 +351,11 @@ export function ProposalPage() {
             }} sublines={{
               event: e ? formatBusinessDate(e.date) : null,
               client: client.client.data ? clientKindText(client.client.data.kind) : null,
-              stage: addendum
-                ? <T id="proposal-page.glance.addendum-sent" values={{ date: formatBusinessDate(addendum.sentAt) }}>{"Addendum sent {date}"}</T>
-                : statusDate ? <T id="proposal-page.glance.since" values={{ date: formatBusinessDate(statusDate) }}>{"since {date}"}</T> : null,
+              stage: statusDate ? <T id="proposal-page.glance.since" values={{ date: formatBusinessDate(statusDate) }}>{"since {date}"}</T> : null,
               total: e?.guestCount != null ? <T id="proposal-page.glance.guests" values={{ count: e.guestCount }}>{"{count} guests"}</T> : null,
-              currentVersion: p.active ? <T id="proposal-page.glance.active">★ Active proposal</T> : null,
+              currentVersion: addendum
+                ? <T id="proposal-page.glance.addendum-sent" values={{ date: formatBusinessDate(addendum.sentAt) }}>{"Addendum sent {date}"}</T>
+                : p.active ? <T id="proposal-page.glance.active">★ Active proposal</T> : null,
               beo: beoSubline,
             }} />
           </Block>
@@ -380,11 +382,10 @@ export function ProposalPage() {
           <Block id="proposal-facts" name="Proposal details" h={8}>
             <FieldCard cardKey="proposal-facts" source="proposals" row={p as unknown as Record<string, unknown>}
               title={<T id="event-proposals.proposal-drawer.proposal-details">Proposal details</T>}
-              fields={["title", "stage", "assignedSalesperson", "sentAt", "notes"]} action={factsAction}>
+              fields={["title", "assignedSalesperson", "sentAt", "notes"]} action={factsAction}>
               <Section title={<T id="event-proposals.proposal-drawer.proposal-details">Proposal details</T>} action={factsAction}>
               <div className="info-grid">
                 <InfoItem label={<T id="event-proposals.proposal-form.title">Title *</T>} editing={editing} input={inputs.title ?? undefined}>{p.title}</InfoItem>
-                <InfoItem label={<T id="proposal-page.details.status">Status</T>} editing={editing}><StatusPill status={p.stage} /></InfoItem>
                 <InfoItem label={<T id="event-proposals.proposal-drawer.salesperson">Salesperson</T>} editing={editing}>{p.assignedSalesperson?.name || "—"}</InfoItem>
                 <InfoItem label={<T id="proposal-page.details.active">Active proposal</T>} editing={editing}>
                   {p.active ? <T id="proposal-page.details.active-yes">Yes</T> : <T id="proposal-page.details.active-no">No</T>}

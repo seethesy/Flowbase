@@ -113,7 +113,8 @@ describe("Button and List content (FLOW-529)", () => {
     for (const kind of ["heading", "text", "note", "divider", "button", "list"])
       expect(boxSchema.safeParse({ id: `${kind}-1`, kind, text: "", x: 0, y: 0, w: 1, h: 1 }).success, kind).toBe(true);
     const placed = addTextBox(addTextBox(emptyBoxGrid(), "heading"), "button");
-    expect(placed.boxes.map((box) => [box.kind, box.text])).toEqual([["heading", "Heading"], ["button", "Button"]]);
+    // FLOW-762: a Heading starts with no words (its kind is a placeholder); a Button keeps its name.
+    expect(placed.boxes.map((box) => [box.kind, box.text])).toEqual([["heading", ""], ["button", "Button"]]);
     // The heading took the first empty cell; the button a new row.
     expect(placed.boxes[1].y).toBeGreaterThan(placed.boxes[0].y);
     expect(addTextBox(emptyBoxGrid(), "list").boxes[0].text).toBe("First item\nSecond item");

@@ -4,7 +4,7 @@ import { ExternalLink } from "lucide-react";
 import type { FlowEvent } from "../../../shared/core-records";
 import { formatPhone } from "../../../shared/phone";
 import { formatBusinessDateTime } from "../../../shared/time";
-import { T } from "../../app/copy";
+import { Plural, T } from "../../app/copy";
 import { useResource } from "../../app/useResource";
 import { usePermissions } from "../../app/permissions";
 import { Button, ErrorText, InfoItem, LoadingSkeleton, Section } from "../../components/shared";
@@ -65,15 +65,18 @@ export function DocumentCard({ openUrl, pages, onSeen, children }: {
   );
 }
 
-// The rail's Event card: Event, Date, Guests and Venue.
-export function DocumentEventCard({ event }: { event: FlowEvent | undefined }) {
+// The rail's Event card: Event, Date, Guests and Venue. FLOW-744: beside a
+// glance that shows the event, its date and guests (the BEO page), only Venue.
+export function DocumentEventCard({ event, besideGlance = false }: { event: FlowEvent | undefined; besideGlance?: boolean }) {
   return (
     <Section title={<T id="document-page.event.title">Event</T>}>
       {!event ? <LoadingSkeleton /> : (
         <div className="info-grid document-rail-facts">
-          <InfoItem label={<T id="document-page.event.event">Event</T>}><Link to={`/events/${event.id}`}>{event.title}</Link></InfoItem>
-          <InfoItem label={<T id="document-page.event.date">Date</T>}>{when(event)}</InfoItem>
-          <InfoItem label={<T id="document-page.event.guests">Guests</T>}>{event.guestCount ?? "—"}</InfoItem>
+          {!besideGlance && <>
+            <InfoItem label={<T id="document-page.event.event">Event</T>}><Link to={`/events/${event.id}`}>{event.title}</Link></InfoItem>
+            <InfoItem label={<T id="document-page.event.date">Date</T>}>{when(event)}</InfoItem>
+            <InfoItem label={<T id="document-page.event.guests">Guests</T>}>{event.guestCount ?? "—"}</InfoItem>
+          </>}
           <InfoItem label={<T id="document-page.event.venue">Venue</T>}>{event.venue ? <Link to={`/venues/${event.venue.id}`}>{event.venue.name}</Link> : "—"}</InfoItem>
         </div>
       )}
@@ -81,29 +84,49 @@ export function DocumentEventCard({ event }: { event: FlowEvent | undefined }) {
   );
 }
 
-// The client's kind, and how many past events they have.
+// The client's kind, and how many events they have. FLOW-743: every event
+// (this one included), not only past ones, which read "0" for a client whose
+// events are all ahead.
 export function useClientSummary(clientId: string | null | undefined) {
   const { can } = usePermissions();
   const client = useResource(["clients", clientId ?? ""], () => clientsApi.get(clientId!), { enabled: Boolean(clientId) && can("clients.read") });
-  const past = useResource(["client-past-events", clientId ?? ""], () => eventsApi.list({ clientId: clientId!, period: "past" }),
+  const events = useResource(["client-events", clientId ?? ""], () => eventsApi.list({ clientId: clientId! }),
     { enabled: Boolean(clientId) && can("events.read") });
-  return { client, pastEvents: past.data ? { count: past.data.rows.length, more: Boolean(past.data.next) } : null };
+  return { client, events: events.data ? { count: events.data.rows.length, more: Boolean(events.data.next) } : null };
+}
+
+// "1 event", "12 events", or "50+ events" past the first page (FLOW-743).
+function ClientEventCount({ events }: { events: { count: number; more: boolean } }) {
+  return events.more
+    ? <T id="document-page.client.events-more" values={{ count: events.count }}>{"{count}+ events"}</T>
+    : <Plural id="document-page.client.events" count={events.count} one="{count} event" other="{count} events" />;
 }
 
 export function clientKindText(kind: "person" | "organization") {
   return kind === "organization" ? <T id="document-page.client.organization">Organization</T> : <T id="document-page.client.person">Person</T>;
 }
 
-// The rail's Client card: avatar, name, kind and past events, email and phone
-// (the event's point of contact, else the client's first contact).
-export function DocumentClientCard({ event }: { event: FlowEvent | undefined }) {
-  const { client, pastEvents } = useClientSummary(event?.client?.id);
+// The rail's Client card: avatar, name, kind and events, email and phone
+// (the event's point of contact, else the client's first contact). FLOW-744:
+// beside a glance that shows the client and its kind (the BEO page), the
+// contact only.
+export function DocumentClientCard({ event, besideGlance = false }: { event: FlowEvent | undefined; besideGlance?: boolean }) {
+  const { client, events } = useClientSummary(event?.client?.id);
   const body = () => {
     if (!event) return <LoadingSkeleton />;
     if (!event.client) return <p className="muted"><T id="document-page.client.none">No client</T></p>;
     if (client.error) return <ErrorText message={client.error} />;
     const data = client.data;
     const contact = data?.contacts.find((each) => each.id === event.pocContactId) ?? data?.contacts[0];
+    if (besideGlance) return (
+      <div className="document-client">
+        {data && !contact && <p className="muted"><T id="document-page.client.no-contact">No contact yet</T></p>}
+        {contact && <strong>{contact.name}</strong>}
+        {contact && <small className="document-client-contact">{hidden(contact.email)}</small>}
+        {contact && <small className="document-client-contact">{contact.phone === null ? hidden(contact.phone) : formatPhone(contact.phone) || "—"}</small>}
+        {events && <small><ClientEventCount events={events} /></small>}
+      </div>
+    );
     return (
       <div className="contact-profile document-client">
         <span className="avatar">{initials(event.client.name)}</span>
@@ -112,7 +135,7 @@ export function DocumentClientCard({ event }: { event: FlowEvent | undefined }) 
           {data && (
             <small>
               {clientKindText(data.kind)}
-              {pastEvents && <> · <T id="document-page.client.past-events" values={{ count: `${pastEvents.count}${pastEvents.more ? "+" : ""}` }}>{"{count} past events"}</T></>}
+              {events && <> · <ClientEventCount events={events} /></>}
             </small>
           )}
           {contact && <small className="document-client-contact">{hidden(contact.email)}</small>}

@@ -3,3 +3,10 @@
 .area-notes textarea { width: 100%; min-height: 10rem; resize: vertical; font-family: inherit; }
 .area-notes__footer { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .area-notes__meta { color: var(--muted); font-size: 0.875rem; }
+
+/* Documents › Overview's Recent documents card (FLOW-753). */
+.recent-documents { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.recent-documents li { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.recent-documents li:last-child { border-bottom: 0; }
+.recent-documents a { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.recent-documents__when { color: var(--muted); font-size: 0.875rem; white-space: nowrap; }

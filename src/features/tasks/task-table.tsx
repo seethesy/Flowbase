@@ -19,8 +19,10 @@ import { businessTimeToUtc, formatBusinessDate, isBusinessTime, utcToBusinessTim
 import type { StaffMember } from "../../../shared/staff";
 import { usePermissions } from "../../app/permissions";
 import { LabelT, T } from "../../app/copy";
-import { Button, DataTable, DateTimeCell, instantParts, useTableRemove, type TablePaging, type TableSearch } from "../../components/shared";
+import { Button, DataTable, DueCell, instantParts, isOverdue, useTableRemove, type TablePaging, type TableSearch } from "../../components/shared";
 import { RoundCheck } from "../../components/ui/round-check";
+import { Dropdown } from "../../components/ui/Dropdown";
+import { MoreHorizontal } from "lucide-react";
 import { peopleOptions } from "../../components/ui/people-picker";
 import { tasksApi } from "../../services/tasks";
 import { dateTimeLabel } from "../inventory/inventory-labels";
@@ -31,7 +33,8 @@ import "./tasks.css";
 // The task tables (FLOW-345): the Tasks subtab's four cards and All tasks. Like
 // the app's other tables: a check circle first that marks the task done (and
 // un-done), row colors for overdue, due today and done, fields edited in place
-// (FLOW-261), Pick up / Drop, and Delete with Undo (FLOW-260). The API checks the
+// (FLOW-261), a quiet Pick up and a row menu with Drop and Delete with Undo
+// (FLOW-260, FLOW-750). The API checks the
 // same rules: status for anyone who sees the task, the rest for whoever manages
 // it (mayManageTask).
 
@@ -45,8 +48,8 @@ const localDue = (dueAt: string | null) => {
   return `${date}T${time}`;
 };
 
-// Pick up, or Drop for an assignee (claimButton). Colored, on tables and the task
-// page alike (FLOW-346).
+// The task page's Pick up, or Drop for an assignee (claimButton), colored
+// (FLOW-346). The task tables use TaskRowActions (FLOW-750).
 export function ClaimButton({ task, onDone, onGone, onError, busy = false }: {
   task: Pick<Task, "id" | "title" | "status" | "assignees">;
   onDone: (task: Task) => void;
@@ -116,13 +119,48 @@ function TitleCell({ task }: { task: TaskSummary }) {
   </span>;
 }
 
-// A row's Delete: the table's own delete, so Undo and Ctrl/Cmd+Z work as on other tables.
-function DeleteButton({ task }: { task: TaskSummary }) {
+// FLOW-750: a row's quiet Pick up, then its menu (⋯) holding Drop for an
+// assignee and Delete for whoever manages the task, so no row carries a filled
+// button. Delete is the table's own delete, so Undo and Ctrl/Cmd+Z work as on
+// other tables.
+function TaskRowActions({ task, manage, extra, onDone, onError }: {
+  task: TaskSummary;
+  manage: boolean;
+  extra?: ReactNode;
+  onDone: () => void;
+  onError: (message: string) => void;
+}) {
+  const { actor, can } = usePermissions();
   const remove = useTableRemove();
-  if (!remove) return null;
-  return <Button variant="destructive-ghost" className="task-delete" aria-label={`Delete ${task.title}`} onClick={() => void remove([task.id])}>
-    <T id="task-lists.task-actions.delete">Delete</T>
-  </Button>;
+  const [running, setRunning] = useState(false);
+  const kind = claimButton(task, actor?.userId ?? null, can("tasks.write"));
+  const run = async (claim: "claim" | "drop") => {
+    setRunning(true);
+    onError("");
+    try {
+      await (claim === "drop" ? tasksApi.drop(task.id) : tasksApi.claim(task.id));
+      onDone();
+    } catch (cause) {
+      onError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setRunning(false);
+    }
+  };
+  const menu = [
+    ...(kind === "drop" ? [{ value: "drop", label: <T id="task-lists.task-actions.drop">Drop</T>, text: "Drop" }] : []),
+    ...(manage && remove ? [{ value: "delete", label: <T id="task-lists.task-actions.delete">Delete</T>, text: "Delete" }] : []),
+  ];
+  return <div className="task-line-actions">
+    {kind === "pick-up" && <Button variant="outline" className="task-pick-up" disabled={running} aria-label={`Pick up ${task.title}`} onClick={() => void run("claim")}>
+      <T id="task-lists.task-actions.pick-up">Pick up</T></Button>}
+    {extra}
+    {menu.length > 0 && <Dropdown variant="filter" className="task-row-menu" aria-label={`More for ${task.title}`} value="" disabled={running}
+      summary={<MoreHorizontal size={16} aria-hidden="true" />} options={menu}
+      onValueChange={(choice) => {
+        if (choice === "drop") void run("drop");
+        if (choice === "delete") void remove?.([task.id]);
+      }} />}
+  </div>;
 }
 
 // FLOW-714: a task on a phone, as a card: the title, then its event and due
@@ -222,8 +260,8 @@ export function TaskTable({
       accessorFn: (task) => task.dueAt ?? "",
       // The date with its time beneath it (FLOW-296 AC2).
       cell: ({ row }) => {
-        const due = instantParts(row.original.dueAt);
-        return due ? <DateTimeCell date={due.date} time={due.time} />
+        // FLOW-750: an overdue task says so above its date.
+        return row.original.dueAt ? <DueCell dueAt={row.original.dueAt} overdue={isOverdue(row.original.status, row.original.dueAt)} />
           : <T id="task-lists.dashboard-table.no-due-date">No due date</T>;
       },
       meta: {
@@ -320,11 +358,8 @@ export function TaskTable({
       enableSorting: false,
       meta: { exportable: false },
       cell: ({ row }) => (
-        <div className="task-line-actions">
-          <ClaimButton task={row.original} onDone={onChanged} onGone={onChanged} onError={onError} />
-          {actions?.(row.original)}
-          {mayManage(actor, row.original) && <DeleteButton task={row.original} />}
-        </div>
+        <TaskRowActions task={row.original} manage={mayManage(actor, row.original)} extra={actions?.(row.original)}
+          onDone={onChanged} onError={onError} />
       ),
     },
   ];
@@ -338,10 +373,7 @@ export function TaskTable({
       onRow={(task) => navigate(`/tasks/${task.id}`)}
       label={<T id="task-lists.dashboard-table.tasks">tasks</T>}
       phoneCard={(task) => <TaskCard task={task} overdue={taskRowState(task, now) === "overdue"} action={
-        <span className="task-line-actions">
-          <ClaimButton task={task} onDone={onChanged} onGone={onChanged} onError={onError} />
-          {actions?.(task)}
-        </span>} />}
+        <TaskRowActions task={task} manage={mayManage(actor, task)} extra={actions?.(task)} onDone={onChanged} onError={onError} />} />}
       rowClassName={(task) => {
         const state = taskRowState(task, now);
         return state ? `task-row--${state}` : undefined;
