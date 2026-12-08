@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { navIconNames } from "./nav-icon-names";
-import { homeKey, NAV_LAYOUT_VERSION, type NavLayoutDoc } from "./navigation-layout";
+import { homeKey, NAV_LAYOUT_VERSION, type NavLayoutDoc, type NavTabChanges } from "./navigation-layout";
 
 // What GET/PUT /api/permissions/navigation-layout carry (FLOW-405) and the
 // checks a save must pass. Kept apart from navigation-layout.ts so the
@@ -62,4 +62,40 @@ export function navLayoutProblem(doc: NavLayoutDoc, known: ReadonlySet<string>):
     if (!group.removed && group.custom && !group.tabs.some((tab) => !tab.removed)) return `${group.name ?? group.id} needs at least one tab.`;
   }
   return null;
+}
+
+// FLOW-672: what POST /api/permissions/navigation-layout/tabs carries.
+const nameText = z.string().trim().min(1).max(60);
+export const navTabChangesSchema: z.ZodType<NavTabChanges> = z
+  .object({
+    deletes: z.array(z.object({ group: slugId, tab: slugId }).strict()).max(40),
+    renames: z.array(z.object({ group: slugId, from: slugId, to: slugId, name: nameText }).strict()).max(40),
+  })
+  .strict();
+
+// The document with the Admin's own tabs deleted and renamed, or why it can't
+// be: only custom tabs that exist (a tab changed twice no longer does), and
+// the result must pass navLayoutProblem (no clash with another tab, a heading
+// of the Admin's own keeps a tab).
+export function withNavTabChanges(doc: NavLayoutDoc, changes: NavTabChanges, known: ReadonlySet<string>): NavLayoutDoc | string {
+  const groups = doc.groups.map((group) => ({ ...group, tabs: [...group.tabs] }));
+  const find = (groupId: string, tabId: string) => {
+    const group = groups.find((each) => each.id === groupId);
+    return { group, at: group ? group.tabs.findIndex((tab) => tab.custom && tab.id === tabId) : -1 };
+  };
+  for (const { group: groupId, tab } of changes.deletes) {
+    const { group, at } = find(groupId, tab);
+    if (!group || at < 0) return `There is no tab "${groupId}.${tab}" of your own.`;
+    group.tabs.splice(at, 1);
+  }
+  for (const rename of changes.renames) {
+    const { group, at } = find(rename.group, rename.from);
+    if (!group || at < 0) return `There is no tab "${rename.group}.${rename.from}" of your own.`;
+    // A swap would move one page onto another: rename one tab at a time.
+    if (rename.to !== rename.from && changes.renames.some((other) => other !== rename && other.group === rename.group && other.from === rename.to))
+      return `"${rename.group}.${rename.to}" is already a tab.`;
+    group.tabs[at] = { ...group.tabs[at], id: rename.to, name: rename.name };
+  }
+  const next: NavLayoutDoc = { ...doc, groups };
+  return navLayoutProblem(next, known) ?? next;
 }

@@ -9,8 +9,8 @@ import { loadMatrix, readRoles, saveMatrix } from "../../records/settings/permis
 import { loadNavHidden, saveNavHidden } from "../../records/settings/nav-visibility";
 import { normalizeNavHidden, type NavHidden } from "../../../shared/nav-visibility";
 import { customNavKeys } from "../../../shared/navigation-layout";
-import { navLayoutProblem, navLayoutSchema } from "../../../shared/navigation-layout-schema";
-import { loadNavLayout, resetNavLayout, saveNavLayout } from "../../records/settings/navigation-layout";
+import { navLayoutProblem, navLayoutSchema, navTabChangesSchema } from "../../../shared/navigation-layout-schema";
+import { changeNavTabs, loadNavLayout, resetNavLayout, saveNavLayout } from "../../records/settings/navigation-layout";
 import type { DbLike } from "../../db/client";
 
 // Every sidebar heading and tab key (FLOW-284), from the live-edit manifest.
@@ -61,6 +61,13 @@ export function permissionRoutes(options: { withDb?: RunWithDb }) {
     const problem = navLayoutProblem(layout, navKeys);
     if (problem) throw new ApiError(400, "INVALID_NAV_LAYOUT", problem);
     return c.json({ layout: await record(c, (db, actor) => saveNavLayout(db, actor, layout)) });
+  });
+  // FLOW-672: delete and rename the Admin's own tabs (Settings › Navigation's
+  // Save, before the arrangement): their pages, wording and who-sees keys go
+  // or move with them, in one transaction. Answers with both settings.
+  routes.post("/navigation-layout/tabs", requirePermission("layout.edit"), async (c) => {
+    const changes = await parseBody(c, navTabChangesSchema);
+    return c.json(await record(c, (db, actor) => changeNavTabs(db, actor, changes, navKeys)));
   });
   routes.delete("/navigation-layout", requirePermission("layout.edit"), async (c) => {
     await record(c, (db, actor) => resetNavLayout(db, actor));

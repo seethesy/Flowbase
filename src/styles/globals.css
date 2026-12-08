@@ -6387,7 +6387,23 @@ button.layout-delete.layout-delete--words {
 .nav-settings-icon-choice[aria-pressed="true"],
 .nav-settings-default[aria-pressed="true"] { border-color: var(--editor, #4f46e5); background: var(--soft); }
 .nav-settings-fixed-name { font-weight: 600; }
-.nav-settings-new { display: flex; gap: var(--space-2); margin: var(--space-2) 0 0 var(--space-6); }
+.nav-settings-new { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-2) 0 0 var(--space-6); }
+/* FLOW-671/672: who sees a row, a name that can't be taken, a stale save, hidden tabs. */
+.nav-settings-seen { flex-basis: 100%; padding-left: 58px; }
+.nav-settings-problem { flex-basis: 100%; margin: 0; }
+.nav-settings-stale {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--danger, #dc2626);
+  border-radius: var(--radius);
+  background: var(--soft);
+}
+.nav-settings-stale p { flex: 1 1 280px; margin: 0; }
+.nav-settings-unlisted { margin-top: var(--space-3); }
+.nav-settings-unlisted ul { list-style: none; margin: var(--space-2) 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .nav-settings-preview {
   position: sticky;
   top: var(--space-4);

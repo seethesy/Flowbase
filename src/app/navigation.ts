@@ -1,7 +1,7 @@
 import { roleKeyOf, type Actor } from "../../shared/access";
 import { can, type Action } from "../../shared/policy";
 import { useSyncExternalStore } from "react";
-import { navHidden, navHides, navShowingAll, navTabKey, setNavShowingAll } from "../../shared/nav-visibility";
+import { navHidden, navHides, navShowingAll, navTabKey, onNavHiddenChanged, setNavShowingAll } from "../../shared/nav-visibility";
 import type { NavIconName } from "../../shared/nav-icon-names";
 import { customTabPath, mergeNav, type NavLayoutDoc, type NavRemoval } from "../../shared/navigation-layout";
 import { canSeePayments } from "../../shared/visibility";
@@ -204,6 +204,8 @@ const navChanged = () => {
   navVersion += 1;
   for (const listener of navListeners) listener();
 };
+// FLOW-671: who sees what (role_nav_hidden) re-renders the same screens.
+onNavHiddenChanged(navChanged);
 export const savedNavigationLayout = () => savedNavLayout;
 export function setNavLayout(doc: NavLayoutDoc | null) {
   if (JSON.stringify(doc) === JSON.stringify(savedNavLayout)) return;

@@ -112,6 +112,30 @@ export function navDocOf(groups: MergedGroup[]): NavLayoutDoc {
   return { version: NAV_LAYOUT_VERSION, groups: groups.map((group) => ({ ...entry(group), tabs: group.tabs.map(entry) })) };
 }
 
+// FLOW-671: the tab already holding the key a new or renamed tab of the
+// Admin's own would take under `groupId` (`<heading>.<id>`), with the heading
+// it sits under now; null when the key is free. A built-in tab keeps its own
+// heading's key wherever it sits (Invoices moved under Events still holds
+// sales.invoices). `self` is the custom tab being renamed: its own id is free.
+export function tabKeyClash(groups: MergedGroup[], groupId: string, id: string, self?: string): { group: MergedGroup; tab: MergedTab } | null {
+  for (const group of groups)
+    for (const tab of group.tabs)
+      if (tab.custom ? group.id === groupId && tab.id === id && tab.id !== self : homeKey(group.id, tab) === `${groupId}.${id}`) return { group, tab };
+  return null;
+}
+
+// FLOW-671: every built-in heading and tab key of the code ("sales",
+// "sales.invoices"): what the server's layout check knows.
+export const builtinNavKeys = (code: CodeNav) =>
+  new Set(code.flatMap((group) => [group.copyId, ...group.tabs.map((tab) => `${group.copyId}.${tab.copyId}`)]));
+
+// FLOW-672: deleting and renaming the Admin's own tabs, sent with Save to
+// POST /api/permissions/navigation-layout/tabs. A rename gives the tab a new
+// id (its address and keys) as well as its name.
+export type NavTabDelete = { group: string; tab: string };
+export type NavTabRename = { group: string; from: string; to: string; name: string };
+export type NavTabChanges = { deletes: NavTabDelete[]; renames: NavTabRename[] };
+
 // Every heading and tab key a custom entry adds to the "Who sees this"
 // setting (FLOW-284 keys: "<heading>" and "<heading>.<tab>").
 export function customNavKeys(doc: NavLayoutDoc | null): string[] {
