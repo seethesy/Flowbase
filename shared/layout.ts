@@ -687,7 +687,9 @@ export const layoutTables: Record<string, LayoutTable> = {
     title: "Ingredients",
     source: "inventory",
     locked: [],
-    code: ["categoryId", "typeId", "purchase", "recipeUnit", "cost", "vendor", "storage", "onHand"],
+    // FLOW-728: Pack count, Each size and Each unit start hidden; listed here so
+    // Columns can show them.
+    code: ["categoryId", "typeId", "purchase", "packCount", "eachSize", "eachUnit", "recipeUnit", "cost", "vendor", "storage", "onHand"],
     deletable: "inventory_item",
     hiddenFields: ["category"],
   },
@@ -695,7 +697,7 @@ export const layoutTables: Record<string, LayoutTable> = {
     title: "Bar",
     source: "inventory",
     locked: [],
-    code: ["brand", "categoryId", "typeId", "container", "pack", "distributor", "cost", "onHand"],
+    code: ["brand", "categoryId", "typeId", "container", "pack", "purchase", "packCount", "eachSize", "eachUnit", "distributor", "cost", "onHand"],
     deletable: "inventory_item",
   },
   // FLOW-296: every other data table, so an Admin can resize its columns.
