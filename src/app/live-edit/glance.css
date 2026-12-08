@@ -13,13 +13,17 @@
     display: grid;
     grid-template-columns: minmax(88px, 35%) minmax(0, 1fr);
     column-gap: 16px;
-    align-items: baseline;
+    /* Top-aligned on one shared line height, so a label lines up with any
+       value: text, a link or a status bubble (whose baseline sits low). */
+    align-items: start;
     padding: 6px 12px;
     overflow-wrap: break-word;
   }
+  .glance-tile > :is(.field-label, .field-value) { line-height: 24px; }
   .glance-tile > :not(.field-label) { grid-column: 2; }
 }
 @media (max-width: 359px) {
   .glance-tile { grid-template-columns: minmax(0, 1fr); row-gap: 2px; }
+  .glance-tile > .field-label { line-height: normal; }
   .glance-tile > :not(.field-label) { grid-column: 1; }
 }

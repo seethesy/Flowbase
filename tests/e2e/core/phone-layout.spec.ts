@@ -68,8 +68,9 @@ async function expectGlanceList(page: Page) {
   for (const tile of await tiles.all()) {
     const label = await box(tile.locator(".field-label"));
     const value = await box(tile.locator(".field-value"));
-    expect(label.x + label.width).toBeLessThanOrEqual(value.x);
-    expect(Math.abs(label.y - value.y)).toBeLessThan(12);
+    const which = `${await tile.getAttribute("data-glance")} tile`;
+    expect(label.x + label.width, which).toBeLessThanOrEqual(value.x);
+    expect(Math.abs(label.y - value.y), which).toBeLessThan(12);
   }
   await expectWholeWords(glance(page));
 }
