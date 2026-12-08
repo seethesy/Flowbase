@@ -269,7 +269,9 @@ Reserved keys in `ui_layout`: `app.palette` (Your colors, FLOW-456) and
   viewer can't read, or one the record doesn't have (the page passes `null`,
   as for a consumable's rental price), leaves its tile out and the rest share
   the row. The invoice and order list pages have no field source: their
-  tiles are `GlanceTiles`, a fixed list in code.
+  tiles are `GlanceTiles`, a fixed list in code. On a phone (640px and
+  narrower, FLOW-713) the tiles are a label/value list, one fact per line,
+  each label above its value under 360px (`glance.css`).
 
 ### Who sees an element
 
