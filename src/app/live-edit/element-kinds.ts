@@ -70,7 +70,11 @@ export function describeElement(kind: ElementKind, context?: ElementContext): El
   const description: ElementDescription = elementKinds[kind];
   return { ...description, ...(context && description[context]) };
 }
-export const elementName = (kind: ElementKind, label?: string) => label || elementKinds[kind].name;
+// FLOW-751: a wording key ("proposals.library.search.placeholder") is never a
+// name the Admin reads: an element labelled with one is named by its kind.
+export const isCopyKey = (label: string) => /^[a-z0-9_-]+(\.[a-z0-9_-]+)+$/i.test(label.trim());
+export const elementName = (kind: ElementKind, label?: string) =>
+  label && !isCopyKey(label) ? label : elementKinds[kind].name;
 export const blockElementKind = (block: LayoutBlock): ElementKind =>
   block.kind === "builtin" && block.id === "at-a-glance" ? "glance" : block.kind === "text" ? block.variant
   : block.kind === "card" ? (block.card.organizer === "card" ? "card-organizer" : block.card.organizer === "note" ? "note-organizer" : block.card.display.type === "boxes" ? "fields" : "card")

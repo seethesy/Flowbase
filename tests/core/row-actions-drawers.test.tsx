@@ -16,8 +16,8 @@ describe("FLOW-738 row Delete buttons", () => {
       ["src/features/sales/delete-proposal.tsx", /<Button variant="destructive-outline" aria-label=\{`Delete \$\{proposal\.title\}`\}/],
       ["src/features/notes/notes-pages.tsx", /<Button variant="destructive-outline" onClick=\{\(\) => void act\(async \(\) => \{ await notesApi\.archive/],
       ["src/features/settings/archived.tsx", /<Button variant="destructive-outline"[^>]*permanently`\}/],
-      ["src/features/tasks/task-table.tsx", /<Button variant="destructive-outline" className="task-delete"/],
     ];
+    // FLOW-750: a task row's Delete moved into the row's menu.
     for (const [file, pattern] of rows) expect(source(file), file).toMatch(pattern);
   });
 

@@ -171,3 +171,5 @@ button.back-link {
    "Overdue" in the warning colour on its meta line. */
 .task-card-due--overdue { color: var(--warning); font-weight: 600; }
 .table-phone-card .task-line-actions { flex: 0 0 auto; }
+/* FLOW-750: a task row's menu (Drop, Delete), a small quiet trigger. */
+.task-line-actions .task-row-menu.fb-select { min-height: 32px; padding: 4px 10px; gap: 4px; }

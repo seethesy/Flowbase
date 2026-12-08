@@ -1340,6 +1340,9 @@ tbody tr.table-row-openable {
   cursor: pointer;
 }
 /* FLOW-296: a date with its time beneath, smaller and muted. */
+/* FLOW-750: an overdue task's due cell. */
+.due-cell--overdue { display: inline-grid; gap: 2px; }
+.due-cell__flag { color: var(--warning); font-weight: 600; }
 .date-time-cell {
   display: inline-flex;
   flex-direction: column;

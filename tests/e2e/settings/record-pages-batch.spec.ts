@@ -107,6 +107,8 @@ const fact607: {
     card: "vendor-facts", other: "ordering-instructions",
     input: (card) => card.getByRole("textbox", { name: "Order cutoff", exact: true }),
     value: "Tuesday 2 pm",
+    // FLOW-749: the cutoff is in At a glance, so the read card leaves it out.
+    saved: (page) => glance(page),
   },
   {
     name: "inventory item",
@@ -187,6 +189,8 @@ test("FLOW-608: the staff page has Status and More in the header, a glance and c
     card: "staff-facts", other: "staff-positions",
     input: (card) => card.getByRole("textbox", { name: "Name", exact: true }),
     value: "Jordan Example",
+    // FLOW-749: the name is the page title, so the read card leaves it out.
+    saved: heading(page).locator("h1"),
   });
   await expect(heading(page).locator("h1")).toHaveText("Jordan Example");
   await expectRoomyWhileEditing(page);
@@ -195,7 +199,6 @@ test("FLOW-608: the staff page has Status and More in the header, a glance and c
 // A task made in the database, managed by the signed-in Admin.
 const seedTask = (input: TaskInput) =>
   browserDb((db) => createTask(db, null, taskInputSchema.parse({ managerIds: [signedInUser.id], ...input })));
-const toneOf = async (pill: Locator) => (await pill.getAttribute("class"))?.match(/status-pill--\w+/)?.[0];
 
 test("FLOW-609: the task page's glance, removed fields, status bubble and Details card edit (AC1-AC4)", async ({ page }) => {
   const worker = seedUsers.find((user) => user.role === "staff")!;
@@ -216,13 +219,13 @@ test("FLOW-609: the task page's glance, removed fields, status bubble and Detail
   for (const removed of ["Priority", "Checklist", "Created by", "Position", "Completed", "Linked SOP"])
     await expect(main).not.toContainText(removed);
 
-  // AC3: Details' status bubble has the header Status pill's tone.
+  // AC3 (FLOW-749 since): Details shows no fact the header or the glance
+  // already shows, so Status and Due are on the page once.
   const details = block(page, "details");
-  const headerPill = heading(page).getByRole("combobox", { name: "Status", exact: true }).locator(".status-pill");
-  const detailsPill = details.locator(".status-pill");
-  await expect(detailsPill).toHaveText("In progress");
-  await expect(headerPill).toHaveClass(/status-pill--info/);
-  expect(await toneOf(detailsPill)).toBe(await toneOf(headerPill));
+  await expect(heading(page).getByRole("combobox", { name: "Status", exact: true }).locator(".status-pill")).toHaveText("In progress");
+  await expect(details.locator(".status-pill")).toHaveCount(0);
+  for (const label of ["Status", "Due", "Assigned to", "Managers", "Event"])
+    await expect(details.locator("dt", { hasText: new RegExp(`^${label}$`) })).toHaveCount(0);
 
   // AC4: Details' Edit turns only Details into a form; Save stores it.
   const form = details.locator('form[aria-label="Edit details"]');

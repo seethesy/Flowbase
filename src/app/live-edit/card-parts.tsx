@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Button } from "../../components/ui/button";
 import { partKinds, type PartKind } from "../../../shared/layout-editability";
+import { elementKinds, elementName, isCopyKey, type ElementKind } from "./element-kinds";
 
 // A built-in card's Content tab (FLOW-530 to 532): what the card does is set
 // by Flowbase, and every part of it that the Admin can select (its heading,
@@ -20,7 +21,12 @@ function partsOf(blockId: string): Part[] {
     // A part repeated on every row (a list's Restore) is listed once.
     if (!key || seen.has(key)) return [];
     seen.add(key);
-    return [{ key, name: element.getAttribute("aria-label") ?? key, element }];
+    // FLOW-751: its name in words; one that is missing or a wording key falls
+    // back to the part's kind ("Button", "Table"), never the key.
+    const kind = element.dataset.selectableKind as ElementKind | undefined;
+    const label = element.getAttribute("aria-label") ?? "";
+    const name = kind && kind in elementKinds ? elementName(kind, label) : label && !isCopyKey(label) ? label : "Part";
+    return [{ key, name, element }];
   });
 }
 

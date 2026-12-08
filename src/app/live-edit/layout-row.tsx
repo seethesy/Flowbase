@@ -34,6 +34,13 @@ const textOf = (node: ReactNode): string =>
   : Array.isArray(node) ? node.map(textOf).join("")
   : isValidElement<{ children?: ReactNode }>(node) ? textOf(node.props.children) : "";
 
+// An item with no words of its own is named by its kind, never by its id
+// (FLOW-751): the id is a wording key the Admin doesn't read.
+const UNNAMED_ITEM = "Button";
+// A component whose only id is its copyId (a SearchInput's placeholder key)
+// says what it is with a static `partName` ("Search box"); else "Text box".
+const UNNAMED_FIELD = "Text box";
+
 // The id and name of a row's child, or null when it has none.
 // `stop`: a child not searched (a card's parts row doesn't look inside a
 // Section or row that keeps its own parts).
@@ -46,9 +53,12 @@ export function rowItemOf(node: ReactNode, depth = 0, stop?: (node: ReactNode) =
   const element = node as ReactElement<{ id?: unknown; name?: unknown; copyId?: unknown; children?: ReactNode }>;
   const { props } = element;
   if (element.type === LayoutItem && typeof props.id === "string")
-    return { id: props.id, name: typeof props.name === "string" ? props.name : textOf(props.children) || props.id };
-  if (element.type === T && typeof props.id === "string") return { id: props.id, name: textOf(props.children) || props.id };
-  if (typeof props.copyId === "string") return { id: props.copyId, name: props.copyId };
+    return { id: props.id, name: typeof props.name === "string" ? props.name : textOf(props.children) || UNNAMED_ITEM };
+  if (element.type === T && typeof props.id === "string") return { id: props.id, name: textOf(props.children) || UNNAMED_ITEM };
+  if (typeof props.copyId === "string") {
+    const partName = typeof element.type === "function" ? (element.type as { partName?: unknown }).partName : undefined;
+    return { id: props.copyId, name: typeof partName === "string" ? partName : UNNAMED_FIELD };
+  }
   const children = Children.toArray(props.children);
   for (const child of children) {
     const found = rowItemOf(child, depth + 1, stop);

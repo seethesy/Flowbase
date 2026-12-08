@@ -12,8 +12,9 @@ import { formatPhone } from "../../shared/phone";
 import { isRichTextDoc, isRichTextEmpty, richTextExcerpt } from "../../shared/rich-text-plain";
 import { staffApi } from "../services/staff";
 import { StatusPill } from "./ui/status-pill";
-import { DateTimeCell, instantLabels } from "./shared/date-time-cell";
+import { DateTimeCell, DueCell, instantLabels, isOverdue } from "./shared/date-time-cell";
 import { RecordBubble, recordKindOf } from "./shared/record-bubble";
+import { EmailText } from "./shared/email-text";
 
 // Values and labels of registry fields (FLOW-253), rendered by type: status as
 // a StatusPill (FLOW-251) or its label, person as a name, money as currency,
@@ -84,6 +85,8 @@ export function FieldValue({ source, field, row }: { source: SourceKey; field: s
     case "datetime": {
       // FLOW-434: a time whose date is the record's Date shows the time only.
       if (def.timeOnly) return <>{formatBusinessInstant(String(value)) || stamp(String(value))}</>;
+      // FLOW-750: an open task past its due says Overdue (the dashboard's task cards).
+      if (source === "tasks" && field === "dueAt") return <DueCell dueAt={String(value)} overdue={isOverdue(row.status, String(value))} />;
       // FLOW-296: the date with the time beneath it.
       const parts = instantLabels(String(value));
       return parts ? <DateTimeCell date={parts.date} time={parts.time} /> : <>{stamp(String(value))}</>;
@@ -108,6 +111,8 @@ export function FieldValue({ source, field, row }: { source: SourceKey; field: s
       return href ? <RecordBubble kind={recordKindOf(href)} to={href}>{text}</RecordBubble> : <>{text}</>;
     }
     default:
+      // FLOW-749: an email stays on one line, cut with a tooltip and a copy button.
+      if (/email$/i.test(field) && typeof value === "string") return <EmailText email={value} />;
       return <>{Array.isArray(value) ? value.map(named).join(", ") : named(value)}</>;
   }
 }

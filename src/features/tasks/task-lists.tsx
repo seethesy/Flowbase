@@ -70,8 +70,9 @@ export function TaskList() {
   // FLOW-703: the table's Search box searches every task on the server; it is
   // not part of the URL or a saved view.
   const { search, term } = usePagedSearch();
+  // FLOW-750: soonest due first, so overdue tasks lead.
   const list = usePagedList(["tasks", "list", key, term], (cursor) =>
-    tasksApi.list(filter, cursor, term),
+    tasksApi.list(filter, cursor, term, "due"),
   );
   const setFilter = (next: TaskFilter) => {
     const clean = Object.fromEntries(

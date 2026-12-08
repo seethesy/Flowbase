@@ -160,6 +160,9 @@ it("logs a conversation with a follow-up date on a lead (FLOW-120)", async () =>
   const user = userEvent.setup();
   mount(<CommunicationLog target={{ leadId: entry.leadId }} />);
   expect(await screen.findByText("Nothing logged yet.")).toBeInTheDocument();
+  // FLOW-749: the form stays folded until "Log a conversation" opens it.
+  expect(screen.queryByLabelText("Summary *")).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Log a conversation" }));
   await user.click(screen.getByRole("button", { name: "Log conversation" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("Enter a summary.");
   await user.type(screen.getByLabelText("Summary *"), "Wants a tasting.");
@@ -170,6 +173,8 @@ it("logs a conversation with a follow-up date on a lead (FLOW-120)", async () =>
   expect(await screen.findByText("Wants a tasting.")).toBeInTheDocument();
   expect(screen.getByText(/Follow-up Jun 14, 2030/)).toBeInTheDocument();
   expect(screen.getByText(/Admin/)).toBeInTheDocument();
+  // Saved, the form folds away again.
+  expect(screen.queryByLabelText("Summary *")).not.toBeInTheDocument();
   expect(posts).toEqual([
     {
       leadId: entry.leadId,
