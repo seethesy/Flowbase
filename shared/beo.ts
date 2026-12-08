@@ -429,6 +429,24 @@ export type BeoField = { key: string; label: string; section: BeoSection; value:
 // unless business settings name others (FLOW-144 AC2).
 export const defaultBeoKeyFields = ["date_time", "location", "guest_count", "menu"] as const;
 
+// Every BEO field, as beoFields names them, in their order: Settings › Company
+// › Defaults' BEO key fields checklist (FLOW-745). tests/beo/beo.test.ts keeps
+// it in step with beoFields.
+export const beoFieldChoices: readonly { key: string; label: string }[] = [
+  ["event_title", "Event title"], ["client", "Client"], ["point_of_contact", "Point of contact"],
+  ["client_contacts", "Client contacts"], ["venue_contacts", "Venue contacts"], ["date_time", "Date and time"],
+  ["arrival_time", "Venue arrival time"], ["location", "Location"], ["guest_count", "Guest count"],
+  ["servings", "Servings"], ["event_type", "Event type"], ["service_type", "Service type"],
+  ["food_service_style", "Food service style"], ["dress_code", "Dress code"], ["components", "Components"],
+  ["setup_time", "Set up time"], ["breakdown_time", "Breakdown time"], ["menu", "Menu"],
+  ["leaves_kitchen", "Food leaves the kitchen"], ["drinks", "Drinks"], ["staff_leads", "Production leads"],
+  ["staff_roster", "Staff roster"], ["timeline", "Timeline"], ["equipment", "Equipment"],
+  ["run_of_show", "Run of show"], ["areas", "Layout areas"], ["load_in_notes", "Load-in notes"],
+  ["parking_notes", "Parking notes"], ["transportation_notes", "Transportation notes"],
+  ["setup_details", "Setup details"], ["setup_areas", "Setup areas"], ["cleanup_checklist", "Cleanup checklist"],
+  ["additional_notes", "Additional notes"],
+].map(([key, label]) => ({ key, label }));
+
 const qty = (quantity: number | null) => (quantity === null ? "TBD" : String(quantity));
 const list = (values: string[]) => values.join("; ");
 

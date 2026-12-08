@@ -4,8 +4,9 @@ import { usePermissions } from "../../app/permissions";
 import { T, useLiveEdit } from "../../app/copy";
 import { PageHeader, Tabs } from "../../components/shared";
 import { settingsView } from "../../../shared/settings-tabs";
-import { CompanyTab } from "./tabs/company";
+import { CompanyTab, NotificationsPage } from "./tabs/company";
 import { StaffTab } from "./tabs/staff";
+import { useCanEditPermissions } from "../../app/roles-permissions";
 import { EventsSettingsTab, ImportsTab, InventorySettingsTab, ListsTab } from "./tabs/records";
 import { HistoryTab } from "./tabs/history";
 import { TemplatesTab } from "./tabs/templates";
@@ -15,6 +16,7 @@ import "./settings.css";
 
 const titles: Record<string, React.ReactNode> = {
   company: <T id="settings.settings-page.settings">Business settings</T>,
+  notifications: <T id="settings.my-settings.title">My settings</T>,
   staff: <T id="settings.staff.title">Staff and roles</T>,
   lists: <T id="settings.lists.title">Lists</T>,
   events: <T id="settings.events.title">Events</T>,
@@ -30,10 +32,17 @@ export function SettingsPage() {
   const manage = permissions.can("settings.manage");
   // FLOW-539: who may arrange the sidebar (the editor's Menu panel had the same rule).
   const arrange = useLiveEdit().canEditLayout;
+  // FLOW-746: Staff holds people (users.manage) and roles and access (Admin).
+  const editPermissions = useCanEditPermissions();
+  const staff = permissions.can("users.manage") || editPermissions;
   const [params, setParams] = useSearchParams();
   const views = [
-    { view: "company", name: "Company", page: <CompanyTab /> },
-    { view: "staff", name: "Staff", page: <StaffTab /> },
+    // FLOW-745: the Admin's Company tab has sub-tabs; everyone else's Settings
+    // is "My settings", with only their own notifications.
+    manage
+      ? { view: "company", name: "Company", page: <CompanyTab /> }
+      : { view: "notifications", name: "My notifications", page: <NotificationsPage /> },
+    ...(staff ? [{ view: "staff", name: "Staff", page: <StaffTab /> }] : []),
     ...(manage ? [
       // FLOW-626: Records' cards, split into four tabs.
       { view: "lists", name: "Lists", page: <ListsTab /> },
@@ -63,7 +72,7 @@ export function SettingsPage() {
         const next = views.find((entry) => entry.name === name) ?? views[0];
         setParams(next === views[0] ? {} : { view: next.view });
       }} />
-    <PageHeader pageKey={`settings.${current.view}`} title={titles[current.view]}
+    <PageHeader pageKey={`settings.${current.view}`} title={manage ? titles[current.view] : titles.notifications}
       subtitle={manage
         ? <T id="settings.settings-page.how-flowbase-works-for-the">How Flowbase works for the business. Changes apply without a deploy.</T>
         : <T id="settings.settings-page.how-flowbase-works-for-you">How Flowbase works for you.</T>} />

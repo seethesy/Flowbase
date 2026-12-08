@@ -17,7 +17,6 @@ async function openReview(page: import("@playwright/test").Page) {
   await page.goto("/#/beos");
   await page.getByRole("button", { name: "Import BEO" }).click();
   const drawer = page.getByRole("dialog", { name: "Import BEO" });
-  await drawer.getByRole("searchbox").fill("Fall");
   await choose(drawer.getByRole("combobox", { name: "Event" }), fallGala().id);
   await drawer.getByLabel("BEO file").setInputFiles(file);
   await drawer.getByRole("button", { name: "Read file" }).click();

@@ -1,4 +1,4 @@
-import { PageHeader, RecordLoadError } from "../../components/shared";
+import { EmailText, PageHeader, RecordLoadError } from "../../components/shared";
 import { TrailBackLink } from "../../app/navigation-trail";
 import { useDeletable } from "../../app/live-edit/deletable";
 import { formatPhone } from "../../../shared/phone";
@@ -42,7 +42,7 @@ import {
   InfoItem,
 } from "../../components/shared";
 import { CardEditActions, useRecordEdit } from "../../components/shared/record-edit";
-import { AtAGlance } from "../../app/live-edit/glance";
+import { AtAGlance, UnlessInGlance } from "../../app/live-edit/glance";
 import { RecordPageLayout } from "../../app/live-edit/record-page";
 import { centsLabel, kindLabels, subtypeLabel } from "./inventory-labels";
 import "./vendors.css";
@@ -745,14 +745,15 @@ export function VendorDetail() {
               v.accountNumber || "—"
             )}
           </p>
-          <small><T id="vendors.vendor-detail.order-cutoff">Order cutoff</T></small>
-          <p>{v.orderCutoff || "—"}</p>
-          <small><T id="vendors.vendor-detail.delivery-days">Delivery days</T></small>
-          <p><DaysText days={v.deliveryDays} /></p>
-          <small><T id="vendors.vendor-detail.minimum-order">Minimum order</T></small>
-          <p>{centsLabel(v.minimumOrderCents)}</p>
-          <small><T id="vendors.vendor-detail.lead-time">Lead time</T></small>
-          <p>{leadTimeLabel(v.leadTimeDays)}</p>
+          {/* FLOW-749: what At a glance shows isn't repeated here. */}
+          <UnlessInGlance source="vendors" field="orderCutoff"><small><T id="vendors.vendor-detail.order-cutoff">Order cutoff</T></small>
+          <p>{v.orderCutoff || "—"}</p></UnlessInGlance>
+          <UnlessInGlance source="vendors" field="deliveryDays"><small><T id="vendors.vendor-detail.delivery-days">Delivery days</T></small>
+          <p><DaysText days={v.deliveryDays} /></p></UnlessInGlance>
+          <UnlessInGlance source="vendors" field="minimumOrderCents"><small><T id="vendors.vendor-detail.minimum-order">Minimum order</T></small>
+          <p>{centsLabel(v.minimumOrderCents)}</p></UnlessInGlance>
+          <UnlessInGlance source="vendors" field="leadTimeDays"><small><T id="vendors.vendor-detail.lead-time">Lead time</T></small>
+          <p>{leadTimeLabel(v.leadTimeDays)}</p></UnlessInGlance>
           <small><T id="vendors.vendor-detail.notes">Notes</T></small>
           <p className="vendor-text">{v.notes || "—"}</p>
           </>)}
@@ -772,10 +773,10 @@ export function VendorDetail() {
               <div className="contact-profile" key={contact.id}>
                 <div>
                   <strong>{contact.name}</strong>
-                  <small>
-                    {[contact.role, contact.email, formatPhone(contact.phone)]
-                      .filter(Boolean)
-                      .join(" · ") || "—"}
+                  <small className="contact-line">
+                    {[contact.role, formatPhone(contact.phone)].filter(Boolean).join(" · ")}
+                    {contact.email && <EmailText email={contact.email} />}
+                    {!contact.role && !contact.email && !contact.phone && "—"}
                   </small>
                 </div>
               </div>

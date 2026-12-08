@@ -10,7 +10,7 @@ import type {
 } from "../../../shared/notifications";
 import { queryClient } from "../../app/queryClient";
 import { useResource } from "../../app/useResource";
-import { Button, DetailDrawer, LoadingSkeleton, Section, ErrorText } from "../../components/shared";
+import { Button, DetailDrawer, LoadingSkeleton, Section, ErrorText, UnsavedLeaveGuard } from "../../components/shared";
 import { notificationsApi } from "../../services/notifications";
 import { dateTimeLabel } from "../inventory/inventory-labels";
 import "./notifications.css";
@@ -167,7 +167,8 @@ export function NotificationSettings() {
 
 // The same preferences as a folding card of their own: Settings' Email
 // settings card (FLOW-374), which replaced the bell's Email settings button.
-export function EmailSettings({ title, collapsible = false }: { title: ReactNode; collapsible?: boolean }) {
+// `guard` (Settings, FLOW-745): leaving with unsaved choices asks first.
+export function EmailSettings({ title, collapsible = false, guard = false }: { title: ReactNode; collapsible?: boolean; guard?: boolean }) {
   const preferences = useResource(["notifications", "preferences"], () =>
     notificationsApi.preferences(),
   );
@@ -183,6 +184,7 @@ export function EmailSettings({ title, collapsible = false }: { title: ReactNode
   }, [preferences.data]);
   if (preferences.error) return <ErrorText message={preferences.error} />;
   if (!preferences.data) return <LoadingSkeleton />;
+  const dirty = preferences.data.some((p) => draft[p.type] && (draft[p.type].email !== p.email || draft[p.type].sms !== p.sms));
   const save = async () => {
     setSaving(true);
     setError("");
@@ -209,6 +211,7 @@ export function EmailSettings({ title, collapsible = false }: { title: ReactNode
             void save();
           }}
         >
+          {guard && dirty && <UnsavedLeaveGuard dirty />}
           <LayoutRow rowKey="email-settings.hint"><p className="notification-hint">
             <T id="notifications.settings.hint">Notifications always appear in the app. Choose Email and SMS for each update.</T>
           </p></LayoutRow>

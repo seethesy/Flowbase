@@ -71,10 +71,11 @@ import {
 } from "../../records/inventory/inventory";
 import {
   createInventoryCategory, createInventoryType, listInventoryCategories,
-  updateInventoryCategory, updateInventoryType,
+  orderInventoryCategories, updateInventoryCategory, updateInventoryType,
 } from "../../records/inventory/inventory-categories";
 
 const categoryCreateSchema = classificationInputSchema.extend({ kind: z.enum(["rental", "service", "ingredient", "bar", "supply"]) });
+const categoryOrderSchema = z.object({ kind: categoryCreateSchema.shape.kind, ids: z.array(uuid).max(500) });
 const classificationChangeSchema = classificationInputSchema.partial().extend({ archived: z.boolean().optional() });
 const typeCreateSchema = classificationInputSchema.extend({ categoryId: uuid });
 const inlineSchema = z.object({
@@ -127,6 +128,10 @@ export function inventoryRoutes(options: {
   routes.post("/categories", requirePermission("inventory.sections"), async (c) => {
     const input = await parseBody(c, categoryCreateSchema);
     return c.json(await record(c, (db, actor) => createInventoryCategory(db, actor, input.kind, input.name)), 201);
+  });
+  routes.put("/categories/order", requirePermission("inventory.sections"), async (c) => {
+    const input = await parseBody(c, categoryOrderSchema);
+    return c.json(await record(c, (db, actor) => orderInventoryCategories(db, actor, input.kind, input.ids)));
   });
   routes.patch("/categories/:id", requirePermission("inventory.sections"), async (c) => {
     const id = idParam(c, "Category");

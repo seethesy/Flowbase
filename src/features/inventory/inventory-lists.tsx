@@ -548,6 +548,8 @@ export function IngredientList() {
           )}
         </>
       ),
+      // FLOW-767: the registry's On hand, so the Columns list offers it once.
+      meta: { field: { source: "inventory", key: "totalQuantity" } },
     },
     // FLOW-267: par and the stock state.
     {
@@ -806,6 +808,8 @@ export function BarList() {
           )}
         </>
       ),
+      // FLOW-767: the registry's On hand, so the Columns list offers it once.
+      meta: { field: { source: "inventory", key: "totalQuantity" } },
     },
     // FLOW-266: par and the stock state, as on the Inventory tab.
     {

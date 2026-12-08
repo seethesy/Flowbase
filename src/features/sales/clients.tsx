@@ -1,5 +1,5 @@
 import { fieldAvailable } from "../../../shared/field-availability";
-import { RecordLoadError } from "../../components/shared";
+import { EmailText, RecordLoadError } from "../../components/shared";
 import { TrailBackLink } from "../../app/navigation-trail";
 import { useDeletable } from "../../app/live-edit/deletable";
 import { formatPhone } from "../../../shared/phone";
@@ -802,11 +802,12 @@ export function ClientDetail() {
         </p>
       )}
       {/* FLOW-372: one overview page of cards, no tabs and no proposal tracker.
-          FLOW-607: Option A, the glance above a wide column and a rail. */}
+          FLOW-607: Option A, the glance above a wide column and a rail.
+          FLOW-749: Events full width under the glance, so its dates aren't cut. */}
       <RecordPageLayout pageKey="clients.detail">
         <RecordEditing source="clients" editor={null}>
         <PageGrid pageKey="clients.detail" record={{ source: "clients", id: c.id, row }}
-          columns={{ above: ["at-a-glance"], columns: [["contacts", "events", "communications"], ["client-facts", "files"]], weights: [2, 1] }}>
+          columns={{ above: ["at-a-glance", "events"], columns: [["contacts", "communications"], ["client-facts", "files"]], weights: [2, 1] }}>
           <Block id="at-a-glance" name="At a glance" h={4}>
             <AtAGlance source="clients" row={row} values={{
               assignedSalespersonId: owner?.name ?? <T id="clients.client-detail.none">None</T>,
@@ -845,7 +846,7 @@ export function ClientDetail() {
                       <strong>{contact.name}</strong>
                       <small>
                         <LabelT id="labels.contact-role" value={contact.role}>{contactRoleLabels[contact.role]}</LabelT> ·{" "}
-                        {hidden(contact.email)} · {contact.phone === null ? hidden(contact.phone) : formatPhone(contact.phone) || "—"}
+                        {contact.email === null ? hidden(contact.email) : <EmailText email={contact.email} />} · {contact.phone === null ? hidden(contact.phone) : formatPhone(contact.phone) || "—"}
                       </small>
                     </div>
                   </div>

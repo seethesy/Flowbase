@@ -4,7 +4,9 @@ import { lazy, Suspense } from "react";
 // Note don't load the rich-text editor.
 const PageNoteView = lazy(() => import("./note-doc").then((module) => ({ default: module.PageNote })));
 
-export function LazyPageNote(props: { pageKey: string; itemId: string; fallback: string; className: string }) {
+// docTitle (FLOW-763): false in a Note organizer whose doc has no title of its
+// own, so the organizer's header is its one name.
+export function LazyPageNote(props: { pageKey: string; itemId: string; fallback: string; className: string; docTitle?: boolean }) {
   return (
     <Suspense fallback={<p className={props.className}>{props.fallback}</p>}>
       <PageNoteView {...props} />

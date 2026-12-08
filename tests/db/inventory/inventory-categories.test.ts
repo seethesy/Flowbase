@@ -105,6 +105,19 @@ it("migrates existing rental, ingredient and Bar items to seeded categories with
     };
     expect(await textOf(await classified("Synthetic cart"))).toBe("Equipment");
     expect(await textOf(await classified("Synthetic imported cart", "Guest tables"))).toBe("Guest tables");
+    // FLOW-747: a drag puts the kind's categories in the order given; an order
+    // that doesn't name each active one once is refused.
+    const rentalOrder = async () => (await client!`select id from inventory_categories
+      where kind = 'rental' and archived_at is null order by sort_order, name`).map((row) => row.id as string);
+    const reversed = (await rentalOrder()).reverse();
+    expect(reversed.length).toBeGreaterThan(1);
+    const order = (ids: string[]) => app.request("/api/inventory/categories/order", {
+      method: "PUT", body: JSON.stringify({ kind: "rental", ids }),
+    }, { ASSETS: { fetch } });
+    expect((await order(reversed)).status).toBe(200);
+    expect(await rentalOrder()).toEqual(reversed);
+    expect((await order(reversed.slice(1))).status).toBe(400);
+    expect(await rentalOrder()).toEqual(reversed);
     const usedArchive = await app.request(`/api/inventory/categories/${furniture[0].id}`, {
       method: "PATCH", body: JSON.stringify({ archived: true }), headers: { "Content-Type": "application/json" },
     }, { ASSETS: { fetch } });

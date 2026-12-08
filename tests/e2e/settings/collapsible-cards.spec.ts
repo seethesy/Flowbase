@@ -8,22 +8,26 @@ const card = (page: Page, title: string) =>
   page.locator("section.panel", { has: page.getByRole("heading", { name: title, exact: true }) });
 
 test("every Settings card folds to its title bar and back, by mouse and keyboard (AC1, AC2)", async ({ page }) => {
-  await page.goto("/#/settings");
-  for (const [view, titles] of [
-    ["Company", ["Company profile", "Email settings", "Defaults", "SMS settings"]],
-    ["Staff", ["Invite a user", "Staff access", "Roles", "Areas", "Time tracking"]],
+  for (const [path, titles] of [
+    // FLOW-745/746: Company and Staff cards are on sub-tabs.
+    ["/settings", ["Company profile"]],
+    ["/settings?view=company&tab=notifications", ["My notifications"]],
+    ["/settings?view=company&tab=defaults", ["Defaults"]],
+    ["/settings?view=company&tab=sms", ["SMS settings"]],
+    ["/settings?view=staff", ["Invite a user", "Staff access", "Time tracking"]],
+    ["/settings?view=staff&tab=roles", ["Roles", "Areas"]],
     // FLOW-626: Records' cards on their new tabs.
-    ["Lists", ["Lists"]],
-    ["Events", ["Fields"]],
-    ["Inventory", ["Per-guest ratio defaults", "Categories and types", "Locations"]],
-    ["Imports", ["Imports"]],
-    ["History", ["Deleted records", "Archived roles", "Recent changes"]],
+    ["/settings?view=lists", ["Lists"]],
+    ["/settings?view=events", ["Fields"]],
+    ["/settings?view=inventory", ["Per-guest ratio defaults", "Categories and types", "Locations"]],
+    ["/settings?view=imports", ["Imports"]],
+    ["/settings?view=history", ["Deleted records", "Archived roles", "Recent changes"]],
   ] as const) {
-    await page.getByRole("tab", { name: view, exact: true }).click();
+    await page.goto(`/#${path}`);
     for (const title of titles)
       await expect(card(page, title).getByRole("button", { name: `Fold ${title}` })).toHaveAttribute("aria-expanded", "true");
   }
-  await page.getByRole("tab", { name: "Company" }).click();
+  await page.goto("/#/settings");
 
   const company = card(page, "Company profile");
   await company.getByRole("button", { name: "Fold Company profile" }).click();

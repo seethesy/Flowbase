@@ -34,3 +34,4 @@
 .template-picture img { max-height: 48px; max-width: 160px; border: 1px solid var(--border); border-radius: 4px; }
 .template-versions ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; font-size: 0.875rem; }
 .template-versions .badge { margin-left: 6px; }
+.template-list-files { font-size: 0.875rem; }

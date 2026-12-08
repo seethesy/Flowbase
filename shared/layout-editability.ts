@@ -41,6 +41,7 @@ export const fixedReasonText = (reason: FixedReason): string => fixedReasons[rea
 
 // "<pageKey>/<blockId>": the layout-aware tables and field cards a block holds.
 export const blockParts: Record<string, { tables?: string[]; fieldCards?: string[] }> = {
+  "beos.library/files": { tables: ["beo-list.table"] },
   "beos.list/list": { tables: ["beo-list.table"] },
   "calendar.page/events": { tables: ["events.event-table"] },
   "clients.list/list": { tables: ["clients.client-list"] },
@@ -70,8 +71,8 @@ export const blockParts: Record<string, { tables?: string[]; fieldCards?: string
   "sales.pipeline/lead-table": { tables: ["leads.inbox.table"] },
   "sales.past-events/table": { tables: ["events.event-table"] },
   "settings.company/company": { fieldCards: ["company"] },
-  "settings.company/defaults": { fieldCards: ["defaults"] },
-  "settings.company/sms-settings": { fieldCards: ["sms-settings"] },
+  "settings.defaults/defaults": { fieldCards: ["defaults"] },
+  "settings.sms/sms-settings": { fieldCards: ["sms-settings"] },
   "settings.staff/invite": { fieldCards: ["invite"] },
   "settings.staff/staff-access": { tables: ["settings.staff-access"] },
   "settings.inventory/ratio-defaults": { fieldCards: ["ratio-defaults"] },
@@ -96,6 +97,17 @@ export const blockParts: Record<string, { tables?: string[]; fieldCards?: string
   "venues.list/list": { tables: ["venues.venue-list"] },
 };
 
+// FLOW-765: the blocks of one page that hold the same layout table (the Tasks
+// dashboard's five cards all show tasks.dashboard.table). Each keeps its own
+// settings, under `<table key>.<block id>`; empty when only one block holds it.
+export function sharedTableBlocks(pageKey: string, tableKey: string): string[] {
+  const prefix = `${pageKey}/`;
+  const ids = Object.entries(blockParts)
+    .filter(([key, held]) => key.startsWith(prefix) && held.tables?.includes(tableKey))
+    .map(([key]) => key.slice(prefix.length));
+  return ids.length > 1 ? ids : [];
+}
+
 const parts = (page: string, kind: PartKind, blocks: string[]) =>
   Object.fromEntries(blocks.map((block) => [`${page}/${block}`, kind])) as Record<string, PartKind>;
 
@@ -106,9 +118,9 @@ export const partBlocks: Record<string, PartKind> = {
   ...parts("approvals.queue", "no-source", ["queue"]),
   // FLOW-724: the Dashboard's Waiting for your approval count.
   ...parts("dashboard.home", "report", ["approvals"]),
-  // FLOW-521: the structured BEO editor and the BEOs tab on Events and Documents.
+  // FLOW-521: the structured BEO editor. (The BEOs tab on Events and Documents
+  // holds the BEO table, FLOW-744: blockParts.)
   ...parts("beo.structured", "beo", ["head", "notices", "sections"]),
-  ...parts("beos.library", "files", ["files"]),
   ...parts("calendar.page", "planning", ["calendar"]),
   ...parts("calendar.page", "controls", ["next-week", "this-week"]),
   ...parts("clients.detail", "no-source", ["communications", "contacts"]),
@@ -245,17 +257,23 @@ export const partBlocks: Record<string, PartKind> = {
   ...parts("sales.time-tracking", "report", ["operations", "time"]),
   ...parts("sales.tracker", "controls", ["filters"]),
   ...parts("sales.tracker", "report", ["table"]),
-  ...parts("settings.collector", "form", ["monitoring", "sites", "sms"]),
-  ...parts("settings.operations", "history", ["jobs", "receipts"]),
-  ...parts("settings.company", "controls", ["email-settings"]),
-  ...parts("settings.staff", "controls", ["roles", "areas", "cards", "navigation", "time-tracking"]),
+  ...parts("settings.collector", "form", ["monitoring", "sites"]),
+  // FLOW-748: Settings › Connections' System status (with failed receipts) and SMS outbox.
+  ...parts("settings.operations", "history", ["receipts"]),
+  ...parts("settings.operations", "controls", ["system-status"]),
+  ...parts("settings.sms-outbox", "history", ["sms"]),
+  // FLOW-745/746: the Company and Staff sub-tabs' editors with their own controls.
+  ...parts("settings.notifications", "controls", ["email-settings"]),
+  ...parts("settings.staff", "controls", ["time-tracking"]),
+  ...parts("settings.roles", "controls", ["roles", "areas", "cards"]),
+  ...parts("settings.staff-navigation", "controls", ["navigation"]),
   // FLOW-483 Event cards and FLOW-484 Drink packages: editors with their own
   // controls, on the tabs that replaced Records (FLOW-626).
   ...parts("settings.lists", "controls", ["lists"]),
   ...parts("settings.events", "controls", ["fields", "event-cards"]),
   ...parts("settings.inventory", "controls", ["drink-packages"]),
   // FLOW-627: each outside service's status and setup steps.
-  ...parts("settings.connections", "controls", ["system-status", "docusign", "square", "eventbrite", "bark", "eventective", "zoominfo", "lead-mailbox"]),
+  ...parts("settings.connections", "controls", ["docusign", "square", "eventbrite", "bark", "eventective", "zoominfo", "lead-mailbox"]),
   ...parts("settings.history", "controls", ["roles"]),
   // FLOW-539: Settings › Navigation, an editor with its own Save.
   ...parts("settings.navigation", "controls", ["navigation"]),

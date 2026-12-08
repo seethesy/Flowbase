@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import type { z } from "zod";
 import type { Actor } from "../../../shared/access";
 import {
@@ -217,6 +217,17 @@ export async function defaultPublishedTemplate(db: Db, type: DocumentType): Prom
     .limit(1);
   if (!row) throw new ApiError(409, "TEMPLATE_REQUIRED", "There is no default template yet. Ask the Admin to publish one in Settings › Templates.");
   return published(row.template, row.version);
+}
+
+// FLOW-742: whether a default published template of the type exists (the base
+// one is seeded on first use, as for defaultPublishedTemplate).
+export async function hasDefaultTemplate(db: Db, type: DocumentType): Promise<boolean> {
+  await ensureBaseTemplates(db);
+  const [row] = await db.select({ id: documentTemplates.id }).from(documentTemplates)
+    .where(and(eq(documentTemplates.documentType, type), eq(documentTemplates.isDefault, true),
+      isNotNull(documentTemplates.liveVersionId), isNull(documentTemplates.archivedAt)))
+    .limit(1);
+  return Boolean(row);
 }
 
 export async function publishedTemplateVersion(db: DbLike, versionId: string): Promise<PublishedTemplate> {

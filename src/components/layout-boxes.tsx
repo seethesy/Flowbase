@@ -40,15 +40,17 @@ export const FieldEditorContext = createContext<{ source: SourceKey; editor: Fie
 export function BoxContent({ box, source, row }: { box: LayoutBox; source: SourceKey; row: Record<string, unknown> | null }) {
   const editing = useContext(FieldEditorContext);
   const page = usePageLayoutContext();
-  if (box.kind === "heading") return <h3 className="layout-box-heading">{box.text}</h3>;
+  // FLOW-762: a Heading or Text left empty shows nothing on the page.
+  if (box.kind === "heading") return box.text ? <h3 className="layout-box-heading">{box.text}</h3> : null;
   // FLOW-355: a note box is a notes doc. FLOW-583: live edit draws the same
   // doc (inert there), so a Note is as tall in the editor as on the page; a
   // Note not saved yet has no doc and shows its text.
   if (box.kind === "note")
     return page?.saved && (!page.editing || layoutNotes(page.saved).some((note) => note.itemId === box.id && !note.gone))
-      ? <LazyPageNote pageKey={page.pageKey} itemId={box.id} fallback={box.text ?? ""} className="layout-box-note" />
-      : <p className="layout-box-note">{box.text}</p>;
-  if (box.kind === "text") return <p className="layout-box-text">{box.text}</p>;
+      // FLOW-763: a Note organizer's header names it; its doc's title shows only when set.
+      ? <LazyPageNote pageKey={page.pageKey} itemId={box.id} fallback={box.text ?? ""} className="layout-box-note" docTitle={Boolean(box.noteTitle?.trim())} />
+      : box.text ? <p className="layout-box-note">{box.text}</p> : null;
+  if (box.kind === "text") return box.text ? <p className="layout-box-text">{box.text}</p> : null;
   // FLOW-529: content added into an organizer.
   if (box.kind === "button") return <ContentButton text={box.text ?? ""} link={box.link} />;
   if (box.kind === "list") return <ContentList text={box.text ?? ""} listStyle={box.listStyle} />;

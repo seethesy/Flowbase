@@ -20,7 +20,7 @@ describe("Proposal page (FLOW-611)", () => {
     expect(proposalStatusForm("lost")).toBe("lost");
   });
   it("starts At a glance with Event, Client, Status, Total, Version and BEO", () => {
-    expect(glanceFields("proposals")).toEqual(["event", "client", "stage", "total", "currentVersion", "beo"]);
+    expect(glanceFields("proposals")).toEqual(["event", "client", "total", "currentVersion", "beo"]);
   });
 });
 

@@ -5,12 +5,13 @@ import { useResource } from "../../app/useResource";
 import { useDebounced } from "../../app/paging";
 import { FormField, ErrorText } from "../../components/shared";
 import { Dropdown } from "../../components/ui/Dropdown";
-import { T, useCopy } from "../../app/copy";
+import { T } from "../../app/copy";
 import { date as eventDay } from "./event-format";
 
 // Picks an event by searching the server as you type (FLOW-336), for the New
 // proposal and New BEO drawers. An event can be listed but not pickable, with the
-// reason after its name (e.g. it already has a BEO).
+// reason after its name (e.g. it already has a BEO). FLOW-743: one searchable
+// Event list; its search box asks the server, so any event can be found.
 export function EventPicker({
   value,
   onChange,
@@ -20,7 +21,6 @@ export function EventPicker({
   onChange: (event: FlowEvent | null) => void;
   unavailable?: (event: FlowEvent) => string | null;
 }) {
-  const placeholder = useCopy("events.event-picker.search.placeholder", "Type an event name");
   const [search, setSearch] = useState("");
   const term = useDebounced(search.trim());
   const events = useResource(
@@ -33,13 +33,11 @@ export function EventPicker({
   return (
     <>
       <ErrorText message={events.error ?? ""} />
-      <FormField label={<T id="events.event-picker.find-event">Find event</T>}>
-        <input type="search" value={search} onChange={(e) => setSearch(e.target.value)}
-          placeholder={placeholder} data-copy-id="events.event-picker.search.placeholder" />
-      </FormField>
       <FormField label={<T id="events.event-picker.event">Event *</T>}>
         <Dropdown
           aria-label="Event"
+          searchable
+          onQueryChange={setSearch}
           value={value?.id ?? ""}
           options={[
             { value: "", label: <T id="events.event-picker.choose-an-event">Choose an event</T>, text: "Choose an event" },

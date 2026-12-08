@@ -59,6 +59,7 @@ import { T, useCopy, LabelT } from "../../app/copy";
 import { copySlug } from "../../../shared/copy";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { TableLayout } from "../../app/live-edit/table-layout";
+import { TableCardHead } from "../../app/live-edit/table-title";
 import { usePageLayout } from "../../app/live-edit/layout-state";
 import { FilterItem } from "../../components/table-filters";
 import { MultiFilter, TableActions, paramFilters } from "../../components/filter-row";
@@ -262,7 +263,7 @@ export function useLeadTable({ heading, statuses, shownByDefault = statuses }: L
             return <>
               {layout.editor && <TableActions table="leads.inbox.table">{layout.editor}</TableActions>}
               <div className={["table-card", selection.dragging ? "is-selecting" : ""].filter(Boolean).join(" ")} tabIndex={0} onKeyDown={selection.onKeyDown}
-                aria-busy={leads.refreshing || undefined}>{leads.refreshing && <TableRefreshBar />}<TableScroll><table className="lead-pipeline-table table-with-resize">
+                aria-busy={leads.refreshing || undefined}>{leads.refreshing && <TableRefreshBar />}<TableCardHead /><TableScroll><table className="lead-pipeline-table table-with-resize">
                 <thead className={layout.headerHidden ? "sr-only" : undefined}><tr>{visible.map((column) => {
                   const heading = code(column.key)?.heading;
                   const width = layout.personalWidths[column.key] ?? column.width;

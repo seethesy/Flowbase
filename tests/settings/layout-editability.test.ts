@@ -61,8 +61,8 @@ function dataTableKeys(): string[] {
 describe("live-edit editability coverage (FLOW-392)", () => {
   it("registers every Settings form and record table as editable (FLOW-474/476)", () => {
     for (const [page, block, card] of [
-      ["settings.company", "company", "company"], ["settings.company", "defaults", "defaults"],
-      ["settings.company", "sms-settings", "sms-settings"], ["settings.staff", "invite", "invite"],
+      ["settings.company", "company", "company"], ["settings.defaults", "defaults", "defaults"],
+      ["settings.sms", "sms-settings", "sms-settings"], ["settings.staff", "invite", "invite"],
       ["settings.inventory", "ratio-defaults", "ratio-defaults"],
     ]) {
       expect(blockParts[`${page}/${block}`]?.fieldCards).toContain(card);
@@ -140,8 +140,8 @@ describe("live-edit editability coverage (FLOW-392)", () => {
   });
 
   it("makes the Settings, list, library and report cards cards of parts (FLOW-530 AC3)", () => {
-    for (const key of ["settings.company/email-settings", "settings.staff/roles", "settings.events/event-cards", "settings.lists/lists",
-      "settings.history/roles", "settings.usage/limits", "settings.collector/sites", "settings.operations/jobs", "notifications.settings/preferences",
+    for (const key of ["settings.notifications/email-settings", "settings.roles/roles", "settings.events/event-cards", "settings.lists/lists",
+      "settings.history/roles", "settings.usage/limits", "settings.collector/sites", "settings.operations/receipts", "notifications.settings/preferences",
       "imports.detail/columns", "imports.files/files", "documents.detail/preview",
       "reports.operations/leads", "sales.reports/pipeline", "sales.tracker/table", "sales.time-tracking/time",
       "leads.dashboard/totals", "recipes.client-book/dishes",

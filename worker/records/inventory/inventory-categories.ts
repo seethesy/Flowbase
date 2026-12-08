@@ -61,6 +61,21 @@ export async function updateInventoryCategory(db: Db, actor: Actor, id: string, 
   });
 }
 
+// FLOW-747: puts a kind's active categories in the order of `ids`, which must
+// name each of them once (400 otherwise, e.g. after another change meanwhile).
+export async function orderInventoryCategories(db: Db, actor: Actor, kind: string, ids: string[]) {
+  await db.transaction(async (tx) => {
+    const rows = await tx.select({ id: inventoryCategories.id }).from(inventoryCategories)
+      .where(and(eq(inventoryCategories.kind, kind), isNull(inventoryCategories.archivedAt))).for("update");
+    const known = new Set(rows.map((row) => row.id));
+    if (ids.length !== known.size || new Set(ids).size !== ids.length || ids.some((id) => !known.has(id)))
+      throw new ApiError(400, "INVALID_ORDER", "The categories changed. Reload and try again.");
+    for (const [index, id] of ids.entries())
+      await tx.update(inventoryCategories).set({ sortOrder: index, updatedBy: actor.userId }).where(eq(inventoryCategories.id, id));
+  });
+  return listInventoryCategories(db);
+}
+
 export async function createInventoryType(db: Db, actor: Actor, categoryId: string, name: string) {
   return db.transaction(async (tx) => {
     const [category] = await tx.select({ id: inventoryCategories.id }).from(inventoryCategories)

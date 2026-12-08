@@ -310,5 +310,6 @@ export const proposalSentSchema = z.object({
 });
 export type ProposalSentInput = z.input<typeof proposalSentSchema>;
 
-// FLOW-376 AC4: GET /api/proposals/template, whether a proposal template exists.
-export const proposalTemplateStatusSchema = z.object({ exists: z.boolean() });
+// FLOW-376 AC4: GET /api/proposals/template, whether a Word proposal template
+// exists; FLOW-742: structured, whether a default structured proposal template does.
+export const proposalTemplateStatusSchema = z.object({ exists: z.boolean(), structured: z.boolean() });

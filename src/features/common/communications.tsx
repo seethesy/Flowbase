@@ -18,17 +18,24 @@ const day = formatBusinessDate;
 
 // The communication log of a lead, client or event (FLOW-120): newest first with
 // who logged each entry, and a form to log a call, email, text, meeting or note. A
-// next follow-up date creates a task for the salesperson.
+// next follow-up date creates a task for the salesperson. FLOW-749: the form
+// stays folded behind "Log a conversation" until it is wanted, and folds again
+// once the entry is saved.
 export function CommunicationLog({ target }: { target: CommunicationTarget }) {
   const key = Object.entries(target)[0];
   const entries = usePagedList(["communications", ...key], (cursor) =>
     communicationsApi.list(target, cursor),
   );
+  const [open, setOpen] = useState(false);
   const [kind, setKind] = useState<CommunicationKind>("call");
   const [summary, setSummary] = useState("");
   const [followUp, setFollowUp] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const close = () => {
+    setOpen(false);
+    setError("");
+  };
   const submit = async () => {
     if (!summary.trim()) return setError("Enter a summary.");
     setSaving(true);
@@ -42,6 +49,8 @@ export function CommunicationLog({ target }: { target: CommunicationTarget }) {
       });
       setSummary("");
       setFollowUp("");
+      setKind("call");
+      setOpen(false);
       entries.reload();
     } catch (e) {
       setError((e as Error).message);
@@ -50,8 +59,15 @@ export function CommunicationLog({ target }: { target: CommunicationTarget }) {
     }
   };
   return (
-    <Section title={<T id="communications.communication-log.communication-log">Communication log</T>}>
-      <form
+    <Section title={<T id="communications.communication-log.communication-log">Communication log</T>}
+      action={open ? undefined : (
+        <Button variant="outline" onClick={() => setOpen(true)}>
+          <T id="communications.communication-log.log-a-conversation">Log a conversation</T>
+        </Button>
+      )}>
+      {open && <form
+        className="communication-log-form"
+        aria-label="Log a conversation"
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
@@ -83,14 +99,20 @@ export function CommunicationLog({ target }: { target: CommunicationTarget }) {
         <FormField label={<T id="communications.communication-log.summary">Summary *</T>}>
           <textarea
             rows={3}
+            autoFocus
             value={summary}
             onChange={(e) => setSummary(e.target.value)}
           />
         </FormField>
-        <Button type="submit" disabled={saving}>
-          <T id="communications.communication-log.log-conversation">Log conversation</T>
-        </Button>
-      </form>
+        <div className="form-actions">
+          <Button type="button" variant="outline" onClick={close}>
+            <T id="communications.communication-log.cancel">Cancel</T>
+          </Button>
+          <Button type="submit" disabled={saving}>
+            <T id="communications.communication-log.log-conversation">Log conversation</T>
+          </Button>
+        </div>
+      </form>}
       {entries.error ? (
         <ErrorText message={entries.error} />
       ) : !entries.data ? (

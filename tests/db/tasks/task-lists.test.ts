@@ -315,6 +315,22 @@ describe("FLOW-59 communal task list", () => {
     expect((await casey.call("GET", "/api/tasks?due=someday")).status).toBe(400);
   });
 
+  it("FLOW-750: sort=due lists overdue first and no due date last, page by page", async () => {
+    const later = await newTask({ title: "Iron tablecloths", dueAt: at(5) });
+    const none = await newTask({ title: "Sort the spice shelf" });
+    const overdue = await newTask({ title: "Return the van", dueAt: at(-2) });
+    const soon = await newTask({ title: "Order ice", dueAt: at(1) });
+    const titles = (rows: TaskSummary[]) => rows.map((task) => task.title);
+    expect(titles(await list(admin, "?sort=due"))).toEqual([overdue, soon, later, none].map((task) => task.title));
+    // Two at a time, the cursor carries the due order, the undated task included.
+    const first = await admin.call("GET", "/api/tasks?sort=due&limit=2");
+    expect(titles(await first.json() as TaskSummary[])).toEqual([overdue.title, soon.title]);
+    const cursor = first.headers.get("X-Next-Cursor");
+    expect(cursor).toBeTruthy();
+    const second = await admin.send<TaskSummary[]>("GET", `/api/tasks?sort=due&limit=2&cursor=${encodeURIComponent(cursor!)}`);
+    expect(titles(second)).toEqual([later.title, none.title]);
+  });
+
   it("AC3: saves views per user", async () => {
     const view = await casey.send<TaskView>("POST", "/api/tasks/views", {
       name: "My production",

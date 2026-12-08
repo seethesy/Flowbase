@@ -26,10 +26,12 @@ import { ImportBeoButton } from "./import-beo";
 import { LayoutItem } from "../../app/live-edit/layout-row";
 import { MultiFilter, useFilterSet } from "../../components/filter-row";
 
-// The Events screen's BEOs tab (FLOW-265): every event's BEO the viewer may open,
-// with its version, status (Final = approved on a Finished event, A1), owner,
-// last editor and the approved PDF saved in Documents (FLOW-263). BEO content is
-// edited on the BEO page. A row opens the BEO page (FLOW-614; Ctrl or
+// One BEO list (FLOW-744) for Leads › BEOs, Events › BEOs and Documents › BEOs
+// (FLOW-265, FLOW-521): every event's BEO the viewer may open, with Event,
+// Date, Status (Final = approved on a Finished event, A1), Owner and Updated.
+// The BEO version, guests, last editor and the approved PDF saved in Documents
+// (FLOW-263) are columns an Admin can add in live edit's Columns. BEO content
+// is edited on the BEO page. A row opens the BEO page (FLOW-614; Ctrl or
 // middle-click a new tab, and Back returns to the list with its filters, sort,
 // page and scroll). Rows select (drag or Shift-click) for bulk Delete with Undo
 // (FLOW-288); approved and Final BEOs are skipped with the reason.
@@ -56,7 +58,23 @@ const eventDay = (row: BeoListRow) => {
   return <DateTimeCell date={parts.date} time={parts.time} />;
 };
 
+// Leads › BEOs: the Leads heading reads "All BEOs" (FLOW-367).
 export function BeoListPage() {
+  return (
+    <>
+      <EventsHeading tab="beos">
+        <LayoutItem id="beo-list.import-beo" name="Import BEO"><ImportBeoButton /></LayoutItem>
+        <LayoutItem id="beo-list.new-beo" name="New BEO"><NewBeoButton /></LayoutItem>
+      </EventsHeading>
+      <PageGrid pageKey="beos.list">
+        <Block id="list" name="List" h={24}><BeoList /></Block>
+      </PageGrid>
+    </>
+  );
+}
+
+// The filters and the table, the same on every BEOs tab.
+export function BeoList() {
   const [when, setWhen] = useBackState<BeoListWhen>("beo-list.when", "upcoming");
   const [status, setStatus] = useBackState<BeoListStatus[]>("beo-list.status", []);
   const [owner, setOwner] = useBackState<string[]>("beo-list.owner", []);
@@ -77,23 +95,25 @@ export function BeoListPage() {
 
   const columns: ColumnDef<BeoListRow, unknown>[] = [
     { id: "event", header: "Event", accessorFn: (row) => row.eventTitle },
-    { id: "date", header: "Event date", accessorFn: (row) => row.eventStartsAt, cell: ({ row }) => eventDay(row.original) },
-    {
-      id: "version",
-      header: "BEO version",
-      accessorFn: (row) => row.version,
-      cell: ({ row }) => <T id="beo-list.table.version" values={{ version: row.original.version }}>{"v{version}"}</T>,
-    },
+    { id: "date", header: "Date", accessorFn: (row) => row.eventStartsAt, cell: ({ row }) => eventDay(row.original) },
     {
       id: "status",
       header: "Status",
       accessorFn: (row) => beoListStatusLabels[row.status],
       cell: ({ row }) => <BeoStatusBadge status={row.original.status} />,
     },
-    { id: "guests", header: "Guests", accessorFn: (row) => row.guestCount ?? "—" },
     { id: "owner", header: "Owner", accessorFn: (row) => row.owner?.name ?? "—" },
-    { id: "editedBy", header: "Last edited by", accessorFn: (row) => row.lastEditedBy?.name ?? "—" },
     { id: "updated", header: "Updated", accessorFn: (row) => row.updatedAt, cell: ({ row }) => day(row.original.updatedAt) },
+    // Added by an Admin in Columns (FLOW-404).
+    {
+      id: "version",
+      header: "BEO version",
+      accessorFn: (row) => row.version,
+      cell: ({ row }) => <T id="beo-list.table.version" values={{ version: row.original.version }}>{"v{version}"}</T>,
+      meta: { defaultHidden: true },
+    },
+    { id: "guests", header: "Guests", accessorFn: (row) => row.guestCount ?? "—", meta: { defaultHidden: true } },
+    { id: "editedBy", header: "Last edited by", accessorFn: (row) => row.lastEditedBy?.name ?? "—", meta: { defaultHidden: true } },
     {
       id: "pdf",
       header: "Saved PDF",
@@ -106,14 +126,12 @@ export function BeoListPage() {
         ) : (
           "—"
         ),
+      meta: { defaultHidden: true },
     },
   ];
 
   return (
     <>
-      <EventsHeading tab="beos"><LayoutItem id="beo-list.import-beo" name="Import BEO"><ImportBeoButton /></LayoutItem><LayoutItem id="beo-list.new-beo" name="New BEO"><NewBeoButton /></LayoutItem></EventsHeading>
-      <PageGrid pageKey="beos.list">
-      <Block id="list" name="List" h={24}>
       <FilterBar state={filters} actionsOf="beo-list.table">
         <LayoutItem id="beo-list.when" name="When"><Dropdown
           variant="filter"
@@ -155,10 +173,9 @@ export function BeoListPage() {
           label={<T id="beo-list.table.beos">BEOs</T>}
           exportName="beos"
           tip={rowLinkTip}
+          empty={{ title: <T id="beo-list.table.none">No BEOs</T>, description: <T id="beo-list.table.none-description">BEOs appear here once they are generated for an event.</T> }}
         />
       )}
-      </Block>
-      </PageGrid>
     </>
   );
 }

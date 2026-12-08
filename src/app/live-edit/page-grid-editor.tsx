@@ -1,10 +1,10 @@
 import { gridActions } from "./grid-actions";
 import { blockElementKind, blockOrganizerKind, elementName } from "./element-kinds";
-import { lazy, Suspense, useContext, useState, type DragEvent, type ReactNode } from "react";
+import { lazy, Suspense, useContext, useEffect, useState, type DragEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { AlignHorizontalJustifyStart, EyeOff, Lock, Pencil, Unlock } from "lucide-react";
 import { Button } from "../../components/ui/button";
-import { builtinCard, layoutItemGone, MAX_BLOCKS, MAX_CARDS, recordPages, spacingPresetStyle, type BoxGrid, type CardConfig, type LayoutBlock, type LayoutDoc } from "../../../shared/layout";
+import { builtinCard, layoutItemGone, MAX_BLOCKS, MAX_CARDS, recordPages, tableOfKey, type BoxGrid, type CardConfig, type LayoutBlock, type LayoutDoc } from "../../../shared/layout";
 import { changeDeletedItem, layoutItems } from "../../../shared/layout-deletion";
 import {
   boxGridOf,
@@ -40,7 +40,7 @@ import { fieldRegistry, type SourceKey } from "../../../shared/fields";
 import { roleLabel } from "../../services/users";
 import { blockFixedReason, blockPartKind, blockParts, fixedReasonText } from "../../../shared/layout-editability";
 import { DeleteLayoutButton, useDeletion } from "./layout-deletion";
-import { addBox, defaultContentText, emptyBoxGrid, insertBoxRow, newBoxId, textBox, variantNames } from "./box-editor";
+import { addBox, contentPlaceholder, defaultContentText, emptyBoxGrid, insertBoxRow, newBoxId, textBox, variantNames } from "./box-editor";
 import { cardOrganizerKind, CONTENT_ORGANIZER_SOURCE, nextTitle, organizerTitleBase, organizerTitles, titleTaken } from "../../../shared/organizers";
 import { addName } from "./text-variants";
 import { CanvasTextInput, ContentSettings } from "./content-settings";
@@ -49,6 +49,7 @@ import { textSizeActions } from "./inspector-controls";
 import type { BuiltinBlock, PageLayout } from "./layout-state";
 import { styleClass, styleVars } from "./layout-style-view";
 import { cleanStyle, StylePanel } from "./layout-style";
+import { BuiltinTitle } from "./builtin-title";
 import { presetStyle } from "../../../shared/card-presets";
 import { BlockContent, blockLook, blockName, blockTextKind, GridNesting, HiddenHere, pageGap, PageDefaultsStyle, useBlockFolds, useGridFrame } from "./page-grid";
 import { usePageDefaults } from "./app-defaults";
@@ -163,7 +164,7 @@ export default function PageGridEditor({
   const hiddenElements = [
     ...Object.entries(doc.tables).flatMap(([key, table]) =>
       table.hidden && !layoutItemGone(table)
-        ? [{ key: `table/${key}`, name: tableName(key), show: () => commit({ ...doc, tables: { ...doc.tables, [key]: { ...table, hidden: undefined } } }) }]
+        ? [{ key: `table/${key}`, name: tableName(tableOfKey(layout.pageKey, key) ?? key), show: () => commit({ ...doc, tables: { ...doc.tables, [key]: { ...table, hidden: undefined } } }) }]
         : []),
     ...Object.entries(doc.rows ?? {}).flatMap(([rowKey, row]) => [
       ...(row.hidden ? [{ key: `row/${rowKey}`, name: "Filter bar", show: () => commit({ ...doc, rows: { ...doc.rows, [rowKey]: { ...row, hidden: undefined } } }) }] : []),
@@ -192,6 +193,12 @@ export default function PageGridEditor({
     setMessage({ text, refused });
     editor?.announce(text, refused);
   };
+  // FLOW-762: what an edit did shows for about 3 s; a refusal stays until the next message.
+  useEffect(() => {
+    if (!message.text || message.refused) return;
+    const timer = window.setTimeout(() => setMessage((current) => (current === message ? { text: "", refused: false } : current)), MESSAGE_MS);
+    return () => window.clearTimeout(timer);
+  }, [message]);
   const commit = (next: LayoutDoc) => layout.update(() => next);
   const patch = (id: string, values: Partial<LayoutBlock>) =>
     commit({ ...doc, blocks: doc.blocks.map((block) => (block.id === id ? ({ ...block, ...values } as LayoutBlock) : block)) });
@@ -228,8 +235,9 @@ export default function PageGridEditor({
     say("Pick an empty cell, or a new row at the bottom. Esc cancels.");
   };
   // The new block for a tile (FLOW-465). FLOW-580/593: an organizer starts
-  // with no look of its own, so it follows the page defaults (Fit spacing
-  // unless the page sets the space inside organizers), titled with the next free name of its kind
+  // with no look of its own, so it follows the page defaults; FLOW-763: its
+  // spacing is Fit, none of its own, so it lines up with the page's built-in
+  // cards (unless the page sets the space inside organizers), titled with the next free name of its kind
   // (FLOW-582); content other than a Divider comes in a new Card (FLOW-581).
   // The page's own cards' names count as taken too, so names stay apart in the editor.
   const folds = useBlockFolds();
@@ -239,8 +247,7 @@ export default function PageGridEditor({
     const ids = doc.blocks.map((block) => block.id);
     if (what.kind === "text" && what.variant === "divider")
       return { kind: "text", id: newBoxId("divider", ids), variant: "divider", text: defaultContentText("divider"), x: 0, y: 0, w: 1, h: 1 };
-    const style = pageDefaults.inside ? undefined : cleanStyle(spacingPresetStyle("fit"));
-    const place = { x: 0, y: 0, w: 1, h: 1, ...(style && { style }) };
+    const place = { x: 0, y: 0, w: 1, h: 1 };
     if (what.kind === "fields" || what.kind === "table") {
       const card = newCard(recordSource, what.kind === "fields" ? "boxes" : "table");
       return { kind: "card", id: newBoxId("card", ids), card: { ...card, title: nextTitle(organizerTitleBase[what.kind], titles) }, ...place };
@@ -297,6 +304,8 @@ export default function PageGridEditor({
       if (added) {
         editor?.select(selectionFor(added, slotOf(added), slotCrumbs(result.doc, slotOf(added)), result.doc));
         editor?.showInspector("content");
+        // FLOW-762: scrolled into view (a new row at the bottom of a long page is off screen).
+        revealBlock(gridKey, added.id);
         // FLOW-582: a title another organizer already had is numbered; the editor asks for a name.
         if (added.kind === "card") {
           const base = organizerTitleBase[cardOrganizerKind(added.card)];
@@ -646,11 +655,17 @@ export default function PageGridEditor({
           ))}
         </>
       );
+    // FLOW-764: a built-in card's Content tab starts with its Title and Show
+    // header, as an organizer's does; what the card does stays below.
+    const builtinTitle = block.kind === "builtin" ? (
+      <BuiltinTitle gridKey={gridKey} blockId={block.id} shown={!block.style?.titleHidden}
+        onShown={(shown) => patch(block.id, { style: cleanStyle({ ...block.style, titleHidden: shown ? undefined : true }) })} />
+    ) : null;
     return (
       <InspectorPortal kind={blockElementKind(block)} context="page"
         name={name}
         tabs={{
-          content,
+          content: builtinTitle ? <div className="layout-card-content">{builtinTitle}{content}</div> : content,
           layout: (
             <>
               <LayoutPanel
@@ -800,19 +815,9 @@ export default function PageGridEditor({
         restore: () => (item.key.startsWith("block/") ? restore(item.key.slice("block/".length), true) : commit(changeDeletedItem(doc, item.key, "restore"))),
         forever: () => commit(changeDeletedItem(doc, item.key, "permanent")),
       })),
-    // FLOW-464: "Hide title bar" is now Delete heading; a block saved with it
-    // lists here as a deleted heading.
-    ...doc.blocks
-      // FLOW-582: an organizer's title is hidden (Show header), never deleted.
-      .filter((block) => !layoutItemGone(block) && block.kind !== "card" && block.style?.titleHidden)
-      .map((block) => ({
-        key: `title/${block.id}`,
-        name: `${blockName(block, builtins)} heading`,
-        kind: "Heading",
-        by: "",
-        at: "",
-        restore: () => patch(block.id, { style: { ...block.style, titleHidden: undefined } }),
-      })),
+    // FLOW-764: a built-in card's heading hidden with "Hide title bar"
+    // (FLOW-464) is its Show header off, as an organizer's (FLOW-582): it
+    // comes back from the card's Content tab, not this panel.
   ];
   const pageTools: PageTools = {
         pageKey: layout.pageKey,
@@ -1034,6 +1039,7 @@ export default function PageGridEditor({
                       className={`layout-text-input layout-text-input--${block.variant}`}
                       label={`${variantNames[block.variant]} text`}
                       value={block.text}
+                      placeholder={contentPlaceholder(block.variant)}
                       single={block.variant === "button"}
                       typeToEdit={block.variant !== "note"}
                       onChange={(text) => patch(block.id, { text })}
@@ -1072,6 +1078,23 @@ export default function PageGridEditor({
       {/* Room to scroll the last row out from under the fixed toolbar; below the frame, so it never moves it. */}
       {!nested && <div className="layout-toolbar-spacer" aria-hidden="true" />}
     </div>
+  );
+}
+
+// How long the page toolbar shows what an edit did (FLOW-762).
+export const MESSAGE_MS = 3000;
+
+// FLOW-762: once drawn, a block just added is scrolled into view when it is
+// off screen (nearest edge, clear of the top bar by the scroll padding).
+export function revealBlock(gridKey: string, id: string) {
+  window.requestAnimationFrame(() =>
+    window.requestAnimationFrame(() => {
+      const frame = document.querySelector<HTMLElement>(`[data-grid-key="${CSS.escape(gridKey)}"][data-block-id="${CSS.escape(id)}"]`);
+      if (!frame) return;
+      const box = frame.getBoundingClientRect();
+      const top = document.querySelector(".editor-top-bar")?.getBoundingClientRect().bottom ?? 0;
+      if (box.top < top || box.bottom > window.innerHeight) frame.scrollIntoView({ block: "nearest" });
+    }),
   );
 }
 

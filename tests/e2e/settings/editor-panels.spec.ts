@@ -207,8 +207,8 @@ test("FLOW-582: a new Card, Note and Table each get the next free title, shown a
   await expect(blockFrames(page)).toHaveCount(5);
   await saveAndExit(page);
   const cards = (await stored(KEY))!.blocks.filter((block) => block.kind === "card");
-  expect(cards.map((block) => block.kind === "card" && block.card.title)).toEqual(["Card", "Notes", "Table"]);
-  for (const title of ["Card", "Notes", "Table"]) await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
+  expect(cards.map((block) => block.kind === "card" && block.card.title)).toEqual(["Card", "Note", "Table"]);
+  for (const title of ["Card", "Note", "Table"]) await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
 });
 
 test("FLOW-464 AC3: unrenamed Heading placeholders and Heading-titled cards show nothing; a renamed one stays", async ({ page }) => {

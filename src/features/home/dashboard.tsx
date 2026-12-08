@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { homeDashboardSchema, type HomeDashboard } from "../../../shared/home-dashboard";
 import type { Role } from "../../../shared/access";
-import type { TaskSummary } from "../../../shared/tasks";
+import { taskRowState, type TaskSummary } from "../../../shared/tasks";
 import { useAuth } from "../../app/auth";
 import { useResource } from "../../app/useResource";
 import { Button, PageHeader, LoadingSkeleton, RoleText, ErrorText } from "../../components/shared";
@@ -25,12 +25,16 @@ const time = formatBusinessInstant;
 const Empty = ({ children }: { children: ReactNode }) => <p className="dashboard-card__empty">{children}</p>;
 
 function TaskRows({ rows, toggle, href, eventHref, pickUp, showAssignee = true }: { rows: TaskSummary[]; toggle: (task: TaskSummary) => void; href: (id: string) => string; eventHref: (id: string) => string; pickUp?: (task: TaskSummary) => void; showAssignee?: boolean }) {
+  const now = new Date();
   if (!rows.length) return <Empty><T id="dashboard.home.no-tasks">No tasks here.</T></Empty>;
   return <ul className="dashboard-task-list">{rows.map((task) => <li key={task.id} className={task.status === "done" ? "completed" : ""}>
     <RoundCheck aria-label={`${task.status === "done" ? "Reopen" : "Complete"} ${task.title}`} checked={task.status === "done"} onChange={() => toggle(task)} />
     <span><Link to={href(task.id)}>{task.title}</Link><small>{showAssignee && <>{task.assignees.map((person) => person.name).join(", ") || <T id="dashboard.home.unassigned">Unassigned</T>} · </>}{task.eventTitle && task.eventId ? <Link to={eventHref(task.eventId)}>{task.eventTitle}</Link> : task.eventTitle ?? <T id="dashboard.home.no-event">No event</T>}</small></span>
     {pickUp && task.status !== "done" && task.assignees.length === 0 && <Button variant="outline" aria-label={`Pick up ${task.title}`} onClick={() => pickUp(task)}><T id="dashboard.home.pick-up">Pick up</T></Button>}
-    <time>{day(task.dueAt)}</time>
+    {/* FLOW-750: an overdue task says so, in the warning colour. */}
+    {taskRowState(task, now) === "overdue"
+      ? <time className="dashboard-task-due--overdue"><T id="dashboard.home.overdue">Overdue</T> · {day(task.dueAt)}</time>
+      : <time>{day(task.dueAt)}</time>}
   </li>)}</ul>;
 }
 

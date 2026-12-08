@@ -56,19 +56,19 @@ test("FLOW-698 AC3: Show header off hides a Note's bar; on brings it back with t
   await startEditing(page);
   await addCard(page, "Note");
   const id = await organizerId(page, "note");
-  await expect(header(page, id, "Notes")).toBeVisible();
+  await expect(header(page, id, "Note")).toBeVisible();
   const style = await inspectorTab(page, "Style");
   const show = style.getByRole("checkbox", { name: "Show header" });
   await show.uncheck();
-  await expect(header(page, id, "Notes")).toHaveCount(0);
+  await expect(header(page, id, "Note")).toHaveCount(0);
   await show.check();
-  await expect(header(page, id, "Notes")).toBeVisible();
+  await expect(header(page, id, "Note")).toBeVisible();
   await expectNoCrowding(editBlock(page, KEY, id));
   await saveAndExit(page);
   const note = (await stored(KEY))?.blocks.find((block) => block.id === id);
-  expect(note).toMatchObject({ card: { title: "Notes" } });
+  expect(note).toMatchObject({ card: { title: "Note" } });
   expect(note?.style?.titleHidden).toBeUndefined();
-  await expect(viewBlock(page, KEY, id).getByRole("heading", { name: "Notes", exact: true })).toBeVisible();
+  await expect(viewBlock(page, KEY, id).getByRole("heading", { name: "Note", exact: true })).toBeVisible();
 });
 
 test("FLOW-698 AC2: the task tables are named: the dashboard's cards and the All tasks list", async ({ page }) => {
@@ -95,11 +95,15 @@ test("FLOW-698 AC4: a built-in table is renamed, its column header row hides on 
   await expect(bar).toHaveCount(0);
   await startEditing(page);
   const content = await tableSettings(page);
-  await content.getByLabel("Table name").fill("Our team");
+  // FLOW-764: the table's Content tab starts with Title and Show header.
+  await content.getByLabel("Title", { exact: true }).fill("Our team");
   await content.getByRole("checkbox", { name: "Show the header row" }).uncheck();
   await expect(bar).toHaveText("Our team");
-  await expectNoCrowding(page.locator(".layout-table-bar").first());
-  await expectNoCrowding(content.getByRole("region", { name: "Header" }));
+  // FLOW-764: the name is the first line inside the table's own card.
+  await expect(page.locator(".table-card").first().locator(".table-card-head .layout-table-title")).toHaveText("Our team");
+  await expectNoCrowding(page.locator(".table-card-head").first());
+  await expectNoCrowding(content.locator(".layout-card-heading"));
+  await expect(content.getByRole("checkbox", { name: "Show header" })).toBeChecked();
   await saveAndExit(page);
   await expect(page.locator("table thead").first()).toHaveClass(/sr-only/);
   await expect(bar).toHaveText("Our team");

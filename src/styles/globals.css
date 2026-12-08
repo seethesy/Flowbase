@@ -1314,6 +1314,20 @@ tbody tr:hover {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+/* FLOW-766: a column's own alignment (numbers default to the right). */
+:is(th, td)[data-align="left"] { text-align: left; }
+:is(th, td)[data-align="right"] { text-align: right; }
+/* FLOW-766: a column's long text wraps, or is cut to one line with "…" (the
+   full text in the cell's tooltip), at the column's width when it has one. */
+td[data-long-text="wrap"] { white-space: normal; }
+td[data-long-text="wrap"] .cell-text { max-width: none; overflow: visible; white-space: normal; }
+td[data-long-text="cut"] .cell-cut {
+  max-width: var(--column-width, 260px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+td[data-long-text="cut"] .cell-text { max-width: 100%; }
 tbody tr:last-child td {
   border-bottom: 0;
 }
@@ -1326,6 +1340,9 @@ tbody tr.table-row-openable {
   cursor: pointer;
 }
 /* FLOW-296: a date with its time beneath, smaller and muted. */
+/* FLOW-750: an overdue task's due cell. */
+.due-cell--overdue { display: inline-grid; gap: 2px; }
+.due-cell__flag { color: var(--warning); font-weight: 600; }
 .date-time-cell {
   display: inline-flex;
   flex-direction: column;
@@ -1528,6 +1545,20 @@ tbody tr.table-row-openable {
   border-color: var(--primary);
   font-weight: 600;
 }
+/* FLOW-745: a tab's own sub-tabs, a quieter row of pills under its title. */
+.tabs.tabs--sub {
+  gap: 6px;
+  margin-bottom: 16px;
+  padding-bottom: 6px;
+}
+.tabs.tabs--sub > button {
+  padding: 5px 12px;
+  border: 0;
+  border-radius: 999px;
+}
+.tabs.tabs--sub > button[aria-selected="true"] {
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
+}
 .detail-grid {
   display: grid;
   grid-template-columns: 1fr 1.25fr;
@@ -1557,6 +1588,9 @@ tbody tr.table-row-openable {
 .info-item--wide { grid-column: 1 / -1; }
 .info-item-inputs { display: flex; flex-wrap: wrap; gap: 6px; }
 .info-item-inputs > * { flex: 1 1 120px; min-width: 0; }
+/* FLOW-743: a time's hour, minute and AM/PM stay on one line; the row wraps
+   between whole times instead. */
+.info-item-inputs > .time-input { flex: 0 0 auto; flex-wrap: nowrap; }
 .record-heading h1 .record-title-input { width: 100%; font: inherit; }
 .info-row {
   display: flex;
@@ -2971,23 +3005,6 @@ input.round-check:disabled {
   width: 100%;
   padding: 10px;
 }
-.user-access-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 16px 0;
-  border-bottom: 1px solid var(--border);
-  overflow-wrap: anywhere;
-}
-.user-access-row p {
-  margin: 4px 0;
-}
-.user-access-row button {
-  margin: 4px;
-}
-
 /* Admin live editing: the header's round pencil, "Edit page" (FLOW-240, FLOW-482). */
 .live-edit-toggle {
   display: grid;
@@ -3253,17 +3270,6 @@ input.round-check:disabled {
   gap: var(--gap-control);
   justify-content: flex-end;
   min-width: 0;
-}
-/* FLOW-527: the key line takes its own line and ends in an ellipsis; Use
-   original, Delete text and Done wrap below it when there is no room. */
-.live-copy-editor-actions small {
-  flex: 1 1 100%;
-  min-width: 0;
-  margin-right: auto;
-  color: var(--muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .live-edit-leave {
   position: fixed;
@@ -3546,6 +3552,27 @@ tbody tr.is-selected:hover td { background: #d7e9dd; }
   padding-right: 28px;
   box-sizing: border-box;
 }
+/* FLOW-764: a table whose card starts with its head line (name, Search,
+   Export CSV) keeps the arrow inside the card, at that line's right end. */
+.organizer-fold:not(.is-folded):has(> .organizer-fold__head) > .organizer-fold__body > :first-child:is(
+  :has(> .table-card:first-child > .table-card-head:not(:empty)),
+  :has(> .layout-table-titled:first-child > .table-card:first-child > .table-card-head:not(:empty))
+) {
+  padding-right: 0;
+}
+.organizer-fold:not(.is-folded):has(> .organizer-fold__head) > .organizer-fold__body > :first-child > .table-card:first-child > .table-card-head,
+.organizer-fold:not(.is-folded):has(> .organizer-fold__head) > .organizer-fold__body > :first-child > .layout-table-titled:first-child > .table-card:first-child > .table-card-head {
+  min-height: 56px;
+  padding-right: 44px;
+}
+.organizer-fold:not(.is-folded):is(
+  :has(> .organizer-fold__body > :first-child > .table-card:first-child > .table-card-head:not(:empty)),
+  :has(> .organizer-fold__body > :first-child > .layout-table-titled:first-child > .table-card:first-child > .table-card-head:not(:empty))
+) > .organizer-fold__head {
+  /* Centred on the 56px head line: (56 - 28) / 2. */
+  top: 14px;
+  right: 10px;
+}
 .organizer-fold__head > .section-fold {
   margin-left: auto;
 }
@@ -3682,14 +3709,16 @@ tbody tr.is-selected:hover td { background: #d7e9dd; }
   max-width: 100%;
   box-sizing: border-box;
 }
-.layout-title-hidden > :is(.panel, .dashboard-card, section) > :is(.section-heading, .panel-heading, h2:first-child, h3:first-child),
-.layout-title-hidden > .organizer-fold > .organizer-fold__body > :is(.panel, .dashboard-card, section) > :is(.section-heading, .panel-heading, h2:first-child, h3:first-child),
+.layout-title-hidden > :is(.panel, .dashboard-card, section) > :is(.section-heading, .panel-heading, .layout-header, header, h2:first-child, h3:first-child),
+.layout-title-hidden > .organizer-fold > .organizer-fold__body > :is(.panel, .dashboard-card, section) > :is(.section-heading, .panel-heading, .layout-header, header, h2:first-child, h3:first-child),
 .layout-title-hidden > .layout-card > .section-heading,
 .layout-title-hidden > .organizer-fold > .organizer-fold__body > .layout-card > .section-heading,
 /* In the editor too, so an organizer is as tall there as on the page
-   (FLOW-583); its frame and its Title field still carry the name. */
-.layout-title-hidden > .layout-block-body > :is(.panel, .dashboard-card, section) > :is(.section-heading, .panel-heading, h2:first-child, h3:first-child),
-.layout-title-hidden > .layout-block-body > .organizer-fold > .organizer-fold__body > :is(.panel, .dashboard-card, section) > :is(.section-heading, .panel-heading, h2:first-child, h3:first-child) {
+   (FLOW-583); its frame and its Title field still carry the name. FLOW-764:
+   a built-in card's heading too (a dashboard card's header, and the heading's
+   selectable wrapper in the editor). */
+.layout-title-hidden > .layout-block-body > :is(.panel, .dashboard-card, section) > :is(.section-heading, .panel-heading, .layout-header, header, h2:first-child, h3:first-child),
+.layout-title-hidden > .layout-block-body > .organizer-fold > .organizer-fold__body > :is(.panel, .dashboard-card, section) > :is(.section-heading, .panel-heading, .layout-header, header, h2:first-child, h3:first-child) {
   display: none;
 }
 .layout-title-small :is(.section-heading, .panel-heading) :is(h2, h3),
@@ -3823,6 +3852,15 @@ tbody tr.is-selected:hover td { background: #d7e9dd; }
 }
 .layout-toolbar-spacer {
   height: 96px;
+}
+/* FLOW-762: with nothing to say (its message gone after 3 s), the page
+   toolbar fades out and lets the pointer through. */
+.layout-toolbar {
+  transition: opacity 200ms ease;
+}
+.layout-toolbar:not(:has(> :not(.layout-grid-message:empty))) {
+  opacity: 0;
+  pointer-events: none;
 }
 .layout-grid-message {
   flex-basis: 100%;
@@ -4254,6 +4292,30 @@ tbody tr.is-selected:hover td { background: #d7e9dd; }
   gap: 6px;
   flex: 1;
 }
+/* FLOW-767: the Columns list's "Not shown" group, and the hint of entries
+   that read alike. */
+.layout-column-group {
+  margin: 10px 0 4px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.layout-column-hint {
+  color: var(--muted);
+  font-size: 11px;
+}
+/* FLOW-766: a column's inspector. */
+.layout-column-inspector {
+  display: grid;
+  gap: 8px;
+}
+/* FLOW-527: the move arrows keep a gap, as every control row does. */
+.layout-column-moves {
+  display: inline-flex;
+  gap: 4px;
+}
 .layout-column-moves button {
   padding: 2px;
   border: 0;
@@ -4366,6 +4428,18 @@ tbody tr.is-selected:hover td { background: #d7e9dd; }
   display: grid;
   align-content: start;
   gap: 12px;
+}
+/* FLOW-763: an organizer's (or table's) Content tab: Title and Show header,
+   then each group, with the standard gap between groups. */
+.layout-card-content,
+.layout-table-inspector {
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+}
+.layout-card-heading {
+  display: grid;
+  gap: var(--space-2);
 }
 .layout-card-builder fieldset {
   border: 1px solid var(--border);
@@ -4508,6 +4582,7 @@ tbody tr.is-selected:hover td { background: #d7e9dd; }
 }
 .segmented-control button:hover:not(:disabled):not(.is-selected) { background: var(--soft); }
 .segmented-control button.is-selected { background: var(--primary); color: #fff; }
+.segmented-control--quiet button.is-selected { background: var(--soft); color: var(--text); font-weight: 600; }
 .segmented-control button:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
 .segmented-control__icon { display: inline-flex; }
 .layout-field-help { color: var(--muted); font-size: 11px; }
@@ -5036,6 +5111,24 @@ button.layout-box-remove { color: var(--info); }
   gap: 4px;
   min-width: 0;
 }
+.editor-top-right {
+  margin-left: auto;
+}
+/* FLOW-677: when the three groups don't fit on one line (editor-shell.tsx
+   measures them), the middle group takes a second line of its own, centred
+   under the first, rather than squeezing to nothing and drawing over its
+   neighbours; the bar grows and the page moves down with it. */
+.editor-top-row.is-split > .editor-top-center {
+  order: 1;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+.editor-scope,
+.editor-unsaved {
+  white-space: nowrap;
+}
 .editor-scope {
   font-size: 12px;
   color: var(--muted);
@@ -5297,7 +5390,8 @@ body.workspace-editing .app-shell > .layout-toolbar {
 /* Scrolling an element into view leaves it clear of the sticky top bar and of
    the page grid's toolbar. */
 html:has(body.workspace-editing) {
-  scroll-padding-top: 80px;
+  /* FLOW-677: the top bar's height, two lines when it splits. */
+  scroll-padding-top: calc(var(--editor-top, 56px) + 24px);
   scroll-padding-bottom: 72px;
 }
 /* FLOW-576: and clear of the panel docked on the left, when the page scrolls sideways. */
@@ -5522,6 +5616,10 @@ html:has(body.workspace-dock) {
   margin: 0 0 0 22px;
   font-size: 11px;
 }
+/* FLOW-763: the Grid tab's one-line explanations of Merge down and Split a cell. */
+.editor-grid-hint {
+  margin: 0;
+}
 /* FLOW-462: a free element's stacking buttons. */
 .layout-inspector-row {
   display: flex;
@@ -5573,8 +5671,8 @@ html:has(body.workspace-dock) {
 }
 /* Its quick actions, on a bar flush on its top edge at its right end
    (FLOW-579): the bar is part of the row, so the pointer keeps it open on the
-   way up from the row; a selected element's mini toolbar sits inside the
-   element, below the bar. */
+   way up from the row; a selected element's mini toolbar sits above the
+   element, raised over the bar where they would meet (FLOW-760). */
 .layout-row-actions {
   position: absolute;
   bottom: 100%;
@@ -5874,13 +5972,16 @@ html:has(body.workspace-dock) {
 [data-free="true"].layout-card-box-frame {
   touch-action: none;
 }
-/* FLOW-579: inside the selected element's top-left corner, so it never covers
-   the row bar above the row. Just shown, it lets presses through to the page
-   (mini-toolbar.tsx), so a double-click still reaches the words under it. */
+/* FLOW-760: just above the selected element's top-left corner, so it never
+   covers the element's title or words; raised over an open row bar it would
+   cover (--mini-lift, FLOW-579). Only where there is no room above
+   (data-place, mini-toolbar.tsx): under a text's frame, else inside the
+   element's top-right corner. Just shown, it lets
+   presses through to the page, so a double-click still reaches the words. */
 .layout-mini-toolbar {
   position: absolute;
-  left: 4px;
-  top: 4px;
+  left: 0;
+  bottom: calc(100% + 4px + var(--mini-lift, 0px));
   z-index: var(--z-page-menu);
   display: flex;
   flex-wrap: wrap;
@@ -5896,11 +5997,15 @@ html:has(body.workspace-dock) {
 .layout-mini-toolbar.is-arming {
   pointer-events: none;
 }
-/* A free element may sit behind another in its cell, which would cover a
-   toolbar inside it: its toolbar stays above it. */
-[data-free="true"] > .layout-mini-toolbar {
-  top: auto;
-  bottom: calc(100% + 4px);
+.layout-mini-toolbar[data-place="inside"] {
+  left: auto;
+  right: 4px;
+  top: calc(4px + var(--mini-drop, 0px));
+  bottom: auto;
+}
+.layout-mini-toolbar[data-place="below"] {
+  top: calc(100% + 4px);
+  bottom: auto;
 }
 .layout-mini-button,
 .layout-mini-toolbar .layout-delete {
@@ -5932,6 +6037,9 @@ html:has(body.workspace-dock) {
 /* FLOW-480: any element on the page can be selected in edit mode: a heading,
    words, a button, a filter bar or a table. Its outline shows while selected. */
 [data-selectable] { position: relative; }
+/* FLOW-766: a column, selected by its header. */
+.layout-column-selectable { display: inline-flex; align-items: center; max-width: 100%; cursor: pointer; }
+th[data-align="right"] .layout-column-selectable { justify-content: flex-end; }
 [data-selectable]:focus-visible { outline: 2px dashed var(--editor); outline-offset: 2px; }
 [data-selectable][data-selected="true"] {
   outline: 2px solid var(--editor);
@@ -6410,7 +6518,9 @@ button.layout-delete.layout-delete--words {
 .layout-spacing-band.is-border .layout-spacing-value { background: var(--editor); left: auto; right: 0; }
 .layout-spacing-band.is-padding .layout-spacing-value { background: #15803d; transform: none; }
 .layout-px-link { display: inline-flex; align-items: center; gap: var(--gap-control); font-size: 12px; }
-/* FLOW-534: the empty space a row stretched a card by, labelled in edit mode. */
+/* FLOW-534: the empty space a row stretched a card by, labelled in edit mode.
+   FLOW-761: from just under what the card shows (top, stretch-note.tsx) to
+   its foot, so it never covers the card's content. */
 .layout-stretch-note {
   position: absolute;
   left: 8px;
@@ -6419,7 +6529,6 @@ button.layout-delete.layout-delete--words {
   display: flex;
   align-items: center;
   justify-content: center;
-  max-height: calc(100% - 16px);
   border: 1px dashed var(--editor);
   border-radius: 6px;
   background: var(--editor-soft);
@@ -6798,15 +6907,14 @@ button.layout-delete.layout-delete--words {
   }
 }
 
-/* FLOW-698: a built-in table's header bar (its name), above the table, in a
-   column with the table's card. */
+/* FLOW-698: a built-in table's name labels a group around its card. */
 .layout-table-titled {
   display: flex;
   flex-direction: column;
   min-width: 0;
 }
 /* It takes the table card's place in the fill rules above: the card fills
-   what the bar leaves, so the bar doesn't make the block taller (FLOW-594). */
+   the block (FLOW-594). */
 :is(.page-grid-block, .layout-block-body, .organizer-fold__body) > .layout-table-titled:last-child,
 :is(.page-grid-block, .layout-block-body, .organizer-fold__body) > div:has(> .layout-table-titled:only-child):last-child,
 .layout-table-selectable > .layout-table-titled {
@@ -6820,33 +6928,34 @@ button.layout-delete.layout-delete--words {
   display: flex;
   flex-direction: column;
 }
-.layout-table-bar {
+/* FLOW-764: the table card's first line: its name on the left, then Search
+   (FLOW-702) and its actions (Export CSV) on the right, over a rule; with
+   nothing in it, it takes no room. */
+.table-card-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--gap-items);
-  margin-bottom: var(--space-3);
-  padding-bottom: var(--space-2);
+  justify-content: flex-end;
+  gap: var(--gap-control);
+  padding: 10px 12px;
   border-bottom: 1px solid var(--title-rule);
 }
-/* FLOW-702: a table's Search box, small, on the bar's right; with the name
-   hidden it has a bar of its own. */
-.layout-table-bar .table-search {
-  margin-left: auto;
+.table-card-head:empty {
+  display: none;
+}
+.table-card-head .layout-table-title {
+  margin-right: auto;
+}
+.table-card-head .table-search {
   min-width: 0;
   width: 220px;
   max-width: 100%;
 }
-.layout-table-bar .table-search input {
+.table-card-head .table-search input {
   min-width: 0;
   flex: 1;
   min-height: 30px;
   padding: 5px 0;
-}
-.layout-table-bar--search {
-  justify-content: flex-end;
-  border-bottom: 0;
-  padding-bottom: 0;
 }
 .layout-table-title {
   margin: 0;

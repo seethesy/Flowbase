@@ -2,7 +2,7 @@ import { elementName } from "./element-kinds";
 import { Stepper, TextStyleControls, textSizeActions } from "./inspector-controls";
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Eye, EyeOff, Palette, Pencil, PanelTop, Type } from "lucide-react";
 import type { SourceKey } from "../../../shared/fields";
-import { layoutItemGone, layoutTables, TABLE_PAGE_SIZES, type BlockStyle, type ColumnConfig, type LayoutDoc, type LayoutRow, type TableConfig } from "../../../shared/layout";
+import { layoutItemGone, layoutTables, splitSharedTable, TABLE_PAGE_SIZES, type BlockStyle, type ColumnConfig, type LayoutDoc, type LayoutRow, type TableConfig } from "../../../shared/layout";
 import { Button } from "../../components/ui/button";
 import { tableFilterBuiltins } from "../../components/table-filters";
 import { DEFAULT_PAGE_SIZE } from "../../components/shared/page-size";
@@ -321,6 +321,7 @@ export function FilterBarChrome({
 export function TableChrome({
   layout,
   tableKey,
+  configKey = tableKey,
   name,
   title,
   columns,
@@ -334,10 +335,14 @@ export function TableChrome({
 }: {
   layout: PageLayout;
   tableKey: string;
+  // FLOW-765: where its settings are saved: its block's own key when several
+  // blocks hold the table.
+  configKey?: string;
   name: string;
   // FLOW-698: the header bar's saved name, its default, whether it shows and
-  // whether it shows when nothing is saved.
-  title: { value: string; fallback: string; shown: boolean; shownByDefault: boolean };
+  // whether it shows when nothing is saved; FLOW-764: whether its card's
+  // heading names it instead.
+  title: { value: string; fallback: string; shown: boolean; shownByDefault: boolean; inCard: boolean };
   columns: ColumnConfig[];
   codeColumns: CodeColumn[];
   custom: boolean;
@@ -358,7 +363,10 @@ export function TableChrome({
     removed();
   };
   const remove = () => {
-    layout.update((doc) => ({ ...doc, tables: { ...doc.tables, [tableKey]: { ...(doc.tables[tableKey] ?? { columns }), deleted: deletion(`${tableKey} table`) } } }));
+    layout.update((saved) => {
+      const doc = splitSharedTable(saved, layout.pageKey, tableKey);
+      return { ...doc, tables: { ...doc.tables, [configKey]: { ...(doc.tables[configKey] ?? { columns }), deleted: deletion(`${tableKey} table`) } } };
+    });
     removed();
   };
   const actions: MiniAction[] = [
@@ -369,7 +377,7 @@ export function TableChrome({
   // name, and no other organizer or table on the page has it) and switch.
   const otherTitles = [
     ...(layout.doc?.blocks ?? []).flatMap((block) => (block.kind === "card" && !layoutItemGone(block) ? [block.card.title] : [])),
-    ...Object.entries(layout.doc?.tables ?? {}).flatMap(([key, table]) => (key !== tableKey && table.title?.trim() && !layoutItemGone(table) ? [table.title] : [])),
+    ...Object.entries(layout.doc?.tables ?? {}).flatMap(([key, table]) => (key !== configKey && table.title?.trim() && !layoutItemGone(table) ? [table.title] : [])),
   ].map((other) => other.trim().toLowerCase());
   const titleTaken = title.value.trim() !== "" && otherTitles.includes(title.value.trim().toLowerCase());
   const setShown = (shown: boolean) => onChange({ titleHidden: shown === title.shownByDefault ? undefined : !shown });
@@ -382,28 +390,33 @@ export function TableChrome({
         tabs={{
           content: (
             <div className="layout-table-inspector">
-              <section aria-label="Header">
-                <h4 className="layout-inspector-subhead">Header</h4>
-                <label className="form-field">
-                  <span>Name</span>
-                  <input
-                    value={title.value}
-                    maxLength={120}
-                    placeholder={title.fallback}
-                    aria-label="Table name"
-                    aria-invalid={titleTaken ? true : undefined}
-                    aria-describedby={titleTaken ? "table-title-error" : undefined}
-                    onChange={(event) => onChange({ title: event.target.value.trim() ? event.target.value : undefined })}
-                  />
-                  <small className="layout-field-help">{`Empty: ${title.fallback}.`}</small>
-                </label>
-                {titleTaken && (
-                  <p className="live-copy-error" id="table-title-error" role="alert">
-                    {`Another organizer or table is named “${title.value.trim()}”. Give this one its own name.`}
-                  </p>
-                )}
-                {showHeader}
-              </section>
+              {/* FLOW-764: its Title and Show header first, as an organizer's
+                  (FLOW-582); in a card whose heading names it, that heading. */}
+              {title.inCard ? (
+                <p className="muted layout-fixed-reason">{`Its card's title names this table: rename “${title.fallback}” with the card's Title.`}</p>
+              ) : (
+                <div className="layout-card-heading">
+                  <label className="form-field">
+                    <span>Title</span>
+                    <input
+                      value={title.value}
+                      maxLength={120}
+                      placeholder={title.fallback}
+                      aria-label="Title"
+                      aria-invalid={titleTaken ? true : undefined}
+                      aria-describedby={titleTaken ? "table-title-help table-title-error" : "table-title-help"}
+                      onChange={(event) => onChange({ title: event.target.value.trim() ? event.target.value : undefined })}
+                    />
+                    <small className="layout-field-help" id="table-title-help">{`Empty: ${title.fallback}.`}</small>
+                  </label>
+                  {titleTaken && (
+                    <p className="live-copy-error" id="table-title-error" role="alert">
+                      {`Another organizer or table is named “${title.value.trim()}”. Give this one its own name.`}
+                    </p>
+                  )}
+                  {showHeader}
+                </div>
+              )}
               <section aria-label="Columns">
                 <h4 className="layout-inspector-subhead">Columns</h4>
                 <ColumnsSection tableKey={tableKey} columns={columns} codeColumns={codeColumns} custom={custom} onChange={onColumns} onReset={onReset} />
@@ -431,7 +444,7 @@ export function TableChrome({
               </section>
             </div>
           ),
-          style: <div className="layout-style-panel">{showHeader}</div>,
+          style: <div className="layout-style-panel">{title.inCard ? null : showHeader}</div>,
           visibility: <VisibilityPanel name={name} onHide={hide} onDelete={remove} note={`${name} shows to everyone who can read its records.`} />,
         }}
       />

@@ -30,6 +30,22 @@ export function AtAGlance({ source, row, values = {}, sublines = {}, labels = {}
   }))} />;
 }
 
+// FLOW-749: whether the page's At a glance shows a field, so a card below it
+// leaves that fact out instead of repeating it. Follows the Admin's choice of
+// glance fields; a hidden or deleted glance shows none.
+export function useInGlance(source: SourceKey): (field: string) => boolean {
+  const layout = usePageLayoutContext();
+  const block = layout?.doc?.blocks?.find((each) => each.id === "at-a-glance");
+  if (block?.kind === "builtin" && (block.hidden || block.deleted || block.removed)) return () => false;
+  const fields = glanceFields(source, layout?.doc?.glance);
+  return (field) => fields.includes(field);
+}
+// The same, as a wrapper for a page whose cards are written outside the
+// PageGrid's own render (it reads the grid's layout where it is drawn).
+export function UnlessInGlance({ source, field, children }: { source: SourceKey; field: string; children: ReactNode }) {
+  return useInGlance(source)(field) ? null : <>{children}</>;
+}
+
 // The tiles themselves, also for a page with no record source (the BEO page,
 // FLOW-612; the invoice and order list pages, FLOW-607/610), which shows a
 // fixed set. A record with fewer facts shows fewer tiles, which share the row.

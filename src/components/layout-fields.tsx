@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { ColumnDef } from "@tanstack/react-table";
 import { useQuery } from "@tanstack/react-query";
 // The app's client, named so pages render without a QueryClientProvider too (tests mount pages bare).
 import { queryClient } from "../app/queryClient";
@@ -11,8 +12,9 @@ import { formatPhone } from "../../shared/phone";
 import { isRichTextDoc, isRichTextEmpty, richTextExcerpt } from "../../shared/rich-text-plain";
 import { staffApi } from "../services/staff";
 import { StatusPill } from "./ui/status-pill";
-import { DateTimeCell, instantLabels } from "./shared/date-time-cell";
+import { DateTimeCell, DueCell, instantLabels, isOverdue } from "./shared/date-time-cell";
 import { RecordBubble, recordKindOf } from "./shared/record-bubble";
+import { EmailText } from "./shared/email-text";
 
 // Values and labels of registry fields (FLOW-253), rendered by type: status as
 // a StatusPill (FLOW-251) or its label, person as a name, money as currency,
@@ -83,6 +85,8 @@ export function FieldValue({ source, field, row }: { source: SourceKey; field: s
     case "datetime": {
       // FLOW-434: a time whose date is the record's Date shows the time only.
       if (def.timeOnly) return <>{formatBusinessInstant(String(value)) || stamp(String(value))}</>;
+      // FLOW-750: an open task past its due says Overdue (the dashboard's task cards).
+      if (source === "tasks" && field === "dueAt") return <DueCell dueAt={String(value)} overdue={isOverdue(row.status, String(value))} />;
       // FLOW-296: the date with the time beneath it.
       const parts = instantLabels(String(value));
       return parts ? <DateTimeCell date={parts.date} time={parts.time} /> : <>{stamp(String(value))}</>;
@@ -107,6 +111,8 @@ export function FieldValue({ source, field, row }: { source: SourceKey; field: s
       return href ? <RecordBubble kind={recordKindOf(href)} to={href}>{text}</RecordBubble> : <>{text}</>;
     }
     default:
+      // FLOW-749: an email stays on one line, cut with a tooltip and a copy button.
+      if (/email$/i.test(field) && typeof value === "string") return <EmailText email={value} />;
       return <>{Array.isArray(value) ? value.map(named).join(", ") : named(value)}</>;
   }
 }
@@ -121,4 +127,18 @@ export function fieldText(source: SourceKey, field: string, row: Record<string, 
   if (def.type === "boolean") return value ? "Yes" : "No";
   if (Array.isArray(value)) return value.map(named).join(", ");
   return named(value);
+}
+
+// A table column for a registry field (FLOW-254): its text sorts and exports,
+// its value is drawn by type, sorting only where the field is sortable.
+// FLOW-768: a Table organizer's headers keep their field-label wording keys.
+export function registryColumn<Row>(source: SourceKey, def: FieldDef, headerCopyId?: string): ColumnDef<Row, unknown> {
+  return {
+    id: def.key,
+    header: def.label,
+    accessorFn: (row) => fieldText(source, def.key, row as Record<string, unknown>),
+    cell: ({ row }) => <FieldValue source={source} field={def.key} row={row.original as Record<string, unknown>} />,
+    enableSorting: Boolean(def.sortable),
+    meta: headerCopyId ? { headerCopyId } : {},
+  };
 }

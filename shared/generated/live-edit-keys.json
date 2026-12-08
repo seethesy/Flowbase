@@ -167,26 +167,16 @@
     "beo-layout-editor.layout-editor.loading-the-plan": [],
     "beo-layout-editor.layout-editor.save-annotation": [],
     "beo-layout-editor.layout-editor.saving": [],
-    "beo-library.event-date": [],
-    "beo-library.file": [],
-    "beo-library.file.pdf": [],
-    "beo-library.grid-view": [],
-    "beo-library.labels.structured": [],
-    "beo-library.list-view": [],
-    "beo-library.name": [],
-    "beo-library.no-file": [],
-    "beo-library.none": [],
-    "beo-library.none-description": [],
-    "beo-library.search.placeholder": [],
     "beo-library.subtitle": [],
     "beo-library.title": [],
-    "beo-library.updated": [],
     "beo-list.new-beo.button": [],
     "beo-list.new-beo.cancel": [],
     "beo-list.new-beo.description": [],
     "beo-list.new-beo.save": [],
     "beo-list.new-beo.title": [],
     "beo-list.table.beos": [],
+    "beo-list.table.none": [],
+    "beo-list.table.none-description": [],
     "beo-list.table.version": [
       "version"
     ],
@@ -198,16 +188,23 @@
     "beo-page.details.status": [],
     "beo-page.details.title": [],
     "beo-page.document.loading": [],
+    "beo-page.glance.active-only": [],
+    "beo-page.glance.active-proposal": [
+      "proposal"
+    ],
     "beo-page.glance.changes-since-approval": [
       "count"
     ],
     "beo-page.glance.client": [],
     "beo-page.glance.event": [],
+    "beo-page.glance.from-proposal": [
+      "proposal"
+    ],
     "beo-page.glance.guests": [],
     "beo-page.glance.no-proposal": [],
     "beo-page.glance.not-active": [],
+    "beo-page.glance.not-built-from": [],
     "beo-page.glance.not-saved": [],
-    "beo-page.glance.not-the-source": [],
     "beo-page.glance.open-active": [],
     "beo-page.glance.proposal": [],
     "beo-page.glance.saved": [
@@ -215,8 +212,14 @@
     ],
     "beo-page.glance.status": [],
     "beo-page.glance.version": [],
+    "beo-page.glance.version-active": [
+      "version"
+    ],
     "beo-page.glance.version-number": [
       "number"
+    ],
+    "beo-page.glance.version-only": [
+      "version"
     ],
     "beo-page.glance.was-at-approval": [
       "count"
@@ -407,7 +410,6 @@
     "clients.client-list.search-clients-or-contacts.placeholder": [],
     "clients.client-list.show-archived": [],
     "clients.glance.no-contact-yet": [],
-    "collector-health.collector-health-page.collector-health": [],
     "collector-health.collector-health-page.collector-re-login-and-ops": [],
     "collector-health.collector-health-page.failures-before-alert": [],
     "collector-health.collector-health-page.last-error": [
@@ -425,13 +427,16 @@
     "collector-health.collector-health-page.monitor-a-site-before-its": [],
     "collector-health.collector-health-page.never": [],
     "collector-health.collector-health-page.no-leads-gap-hours": [],
-    "collector-health.collector-health-page.recent-site-runs-and-alert": [],
+    "collector-health.collector-health-page.no-messages": [],
+    "collector-health.collector-health-page.no-runs": [],
     "collector-health.collector-health-page.save": [],
+    "collector-health.collector-health-page.sites": [],
     "collector-health.collector-health-page.sms-outbox": [],
     "collector-health.collector-health-page.status": [],
     "collector-health.collector-health-page.stub-messages-are-recorded-here": [],
     "collector-health.collector-health-page.unable-to-load-collector-health": [],
     "collector-health.collector-health-page.unable-to-load-sms-outbox": [],
+    "communications.communication-log.cancel": [],
     "communications.communication-log.communication-log": [],
     "communications.communication-log.follow-up-done": [
       "day"
@@ -440,6 +445,7 @@
       "day"
     ],
     "communications.communication-log.load-more-entries": [],
+    "communications.communication-log.log-a-conversation": [],
     "communications.communication-log.log-conversation": [],
     "communications.communication-log.next-follow-up": [],
     "communications.communication-log.nothing-logged-yet": [],
@@ -462,6 +468,7 @@
     "dashboard.home.no-tasks": [],
     "dashboard.home.no-upcoming-events": [],
     "dashboard.home.no-working-staff": [],
+    "dashboard.home.overdue": [],
     "dashboard.home.pick-up": [],
     "dashboard.home.position": [],
     "dashboard.home.review-approvals": [],
@@ -482,11 +489,18 @@
     "document-page.change-log.empty": [],
     "document-page.change-log.someone": [],
     "document-page.change-log.title": [],
-    "document-page.client.none": [],
-    "document-page.client.organization": [],
-    "document-page.client.past-events": [
+    "document-page.client.events-more": [
       "count"
     ],
+    "document-page.client.events.one": [
+      "count"
+    ],
+    "document-page.client.events.other": [
+      "count"
+    ],
+    "document-page.client.no-contact": [],
+    "document-page.client.none": [],
+    "document-page.client.organization": [],
     "document-page.client.person": [],
     "document-page.client.title": [],
     "document-page.document.open-pdf": [],
@@ -508,6 +522,13 @@
     "documents.library.all": [],
     "documents.library.cancel-link": [],
     "documents.library.deleted": [],
+    "documents.library.made-beos": [
+      "count"
+    ],
+    "documents.library.made-note": [],
+    "documents.library.made-proposals": [
+      "count"
+    ],
     "documents.library.save-link": [],
     "documents.library.search.placeholder": [],
     "documents.library.subtitle": [],
@@ -539,6 +560,7 @@
     "documents.preview.pages": [
       "count"
     ],
+    "documents.templates.settings-link": [],
     "documents.templates.subtitle": [],
     "documents.templates.title": [],
     "documents.upload.cancel": [],
@@ -1271,8 +1293,6 @@
     "events.event-notes.empty-hint": [],
     "events.event-picker.choose-an-event": [],
     "events.event-picker.event": [],
-    "events.event-picker.find-event": [],
-    "events.event-picker.search.placeholder": [],
     "events.event-status-panel.automatic": [],
     "events.event-status-panel.created-as": [
       "eventStatusDetailLabels"
@@ -1367,6 +1387,7 @@
     "events.unsent-alert.proposal": [],
     "events.unsent-alert.send": [],
     "fields.value.no": [],
+    "fields.value.overdue": [],
     "fields.value.yes": [],
     "forms.record-form.account-owner": [],
     "forms.record-form.cancel": [],
@@ -1394,6 +1415,9 @@
     "heading-overview.notes.save": [],
     "heading-overview.notes.saved": [],
     "heading-overview.notes.title": [],
+    "heading-overview.recent-documents.empty": [],
+    "heading-overview.recent-documents.title": [],
+    "heading-overview.recent-documents.view-all": [],
     "heading-overview.reports.eyebrow": [],
     "heading-overview.reports.title": [],
     "heading-overview.sales.eyebrow": [],
@@ -1594,6 +1618,7 @@
     "inventory-categories.forbidden": [],
     "inventory-categories.move-down": [],
     "inventory-categories.move-up": [],
+    "inventory-categories.new-type.placeholder": [],
     "inventory-categories.subtitle": [],
     "inventory-detail.included-items.includes": [],
     "inventory-detail.included-items.kit-components": [],
@@ -1629,6 +1654,7 @@
     "inventory-detail.inventory-detail.house-pick-for-its-tier": [],
     "inventory-detail.inventory-detail.inactive": [],
     "inventory-detail.inventory-detail.internal-cost": [],
+    "inventory-detail.inventory-detail.item": [],
     "inventory-detail.inventory-detail.item-details": [],
     "inventory-detail.inventory-detail.lead-time": [],
     "inventory-detail.inventory-detail.location": [],
@@ -2500,13 +2526,9 @@
     "operational-reports.operational-reports.to": [],
     "operational-reports.operational-reports.workload-by-person-and-activity": [],
     "operational-reports.operational-reports.you-do-not-have-access": [],
-    "operations.operations-page.failed": [],
-    "operations.operations-page.failed-background-work-and-ingest": [],
     "operations.operations-page.failed-ingest-receipts": [],
-    "operations.operations-page.failed-jobs": [],
     "operations.operations-page.ingest": [],
-    "operations.operations-page.operations": [],
-    "operations.operations-page.you-do-not-have-access": [],
+    "operations.operations-page.none": [],
     "order-lists.add-items.description": [],
     "order-lists.add-items.title": [],
     "order-lists.approval.draft": [],
@@ -2781,8 +2803,6 @@
     "proposal-editor.page.back": [],
     "proposal-editor.page.loading-title": [],
     "proposal-editor.page.no-access": [],
-    "proposal-editor.page.no-version": [],
-    "proposal-editor.page.no-version-hint": [],
     "proposal-editor.page.pdf-only": [],
     "proposal-editor.page.pdf-only-hint": [],
     "proposal-editor.page.subtitle": [
@@ -2801,6 +2821,11 @@
     "proposal-more.request-approval": [],
     "proposal-more.review.description": [],
     "proposal-more.review.title": [],
+    "proposal-more.why.addendum": [],
+    "proposal-more.why.approved": [],
+    "proposal-more.why.generate-beo": [],
+    "proposal-more.why.no-version": [],
+    "proposal-more.why.pending": [],
     "proposal-page.back": [],
     "proposal-page.change-log.status": [],
     "proposal-page.details.active": [],
@@ -2816,7 +2841,6 @@
       "date",
       "signer"
     ],
-    "proposal-page.details.status": [],
     "proposal-page.event.client": [],
     "proposal-page.event.date-and-times": [],
     "proposal-page.event.guests": [],
@@ -2938,12 +2962,12 @@
     "proposals.library.no-file-yet": [],
     "proposals.library.no-proposals": [],
     "proposals.library.no-proposals-description": [],
-    "proposals.library.no-template": [],
+    "proposals.library.no-structured-template": [],
     "proposals.library.pdf": [],
     "proposals.library.search.placeholder": [],
+    "proposals.library.set-up-template": [],
     "proposals.library.title": [],
     "proposals.library.unfinished": [],
-    "proposals.library.upload-template": [],
     "proposals.library.uploaded": [],
     "proposals.new-proposal.cancel": [],
     "proposals.new-proposal.description": [],
@@ -3490,6 +3514,7 @@
     "settings.default-settings.beo-approval-warning-days-hint": [],
     "settings.default-settings.beo-cleanup-checklist-template": [],
     "settings.default-settings.beo-key-fields": [],
+    "settings.default-settings.beo-key-fields-hint": [],
     "settings.default-settings.category.placeholder": [],
     "settings.default-settings.choose-task-managers": [],
     "settings.default-settings.choose-task-managers-hint": [],
@@ -3504,7 +3529,6 @@
     "settings.default-settings.idle-cutoff-hint": [],
     "settings.default-settings.monthly-sms-cap": [],
     "settings.default-settings.monthly-sms-cap-hint": [],
-    "settings.default-settings.one-field-key-per-line": [],
     "settings.default-settings.one-section-per-line-items": [],
     "settings.default-settings.payment-reminder-days": [],
     "settings.default-settings.payment-reminder-days-hint": [],
@@ -3595,6 +3619,7 @@
     "settings.list-settings.save": [],
     "settings.list-settings.the-choices-offered-in-forms": [],
     "settings.lists.title": [],
+    "settings.my-settings.title": [],
     "settings.navigation.title": [],
     "settings.ratio-defaults.per-guest-ratio-defaults": [],
     "settings.ratio-defaults.save": [],
@@ -4379,6 +4404,7 @@
     ],
     "tasks.task-detail.more": [],
     "tasks.task-detail.no-assignments-yet": [],
+    "tasks.task-detail.no-description": [],
     "tasks.task-detail.no-notes": [],
     "tasks.task-detail.notes": [],
     "tasks.task-detail.open-sop": [],
@@ -4407,6 +4433,7 @@
     "templates.builder.save": [],
     "templates.list.default": [],
     "templates.list.draft": [],
+    "templates.list.files-link": [],
     "templates.list.live": [
       "number"
     ],
@@ -4486,10 +4513,8 @@
     "tracking-notice.tracking-notice.less": [],
     "tracking-notice.tracking-notice.more": [],
     "tracking-notice.tracking-notice.summary": [],
-    "usage.usage-page.approximate-current-usage-and-configurable": [],
     "usage.usage-page.current-usage": [],
     "usage.usage-page.free-tier-limits": [],
-    "usage.usage-page.free-tier-usage": [],
     "usage.usage-page.save-limits": [],
     "usage.usage-page.sms-uses-the-monthly-cap": [],
     "usage.usage-page.source-cloudflare": [],
@@ -4499,7 +4524,6 @@
     "users.invite-drawer.close": [],
     "users.invite-drawer.description": [],
     "users.invite-drawer.title": [],
-    "users.user-list.assigned-role": [],
     "users.user-list.cancel-email": [],
     "users.user-list.change-email": [],
     "users.user-list.email": [],
@@ -4507,7 +4531,6 @@
     "users.user-list.loading-users": [],
     "users.user-list.mobile-number": [],
     "users.user-list.no-users-yet": [],
-    "users.user-list.primary-email": [],
     "users.user-list.role": [],
     "users.user-list.save-email": [],
     "users.user-list.send-invite": [],
@@ -4716,13 +4739,18 @@
     "sales.network.",
     "sales.sales-tracker.kind.",
     "sales.sales-tracker.table.",
+    "sales.time-tracking.",
     "settings.categories.",
+    "settings.company.",
+    "settings.connections.",
+    "settings.default-settings.beo-field.",
     "settings.default-settings.readiness-kind.",
     "settings.deleted-records.",
     "settings.import-log.",
     "settings.locations.",
     "settings.settings-history.",
     "settings.staff-access.",
+    "settings.staff.",
     "settings.views.",
     "shared.file-list.",
     "sops.library.",
@@ -4732,6 +4760,8 @@
     "tasks.dashboard.table.",
     "time-tracking.time-reports.",
     "trail.",
+    "usage.usage-page.limit-unit.",
+    "usage.usage-page.limit.",
     "vendors.vendor-list.",
     "venues.venue-list."
   ],
@@ -4828,7 +4858,8 @@
     },
     "documents.overview": {
       "blocks": [
-        "pinned-note"
+        "pinned-note",
+        "recent-documents"
       ],
       "fieldCards": []
     },
@@ -5318,17 +5349,13 @@
     "settings.collector": {
       "blocks": [
         "monitoring",
-        "sites",
-        "sms"
+        "sites"
       ],
       "fieldCards": []
     },
     "settings.company": {
       "blocks": [
-        "company",
-        "defaults",
-        "email-settings",
-        "sms-settings"
+        "company"
       ],
       "fieldCards": []
     },
@@ -5340,8 +5367,13 @@
         "eventective",
         "lead-mailbox",
         "square",
-        "system-status",
         "zoominfo"
+      ],
+      "fieldCards": []
+    },
+    "settings.defaults": {
+      "blocks": [
+        "defaults"
       ],
       "fieldCards": []
     },
@@ -5388,22 +5420,50 @@
       ],
       "fieldCards": []
     },
+    "settings.notifications": {
+      "blocks": [
+        "email-settings"
+      ],
+      "fieldCards": []
+    },
     "settings.operations": {
       "blocks": [
-        "jobs",
-        "receipts"
+        "receipts",
+        "system-status"
+      ],
+      "fieldCards": []
+    },
+    "settings.roles": {
+      "blocks": [
+        "areas",
+        "cards",
+        "roles"
+      ],
+      "fieldCards": []
+    },
+    "settings.sms": {
+      "blocks": [
+        "sms-settings"
+      ],
+      "fieldCards": []
+    },
+    "settings.sms-outbox": {
+      "blocks": [
+        "sms"
       ],
       "fieldCards": []
     },
     "settings.staff": {
       "blocks": [
-        "areas",
-        "cards",
         "invite",
-        "navigation",
-        "roles",
         "staff-access",
         "time-tracking"
+      ],
+      "fieldCards": []
+    },
+    "settings.staff-navigation": {
+      "blocks": [
+        "navigation"
       ],
       "fieldCards": []
     },
