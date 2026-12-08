@@ -71,7 +71,8 @@ test("checks off a task in place, and the check stays after a reload", async ({ 
   await expect(line).toContainText("Task");
   await expect(line).toContainText("9:00 AM");
   await expect(line.getByRole("link", { name: event.title })).toBeVisible();
-  await line.getByRole("checkbox", { name: "Complete Build arch" }).check();
+  // FLOW-721: a done row moves behind "Show done", so click rather than check().
+  await line.getByRole("checkbox", { name: "Complete Build arch" }).click();
   await expect.poll(() => browserDb(async (db) => (await db.select().from(s.tasks).where(eq(s.tasks.id, taskId)))[0].status)).toBe("done");
   await page.reload();
   // FLOW-721: done rows wait behind "Show done (n)".
