@@ -1,10 +1,14 @@
 /* Availability card and its dialogs (FLOW-673/674). */
 .availability-actions { display: inline-flex; flex-wrap: wrap; gap: 8px; }
+/* Usual week and Unavailable sit side by side only when each gets room for its
+   table; a narrower card stacks them, and a table that still doesn't fit
+   scrolls inside its column instead of spilling over the next card. */
 .availability-columns {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr));
   gap: var(--space-4);
 }
+.availability-columns > * { min-width: 0; overflow-x: auto; }
 .availability-columns h4 { margin: 0 0 6px; font-size: 0.85rem; }
 .availability-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
 .availability-table th {
