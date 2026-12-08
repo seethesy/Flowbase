@@ -212,12 +212,12 @@ test("event Edit mode: a field moved into a This record card is edited there, a 
     blocks: [
       builtin("event-details", 0, 0),
       { kind: "card", id: "card-1", x: 0, y: 1, w: 1, h: 1, card: { title: "Client Details", source: { type: "record" }, filters: [], limit: 10,
-        display: { type: "boxes", grid: { cols: [10000], rows: [600], regions: [] }, boxes: [{ id: "field-1", kind: "field", field: "guestCount", x: 0, y: 0, w: 1, h: 1 }] } } },
+        display: { type: "boxes", grid: { cols: [10000], rows: [600], regions: [] }, boxes: [{ id: "field-1", kind: "field", field: "servingsCount", x: 0, y: 0, w: 1, h: 1 }] } } },
     ],
     fieldBoxes: { "event-facts": { grid: { cols: [5000, 5000], rows: [600, 600], regions: [] }, boxes: [
       { id: "field-1", kind: "field", field: "title", x: 0, y: 0, w: 1, h: 1 },
       { id: "field-2", kind: "field", field: "date", x: 1, y: 0, w: 1, h: 1 },
-      { id: "field-3", kind: "field", field: "address", x: 0, y: 1, w: 1, h: 1 },
+      { id: "field-3", kind: "field", field: "dressCode", x: 0, y: 1, w: 1, h: 1 },
     ] } },
   };
   expect((await putLayout(page, "events.detail", doc)).status).toBe(200);
@@ -227,31 +227,32 @@ test("event Edit mode: a field moved into a This record card is edited there, a 
   await expect(clientCard).toBeVisible();
 
   await editEvent(page);
-  // AC1: Guests is edited in the Client Details card, not in Event details.
-  await expect(clientCard.getByRole("spinbutton", { name: "Guests" })).toBeVisible();
-  await expect(facts.getByRole("spinbutton", { name: "Guests" })).toHaveCount(0);
-  // AC2: Dress code isn't shown anywhere, so it has no input.
-  await expect(page.getByLabel("Dress code")).toHaveCount(0);
+  // AC1: Servings is edited in the Client Details card, not in Event details.
+  // (FLOW-694: Guests and Address are edited in the event page's header.)
+  await expect(clientCard.getByRole("spinbutton", { name: "Servings" })).toBeVisible();
+  await expect(facts.getByRole("spinbutton", { name: "Servings" })).toHaveCount(0);
+  // AC2: Arrival at venue isn't shown anywhere, so it has no input.
+  await expect(page.getByLabel("Arrival at venue")).toHaveCount(0);
   // AC5: edits in two cards, one request.
   const writes: string[] = [];
   page.on("request", (request) => {
     if (/\/api\/events\/[^/]+$/.test(request.url()) && ["PUT", "PATCH"].includes(request.method())) writes.push(request.url());
   });
-  await clientCard.getByRole("spinbutton", { name: "Guests" }).fill("140");
-  await facts.getByRole("combobox", { name: "Address" }).fill("200 Synthetic Ave, Arlington, VA");
+  await clientCard.getByRole("spinbutton", { name: "Servings" }).fill("140");
+  await facts.getByLabel("Dress code").fill("Synthetic black tie");
   await saveEvent(page);
   await expect(clientCard.getByText("140", { exact: true })).toBeVisible();
-  await expect(facts.getByText("200 Synthetic Ave, Arlington, VA")).toBeVisible();
+  await expect(facts.getByText("Synthetic black tie")).toBeVisible();
   expect(writes).toHaveLength(1);
 
   // Cancel discards both.
   await editEvent(page);
-  await clientCard.getByRole("spinbutton", { name: "Guests" }).fill("9");
-  await facts.getByRole("combobox", { name: "Address" }).fill("Nowhere");
+  await clientCard.getByRole("spinbutton", { name: "Servings" }).fill("9");
+  await facts.getByLabel("Dress code").fill("Nowhere");
   await cancelEvent(page);
   await answerDialog(page, "Discard");
   await expect(clientCard.getByText("140", { exact: true })).toBeVisible();
-  await expect(facts.getByText("200 Synthetic Ave, Arlington, VA")).toBeVisible();
+  await expect(facts.getByText("Synthetic black tie")).toBeVisible();
 });
 
 // The lead page's own Edit mode (FLOW-388 AC3 lead) was retired with the page
