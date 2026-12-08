@@ -2,6 +2,7 @@ export type Bindings = {
   ASSETS: { fetch: typeof fetch };
   SENTRY_DSN?: string;
   APP_VERSION?: string;
+  CF_VERSION_METADATA?: { id: string; timestamp: string };
   SUPABASE_URL?: string;
   SUPABASE_PUBLISHABLE_KEY?: string;
   SUPABASE_SECRET_KEY?: string;

@@ -10,6 +10,8 @@ const { sweeps, partial } = vi.hoisted(() => {
     emitAddendumReminders: vi.fn(async () => 0),
     emitPaymentReminders: vi.fn(async () => 0),
     scanProductionAlerts: vi.fn(async () => 0),
+    scanSystemHealth: vi.fn(async () => undefined),
+    recordCronCompletion: vi.fn(async () => undefined),
     scanCollectorHealth: vi.fn(async () => undefined),
     refreshUsage: vi.fn(async () => []),
     flushUsage: vi.fn(async () => 0),
@@ -32,6 +34,7 @@ vi.mock("../../worker/records/tasks/tasks", partial(["emitDueTaskEvents", "emitD
 vi.mock("../../worker/records/sales/contracts", partial(["emitAddendumReminders"]));
 vi.mock("../../worker/records/sales/payments", partial(["emitPaymentReminders"]));
 vi.mock("../../worker/records/events/production-alerts", partial(["scanProductionAlerts"]));
+vi.mock("../../worker/records/settings/system-health", partial(["scanSystemHealth", "recordCronCompletion"]));
 vi.mock("../../worker/records/home/collector-health", partial(["scanCollectorHealth"]));
 vi.mock("../../worker/records/settings/usage", partial(["refreshUsage", "flushUsage", "storeProviderMetrics"]));
 vi.mock("../../worker/records/events/google-calendar", partial(["sweepGoogleCalendars"]));
@@ -88,6 +91,7 @@ it("runs everything at :00, and on request", async () => {
     await run(options);
     expect(called()).toMatchObject({ emitDueTaskEvents: true, runDueJobs: true, sweepGoogleCalendars: true,
       scanProductionAlerts: true, emitAddendumReminders: true, emitPaymentReminders: true,
+      scanSystemHealth: true, recordCronCompletion: true,
       scanCollectorHealth: true, refreshUsage: true, cleanupJobs: true, cleanupAttachments: true,
       storeProviderMetrics: false });
   }
@@ -117,4 +121,11 @@ it("reads Cloudflare's figures hourly when the token is set, and counts nothing 
   expect(sweeps.storeProviderMetrics).toHaveBeenCalledTimes(1);
   expect(sweeps.flushUsage).not.toHaveBeenCalled();
   expect(sweeps.refreshUsage).toHaveBeenCalledWith(expect.anything(), expect.any(Date), { provider: true });
+});
+
+it("records the heartbeat after the health scan on every tick", async () => {
+  await run({ scheduledTime: at("10:05") });
+  expect(sweeps.scanSystemHealth).toHaveBeenCalledTimes(1);
+  expect(sweeps.recordCronCompletion).toHaveBeenCalledTimes(1);
+  expect(sweeps.recordCronCompletion.mock.invocationCallOrder[0]).toBeGreaterThan(sweeps.scanSystemHealth.mock.invocationCallOrder[0]);
 });

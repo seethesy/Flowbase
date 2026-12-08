@@ -91,6 +91,7 @@ type DbCheck = {
   create: (env: Bindings, note: string) => Promise<ConnectionCheck>;
 };
 type Options = {
+  checkJobs?: (env: Bindings) => Promise<"ok" | "stalled">;
   checkDatabase?: (env: Bindings) => Promise<DatabaseStatus>;
   dbCheck?: DbCheck;
   captureError?: (error: Error, requestId: string) => void;
@@ -291,6 +292,7 @@ export function createApp(options: Options = {}) {
         ok: true,
         version: c.env?.APP_VERSION ?? APP_VERSION,
         database,
+        jobs: await (options.checkJobs?.(c.env) ?? Promise.resolve("stalled")),
       }),
     );
   });

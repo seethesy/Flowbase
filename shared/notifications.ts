@@ -27,6 +27,7 @@ export const notificationTypes = [
   "payment_due",
   "payment_overdue",
   "collector_failure",
+  "system_health",
   "beo_changed",
 ] as const;
 export const notificationTypeSchema = z.enum(notificationTypes);
@@ -134,6 +135,7 @@ export const notificationCatalog: Record<NotificationType, NotificationTypeInfo>
     description: "A client payment is past due.",
     event: "payment.overdue",
   },
+  system_health: { label: "System health", description: "A background job, nightly backup or restore check needs attention.", event: "system.health_alert" },
   collector_failure: {
     label: "Lead collector failure",
     description: "The lead collector stopped collecting from a site.",

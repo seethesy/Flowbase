@@ -451,7 +451,7 @@ describe("AC2: email preferences", () => {
       "/api/notifications/preferences",
     );
     expect(preferences).toHaveLength(notificationTypes.length);
-    expect(preferences.every((p) => !p.email && !p.sms)).toBe(true);
+    expect(preferences.every((p) => p.email === (p.type === "system_health") && !p.sms)).toBe(true);
     expect(preferences.filter((p) => p.urgent).map((p) => p.type)).toEqual([
       "staff_assigned",
       "collector_failure",

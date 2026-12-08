@@ -76,6 +76,7 @@ it.each(["reachable", "unreachable", "not_configured"] as const)(
       ok: true,
       version: "test-release",
       database,
+      jobs: "stalled",
     });
   },
 );

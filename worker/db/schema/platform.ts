@@ -376,3 +376,12 @@ export const backupRuns = pgTable(
     oneOf("backup_runs_restore_check", table.restore, backupRestoreResults),
   ],
 ).enableRLS();
+
+// FLOW-654: durable heartbeat and per-problem notification transitions.
+export const systemHealth = pgTable("system_health", {
+  ...baseColumns(),
+  key: text("key").notNull().unique(),
+  active: boolean("active").notNull().default(false),
+  lastNotifiedAt: timestamptz("last_notified_at"),
+  lastCompletedAt: timestamptz("last_completed_at"),
+}).enableRLS();

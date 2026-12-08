@@ -1,3 +1,5 @@
+import { readSystemStatus } from "../../records/settings/system-health";
+import { APP_VERSION } from "../../../shared/version";
 import { Hono } from "hono";
 import { desc } from "drizzle-orm";
 import { z } from "zod";
@@ -41,6 +43,18 @@ export function adminRoutes(options: {
   admin.get("/connections", requirePermission("connections.read"), async (c) => {
     const activity = await runDb(options.withDb, c, readConnectionActivity);
     return c.json(connectionStatuses(c.env ?? {}, activity));
+  });
+  admin.get("/system-status", requirePermission("connections.read"), async (c) => {
+    try {
+      return c.json(await runDb(options.withDb, c, (db) => readSystemStatus(db, c.env)));
+    } catch (error) {
+      console.error("system_status_unavailable", error);
+      return c.json({ connections: connectionStatuses(c.env, { webhooks: {}, mailbox: null }), checkedAt: new Date().toISOString(), appUrl: c.env.APP_URL ?? null,
+        database: "unreachable", version: c.env.APP_VERSION ?? APP_VERSION,
+        deployedAt: c.env.CF_VERSION_METADATA?.timestamp ?? null, jobs: null, storage: null, backup: null,
+        email: { configured: Boolean(c.env.EMAIL_API_KEY?.trim() && c.env.EMAIL_FROM?.trim()),
+          sender: c.env.EMAIL_FROM ?? null, lastSentAt: null } });
+    }
   });
   // Nightly backup results (FLOW-652), newest first: Admin only (ingest.manage),
   // for the backup alerts and the System status card (FLOW-654, FLOW-655).

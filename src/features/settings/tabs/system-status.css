@@ -1,0 +1,7 @@
+.system-status-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; }
+.system-status-row { display: grid; grid-template-columns: minmax(8rem, 1fr) minmax(0, 3fr); gap: var(--space-3); padding: var(--space-3) 0; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+.system-status-row > strong { color: var(--success); }
+.system-status-row[data-attention="true"] > strong { color: var(--warning); }
+.system-status-failure { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) 0; }
+.system-status-failure > div { min-width: 0; }
+.system-status-failure > button { flex-shrink: 0; }
