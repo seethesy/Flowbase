@@ -2531,6 +2531,14 @@ input.round-check:disabled {
   align-items: flex-end;
   gap: 8px;
 }
+/* FLOW-730: Associated items' Add and Save buttons wrap within the card. */
+.associated-items-actions {
+  flex-wrap: wrap;
+}
+.associated-items-actions > button {
+  max-width: 100%;
+  white-space: normal;
+}
 .inline-row .form-field {
   flex: 1;
   /* Rich text (FLOW-50): shared by the editor and the read-only/print view. */

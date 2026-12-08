@@ -19,8 +19,6 @@ import { inventoryCategoriesApi } from "../../services/inventory-categories";
 import { useResource } from "../../app/useResource";
 import { FormField } from "../../components/shared";
 import { subtypeLabel } from "./inventory-labels";
-import { ListSuggestions } from "../common/list-fields";
-import { inventoryCategoryList } from "../../../shared/settings";
 import { usePermissions } from "../../app/permissions";
 import { RoundCheck } from "../../components/ui/round-check";
 import { T } from "../../app/copy";
@@ -71,11 +69,6 @@ export function ItemClassificationSection({
   const categories = (classification.data?.categories ?? []).filter((entry) => entry.kind === catalogKind);
   const types = (classification.data?.types ?? []).filter((entry) => entry.categoryId === categoryId);
   const isBar = kind === "consumable" && subtype === "bar";
-  // Category suggestions (FLOW-45).
-  const categoryList = inventoryCategoryList({
-    kind,
-    subtype: kind === "service" ? null : subtype,
-  });
   const pickCategory = set("category");
   const subtypes: readonly string[] = subtypesByKind[kind];
   // A Master inventory item (FLOW-289): not a bar item or an ingredient.
@@ -173,7 +166,8 @@ export function ItemClassificationSection({
           {types.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
         </Dropdown>
       </FormField>
-      {isBar ? (
+      {/* FLOW-728: only Bar items show their free-text category (Bar category). */}
+      {isBar && (
         <>
           {!inPage && <FormField label={<T id="inventory-item-form.item-form-fields.bar-category">Bar category</T>}>
             <Dropdown
@@ -203,17 +197,6 @@ export function ItemClassificationSection({
             <FieldInput form={form} name="brand" />
           </FormField>
         </>
-      ) : inPage ? null : (
-        <FormField label={<T id="inventory-item-form.item-form-fields.legacy-category">Legacy category</T>}>
-          <input
-            list="item-categories"
-            value={fields.category}
-            onChange={(e) => pickCategory(e.target.value)}
-          />
-          {categoryList && (
-            <ListSuggestions id="item-categories" list={categoryList} />
-          )}
-        </FormField>
       )}
       {!inPage && kind !== "service" && (
         <UnitSelect

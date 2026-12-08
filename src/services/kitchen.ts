@@ -1,5 +1,6 @@
 import {
   kitchenEventMenuSchema,
+  kitchenEventMenusSchema,
   kitchenLineResultSchema,
   kitchenOverviewSchema,
   type KitchenLineInput,
@@ -11,6 +12,8 @@ import { at, request } from "./core";
 // Notes (FLOW-404).
 export const kitchenApi = {
   overview: () => request(kitchenOverviewSchema, "/api/kitchen/overview"),
+  // FLOW-729: Kitchen › Menus' Event menus.
+  eventMenus: () => request(kitchenEventMenusSchema, "/api/kitchen/menus"),
   eventMenu: (eventId: string) => request(kitchenEventMenuSchema, at("kitchen/events", eventId)),
   updateLine: (lineId: string, input: KitchenLineInput) =>
     request(kitchenLineResultSchema, at("kitchen/lines", lineId), "PATCH", input),

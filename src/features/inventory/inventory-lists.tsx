@@ -106,7 +106,7 @@ function ClassificationFilters({ kind, categoryId, typeId, onCategory, onType }:
 
 // How a consumable is bought, one stored field per column (FLOW-275): purchase
 // unit, pack count, and each size with its unit. Each saves through the inline
-// endpoint.
+// endpoint. Pack count and each size start hidden; Columns shows them (FLOW-728).
 function purchaseColumns(
   save: (item: InventoryItem, field: string, value: string) => Promise<void>,
   canEdit: (item: InventoryItem) => boolean,
@@ -126,19 +126,19 @@ function purchaseColumns(
       id: "packCount",
       header: "Pack count",
       accessorFn: (item) => item.consumable?.packCount ?? "",
-      meta: { edit: "number", canEdit: editable, onEdit: (item, value) => save(item, "consumable.packCount", value) },
+      meta: { defaultHidden: true, edit: "number", canEdit: editable, onEdit: (item, value) => save(item, "consumable.packCount", value) },
     },
     {
       id: "eachSize",
       header: "Each size",
       accessorFn: (item) => item.consumable?.eachSize ? Number(item.consumable.eachSize.quantity) : "",
-      meta: { edit: "number", canEdit: editable, onEdit: (item, value) => save(item, "consumable.eachSize.quantity", value) },
+      meta: { defaultHidden: true, edit: "number", canEdit: editable, onEdit: (item, value) => save(item, "consumable.eachSize.quantity", value) },
     },
     {
       id: "eachUnit",
       header: "Each unit",
       accessorFn: (item) => item.consumable?.eachSize ? unitLabel(item.consumable.eachSize.unit) : "",
-      meta: { edit: "select", canEdit: editable, editValue: (item) => item.consumable?.eachSize?.unit ?? "",
+      meta: { defaultHidden: true, edit: "select", canEdit: editable, editValue: (item) => item.consumable?.eachSize?.unit ?? "",
         editOptions: units, onEdit: (item, value) => save(item, "consumable.eachSize.unit", value) },
     },
   ];
@@ -162,6 +162,7 @@ function countedColumns(): ColumnDef<InventoryItem, unknown>[] {
   ];
 }
 
+// Category, then Type; Type starts hidden and Columns shows it (FLOW-728).
 function classificationColumns(
   catalog: Awaited<ReturnType<typeof inventoryCategoriesApi.list>> | undefined,
   save: (item: InventoryItem, field: string, value: string) => Promise<void>,
@@ -188,7 +189,7 @@ function classificationColumns(
       cell: ({ row }) => catalog?.categories.find((entry) => entry.id === row.original.categoryId)?.name ?? "—",
     },
     { accessorKey: "typeId", header: "Type",
-      meta: { edit: "select", canEdit: (item) => canEdit(item) && Boolean(item.categoryId),
+      meta: { defaultHidden: true, edit: "select", canEdit: (item) => canEdit(item) && Boolean(item.categoryId),
         editCreate: admin ? async (item, name) => {
           if (!item.categoryId) throw new Error("Choose a category first.");
           const created = await inventoryCategoriesApi.createType(item.categoryId, name);
@@ -327,7 +328,6 @@ export function InventoryList() {
       cell: (c) => <span className="sku">{(c.getValue() as string) || "—"}</span>,
       meta: { edit: "text", canEdit, onEdit: (item, value) => save(item, "code", value) },
     },
-    { accessorKey: "category", header: "Legacy category", meta: { edit: "text", canEdit, onEdit: (item, value) => save(item, "legacyCategory", value) } },
     { accessorKey: "group", header: "Group", meta: { edit: "text", canEdit, onEdit: (item, value) => save(item, "group", value) } },
     { accessorKey: "tier", header: "Tier", meta: { edit: "text", canEdit, onEdit: (item, value) => save(item, "tier", value) } },
     { accessorKey: "color", header: "Color", meta: { edit: "text", canEdit, onEdit: (item, value) => save(item, "color", value) } },
@@ -499,7 +499,6 @@ export function IngredientList() {
   const columns: ColumnDef<InventoryItem, unknown>[] = [
     { accessorKey: "name", header: "Ingredient", meta: { edit: "text", canEdit, onEdit: (item, value) => save(item, "name", value) } },
     ...classificationColumns(catalog.data, save, canEdit, can("inventory.sections"), () => catalog.refresh()),
-    { accessorKey: "category", header: "Legacy category", meta: { edit: "text", canEdit, onEdit: (item, value) => save(item, "legacyCategory", value) } },
     ...purchaseColumns(save, canEdit),
     {
       id: "recipeUnit",

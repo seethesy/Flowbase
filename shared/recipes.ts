@@ -223,6 +223,11 @@ export const recipeSchema = z.object({
 });
 export type Recipe = z.infer<typeof recipeSchema>;
 
+// FLOW-730: a dish none of whose lines has a cost (or with no lines) is "Not
+// costed" rather than $0.00. False when the viewer can't see costs.
+export const recipeNotCosted = (recipe: Pick<Recipe, "lines" | "cost">) =>
+  recipe.cost !== null && recipe.cost.noCostLines === recipe.lines.length;
+
 // FLOW-97: an allowlist, shared by the client view and printed book. Never
 // spread a recipe into this projection: new internal fields must stay internal.
 export const clientRecipeSchema = recipeSchema.pick({

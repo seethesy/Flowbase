@@ -37,7 +37,8 @@ test("Kitchen › Ingredients' Columns list shows fully in the inspector, scroll
   const names = await picker.locator(".layout-column-picker label").allInnerTexts();
   const trimmed = names.map((name) => name.replace(/\s*\(locked\)$/, "").trim().toLowerCase());
   expect(new Set(trimmed).size).toBe(trimmed.length);
-  expect(trimmed).toContain("legacy category");
+  // FLOW-728: the old free-text category is no longer offered.
+  expect(trimmed.some((name) => name.includes("legacy category"))).toBe(false);
 
   // AC4: choosing, reordering and saving still apply.
   await picker.getByRole("checkbox", { name: "Show Unit", exact: true }).click();
