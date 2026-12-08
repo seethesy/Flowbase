@@ -2,8 +2,8 @@ import { setDateTime } from "../time-input";
 import { choose, optionTexts } from "../dropdown";
 import { test, expect, signedInUser } from "../auth-fixture";
 import { seedUsers } from "../../../worker/db/seed";
-import { chairs, lead } from "../fixtures";
-import { seedInventory, seedLeads } from "../database";
+import { chairs, juniper, lead } from "../fixtures";
+import { seedInventory, seedLeads, seedRecords } from "../database";
 import { answerDialog } from "../dialog";
 import { cancelEditing, startEditing } from "../live-edit";
 import { expectNoCrowding } from "../no-crowding";
@@ -339,4 +339,32 @@ test("FLOW-264: a row click opens the lead, only Status edits in the table, and 
   await cell("Maya Ortiz").click();
   await expect(page).toHaveURL(/#\/events\/[0-9a-f-]+$/);
   await expect(page.getByRole("heading", { name: "Maya Ortiz", level: 1 })).toBeVisible();
+});
+
+// FLOW-706: the Client column shows the event's client, else the contact; Needs
+// review only for a lead with neither; Event shows "Inquiry" or the event type
+// instead of repeating the person's name. Checked at 1280 with the editor open.
+test("Leads and Sales overview show the event's client, Needs review only without a name, and Inquiry for no event name", async ({ page }) => {
+  await seedRecords({ clients: [juniper()] });
+  await seedLeads([
+    lead({ name: "", email: "", phone: "", status: "negotiation", convertedClientId: juniper().id, eventName: "Juniper gala", needsReview: true }),
+    lead({ name: "Tara Thumb", source: "Thumbtack", eventType: "", needsReview: true }),
+    lead({ name: "", source: "Thumbtack", eventType: "Birthday", needsReview: true }),
+  ]);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/#/sales/overview");
+  const booked = page.getByRole("row").filter({ hasText: "Juniper gala" });
+  await expect(booked.getByRole("link", { name: "Juniper & Co." })).toBeVisible();
+  await expect(booked).not.toContainText("Unnamed lead");
+  await expect(booked.getByText("Needs review")).toHaveCount(0);
+  await page.goto("/#/leads");
+  const named = leadRow(page, "Tara Thumb");
+  await expect(named.getByText("Needs review")).toHaveCount(0);
+  await expect(named.getByRole("cell", { name: "Inquiry", exact: true })).toBeVisible();
+  const unnamed = leadRow(page, "Unnamed lead");
+  await expect(unnamed.getByText("Needs review")).toBeVisible();
+  await expect(unnamed.getByRole("cell", { name: "Birthday", exact: true })).toBeVisible();
+  await startEditing(page);
+  await expectNoCrowding(unnamed.getByRole("cell").filter({ hasText: "Unnamed lead" }));
+  await cancelEditing(page);
 });

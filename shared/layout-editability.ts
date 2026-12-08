@@ -57,7 +57,9 @@ export const blockParts: Record<string, { tables?: string[]; fieldCards?: string
   "inventory.order/reorder-kitchen": { tables: ["inventory-order.reorder-kitchen"] },
   "inventory.order/reorder-master": { tables: ["inventory-order.reorder-master"] },
   "kitchen.overview/menu-items": { tables: ["kitchen-overview.table"] },
-  "leads.dashboard/by-channel-status": { tables: ["lead-dashboard.by-channel"] },
+  // FLOW-705: By channel and By status are blocks of their own.
+  "leads.dashboard/by-channel": { tables: ["lead-dashboard.by-channel"] },
+  "leads.dashboard/by-status": { tables: ["lead-dashboard.by-status"] },
   "leads.dashboard/by-salesperson": { tables: ["lead-dashboard.by-salesperson"] },
   "leads.dashboard/by-source": { tables: ["lead-dashboard.by-source"] },
   "leads.inbox/lead-table": { tables: ["leads.inbox.table"] },
@@ -178,6 +180,8 @@ export const partBlocks: Record<string, PartKind> = {
   ...parts("kitchen.photos", "photos", ["gallery"]),
   ...parts("leads.contracts", "no-source", ["list"]),
   ...parts("leads.dashboard", "report", ["totals"]),
+  // FLOW-708: Sales › Overview's tiles and Needs action.
+  ...parts("sales.overview", "report", ["sales-tiles", "needs-action"]),
   ...parts("leads.payment", "no-source", ["list"]),
   ...parts("marketing.movies", "notes", ["notes"]),
   ...parts("marketing.other-events", "notes", ["notes"]),
@@ -232,7 +236,7 @@ export const partBlocks: Record<string, PartKind> = {
   ...parts("sales.reports", "controls", ["actions"]),
   ...parts("sales.reports", "report", ["booked-by-month", "pipeline", "win-rates"]),
   ...parts("sales.time-tracking", "report", ["operations", "time"]),
-  ...parts("sales.tracker", "controls", ["actions", "filters", "views"]),
+  ...parts("sales.tracker", "controls", ["filters", "views"]),
   ...parts("sales.tracker", "report", ["table"]),
   ...parts("settings.collector", "form", ["monitoring", "sites", "sms"]),
   ...parts("settings.operations", "history", ["jobs", "receipts"]),

@@ -32,8 +32,9 @@ import {
   PageHeader,
   Section,
   ErrorText,
+  RecordBubble,
 } from "../../components/shared";
-import { T, LabelT } from "../../app/copy";
+import { T, LabelT, useCopy } from "../../app/copy";
 
 // Lead dashboard (FLOW-113): which lead sources are worth paying for. Dollar
 // figures come from proposal totals only (FLOW-435 Q1 B): each closed record
@@ -75,8 +76,15 @@ const rowColumns = <T extends LeadDashboardRow>(): ColumnDef<T, unknown>[] => [
   },
   { id: "awaiting", header: "Awaiting action", accessorFn: (row) => row.awaitingAction },
 ];
+// FLOW-705: leads with no source count under "Unknown".
+const sourceName = (row: SourceRow) => row.source || "Unknown";
 const sourceColumns: ColumnDef<SourceRow, unknown>[] = [
-  { id: "source", header: "Source", accessorFn: (row) => row.source },
+  {
+    id: "source",
+    header: "Source",
+    accessorFn: sourceName,
+    cell: ({ row }) => row.original.source || <T id="lead-dashboard.lead-dashboard-page.unknown-source">Unknown</T>,
+  },
   ...rowColumns<SourceRow>(),
   {
     id: "purchased",
@@ -90,10 +98,17 @@ const sourceColumns: ColumnDef<SourceRow, unknown>[] = [
 ];
 type SalespersonRow = LeadDashboard["bySalesperson"][number];
 const salespersonColumns: ColumnDef<SalespersonRow, unknown>[] = [
+  // FLOW-705: the salesperson's name as a person bubble, never their id.
   {
     id: "salesperson",
     header: "Salesperson",
-    accessorFn: (row) => row.salespersonId ?? "Unassigned",
+    accessorFn: (row) => row.salespersonId ? row.salespersonName ?? "Unknown user" : "No salesperson",
+    cell: ({ row }) => {
+      const { salespersonId, salespersonName } = row.original;
+      if (!salespersonId) return <T id="lead-dashboard.lead-dashboard-page.no-salesperson">No salesperson</T>;
+      if (!salespersonName) return <T id="lead-dashboard.lead-dashboard-page.unknown-user">Unknown user</T>;
+      return <RecordBubble kind="person" id={salespersonId}>{salespersonName}</RecordBubble>;
+    },
   },
   ...rowColumns<SalespersonRow>(),
 ];
@@ -107,6 +122,23 @@ const channelColumns: ColumnDef<ChannelRow, unknown>[] = [
   },
   ...rowColumns<ChannelRow>(),
 ];
+// FLOW-705: By status is a table like By source and By channel.
+type StatusRow = LeadDashboard["byStatus"][number];
+const statusColumns: ColumnDef<StatusRow, unknown>[] = [
+  {
+    id: "status",
+    header: "Status",
+    accessorFn: (row) => leadStatusLabels[row.status],
+    cell: ({ row }) => <LabelT id="labels.pipeline-status" value={row.original.status}>{leadStatusLabels[row.original.status]}</LabelT>,
+  },
+  { id: "leads", header: "Leads", accessorFn: (row) => row.leads },
+  {
+    id: "value",
+    header: "Closed value",
+    accessorFn: (row) => row.estimatedClosedCents,
+    cell: (c) => money(c.row.original.estimatedClosedCents),
+  },
+];
 
 export function LeadDashboardPage() {
   const navigate = useNavigate();
@@ -119,6 +151,12 @@ export function LeadDashboardPage() {
     { keepPrevious: true },
   );
   const data = dashboard.data;
+  const unknownSource = useCopy("lead-dashboard.lead-dashboard-page.unknown-source", "Unknown");
+  const closedValueTip = useCopy(
+    "lead-dashboard.lead-dashboard-page.closed-value-is-proposal-totals",
+    "Closed value adds up the totals of each closed record's proposals (their current versions). A proposal with no priced lines counts as $0.",
+  );
+  const sourceChart = data?.bySource.map((row) => ({ ...row, source: row.source || unknownSource }));
   return (
     <>
       <TrailBackLink to="/leads">
@@ -156,7 +194,6 @@ export function LeadDashboardPage() {
       ) : !data ? (
         <LoadingSkeleton />
       ) : (
-        <>
           <div className="kpi-grid">
             <KpiCard
               label={<T id="lead-dashboard.lead-dashboard-page.leads">Leads</T>}
@@ -177,6 +214,7 @@ export function LeadDashboardPage() {
               value={money(data.totals.estimatedClosedCents)}
               icon={<CircleDollarSign size={19} />}
               comparison={<T id="lead-dashboard.lead-dashboard-page.from-proposal-totals">From proposal totals</T>}
+              tip={closedValueTip}
               onClick={() => navigate("/events/overview")}
             />
             <KpiCard
@@ -187,10 +225,6 @@ export function LeadDashboardPage() {
               onClick={() => navigate("/leads")}
             />
           </div>
-          <p role="note" className="muted">
-            <T id="lead-dashboard.lead-dashboard-page.closed-value-is-proposal-totals">Closed value adds up the totals of each closed record's proposals (their current versions). A proposal with no priced lines counts as $0.</T>
-          </p>
-        </>
       )}
       </Block>
       {data && (
@@ -199,7 +233,7 @@ export function LeadDashboardPage() {
             {data.bySource.length > 0 && (
               <div className="lead-source-chart" aria-hidden="true">
                 <ResponsiveContainer width="100%" height={220}>
-                  <BarChart data={data.bySource}>
+                  <BarChart data={sourceChart}>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} />
                     <XAxis dataKey="source" tick={{ fontSize: 11 }} />
                     <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
@@ -221,21 +255,19 @@ export function LeadDashboardPage() {
         </Block>
       )}
       {data && (
-        <Block id="by-channel-status" name="By channel and status" h={12}>
-          <div className="detail-grid">
-            <Section title={<T id="lead-dashboard.lead-dashboard-page.by-channel">By channel</T>}>
-              <DataTable copyKey="lead-dashboard.lead-dashboard-page" tableKey="lead-dashboard.by-channel" data={data.byChannel} columns={channelColumns} label={<T id="lead-dashboard.lead-dashboard-page.channels">channels</T>} />
-            </Section>
-            <Section title={<T id="lead-dashboard.lead-dashboard-page.by-status">By status</T>}>
-              <ul aria-label="Leads by status">
-                {data.byStatus.map((row) => (
-                  <li key={row.status}>
-                    <LabelT id="labels.pipeline-status" value={row.status}>{leadStatusLabels[row.status]}</LabelT>: <strong>{row.leads}</strong>
-                  </li>
-                ))}
-              </ul>
-            </Section>
-          </div>
+        // FLOW-705: By channel has the full width so no column is cut; By
+        // status is its own table below it.
+        <Block id="by-channel" name="By channel" h={12}>
+          <Section title={<T id="lead-dashboard.lead-dashboard-page.by-channel">By channel</T>}>
+            <DataTable copyKey="lead-dashboard.lead-dashboard-page" tableKey="lead-dashboard.by-channel" data={data.byChannel} columns={channelColumns} label={<T id="lead-dashboard.lead-dashboard-page.channels">channels</T>} />
+          </Section>
+        </Block>
+      )}
+      {data && (
+        <Block id="by-status" name="By status" h={12}>
+          <Section title={<T id="lead-dashboard.lead-dashboard-page.by-status">By status</T>}>
+            <DataTable copyKey="lead-dashboard.lead-dashboard-page" tableKey="lead-dashboard.by-status" data={data.byStatus} columns={statusColumns} label={<T id="lead-dashboard.lead-dashboard-page.statuses">statuses</T>} />
+          </Section>
         </Block>
       )}
           {data?.scope === "all" && (

@@ -26,8 +26,11 @@ export async function receivedForInvoice(db: DbLike, eventId: string) {
     .where(and(eq(payments.eventId, eventId), isNull(payments.archivedAt)));
   return Number(row?.amount ?? 0);
 }
+// FLOW-707: the one balance every screen shows (the Invoices list, the invoice
+// page and Mark paid): the total minus the payments recorded now, never a
+// stored figure that may be out of date.
 export function presentInvoice(row: Row, received: number): Invoice {
-  return { ...row, paidToDate: received, createdAt: row.createdAt.toISOString(), updatedAt: row.updatedAt.toISOString(), sentAt: row.sentAt?.toISOString() ?? null, paidAt: row.paidAt?.toISOString() ?? null };
+  return { ...row, paidToDate: received, balanceDue: invoiceBalance(row.amountTotal, received), createdAt: row.createdAt.toISOString(), updatedAt: row.updatedAt.toISOString(), sentAt: row.sentAt?.toISOString() ?? null, paidAt: row.paidAt?.toISOString() ?? null };
 }
 // FLOW-704: the statement PDF's customer, event details, accepted payment
 // methods and payments, read fresh at each render.

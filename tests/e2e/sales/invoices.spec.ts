@@ -1,7 +1,8 @@
 import { test, expect, databaseTest, mockBrowserAuth } from "../auth-fixture";
 import { browserDb, seedRecords } from "../database";
 import { fallGala, juniper } from "../fixtures";
-import { invoices } from "../../../worker/db/schema";
+import { invoices, payments } from "../../../worker/db/schema";
+import { eq } from "drizzle-orm";
 import { baseInvoiceContent } from "../../../shared/document-template";
 import { startEditing, cancelEditing } from "../live-edit";
 import { expectNoCrowding } from "../no-crowding";
@@ -47,6 +48,41 @@ test("pending invoices, disabled sending, full payment and review at 1280 with e
   await expectNoCrowding(page.getByRole("dialog"));
   await page.getByRole("button", { name: "Record payment" }).click();
   await expect(page.getByRole("row").filter({ hasText: "INV-1114" })).toContainText("Paid");
+});
+// FLOW-707: a part-paid invoice shows one balance on the list, its page and in
+// Mark paid, read from the server even when the stored balance is out of date;
+// the notice sits above the table and the Actions column is in view at 1280.
+test("a part-paid invoice shows the same balance on the list, its page and Mark paid", async ({ page }) => {
+  await seedInvoice();
+  await browserDb(async (db) => {
+    await db.update(invoices).set({
+      amountTotal: 742500,
+      balanceDue: 742500,
+      content: { lines: [{ id: "food", section: "Catering quote", description: "Garden salad", amountCents: 742500 }], adjustments: [], paymentText: "Pay Example Catering" },
+    }).where(eq(invoices.id, id));
+    await db.insert(payments).values({ eventId: fallGala().id, method: "zelle", amountCents: 500000, receivedOn: "2026-11-01" });
+  });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/#/sales/invoices");
+  const row = page.getByRole("row").filter({ hasText: "INV-1114" });
+  await expect(row).toContainText("$2,425.00");
+  await expect(page.getByRole("note").filter({ hasText: "Sending is unavailable" })).toBeVisible();
+  await startEditing(page);
+  await expect(row.getByRole("button", { name: "Send", exact: true })).toBeInViewport({ ratio: 1 });
+  await expect(row.getByRole("button", { name: "Mark paid", exact: true })).toBeInViewport({ ratio: 1 });
+  await expectNoCrowding(row.locator(".invoice-actions"));
+  await cancelEditing(page);
+  await page.goto(`/#/sales/invoices/${id}`);
+  await expect(page.locator('[data-invoice-figure="balance"]')).toHaveText("$2,425.00");
+  await expect(page.locator('[data-block-id="at-a-glance"]')).toContainText("$2,425.00");
+  await page.getByRole("button", { name: "Mark paid", exact: true }).click();
+  await expect(page.getByLabel("Amount", { exact: true })).toHaveValue("2425.00");
+  await page.getByLabel("Amount", { exact: true }).fill("425.00");
+  await page.getByRole("button", { name: "Record payment" }).click();
+  await expect(page.locator('[data-invoice-figure="balance"]')).toHaveText("$2,000.00");
+  await expect(page.locator('[data-block-id="at-a-glance"]')).toContainText("$2,000.00");
+  await page.goto("/#/sales/invoices");
+  await expect(row).toContainText("$2,000.00");
 });
 databaseTest("staff without Payments permission cannot see the tab or invoice screen", async ({ page }) => {
   const user = seedUsers.find((user) => user.role === "part_time_staff")!;

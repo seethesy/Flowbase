@@ -5,7 +5,9 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { StatusPill } from "../../components/ui/status-pill";
 import { pipelineLabels, pipelineStatusSchema } from "../../../shared/pipeline";
-import { filterSalesRows, salesCsv, salesFilterSchema, type SalesFilter, type SalesRow } from "../../../shared/sales";
+import { clientRecord, filterSalesRows, salesCsv, salesFilterSchema, type SalesFilter, type SalesRow } from "../../../shared/sales";
+import { TableActions } from "../../components/filter-row";
+import { Download } from "lucide-react";
 import { useResource } from "../../app/useResource";
 import { Button, DataTable, EditableCell, LoadingSkeleton, PageHeader, Section, ErrorText } from "../../components/shared";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -27,6 +29,9 @@ const download = (name: string, content: string) => {
   setTimeout(() => URL.revokeObjectURL(url), 0);
 };
 const path = (row: SalesRow) => row.kind === "lead" ? `/events/${row.id}` : row.kind === "client" ? `/clients/${row.id}` : row.kind === "proposal" ? proposalPath(row.id) : `/events/${row.eventId}`;
+// FLOW-709: the Type values in sentence case.
+const salesKinds = ["all", "lead", "client", "event", "proposal"] as const;
+const salesKindLabels: Record<(typeof salesKinds)[number], string> = { all: "All", lead: "Lead", client: "Client", event: "Event", proposal: "Proposal" };
 const stageLabel = (stage: string) => {
   const parsed = pipelineStatusSchema.safeParse(stage);
   return parsed.success ? pipelineLabels[parsed.data] : stage;
@@ -72,14 +77,11 @@ export function SalesTracker() {
     <PageHeader pageKey="sales.tracker" title={<T id="sales.sales-tracker.sales-tracker">Sales tracker</T>} subtitle={<T id="sales.sales-tracker.open-leads-clients-events-and">Open leads, clients, events and proposals</T>} />
     {error && <p role="alert">{error}</p>}
     <PageGrid pageKey="sales.tracker">
-    <Block id="actions" name="Reports and export" h={3}>
-    <div className="sales-actions"><Link to="/sales/analytics?view=reports"><T id="sales.sales-tracker.sales-reports">Sales reports</T></Link><Button onClick={() => download("sales-tracker.csv", salesCsv(rows))}><T id="sales.sales-tracker.export-csv">Export CSV</T></Button></div>
-    </Block>
     <Block id="filters" name="Filters" h={5}>
     <div className="sales-filters" aria-label="Sales tracker filters">
       <label><T id="sales.sales-tracker.search">{"Search "}</T><input value={filter.search} onChange={(event) => patch({ search: event.target.value })} /></label>
       <label><T id="sales.sales-tracker.type">{"Type "}</T><Dropdown value={filter.kind} onChange={(event) => patch({ kind: event.target.value as SalesFilter["kind"] })}>
-        {["all", "lead", "client", "event", "proposal"].map((kind) => <option key={kind} value={kind}>{kind}</option>)}
+        {salesKinds.map((kind) => <option key={kind} value={kind}>{salesKindLabels[kind]}</option>)}
       </Dropdown></label>
       <label><T id="sales.sales-tracker.stage">{"Stage "}</T><Dropdown value={filter.stage} onChange={(event) => patch({ stage: event.target.value })}>
         <option value="">All stages</option>{[...new Set(data.data.rows.map((row) => row.stage))].sort().map((stage) => <option key={stage} value={stage}>{stageLabel(stage)}</option>)}
@@ -90,7 +92,8 @@ export function SalesTracker() {
       <label><T id="sales.sales-tracker.sort">{"Sort "}</T><Dropdown value={filter.sort} onChange={(event) => patch({ sort: event.target.value as SalesFilter["sort"] })}>
         <option value="activity">Recent activity</option><option value="eventDate">Event date</option><option value="client">Client</option><option value="total">Total</option>
       </Dropdown></label>
-      <label><RoundCheck checked={filter.history} onChange={(event) => patch({ history: event.target.checked })} /><T id="sales.sales-tracker.include-finished-and-lost-events">{" Include finished and lost events"}</T></label>
+      {/* FLOW-709: a checkbox with its label beside it. */}
+      <label className="sales-filter-check"><RoundCheck checked={filter.history} onChange={(event) => patch({ history: event.target.checked })} /><T id="sales.sales-tracker.include-finished-and-lost-events">{" Include finished and lost events"}</T></label>
     </div>
     </Block>
     <Block id="views" name="Saved views" h={3}>
@@ -106,6 +109,10 @@ export function SalesTracker() {
     <Block id="table" name="Sales table" h={24}>
     {/* FLOW-596: the Data table look, sorting and the pager. */}
     <Section title={<T id="sales.sales-tracker.rows" values={{ rowsCount: rows.length }}>{"{rowsCount} rows"}</T>}>
+      {/* FLOW-709: Export CSV in the table's toolbar, not floating above the filters. */}
+      <TableActions table="sales.sales-tracker.table">
+        <Button variant="outline" disabled={!rows.length} onClick={() => download("sales-tracker.csv", salesCsv(rows))}><Download size={16} /><T id="sales.sales-tracker.export-csv">Export CSV</T></Button>
+      </TableActions>
       <DataTable search={false} data={rows} columns={salesColumns(edits)} copyKey="sales.sales-tracker.table" label={<T id="sales.sales-tracker.rows-label">rows</T>} />
     </Section>
     </Block>
@@ -172,13 +179,14 @@ export function SalesReports() {
 // edits its title in place; Salesperson assigns a proposal in place.
 function salesColumns(edits: ReturnType<typeof useProposalEdits>): ColumnDef<SalesRow, unknown>[] {
   return [
-    { id: "kind", header: "Type", accessorFn: (row) => row.kind },
+    // FLOW-709: sentence-case types; the client once, and no leading "· ".
+    { id: "kind", header: "Type", accessorFn: (row) => salesKindLabels[row.kind], cell: ({ row }) => <T id={`sales.sales-tracker.kind.${row.original.kind}`}>{salesKindLabels[row.original.kind]}</T> },
     {
-      id: "client", header: "Client / record", accessorFn: (row) => `${row.client} ${row.title}`,
+      id: "client", header: "Client / record", accessorFn: (row) => clientRecord(row),
       cell: ({ row: { original: row } }) => row.kind === "proposal" && edits.canEdit
-        ? <><Link to={path(row)}>{row.client}</Link>{" · "}<EditableCell label="Proposal title" row={row} edit="text" value={row.title}
+        ? <>{row.client.trim() && <><Link to={path(row)}>{row.client}</Link>{" · "}</>}<EditableCell label="Proposal title" row={row} edit="text" value={row.title}
           save={(_row, value) => edits.save(row.id, { title: value })} /></>
-        : <Link to={path(row)}>{row.client} · {row.title}</Link>,
+        : <Link to={path(row)}>{clientRecord(row)}</Link>,
     },
     { id: "eventDate", header: "Event date", accessorFn: (row) => row.eventDate ?? "", cell: ({ row }) => day(row.original.eventDate) },
     { id: "eventType", header: "Event type", accessorFn: (row) => row.eventType || "—" },

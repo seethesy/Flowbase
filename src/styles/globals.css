@@ -687,6 +687,14 @@ strong {
   color: #5f7065;
   font-size: 11px;
 }
+/* FLOW-705: the info icon beside a KPI label; its tip shows on hover. */
+.kpi-tip {
+  display: inline-flex;
+  vertical-align: -2px;
+  margin-left: 5px;
+  color: #7d8f83;
+  cursor: help;
+}
 .kpi-icon {
   width: 31px;
   height: 31px;

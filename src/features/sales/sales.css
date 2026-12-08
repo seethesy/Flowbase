@@ -3,3 +3,6 @@
 .sales-table{width:100%;border-collapse:collapse;text-align:left}
 .sales-table th,.sales-table td{padding:.6rem;white-space:nowrap}
 .sales-client-event{padding:.75rem 0;border-top:1px solid var(--border,#ddd)}
+
+/* FLOW-709: the "Include finished and lost events" checkbox with its label beside it. */
+.sales-filters label.sales-filter-check{flex-direction:row;align-items:center;gap:.4rem;align-self:center}

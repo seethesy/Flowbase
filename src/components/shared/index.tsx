@@ -18,6 +18,7 @@ import {
   Inbox,
   ArrowUpRight,
   Download,
+  Info,
 } from "lucide-react";
 import {
   createTable,
@@ -1275,18 +1276,29 @@ export function KpiCard({
   value,
   icon,
   comparison,
+  tip,
   onClick,
 }: {
   label: ReactNode;
   value: string | number;
   icon: ReactNode;
   comparison: ReactNode;
+  // FLOW-705: a short explanation of the number, shown on hover (and read by
+  // screen readers) from a small info icon beside the label.
+  tip?: string;
   onClick: () => void;
 }) {
   return (
     <button className="kpi-card" onClick={onClick}>
       <div className="kpi-top">
-        <span>{label}</span>
+        <span>
+          {label}
+          {tip && (
+            <span className="kpi-tip" role="img" aria-label={tip} title={tip}>
+              <Info size={13} aria-hidden="true" />
+            </span>
+          )}
+        </span>
         <span className="kpi-icon">{icon}</span>
       </div>
       <strong>{value}</strong>

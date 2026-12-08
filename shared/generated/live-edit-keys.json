@@ -2103,10 +2103,14 @@
     "lead-dashboard.lead-dashboard-page.lead-dashboard": [],
     "lead-dashboard.lead-dashboard-page.leads": [],
     "lead-dashboard.lead-dashboard-page.median-first-response": [],
+    "lead-dashboard.lead-dashboard-page.no-salesperson": [],
     "lead-dashboard.lead-dashboard-page.received-to-first-contact": [],
     "lead-dashboard.lead-dashboard-page.salespeople": [],
     "lead-dashboard.lead-dashboard-page.sources": [],
+    "lead-dashboard.lead-dashboard-page.statuses": [],
     "lead-dashboard.lead-dashboard-page.to": [],
+    "lead-dashboard.lead-dashboard-page.unknown-source": [],
+    "lead-dashboard.lead-dashboard-page.unknown-user": [],
     "lead-dashboard.lead-dashboard-page.which-lead-sources-are-worth": [],
     "lead-dashboard.lead-dashboard-page.your-leads-by-source-channel": [],
     "lead-detail.lead-detail.all-leads": [],
@@ -2187,6 +2191,7 @@
     ],
     "leads.inbox.deselect-all": [],
     "leads.inbox.eyebrow": [],
+    "leads.inbox.inquiry": [],
     "leads.inbox.lead-count": [
       "count"
     ],
@@ -2197,6 +2202,7 @@
       "count"
     ],
     "leads.inbox.owner.unassigned": [],
+    "leads.inbox.possible-duplicate": [],
     "leads.inbox.search-placeholder": [],
     "leads.inbox.select-all": [],
     "leads.inbox.source-count": [
@@ -3105,6 +3111,27 @@
     "sales.industry.title": [],
     "sales.lost-events.subtitle": [],
     "sales.lost-events.title": [],
+    "sales.overview.booked-events": [],
+    "sales.overview.booked-this-month": [],
+    "sales.overview.booked-value": [
+      "value"
+    ],
+    "sales.overview.contract-not-signed": [],
+    "sales.overview.conversion": [],
+    "sales.overview.conversion-detail": [
+      "converted",
+      "leads"
+    ],
+    "sales.overview.events-next-7-days": [],
+    "sales.overview.invoice-due": [
+      "amount"
+    ],
+    "sales.overview.needs-action": [],
+    "sales.overview.nothing-needs-action": [],
+    "sales.overview.open-proposals": [],
+    "sales.overview.pipeline-value": [],
+    "sales.overview.see-all-leads": [],
+    "sales.overview.waiting-on-reply": [],
     "sales.past-events.subtitle": [],
     "sales.past-events.title": [],
     "sales.pricing.archive": [],
@@ -3169,7 +3196,6 @@
       "rowsCount"
     ],
     "sales.sales-tracker.rows-label": [],
-    "sales.sales-tracker.sales-reports": [],
     "sales.sales-tracker.sales-tracker": [],
     "sales.sales-tracker.salesperson": [],
     "sales.sales-tracker.save-view": [],
@@ -4552,6 +4578,7 @@
     "sales.analytics.",
     "sales.network.",
     "sales.past-events-views.",
+    "sales.sales-tracker.kind.",
     "sales.sales-tracker.table.",
     "settings.categories.",
     "settings.default-settings.readiness-kind.",
@@ -4914,9 +4941,10 @@
     },
     "leads.dashboard": {
       "blocks": [
-        "by-channel-status",
+        "by-channel",
         "by-salesperson",
         "by-source",
+        "by-status",
         "totals"
       ],
       "fieldCards": []
@@ -5102,7 +5130,9 @@
     },
     "sales.overview": {
       "blocks": [
-        "lead-table"
+        "lead-table",
+        "needs-action",
+        "sales-tiles"
       ],
       "fieldCards": []
     },
@@ -5136,7 +5166,6 @@
     },
     "sales.tracker": {
       "blocks": [
-        "actions",
         "filters",
         "table",
         "views"
@@ -5388,6 +5417,7 @@
     "lead-dashboard.by-channel",
     "lead-dashboard.by-salesperson",
     "lead-dashboard.by-source",
+    "lead-dashboard.by-status",
     "leads.inbox.table",
     "payroll.exceptions",
     "payroll.pay",

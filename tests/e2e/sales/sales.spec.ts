@@ -1,7 +1,9 @@
 import { choose, optionTexts } from "../dropdown";
 import { test, expect } from "../auth-fixture";
-import { fallGala, juniper } from "../fixtures";
-import { browserDb, seedRecords } from "../database";
+import { fallGala, juniper, lead } from "../fixtures";
+import { startEditing, cancelEditing } from "../live-edit";
+import { expectNoCrowding } from "../no-crowding";
+import { browserDb, seedLeads, seedRecords } from "../database";
 import { proposals, paymentScheduleItems, payments, proposalMappings, proposalVersionMappings, proposalVersions } from "../../../worker/db/schema";
 import { eq } from "drizzle-orm";
 
@@ -11,7 +13,7 @@ test("sales tracker filters, saved views, export and live proposal stages", asyn
   await browserDb(async (db) => { await db.insert(proposals).values({ id: proposalId, eventId: fallGala().id, clientId: juniper().id, title: "Gala proposal" }); });
   await page.goto("/#/sales/analytics");
   await expect(page.getByRole("heading", { name: "Sales tracker" })).toBeVisible();
-  await choose(page.getByRole("combobox", { name: "Type" }), "proposal");
+  await choose(page.getByRole("combobox", { name: "Type" }), "Proposal");
   await expect(page.getByRole("table").getByText("Gala proposal")).toBeVisible();
   await page.getByRole("textbox", { name: "Search", exact: true }).fill("Gala");
   await page.getByLabel("New view name").fill("Gala proposals");
@@ -63,4 +65,37 @@ test("client tracker includes finished and closed events with balances", async (
   await page.goto("/#/sales/analytics?view=reports");
   await expect(page.getByRole("heading", { name: "Sales reports" })).toBeVisible();
   await expect(page.getByRole("table").first().getByText("Closed")).toBeVisible();
+});
+
+// FLOW-709: sentence-case types, the client once and no leading "· ", the
+// Include finished and lost checkbox, Export CSV in the table toolbar, and the
+// page reading Sales tracker throughout; at 1280 with the editor open.
+test("the Sales tracker shows plain values, a finished-and-lost checkbox and its export in the table toolbar", async ({ page }) => {
+  await seedRecords({ clients: [juniper()], events: [{ ...fallGala(), status: "finished" }] });
+  await seedLeads([lead({ name: "Kevin Example", status: "pitching" })]);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/#/sales/analytics");
+  await expect(page.getByRole("heading", { name: "Sales tracker", level: 1 })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Sales tracker" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("main").getByRole("link", { name: "Sales reports" })).toHaveCount(0);
+  const table = page.getByRole("table");
+  const leadRow = table.getByRole("row").filter({ hasText: "Kevin Example" });
+  await expect(leadRow.getByRole("cell").first()).toHaveText("Lead");
+  await expect(leadRow).not.toContainText("Kevin Example · Kevin Example");
+  await expect(leadRow.getByRole("link")).not.toHaveText(/^·/);
+  await expect(table.getByRole("cell", { name: /^(lead|client|event|proposal)$/ })).toHaveCount(0);
+  const clientRow = table.getByRole("row").filter({ has: page.getByRole("cell", { name: "Client", exact: true }) }).first();
+  await expect(clientRow.getByRole("link")).toHaveText(juniper().name);
+  // The finished event shows only with the checkbox on.
+  await expect(table.getByText(fallGala().title)).toHaveCount(0);
+  const history = page.getByRole("checkbox", { name: "Include finished and lost events" });
+  await history.check();
+  await expect(table.getByText(fallGala().title).first()).toBeVisible();
+  await history.uncheck();
+  await expect(table.getByText(fallGala().title)).toHaveCount(0);
+  await expect(page.locator(".table-toolbar").getByRole("button", { name: "Export CSV" })).toBeVisible();
+  await startEditing(page);
+  await expectNoCrowding(page.locator(".sales-filters"));
+  await expect(history).toBeVisible();
+  await cancelEditing(page);
 });
