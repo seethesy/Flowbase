@@ -38,7 +38,7 @@ import type { CodeColumns } from "../../app/live-edit/layout-state";
 import { openInNewTab, rowLinkProps } from "../../components/shared/row-link";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { T, LabelT, Plural } from "../../app/copy";
-import { calendarRange, calendarWhenParts, toCalendarEntries, type CalendarView } from "./calendar-entries";
+import { calendarRange, calendarScrollTime, calendarWhenParts, toCalendarEntries, type CalendarView } from "./calendar-entries";
 import { useMonthCells } from "./calendar-month";
 import { useEntryTooltip } from "./calendar-tooltip";
 import { weekRange, type WeekRange } from "./calendar-week";
@@ -308,6 +308,11 @@ export function CalendarPage() {
     if (api.view.type !== fullCalendarViews[view]) api.changeView(fullCalendarViews[view], date);
     else api.gotoDate(date);
   }, [date, view]);
+  // FLOW-722: Week and Day open at the earliest event in range, else 8 AM.
+  const scrollTime = calendarScrollTime(entries, range.table);
+  useEffect(() => {
+    if (view !== "month") calendarRef.current?.getApi().scrollToTime(scrollTime);
+  }, [date, view, scrollTime]);
   // FLOW-614: an event opens its page (Ctrl/Cmd-click a new tab; a
   // middle-click follows the chip's own link).
   const open = (click: EventClickArg) => {
@@ -323,25 +328,26 @@ export function CalendarPage() {
     } else navigate(String(click.event.extendedProps.path));
   };
   // The Admin's role defaults (FLOW-66); personal saved views went with FLOW-613.
+  // FLOW-722: they sit in a Saved views menu, one "Save as default for …" per role.
   const roleDefaults = views.data?.roles ?? null;
   const viewControls = roleDefaults && (
       <div className="calendar-views" data-testid="calendar-views">
         {(
           <Dropdown
             variant="filter"
-            aria-label="Save as role default"
+            aria-label="Saved views"
             data-testid="calendar-role-default"
             value=""
-            placeholder={<T id="calendar.calendar-page.save-role-default">Save as default for a role…</T>}
+            placeholder={<T id="calendar.calendar-page.saved-views">Saved views</T>}
             options={roles.map((role) => ({
               value: role,
               label: (
                 <>
-                  {roleLabel(role)}
+                  <T id="calendar.calendar-page.save-default-for" values={{ role: roleLabel(role) }}>{"Save as default for {role}"}</T>
                   {roleDefaults[role] && <small> <T id="calendar.calendar-page.role-has-default">(has a default)</T></small>}
                 </>
               ),
-              text: roleLabel(role),
+              text: `Save as default for ${roleLabel(role)}`,
             }))}
             onValueChange={(role) => {
               if (!role) return;
@@ -515,7 +521,9 @@ export function CalendarPage() {
           now={nowInNewYork}
           headerToolbar={false}
           eventTimeFormat={eventTimeFormat}
-          height="auto"
+          // Week and Day scroll inside the panel, so they can open at an hour.
+          height={view === "month" ? "auto" : 640}
+          scrollTime={scrollTime}
           fixedWeekCount={false}
           dayMaxEvents={cells.maxEvents}
           moreLinkContent={(arg: { num: number }) => (cells.small ? `+${arg.num}` : `+${arg.num} more`)}

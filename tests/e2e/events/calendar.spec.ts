@@ -390,7 +390,8 @@ databaseTest("opens a Kitchen Staff user with the kitchen default, with no perso
 test("the Admin saves a role's default view (FLOW-66)", async ({ page }) => {
   await seedSchedules();
   await page.goto("/#/events/overview?date=2026-09-17&layers=shifts");
-  await choose(page.getByRole("combobox", { name: "Save as role default" }), "salesperson");
+  // FLOW-722: role defaults sit in the Saved views menu.
+  await choose(page.getByRole("combobox", { name: "Saved views" }), "salesperson");
   await expect(page.getByRole("status").filter({ hasText: "Saved as the default view for Salesperson." })).toBeVisible();
   const saved = await browserDb((db) => db.select().from(s.calendarViews).where(eq(s.calendarViews.role, "salesperson")));
   expect(saved.map((row) => row.filter.layers)).toEqual([["shifts"]]);
@@ -647,16 +648,44 @@ test("groups events into Pending, Confirmed, Done and Lost", async ({ page }) =>
   await expect(table.locator(".table-edit-trigger")).toHaveCount(0);
 });
 
-// FLOW-373: Date & Time, then Event Type; Address instead of Venue; read-only.
-test("the upcoming events table shows Event Type and Address and can't be edited", async ({ page }) => {
+// FLOW-373: Date & Time, then Event Type; read-only. FLOW-722: Venue only,
+// the address on hover.
+test("the upcoming events table shows Event Type and Venue and can't be edited", async ({ page }) => {
   await seedSchedules();
   await page.goto("/#/events/overview?date=2026-09-17");
   const table = page.locator(".calendar-events-table");
   await expect(table.getByRole("row", { name: /Fall gala/ })).toBeVisible();
   const headers = (await table.locator("thead th").allTextContents()).map((text) => text.replace(/[↑↓]/g, "").trim()).filter(Boolean);
   expect(headers.slice(0, 3)).toEqual(["Status", "Date & Time", "Event Type"]);
-  expect(headers).toContain("Address");
-  expect(headers).not.toContain("Venue");
+  expect(headers).toContain("Venue");
+  expect(headers).not.toContain("Address");
+  // No venue: the address shows, and is the hover text.
+  await expect(table.locator(".calendar-venue").first()).toHaveAttribute("title", "100 Garden Way, Arlington, VA");
+  // Guests isn't cut.
+  const guests = table.locator("thead th").filter({ hasText: "Guests" });
+  expect(await guests.evaluate((th) => th.scrollWidth <= th.clientWidth)).toBe(true);
   await expect(table.locator(".table-edit-trigger")).toHaveCount(0);
   await expect(table.getByRole("checkbox")).toHaveCount(0);
+});
+
+// FLOW-722: Week and Day open at the earliest event in range (8 AM when
+// empty); a cut chip shows its full title on hover.
+test("Week opens at the 6 PM event and Day at 8 AM when empty (FLOW-722 AC1)", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const title = "Holiday party for the whole downtown office team and their guests";
+  await seedRecords({ clients: [juniper()], events: [{ ...gala(), title, startTime: "18:00", endTime: "22:00" }] });
+  await page.goto("/#/events/overview?date=2026-09-17&view=week");
+  const chip = page.locator(".fc-timegrid .calendar-event").first();
+  await expect(chip).toBeVisible();
+  // AC1: shown without scrolling the page or the grid.
+  await expect(chip).toBeInViewport();
+  // AC2: hovering the cut chip shows its full title.
+  await chip.hover();
+  await expect(page.getByRole("tooltip")).toContainText(title);
+  // An empty day opens at 8 AM.
+  await page.goto("/#/events/overview?date=2026-09-20&view=day");
+  await expect(page.locator('.fc-timegrid-slot-label[data-time="08:00:00"]')).toBeInViewport();
+  await expect(page.locator('.fc-timegrid-slot-label[data-time="02:00:00"]')).not.toBeInViewport();
+  await startEditing(page);
+  await expectNoCrowding(page.locator(".filter-row").filter({ has: page.getByTestId("calendar-status") }).first());
 });
