@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, Lock, LockOpen, Plus, Trash2 } from "lucide-react";
 import {
   adjustmentTypes,
@@ -127,6 +127,12 @@ export function SearchAdd({ label, placeholder, options, disabled, onPick, creat
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
+  // Leaving the box closes the list a moment later (so a click on an option
+  // still lands). Coming back first cancels that close: a quick leave and
+  // return (fill a custom item's form, then search again) keeps the new list open.
+  const closing = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const keepOpen = () => { clearTimeout(closing.current); closing.current = undefined; };
+  useEffect(() => keepOpen, []);
   const typed = query.trim().toLocaleLowerCase();
   const matches = typed
     ? options.filter((option) => option.label.toLocaleLowerCase().includes(typed) || (option.hint ?? "").toLocaleLowerCase().includes(typed)).slice(0, 12)
@@ -148,8 +154,9 @@ export function SearchAdd({ label, placeholder, options, disabled, onPick, creat
       <input role="combobox" aria-label={label} aria-expanded={shown} aria-controls={listId} aria-autocomplete="list"
         aria-activedescendant={shown && entries[active] ? `${listId}-${entries[active].key}` : undefined}
         placeholder={placeholder} value={query} disabled={disabled}
-        onChange={(event) => { setQuery(event.target.value); setOpen(true); setActive(0); }}
-        onKeyDown={keys} onFocus={() => { if (browse) setOpen(true); }} onBlur={() => setTimeout(() => setOpen(false), 150)} />
+        onChange={(event) => { keepOpen(); setQuery(event.target.value); setOpen(true); setActive(0); }}
+        onKeyDown={keys} onFocus={() => { keepOpen(); if (browse) setOpen(true); }}
+        onBlur={() => { keepOpen(); closing.current = setTimeout(() => { closing.current = undefined; setOpen(false); }, 150); }} />
       {shown && (
         <ul id={listId} role="listbox" aria-label={label} className="search-add-list">
           {entries.map((entry, index) => (
