@@ -258,7 +258,7 @@ test("a recipe with no ingredient costs reads Not costed; Associated items' butt
   await seedInventory({ items: [basil] });
   const admin = seedUsers[0];
   const dish = await browserDb((db) => createRecipe(db, { userId: admin.id, role: admin.role }, recipeInputSchema.parse({
-    name: "Synthetic pesto", category: "Sauces", description: "",
+    name: "Synthetic pesto", category: "Mains", description: "",
     lines: [{ itemId: basil.id, quantity: 4, unit: "oz", prepNote: "" }],
     steps: [], finishingNote: "", yield: { servings: 8, portionSize: "" }, allergens: [], dietaryTags: [],
   })));
