@@ -9,6 +9,7 @@ export const apiErrorSchema = z.object({
 export const healthSchema = z.object({
   ok: z.literal(true),
   version: z.string(),
+  jobs: z.enum(["ok", "stalled"]),
   database: z.enum(["reachable", "unreachable", "not_configured"]),
 });
 export type DatabaseStatus = z.infer<typeof healthSchema>["database"];

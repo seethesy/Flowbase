@@ -1,3 +1,4 @@
+import { systemStatusSchema } from "../../shared/system-health";
 import { invoiceSchema } from "../../shared/invoices";
 import { noteDocSchema, noteDocSummarySchema } from "../../shared/notes";
 import { documentTemplateSchema, templateSummarySchema } from "../../shared/document-template";
@@ -190,6 +191,7 @@ export function responseSchema(
   if (resource === "admin" && id === "usage") return z.array(z.object({ percent: z.number().nullable() }));
   if (resource === "admin" && id === "collector-health") return z.array(z.object({ status: z.string() }));
   // Settings › Connections (FLOW-627).
+  if (resource === "admin" && id === "system-status") return systemStatusSchema;
   if (resource === "admin" && id === "connections") return connectionsSchema;
   if (resource === "admin" && id === "sms-outbox") return z.array(z.object({ id: z.string(), status: z.string() }));
   if (resource === "admin" && ["jobs", "ingest-receipts"].includes(id ?? "")) return z.array(z.unknown());

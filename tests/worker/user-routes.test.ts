@@ -40,7 +40,9 @@ const env = {
   APP_URL: "https://app.example",
 };
 const withDb: RunWithDb = (_env, run) => run({} as Db);
-const app = createApp({ withDb, resolveActor: async () => actor });
+// Invitation tests mock delivery; realtime has its own tests and must not
+// contact the invented Supabase host after a successful write.
+const app = createApp({ withDb, resolveActor: async () => actor, publishChanged: async () => {} });
 const input = {
   email: user.email,
   role: user.role,

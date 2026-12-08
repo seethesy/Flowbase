@@ -1,3 +1,4 @@
+import { scanSystemHealth } from "../records/settings/system-health";
 import { collectedLeadSchema, collectorRunSchema } from "../../shared/collector";
 import { backupRuns, collectorRuns } from "../db/schema";
 import { backupRunSchema } from "../../shared/backup-runs";
@@ -72,6 +73,7 @@ export const ingestProcessors = new Map<string, IngestProcessor>([
         .insert(backupRuns)
         .values({ runId, startedAt: new Date(startedAt), finishedAt: new Date(finishedAt), ...run })
         .onConflictDoNothing();
+      await scanSystemHealth(db);
     },
   ],
   [

@@ -3462,6 +3462,71 @@
     "settings.sms-settings.save": [],
     "settings.sms-settings.sms-settings": [],
     "settings.staff.title": [],
+    "settings.system.attempts": [
+      "attempts",
+      "time"
+    ],
+    "settings.system.attention": [
+      "count"
+    ],
+    "settings.system.backup": [],
+    "settings.system.backup-detail": [
+      "bytes",
+      "files"
+    ],
+    "settings.system.check": [],
+    "settings.system.checked": [
+      "time"
+    ],
+    "settings.system.configured": [],
+    "settings.system.database": [],
+    "settings.system.email": [],
+    "settings.system.failed": [],
+    "settings.system.hide": [],
+    "settings.system.job-counts": [
+      "failed",
+      "time",
+      "waiting"
+    ],
+    "settings.system.jobs": [],
+    "settings.system.last-backup": [
+      "time"
+    ],
+    "settings.system.last-email": [
+      "time"
+    ],
+    "settings.system.missed": [
+      "time"
+    ],
+    "settings.system.not-checked": [],
+    "settings.system.not-configured": [],
+    "settings.system.open-runs": [],
+    "settings.system.passed": [],
+    "settings.system.reachable": [],
+    "settings.system.restore": [],
+    "settings.system.restore-counts": [
+      "expectedMigrations",
+      "expectedTables",
+      "migrations",
+      "tables"
+    ],
+    "settings.system.retry": [],
+    "settings.system.running": [],
+    "settings.system.show": [],
+    "settings.system.stalled": [],
+    "settings.system.storage": [],
+    "settings.system.storage-detail": [
+      "bytes",
+      "provider"
+    ],
+    "settings.system.storage-unknown": [],
+    "settings.system.title": [],
+    "settings.system.unreachable": [],
+    "settings.system.version": [
+      "time",
+      "version"
+    ],
+    "settings.system.web": [],
     "settings.templates.title": [],
     "shared.confirmation-dialog.cancel": [],
     "shared.confirmation-dialog.confirm": [],
@@ -5103,6 +5168,7 @@
         "eventective",
         "lead-mailbox",
         "square",
+        "system-status",
         "zoominfo"
       ],
       "fieldCards": []

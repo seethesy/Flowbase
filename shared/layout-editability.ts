@@ -244,7 +244,7 @@ export const partBlocks: Record<string, PartKind> = {
   ...parts("settings.events", "controls", ["fields", "event-cards"]),
   ...parts("settings.inventory", "controls", ["drink-packages"]),
   // FLOW-627: each outside service's status and setup steps.
-  ...parts("settings.connections", "controls", ["docusign", "square", "eventbrite", "bark", "eventective", "zoominfo", "lead-mailbox"]),
+  ...parts("settings.connections", "controls", ["system-status", "docusign", "square", "eventbrite", "bark", "eventective", "zoominfo", "lead-mailbox"]),
   ...parts("settings.history", "controls", ["roles"]),
   // FLOW-539: Settings › Navigation, an editor with its own Save.
   ...parts("settings.navigation", "controls", ["navigation"]),

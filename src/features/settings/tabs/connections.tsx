@@ -1,3 +1,5 @@
+import { systemStatusSchema } from "../../../../shared/system-health";
+import { SystemStatusCard } from "./system-status";
 import { useState, type ReactNode } from "react";
 import { Block, PageGrid } from "../../../app/live-edit/page-grid";
 import type { CodeColumns } from "../../../app/live-edit/layout-state";
@@ -5,7 +7,7 @@ import { useResource } from "../../../app/useResource";
 import { T } from "../../../app/copy";
 import { Button, ErrorText, LoadingSkeleton, Section } from "../../../components/shared";
 import { request } from "../../../services/core";
-import { connectionSecrets, connectionsSchema, type Connection, type ConnectionService } from "../../../../shared/connections";
+import { connectionSecrets, type Connection, type ConnectionService } from "../../../../shared/connections";
 import { formatBusinessDateTime } from "../../../../shared/time";
 
 // Settings › Connections (FLOW-627, Admin): one card per outside service with
@@ -102,15 +104,16 @@ const services: Record<ConnectionService, Service> = {
   },
 };
 const order = Object.keys(services) as ConnectionService[];
-const columns: CodeColumns = { columns: [["docusign", "bark", "lead-mailbox"], ["square", "eventective"], ["eventbrite", "zoominfo"]] };
+const columns: CodeColumns = { above: ["system-status"], columns: [["docusign", "bark", "lead-mailbox"], ["square", "eventective"], ["eventbrite", "zoominfo"]] };
 
 export function ConnectionsTab() {
-  const connections = useResource(["settings-connections"], () => request(connectionsSchema, "/api/admin/connections"));
+  const connections = useResource(["settings-system-status"], () => request(systemStatusSchema, "/api/admin/system-status"));
   if (connections.error) return <ErrorText message={connections.error} />;
   if (!connections.data) return <LoadingSkeleton />;
-  const byService = new Map(connections.data.map((connection) => [connection.service, connection]));
+  const byService = new Map(connections.data.connections.map((connection) => [connection.service, connection]));
   return <PageGrid pageKey="settings.connections" columns={columns}
-    blockIds={["docusign", "square", "eventbrite", "bark", "eventective", "zoominfo", "lead-mailbox"]}>
+    blockIds={["system-status", "docusign", "square", "eventbrite", "bark", "eventective", "zoominfo", "lead-mailbox"]}>
+    <Block id="system-status" name="System status" h={22}><SystemStatusCard resource={connections} /></Block>
     {order.map((service) => {
       const connection = byService.get(service);
       return connection && <Block key={service} id={service} name={services[service].label} h={10}><ConnectionCard connection={connection} /></Block>;

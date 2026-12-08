@@ -43,6 +43,7 @@
     },
     // Production database. Workers Builds deploys it from main (npm run deploy).
     "production": {
+      "version_metadata": { "binding": "CF_VERSION_METADATA" },
       "name": "flowbase",
       // Custom domain (FLOW-638): the app's address is acecrm.cloud, www is a second
       // host. The workers.dev address stays on forever: its pages redirect once

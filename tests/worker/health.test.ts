@@ -32,3 +32,16 @@ it("reuses a recent database probe", async () => {
   expect(await checkDatabase(env)).toBe("reachable");
   expect(sql).toHaveBeenCalledTimes(1);
 });
+
+it.each([null, new Date(Date.now() - 16 * 60_000), new Date()])("reads the durable cron heartbeat (%s)", async (at) => {
+  const { checkJobs } = await import("../../worker/health");
+  sql.mockResolvedValue(at ? [{ last_completed_at: at }] : []);
+  expect(await checkJobs({ ASSETS: { fetch }, HYPERDRIVE: { connectionString: `postgres://jobs-${at}` } }))
+    .toBe(at && Date.now() - +at < 15 * 60_000 ? "ok" : "stalled");
+  expect(sql.end).toHaveBeenCalled();
+});
+it("reports stalled when the heartbeat cannot be read", async () => {
+  const { checkJobs } = await import("../../worker/health");
+  sql.mockRejectedValue(new Error("offline"));
+  expect(await checkJobs({ ASSETS: { fetch }, HYPERDRIVE: { connectionString: "postgres://jobs-offline" } })).toBe("stalled");
+});

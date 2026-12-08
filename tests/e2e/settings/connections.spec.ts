@@ -12,7 +12,7 @@ test("FLOW-627 AC1, AC2: an Admin sees a card per service with its status and se
   await page.goto("/#/settings?view=connections");
   await expect(page.getByRole("heading", { name: "Connections", level: 1 })).toBeVisible();
   const panel = page.locator("#record-panel");
-  await expect(panel.locator("section.panel h2")).toHaveText(services);
+  await expect(panel.locator("section.panel h2")).toHaveText(["System status", ...services]);
   await expect(panel.locator("[data-status='not_set_up']")).toHaveCount(7);
   const square = panel.locator("[data-connection='square']");
   await expect(square.getByRole("status")).toHaveText("Not set up");
@@ -30,7 +30,7 @@ test("FLOW-627: the Connections cards fit at 1280×800 with the editor open", as
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/#/settings?view=connections");
   const panel = page.locator("#record-panel");
-  await expect(panel.locator("section.panel h2")).toHaveCount(7);
+  await expect(panel.locator("section.panel h2")).toHaveCount(8);
   await startEditing(page);
   for (const card of await panel.locator(".connection-card").all()) {
     await card.scrollIntoViewIfNeeded();
