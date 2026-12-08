@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Plus } from "lucide-react";
 import { type ColumnDef } from "@tanstack/react-table";
-import { type Recipe, type RecipeInput } from "../../../shared/recipes";
+import { recipeNotCosted, type Recipe, type RecipeInput } from "../../../shared/recipes";
 import { type Unit } from "../../../shared/units";
 import { canSeeField } from "../../../shared/visibility";
 import { utcToBusinessTime } from "../../../shared/time";
@@ -145,8 +145,12 @@ export function RecipeList() {
           {
             id: "perServing",
             header: "Cost per serving",
+            // FLOW-730: no costed ingredient reads "Not costed", not $0.00.
             accessorFn: (recipe: Recipe) =>
-              centsLabel(recipe.cost?.perServingCents ?? null),
+              recipeNotCosted(recipe) ? "Not costed" : centsLabel(recipe.cost?.perServingCents ?? null),
+            cell: ({ row }: { row: { original: Recipe } }) => recipeNotCosted(row.original)
+              ? <span className="muted"><T id="recipes.recipe-list.not-costed">Not costed</T></span>
+              : centsLabel(row.original.cost?.perServingCents ?? null),
           },
         ]),
     { id: "updated", header: "Updated", accessorFn: (recipe) => recipe.updatedAt,

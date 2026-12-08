@@ -8,6 +8,7 @@ import {
   recipeSchema,
   recipeCost,
   recipeInputSchema,
+  recipeNotCosted,
   scaleRecipe,
   type RecipeIngredient,
   type RecipeInput,
@@ -246,5 +247,20 @@ describe("recipe scaling (FLOW-98)", () => {
       ok: false,
       reason: "no_yield",
     });
+  });
+});
+
+// FLOW-730: a dish with no costed line reads "Not costed", not $0.00.
+describe("recipeNotCosted", () => {
+  const none = { source: "none" as const, cents: 0, problem: null };
+  const line = { cost: none };
+  it("is true when no line has a cost, or there are no lines", () => {
+    expect(recipeNotCosted({ lines: [line, line] as never, cost: recipeCost([none, none], 4) })).toBe(true);
+    expect(recipeNotCosted({ lines: [], cost: recipeCost([], 4) })).toBe(true);
+  });
+  it("is false once one line has a cost, even $0, or when costs are hidden", () => {
+    const entered = { source: "entered" as const, cents: 0, problem: null };
+    expect(recipeNotCosted({ lines: [line, line] as never, cost: recipeCost([none, entered], 4) })).toBe(false);
+    expect(recipeNotCosted({ lines: [line] as never, cost: null })).toBe(false);
   });
 });

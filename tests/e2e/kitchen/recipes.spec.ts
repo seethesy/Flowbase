@@ -7,6 +7,8 @@ import { seedUsers } from "../../../worker/db/seed";
 import { createRecipe } from "../../../worker/records/kitchen/recipes";
 import { recipeInputSchema } from "../../../shared/recipes";
 import { consumable } from "../fixtures";
+import { startEditing } from "../live-edit";
+import { expectNoCrowding } from "../no-crowding";
 
 // The Tuscan Chicken ingredients in the catalog, with no unit costs yet.
 const tuscanCatalogItems = () =>
@@ -244,4 +246,40 @@ test("shows a dish's subcategory, every menu category and its allergen note", as
   await expect(page.getByText("Also listed under Sides")).toBeVisible();
   await expect(page.getByText("Milk (in the jus)")).toBeVisible();
   await expect(page.getByText(/^Subcategory:/)).toHaveCount(0);
+});
+
+// FLOW-730: a dish with no costed ingredient reads "Not costed" in the list and
+// on its page, and Associated items' buttons stay inside their card at 1280px
+// with the editor open.
+test("a recipe with no ingredient costs reads Not costed; Associated items' buttons stay in the card (FLOW-730)", async ({ page, isMobile }) => {
+  test.skip(isMobile, "The editor is desktop.");
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const basil = consumable("Synthetic basil", { unit: "oz", details: { unitCostCents: null } });
+  await seedInventory({ items: [basil] });
+  const admin = seedUsers[0];
+  const dish = await browserDb((db) => createRecipe(db, { userId: admin.id, role: admin.role }, recipeInputSchema.parse({
+    name: "Synthetic pesto", category: "Sauces", description: "",
+    lines: [{ itemId: basil.id, quantity: 4, unit: "oz", prepNote: "" }],
+    steps: [], finishingNote: "", yield: { servings: 8, portionSize: "" }, allergens: [], dietaryTags: [],
+  })));
+  await page.goto("/#/recipes");
+  const row = page.getByRole("row", { name: /Synthetic pesto/ });
+  await expect(row).toContainText("Not costed");
+  await expect(row).not.toContainText("$0.00");
+
+  await page.goto(`/#/recipes/${dish.id}`);
+  await expect(page.getByRole("row", { name: /^Batch cost Not costed/ })).toBeVisible();
+  await expect(page.getByRole("row", { name: /^Per serving Not costed/ })).toBeVisible();
+  await expect(page.locator(".at-a-glance")).toContainText("Not costed");
+
+  await startEditing(page);
+  const card = page.locator('[data-block-id="associated-items"]');
+  const save = card.getByRole("button", { name: "Save associated items" });
+  await save.scrollIntoViewIfNeeded();
+  await expect(save).toBeVisible();
+  const outer = (await card.locator("section").first().boundingBox())!;
+  const inner = (await save.boundingBox())!;
+  expect(inner.x).toBeGreaterThanOrEqual(outer.x);
+  expect(inner.x + inner.width).toBeLessThanOrEqual(outer.x + outer.width);
+  await expectNoCrowding(card.locator(".associated-items-actions"));
 });
