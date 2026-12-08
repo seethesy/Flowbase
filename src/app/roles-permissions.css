@@ -3,9 +3,12 @@
   width: 100%;
 }
 .role-manager-actions { display: flex; gap: 6px; }
+.role-manager-actions .btn { min-height: 28px; padding-block: 3px; }
+/* FLOW-746: compact rows, so Settings › Staff › Roles & access (Roles, Areas
+   and Dashboard cards on one page) stays under 2,000px. */
 .perm-grid th,
 .perm-grid td {
-  padding: 6px 8px;
+  padding: 2px 8px;
   text-align: left;
   vertical-align: middle;
   white-space: nowrap;
