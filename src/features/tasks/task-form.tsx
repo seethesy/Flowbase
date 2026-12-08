@@ -1,13 +1,13 @@
 import { TimeInput } from "../../components/shared/time-input";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { PeoplePicker } from "../../components/ui/people-picker";
-import { useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 import { taskPriorities, taskPriorityLabels, taskTypeLabels, taskTypes, type TaskPriority, type TaskType } from "../../../shared/tasks";
 import { businessTimeToUtc, formatBusinessDate, isBusinessTime } from "../../../shared/time";
 import { taskManagerRoles } from "../../../shared/access";
 import { usePermissions } from "../../app/permissions";
 import { useResource } from "../../app/useResource";
-import { Button, DetailDrawer, FormField, ErrorText } from "../../components/shared";
+import { DetailDrawer, DrawerFooter, FormField, ErrorText } from "../../components/shared";
 import { eventsApi } from "../../services/core";
 import { staffApi } from "../../services/staff";
 import { tasksApi } from "../../services/tasks";
@@ -70,6 +70,7 @@ export function NewTaskDrawer({
   const [managers, setManagers] = useState<string[] | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const formId = useId();
   if (!actor) return null;
   // The current user when they can manage tasks; otherwise the configured defaults.
   const mayManage = (taskManagerRoles as readonly string[]).includes(actor.role);
@@ -118,8 +119,10 @@ export function NewTaskDrawer({
       onClose={onClose}
       title={<T id="task-lists.new-task-drawer.new-task">New task</T>}
       description={<T id="task-lists.new-task-drawer.add-a-task-for-yourself">Add a task for yourself or the team.</T>}
+      footer={<DrawerFooter form={formId} onCancel={onClose} cancelLabel={<T id="task-lists.new-task-drawer.cancel">Cancel</T>}
+        saveLabel={<T id="task-lists.new-task-drawer.add-task">Add task</T>} saveDisabled={busy || !title.trim()} />}
     >
-      <form className="task-form" onSubmit={submit}>
+      <form id={formId} className="task-form" onSubmit={submit}>
         <ErrorText message={error} />
         <FormField label={<T id="task-lists.new-task-drawer.title">Title</T>}>
           <input
@@ -196,14 +199,6 @@ export function NewTaskDrawer({
           <RoundCheck checked={needsApproval} onChange={(e) => setNeedsApproval(e.target.checked)} />
           <T id="task-lists.new-task-drawer.mark-needs-approval">Mark needs approval</T>
         </label>
-        <div className="form-actions">
-          <Button type="button" variant="outline" onClick={onClose}>
-            <T id="task-lists.new-task-drawer.cancel">Cancel</T>
-          </Button>
-          <Button type="submit" disabled={busy || !title.trim()}>
-            <T id="task-lists.new-task-drawer.add-task">Add task</T>
-          </Button>
-        </div>
       </form>
     </DetailDrawer>
   );

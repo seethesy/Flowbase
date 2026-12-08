@@ -3,7 +3,8 @@ import ts from "typescript";
 // FLOW-449: every button whose action deletes is red. A button counts as a
 // delete button when its label (text, aria-label, title or a wording key) says
 // "delete" (a wording key's default text included), or it shows a trash icon. It is red when it uses
-// variant="destructive" (white on red) or variant="destructive-ghost" (red text
+// variant="destructive" (white on red), variant="destructive-outline" (red text
+// and border, a row's Delete, FLOW-738) or variant="destructive-ghost" (red text
 // or icon), or the live-edit red trash class "layout-delete".
 
 export type DeleteButton = { file: string; line: number; label: string; red: boolean };
@@ -47,7 +48,7 @@ export function findDeleteButtons(file: string, source: string): DeleteButton[] 
         if (trash || /\bdelete\b/i.test(label)) {
           const variant = attr(opening, "variant") ?? "";
           const className = attr(opening, "className") ?? "";
-          const red = /"destructive(-ghost)?"/.test(variant) || (/\blayout-delete\b/.test(className) && !/layout-delete--neutral/.test(className));
+          const red = /"destructive(-ghost|-outline)?"/.test(variant) || (/\blayout-delete\b/.test(className) && !/layout-delete--neutral/.test(className));
           found.push({ file, line: sourceFile.getLineAndCharacterOfPosition(opening.getStart()).line + 1, label: label || "(trash icon)", red });
         }
       }

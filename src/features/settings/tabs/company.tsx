@@ -3,7 +3,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { companyProfileSchema, MAX_LOGO_LENGTH, type CompanyProfile } from "../../../../shared/settings";
 import { settingsApi, useBusinessSettings } from "../../../services/settings";
 import { Block, PageGrid } from "../../../app/live-edit/page-grid";
-import { Button, FormField, Section } from "../../../components/shared";
+import { Button, FormField, Section, UploadField } from "../../../components/shared";
 import { T } from "../../../app/copy";
 import { DefaultsCard, SmsSettingsCard } from "./defaults";
 import { EmailSettings } from "../../home/notifications";
@@ -80,13 +80,12 @@ function CompanySettings() {
     { id: "invoice-payment-text", content: <div className="invoice-payment-settings"><h3><T id="settings.company-settings.invoices">Invoices</T></h3>
       {paymentMethods.map((method) => <FormField key={method} label={paymentMethodLabels[method]}><textarea value={draft.invoicePaymentText[method]} onChange={(e) => set("invoicePaymentText", { ...draft.invoicePaymentText, [method]: e.target.value })} maxLength={4000} /></FormField>)}
     </div> },
-    { id: "logo", content: <><FormField label={<T id="settings.company-settings.logo">Logo</T>} hint={<T id="settings.company-settings.png-jpeg-or-webp-resized">PNG, JPEG or WebP; resized before saving.</T>}>
-      <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => {
-        const file = e.target.files?.[0];
+    { id: "logo", content: <><UploadField heading={<T id="settings.company-settings.logo">Logo</T>} label="Logo"
+      hint={<T id="settings.company-settings.png-jpeg-or-webp-resized">PNG, JPEG or WebP; resized before saving.</T>}
+      accept="image/png,image/jpeg,image/webp" onFiles={([file]) => {
         if (!file) return;
         resizeLogo(file).then((logo) => set("logo", logo), (error) => save.fail(messageOf(error)));
       }} />
-    </FormField>
       {draft.logo && <div className="settings-logo">
         <img src={draft.logo} alt="Logo preview" />
         <LayoutRow rowKey="company.logo-actions"><Button type="button" variant="outline" onClick={() => set("logo", null)}>

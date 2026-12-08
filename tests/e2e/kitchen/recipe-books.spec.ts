@@ -83,8 +83,14 @@ test("a salesperson selects ten dishes and prints a branded client PDF or catego
   await expect(page.getByRole("heading", { name: "Tuscan Chicken", exact: true })).toBeVisible();
   await expect(page.locator(".client-recipe-grid")).not.toContainText("Sear until golden.");
   await expect(page.locator(".client-recipe-grid")).not.toContainText("Internal");
-  for (const dish of dishes) await page.getByRole("checkbox", { name: `Select ${dish.name}`, exact: true }).check();
-  await page.getByRole("link", { name: "Print selected (10)" }).click();
+  // FLOW-740 AC2: the one Print button says what it prints.
+  await expect(page.getByRole("link", { name: "Print all dishes" })).toBeVisible();
+  await page.getByRole("checkbox", { name: `Select ${dishes[0].name}`, exact: true }).check();
+  await page.getByRole("checkbox", { name: `Select ${dishes[1].name}`, exact: true }).check();
+  await expect(page.getByRole("link", { name: "Print 2 selected" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Print all dishes" })).toHaveCount(0);
+  for (const dish of dishes.slice(2)) await page.getByRole("checkbox", { name: `Select ${dish.name}`, exact: true }).check();
+  await page.getByRole("link", { name: "Print 10 selected" }).click();
   const printedDocument = page.locator(".print-document");
   await expect(printedDocument.locator("article")).toHaveCount(10);
   await expect(printedDocument.locator(".print-header strong")).not.toBeEmpty();

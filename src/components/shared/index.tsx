@@ -53,6 +53,7 @@ export { ErrorText };
 export { NoAccess, RecordLoadError } from "./no-access";
 export { InfoItem, UnsavedLeaveGuard } from "./record-edit";
 export { EmptyBox } from "./empty-box";
+export { UploadDropZone, UploadField } from "./upload-drop-zone";
 import { Dialog as AppDialog } from "./dialog";
 export { Dialog as AppDialog, confirmDialog, discardChanges, type ConfirmOptions, type DialogSize, type DialogTone } from "./dialog";
 import { canSeeField, type FieldGroup } from "../../../shared/visibility";
@@ -919,6 +920,7 @@ export function DetailDrawer({
   description,
   children,
   wide = false,
+  footer,
 }: {
   open: boolean;
   onClose: () => void;
@@ -926,6 +928,9 @@ export function DetailDrawer({
   description?: ReactNode;
   children: ReactNode;
   wide?: boolean;
+  // FLOW-739: the drawer's own footer (Cancel, then the primary button on the
+  // right), pinned under the scrolling body.
+  footer?: ReactNode;
 }) {
   const previousFocus = useRef<HTMLElement | null>(
     document.activeElement as HTMLElement,
@@ -964,14 +969,35 @@ export function DetailDrawer({
             </Dialog.Close>
           </div>
           <div className="drawer-body">{children}</div>
+          {footer && <div className="drawer-foot form-actions">{footer}</div>}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
   );
 }
+// A drawer footer's contents (FLOW-739): a note on the left, Cancel, then the
+// primary button that submits the form `form` (its id). For DetailDrawer's
+// `footer` when a drawer can't use FormDrawer.
+export function DrawerFooter({ form, note, onCancel, cancelLabel, saveLabel, saveDisabled }: {
+  form: string;
+  note?: ReactNode;
+  onCancel: () => void;
+  cancelLabel: ReactNode;
+  saveLabel: ReactNode;
+  saveDisabled?: boolean;
+}) {
+  return <>
+    {note && <span className="form-actions__note">{note}</span>}
+    <Button variant="outline" type="button" onClick={onCancel}>{cancelLabel}</Button>
+    <Button type="submit" form={form} disabled={saveDisabled}>{saveLabel}</Button>
+  </>;
+}
 // A create/edit drawer (FLOW-313): the drawer, a form whose submit calls
 // onSubmit with the form element, an error line above the fields, and Cancel /
 // Save. `before` renders above the error line (e.g. a stale-save conflict).
+// FLOW-739: every create drawer shares one footer, pinned to the drawer's
+// bottom: an optional note on the left, then Cancel, then the primary button.
+// The buttons sit outside the <form> and submit it through its id.
 export function FormDrawer({
   onClose,
   title,
@@ -1006,9 +1032,13 @@ export function FormDrawer({
   footerNote?: ReactNode;
   children: ReactNode;
 }) {
+  const formId = useId();
   return (
-    <DetailDrawer open onClose={onClose} title={title} description={description} wide={wide}>
+    <DetailDrawer open onClose={onClose} title={title} description={description} wide={wide}
+      footer={<DrawerFooter form={formId} note={footerNote} onCancel={onClose} cancelLabel={cancelLabel}
+        saveLabel={saveLabel} saveDisabled={saveDisabled ?? saving} />}>
       <form
+        id={formId}
         className={className}
         noValidate={noValidate}
         onSubmit={(e) => {
@@ -1019,15 +1049,6 @@ export function FormDrawer({
         {before}
         <ErrorText message={error} />
         {children}
-        <div className="form-actions">
-          {footerNote && <span className="form-actions__note">{footerNote}</span>}
-          <Button variant="outline" type="button" onClick={onClose}>
-            {cancelLabel}
-          </Button>
-          <Button type="submit" disabled={saveDisabled ?? saving}>
-            {saveLabel}
-          </Button>
-        </div>
       </form>
     </DetailDrawer>
   );

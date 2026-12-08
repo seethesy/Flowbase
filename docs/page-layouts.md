@@ -939,9 +939,22 @@ Each page grid registers its `PageTools` (nested grids too).
 
 - **Red for deleting** (FLOW-449, FLOW-456): the app's red is `#a91e34`
   (`--error`), hover and pressed `#8a1829`. A labelled delete button is
-  `variant="destructive"`, an icon or row Delete `destructive-ghost`; disabled
-  red buttons don't fade. Removing a filter in live edit is neutral.
+  `variant="destructive"`; a row's Delete in a table or card is
+  `destructive-outline` (red text and border, no fill, FLOW-738); an icon
+  `destructive-ghost`; disabled red buttons don't fade. Removing a filter in live edit is neutral.
   `tests/core/red-delete-buttons.test.ts` guards it.
+- **Create drawers** (FLOW-739): every create drawer is `FormDrawer` (or a
+  `DetailDrawer` with `footer={<DrawerFooter …/>}`): one footer pinned to the
+  drawer's bottom, an optional note on the left, then Cancel, then the primary
+  button. Required-field messages show only after the first Save.
+- **Check boxes** (FLOW-740): `RoundCheck` is a 16 px rounded square, the same
+  box as a Dropdown's checkbox options, so a multi-select never looks like a
+  single-choice radio.
+- **File uploads** (FLOW-741): `UploadDropZone` (or `UploadField` inside a
+  form) is the one upload control: a dashed box to click or drop on that lists
+  the chosen files. A visible raw `<input type="file">` is a test failure
+  (`tests/core/row-actions-drawers.test.tsx`); a button-opened picker keeps its
+  input `hidden`.
 - **One look per element** (FLOW-597): buttons, dropdowns, inputs, pills,
   badges, filter bars and cards each have one look, set only by the shared
   styles (`globals.css`, `tokens.css`, `src/components`); the two variants

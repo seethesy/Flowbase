@@ -16,7 +16,7 @@ import {
 import { beoApi } from "../../services/beo";
 import { uploadDocument } from "../../services/documents";
 import { useUploadError } from "../common/upload-error";
-import { Button, FormDrawer, FormField } from "../../components/shared";
+import { Button, FormDrawer, FormField, UploadField } from "../../components/shared";
 import { RoundCheck } from "../../components/ui/round-check";
 import { Allowed } from "../../app/permissions";
 import { LabelT, T } from "../../app/copy";
@@ -205,10 +205,9 @@ export function ImportBeoDrawer({ event: fixed, onImported, onClose }: { event?:
         )}
         {!fixed && !createEvent && <EventPicker value={event} onChange={setEvent} />}
         {fixed && <p><T id="beo.import.for-event" values={{ title: fixed.title }}>{"For {title}"}</T></p>}
-        <FormField label={<T id="beo.import.file">BEO file *</T>}>
-          <input aria-label="BEO file" type="file" accept=".docx,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-            onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-        </FormField>
+        <UploadField heading={<T id="beo.import.file">BEO file *</T>} label="BEO file"
+          accept=".docx,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+          files={file ? [file] : []} onFiles={(picked) => setFile(picked[0] ?? null)} />
       </FormDrawer>
     );
 

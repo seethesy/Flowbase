@@ -6,7 +6,7 @@ import {
 } from "../../../shared/proposals";
 import type { PaymentMethod } from "../../../shared/payments";
 import { T } from "../../app/copy";
-import { Button, ErrorText, FormField } from "../../components/shared";
+import { Button, ErrorText, FormField, UploadField } from "../../components/shared";
 import { Dialog } from "../../components/shared/dialog";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { RoundCheck } from "../../components/ui/round-check";
@@ -162,7 +162,9 @@ function ContractForm({ proposal: p, onClose, onSaved }: { proposal: ProposalDet
         <FormField label={<T id="event-proposals.proposal-drawer.salesperson-signer">Salesperson signer</T>}><input required value={salespersonSigner} onChange={(event) => setSalespersonSigner(event.target.value)} /></FormField>
         <label><RoundCheck checked={cardOnFile} onChange={(event) => { setCardOnFile(event.target.checked); if (!event.target.checked) setCardLast4(""); }} /><T id="event-proposals.proposal-drawer.card-on-file">{" Card on file"}</T></label>
         {cardOnFile && <FormField label={<T id="event-proposals.proposal-drawer.card-last-4">Card last 4</T>}><input inputMode="numeric" pattern="[0-9]{4}" maxLength={4} value={cardLast4} onChange={(event) => setCardLast4(event.target.value)} /></FormField>}
-        <FormField label={<T id="event-proposals.proposal-drawer.signed-contract-pdf-optional">Signed contract PDF (optional)</T>}><input type="file" accept=".pdf,application/pdf" onChange={(event) => setContractFile(event.target.files?.[0] ?? null)} /></FormField>
+        <UploadField heading={<T id="event-proposals.proposal-drawer.signed-contract-pdf-optional">Signed contract PDF (optional)</T>}
+          label="Signed contract PDF" accept=".pdf,application/pdf" files={contractFile ? [contractFile] : []}
+          onFiles={(files) => setContractFile(files[0] ?? null)} />
         {contractFile && <label><RoundCheck checked={noFullCard} onChange={(event) => setNoFullCard(event.target.checked)} /><T id="event-proposals.proposal-drawer.i-confirm-the-pdf-shows">{" I confirm the PDF shows no full card number"}</T></label>}
         <ErrorText message={error} />
       </form>

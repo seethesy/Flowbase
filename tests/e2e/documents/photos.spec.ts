@@ -136,6 +136,11 @@ test("Marketing folders start empty, can be named, and keep uploaded photos toge
   await mockPhotos(page, photos);
   await page.goto("/#/marketing");
   await expect(page.getByRole("list", { name: "Photo folders" }).getByRole("listitem")).toHaveCount(0);
+  // FLOW-739 AC3: Add folder opens the shared drawer, which Cancel closes.
+  await page.getByRole("button", { name: "Add folder" }).click();
+  await page.getByRole("dialog", { name: "New folder" }).getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("list", { name: "Photo folders" }).getByRole("listitem")).toHaveCount(0);
   await page.getByRole("button", { name: "Add folder" }).click();
   await page.getByRole("dialog").getByRole("textbox", { name: "Name" }).fill("Events");
   await page.getByRole("dialog").getByRole("button", { name: "Save folder" }).click();

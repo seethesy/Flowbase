@@ -6,7 +6,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { Upload } from "lucide-react";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
-import { Button, DataTable, DetailDrawer, FilterBar, LoadingSkeleton, PageHeader, SearchInput, type DeleteResult, ErrorText } from "../../components/shared";
+import { Button, DataTable, DetailDrawer, FilterBar, LoadingSkeleton, PageHeader, SearchInput, UploadDropZone, type DeleteResult, ErrorText } from "../../components/shared";
 import { useResource } from "../../app/useResource";
 import { usePermissions } from "../../app/permissions";
 import { T, useCopy } from "../../app/copy";
@@ -259,17 +259,17 @@ export function DocumentUpload({ onClose, onSaved, presetType = "other" }: { onC
     } catch (cause) { setError(uploadError(cause, unreachable)); }
     finally { setBusy(false); }
   };
+  // FLOW-739: the shared footer; FLOW-741: the shared drop zone.
   return <DetailDrawer open onClose={onClose} title={<T id="documents.upload.title">Upload document</T>}
-    description={<T id="documents.upload.description">PDF, Word, Excel, JPG, PNG or HEIC. Maximum 25 MB.</T>}>
+    description={<T id="documents.upload.description">PDF, Word, Excel, JPG, PNG or HEIC. Maximum 25 MB.</T>}
+    footer={<>
+      <Button variant="outline" onClick={onClose}><T id="documents.upload.cancel">Cancel</T></Button>
+      <Button disabled={busy || !file} onClick={() => void save()}><T id="documents.upload.save">Upload</T></Button>
+    </>}>
     <ErrorText message={error} />
-    <label className="document-drop-zone" onDragOver={(event) => event.preventDefault()}
-      onDrop={(event) => { event.preventDefault(); const picked = event.dataTransfer.files[0];
-        if (picked) { setFile(picked); if (!name) setName(picked.name); } }}>
-      <T id="documents.upload.drop">Choose or drop a file</T>
-      <input type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png,.heic" onChange={(event) => {
-        const picked = event.target.files?.[0] ?? null; setFile(picked); if (picked && !name) setName(picked.name);
-      }} />
-    </label>
+    <UploadDropZone label="Document file" accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png,.heic"
+      prompt={<T id="documents.upload.drop">Choose or drop a file</T>} files={file ? [file] : []}
+      onFiles={(picked) => { const chosen = picked[0] ?? null; setFile(chosen); if (chosen && !name) setName(chosen.name); }} />
     <label><T id="documents.upload.name">Name</T><input value={name} onChange={(event) => setName(event.target.value)} /></label>
     <label><T id="documents.upload.type">Type</T><Dropdown value={type} onValueChange={(next) => setType(next as DocumentType)}>
       {documentTypes.map((entry) => <option key={entry} value={entry}>{documentTypeLabels[entry]}</option>)}
@@ -278,7 +278,6 @@ export function DocumentUpload({ onClose, onSaved, presetType = "other" }: { onC
       <p className="muted"><T id="documents.upload.proposal-hint">A proposal is a Word (.docx) file or a PDF, added to its event's proposals.</T></p>
       <EventPicker value={event} onChange={setEvent} />
     </> : <RecordPicker value={link} onChange={setLink} />}
-    <Button disabled={busy || !file} onClick={() => void save()}><T id="documents.upload.save">Upload</T></Button>
   </DetailDrawer>;
 }
 

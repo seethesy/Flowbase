@@ -113,6 +113,12 @@ test("deletes one record permanently, then clears the rest of the history (FLOW-
   await expect(page.getByRole("status").filter({ hasText: "Synthetic flour deleted permanently." })).toBeVisible();
   await expect(page.getByRole("row", { name: /Synthetic flour/ })).toHaveCount(0);
 
+  // FLOW-738: Clear history sits at the bottom of the card, below the table; the
+  // row's Delete permanently is outlined red.
+  const clearButton = page.getByRole("button", { name: "Clear history" });
+  const tableBox = await page.getByRole("table").filter({ has: page.getByRole("row", { name: /Synthetic sugar/ }) }).boundingBox();
+  expect((await clearButton.boundingBox())!.y).toBeGreaterThan(tableBox!.y + tableBox!.height - 1);
+  await expect(page.getByRole("button", { name: "Delete Synthetic sugar permanently" })).toHaveClass(/btn-danger-outline/);
   await page.getByRole("button", { name: "Clear history" }).click();
   const clear = page.getByRole("dialog", { name: "Permanently delete 2 records?" });
   await expect(clear).toContainText("can't be undone");

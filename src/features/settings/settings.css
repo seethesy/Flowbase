@@ -163,3 +163,5 @@
 .connection-dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex: none; }
 .connection-detail { color: var(--muted); font-size: 0.875rem; overflow-wrap: anywhere; }
 .connection-setup ol { margin: 8px 0; padding-left: 20px; }
+/* FLOW-738: Clear history sits under the Deleted records table, on the right. */
+.deleted-records__clear { display: flex; justify-content: flex-end; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }

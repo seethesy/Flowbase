@@ -5,12 +5,14 @@ import { createTask } from "../../../worker/records/tasks/tasks";
 import { taskInputSchema } from "../../../shared/tasks";
 import { seedUsers } from "../../../worker/db/seed";
 
-// FLOW-245: every checkbox is the 16px round RoundCheck, never the browser's
-// default square. Smoke test on Profile, Leads and Tasks.
+// FLOW-245: every checkbox is the 16px RoundCheck, never the browser's default.
+// FLOW-740: it is a rounded square, not a circle that reads as a radio, so
+// multi-selects (positions, delivery days, dishes, Email/SMS) look like one.
+// Smoke test on Profile, Leads and Tasks.
 async function expectRound(check: Locator) {
   await expect(check).toHaveClass(/round-check/);
   await expect(check).toHaveCSS("appearance", "none");
-  await expect(check).toHaveCSS("border-radius", "50%");
+  await expect(check).toHaveCSS("border-radius", "4px");
   await expect(check).toHaveCSS("width", "16px");
   await expect(check).toHaveCSS("height", "16px");
 }

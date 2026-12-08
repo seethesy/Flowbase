@@ -280,6 +280,23 @@ strong {
   background: #f6dcdc;
   color: #7f1d1d;
 }
+/* A row's Delete (FLOW-738): red text and border on no fill, so the row's most
+   destructive action doesn't draw the eye. 7.2:1 on white, hover 8.2:1. */
+.btn-danger-outline {
+  background: var(--surface);
+  border-color: var(--error);
+  color: var(--error);
+}
+.btn-danger-outline:hover:not(:disabled) {
+  background: #fdecec;
+  border-color: #8a1829;
+  color: #8a1829;
+}
+.btn-danger-outline:disabled {
+  opacity: 1;
+  border-color: #e3b8b8;
+  color: #8f4545;
+}
 /* Red text or icon on no fill: 7.2:1 on white, hover 8.2:1. */
 .btn-danger-ghost {
   background: transparent;
@@ -1739,9 +1756,21 @@ tbody tr.table-row-openable {
   flex-shrink: 0;
 }
 .drawer-body {
+  flex: 1 1 auto;
+  min-height: 0;
   padding: 24px;
   overflow-y: auto;
 }
+/* FLOW-739: a create drawer's footer, pinned under the scrolling body: a note on
+   the left, then Cancel and the primary button on the right. */
+.drawer-foot.form-actions {
+  flex: none;
+  align-items: center;
+  margin: 0;
+  padding: 16px 24px;
+  background: var(--surface);
+}
+.drawer-foot .form-actions__note { margin-right: auto; color: var(--muted); font-size: 13px; }
 .form-field {
   display: flex;
   flex-direction: column;
@@ -2529,6 +2558,9 @@ dl > div > dd,
   .drawer-body {
     padding: 20px;
   }
+  .drawer-foot.form-actions {
+    padding: 14px 20px;
+  }
   .file-list > div {
     gap: 8px;
     padding: 12px;
@@ -2562,8 +2594,9 @@ dl > div > dd,
   gap: 8px;
   font-size: 12px;
 }
-/* RoundCheck (FLOW-245): the app's only checkbox, a 16px circle. Rich-text
-   checklists below use the same look. */
+/* RoundCheck (FLOW-245): the app's only checkbox, a 16px rounded square
+   (FLOW-740: a circle read as a single-choice radio), the same box as a
+   Dropdown's checkbox options. Rich-text checklists below use the same look. */
 input.round-check,
 .rich-text input[type="checkbox"] {
   appearance: none;
@@ -2577,7 +2610,7 @@ input.round-check,
   margin: 0;
   padding: 0;
   border: 1.5px solid var(--border-dark);
-  border-radius: 50%;
+  border-radius: 4px;
   background: #fff;
   vertical-align: middle;
   cursor: pointer;
@@ -2586,7 +2619,7 @@ input.round-check,
     border-color 0.12s,
     box-shadow 0.12s;
 }
-/* The tick: a short L rotated, white on the filled circle. */
+/* The tick: a short L rotated, white on the filled box. */
 input.round-check::before,
 .rich-text input[type="checkbox"]::before {
   content: "";

@@ -10,7 +10,7 @@ import { usePermissions } from "../../app/permissions";
 import { useDeletable } from "../../app/live-edit/deletable";
 import { centsLabel } from "./inventory-labels";
 import { useResource } from "../../app/useResource";
-import { Button, DataTable, DetailDrawer, FilterBar, FormField, LoadingSkeleton, ErrorText } from "../../components/shared";
+import { Button, DataTable, FilterBar, FormDrawer, FormField, LoadingSkeleton, ErrorText } from "../../components/shared";
 import { orderListsApi } from "../../services/order-lists";
 import { weekday } from "../events/calendar-entries";
 import { LayoutItem } from "../../app/live-edit/layout-row";
@@ -169,24 +169,26 @@ function NewOrderList({ onClose, onCreated }: { onClose: () => void; onCreated: 
   const [from, setFrom] = useState(today);
   const [to, setTo] = useState(addLocalDays(today, 30));
   const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
   const create = async () => {
     setError("");
+    setSaving(true);
     try { onCreated(await orderListsApi.create(from, to)); }
     catch (cause) { setError((cause as Error).message); }
+    finally { setSaving(false); }
   };
   return (
-    <DetailDrawer open onClose={onClose} title={<T id="purchasing.new-order-list.new-order-list">New order list</T>}
-      description={<T id="purchasing.new-order-list.built-from-the-events">Built from the events and low stock in these dates.</T>}>
-      <form onSubmit={(event) => { event.preventDefault(); void create(); }}>
-        <FormField label={<T id="purchasing.new-order-list.from">From</T>}>
-          <input aria-label="From" type="date" required value={from} onChange={(event) => setFrom(event.target.value)} />
-        </FormField>
-        <FormField label={<T id="purchasing.new-order-list.to">To</T>}>
-          <input aria-label="To" type="date" required value={to} onChange={(event) => setTo(event.target.value)} />
-        </FormField>
-        <ErrorText message={error} />
-        <Button type="submit"><T id="purchasing.new-order-list.build-list">Build list</T></Button>
-      </form>
-    </DetailDrawer>
+    <FormDrawer onClose={onClose} title={<T id="purchasing.new-order-list.new-order-list">New order list</T>}
+      description={<T id="purchasing.new-order-list.built-from-the-events">Built from the events and low stock in these dates.</T>}
+      noValidate={false} onSubmit={create} error={error} saving={saving}
+      saveLabel={<T id="purchasing.new-order-list.build-list">Build list</T>}
+      cancelLabel={<T id="purchasing.new-order-list.cancel">Cancel</T>}>
+      <FormField label={<T id="purchasing.new-order-list.from">From</T>}>
+        <input aria-label="From" type="date" required value={from} onChange={(event) => setFrom(event.target.value)} />
+      </FormField>
+      <FormField label={<T id="purchasing.new-order-list.to">To</T>}>
+        <input aria-label="To" type="date" required value={to} onChange={(event) => setTo(event.target.value)} />
+      </FormField>
+    </FormDrawer>
   );
 }

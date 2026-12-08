@@ -1,7 +1,7 @@
 import { Dropdown } from "../../components/ui/Dropdown";
 import { formatPhone } from "../../../shared/phone";
 import { usePermissions } from "../../app/permissions";
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Link } from "react-router-dom";
 import {
@@ -14,7 +14,7 @@ import {
 import { activeRoleKeys } from "../../../shared/access";
 import { useResource } from "../../app/useResource";
 import { request } from "../../services/core";
-import { Button, DataTable, DetailDrawer, ErrorText, FilterBar, FormField, LoadingIndicator, RoleText, Section } from "../../components/shared";
+import { Button, DataTable, DetailDrawer, DrawerFooter, ErrorText, FilterBar, FormField, LoadingIndicator, RoleText, Section } from "../../components/shared";
 import { usePageLayoutContext } from "../../app/live-edit/layout-state";
 
 import { roleLabel } from "../../services/users";
@@ -74,10 +74,13 @@ export function InviteStaffDrawer({ onClose, onSent }: { onClose: () => void; on
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const formId = useId();
   return (
     <DetailDrawer open onClose={onClose} title={<T id="users.invite-drawer.title">Invite staff</T>}
-      description={<T id="users.invite-drawer.description">They get an email to sign in with Google. The account activates on first sign-in.</T>}>
-      <form className="settings-form" aria-label="Invite staff"
+      description={<T id="users.invite-drawer.description">They get an email to sign in with Google. The account activates on first sign-in.</T>}
+      footer={<DrawerFooter form={formId} onCancel={onClose} cancelLabel={<T id="users.invite-drawer.close">Close</T>}
+        saveLabel={<T id="users.user-list.send-invite">Send invite</T>} saveDisabled={busy} />}>
+      <form id={formId} className="settings-form" aria-label="Invite staff"
         onSubmit={async (event) => {
           event.preventDefault();
           setBusy(true);
@@ -97,10 +100,6 @@ export function InviteStaffDrawer({ onClose, onSent }: { onClose: () => void; on
         <FormField label={<T id="users.user-list.email">Email</T>}><input name="email" type="email" required maxLength={254} /></FormField>
         <FormField label={<T id="users.user-list.role">Role</T>}><RoleChoice /></FormField>
         <FormField label={<T id="users.user-list.mobile-number">Mobile number</T>}><input name="mobile" type="tel" required maxLength={40} /></FormField>
-        <div className="form-actions">
-          <Button type="submit" disabled={busy}><T id="users.user-list.send-invite">Send invite</T></Button>
-          <Button type="button" variant="outline" onClick={onClose}><T id="users.invite-drawer.close">Close</T></Button>
-        </div>
       </form>
     </DetailDrawer>
   );

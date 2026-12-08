@@ -195,10 +195,13 @@ describe("breadcrumb trail", () => {
     ]);
     expect(trail("/sops/new").at(-1)).toBe("New SOP");
     expect(trail("/settings/operations")).toEqual(["Workspace>/", "Settings>/settings", "Operations"]);
-    // An importer, opened from Settings › Records › Imports (FLOW-290, FLOW-472).
-    expect(trail("/settings/imports/kitchen_inventory")).toEqual(["Workspace>/", "Settings>/settings", "Import"]);
+    // An importer, opened from Settings › Imports (FLOW-290, FLOW-472), links back there (FLOW-741).
+    expect(trail("/settings/imports/kitchen_inventory")).toEqual(["Workspace>/", "Settings>/settings", "Imports>/settings?view=imports", "Import"]);
     // FLOW-614: one import's page.
-    expect(trail("/settings/imports/log/0d0c3a4e-1111-4222-8333-944455556666")).toEqual(["Workspace>/", "Settings>/settings", "Import record"]);
+    expect(trail("/settings/imports/log/0d0c3a4e-1111-4222-8333-944455556666")).toEqual(["Workspace>/", "Settings>/settings", "Imports>/settings?view=imports", "Import record"]);
+    // FLOW-741: the bulk file imports name themselves under Settings › Imports.
+    expect(trail("/settings/imports/files/proposals")).toEqual(["Workspace>/", "Settings>/settings", "Imports>/settings?view=imports", "Import proposals"]);
+    expect(trail("/settings/imports/files/beos")).toEqual(["Workspace>/", "Settings>/settings", "Imports>/settings?view=imports", "Import BEOs"]);
     expect(breadcrumbTrail("/inventory/bar", admin).some((crumb) => crumb.record)).toBe(false);
   });
 

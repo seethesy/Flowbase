@@ -291,6 +291,15 @@ const subPages: Record<string, NavLabel> = {
   "/settings/collector": { copyId: "collector-health", label: "Collector health" },
   "/settings/usage": { copyId: "usage", label: "Usage" },
   "/settings/operations": { copyId: "operations", label: "Operations" },
+  // FLOW-741: the bulk file imports, below Settings › Imports.
+  "/settings/imports/files/proposals": { copyId: "import-proposals", label: "Import proposals" },
+  "/settings/imports/files/beos": { copyId: "import-beos", label: "Import BEOs" },
+};
+// Path segments with no page of their own that still get a crumb, linking where
+// their pages are listed: every import page sits under Settings › Imports
+// (FLOW-741), whose tab is /settings?view=imports.
+const linkedSegments: Record<string, NavLabel & { to: string }> = {
+  "/settings/imports": { copyId: "imports", label: "Imports", to: "/settings?view=imports" },
 };
 
 // `<base>/<id>` is a record page. Named kinds are looked up for their name; the
@@ -459,6 +468,7 @@ export function breadcrumbTrail(
     const next = `${base}/${segment}`;
     if (subPages[next] || passThrough.has(next)) {
       if (subPages[next]) crumbs.push({ ...subPages[next], to: next });
+      else if (linkedSegments[next]) crumbs.push({ ...linkedSegments[next] });
       base = next;
       continue;
     }

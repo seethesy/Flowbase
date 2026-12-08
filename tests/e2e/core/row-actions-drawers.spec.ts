@@ -1,0 +1,170 @@
+import { Buffer } from "node:buffer";
+import { eq } from "drizzle-orm";
+import type { Locator, Page } from "@playwright/test";
+import { test, expect } from "../auth-fixture";
+import { startEditing, cancelEditing } from "../live-edit";
+import { expectNoCrowding } from "../no-crowding";
+import { browserDb, seedInventory, seedRecords } from "../database";
+import { consumable, fallGala, juniper } from "../fixtures";
+import { proposals, proposalVersions } from "../../../worker/db/schema";
+import { DOCX_TYPE } from "../../../shared/proposals";
+import { syntheticBeoDocx } from "../../fixtures/beo/synthetic-beo";
+
+// batch-row-actions-drawers (Dec 8 UI audit): row Delete buttons (FLOW-738),
+// one create-drawer footer (FLOW-739), check boxes for multi-selects (FLOW-740)
+// and one upload drop zone (FLOW-741). Each changed screen is checked at
+// 1280×800, with the editor open where the screen has one.
+
+const proposalId = "e5400000-0000-4000-8000-000000000738";
+const versionId = "e5400000-0000-4000-8000-000000007381";
+
+async function editorOpenFits(page: Page, ...parts: Locator[]) {
+  await startEditing(page);
+  for (const part of parts) {
+    await expect(part).toBeVisible();
+    await expectNoCrowding(part);
+  }
+  await cancelEditing(page);
+}
+
+// The drawer's footer: Cancel, then the primary button, at the drawer's bottom.
+async function expectSharedFooter(drawer: Locator, primary: string) {
+  const foot = drawer.locator(".drawer-foot");
+  await expect(foot.getByRole("button")).toHaveText(["Cancel", primary]);
+  await expectNoCrowding(foot);
+  const drawerBox = (await drawer.boundingBox())!;
+  const footBox = (await foot.boundingBox())!;
+  expect(Math.abs(drawerBox.y + drawerBox.height - (footBox.y + footBox.height))).toBeLessThanOrEqual(2);
+  // Nothing is red before the first Save.
+  await expect(drawer.getByRole("alert")).toHaveCount(0);
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+});
+
+test("FLOW-738 AC1: proposal, event proposal and Deleted records rows show an outlined red Delete", async ({ page }) => {
+  await seedRecords({ clients: [juniper()], events: [fallGala()] });
+  await browserDb(async (db) => {
+    await db.insert(proposals).values({ id: proposalId, eventId: fallGala().id, clientId: juniper().id, title: "Gala proposal" });
+    await db.insert(proposalVersions).values({ id: versionId, proposalId, number: 1, status: "ready", completedAt: new Date(),
+      docx: { key: "proposal/gala/v1/proposal.docx", fileName: "Gala v1.docx", contentType: DOCX_TYPE, size: 10 } });
+    await db.update(proposals).set({ currentVersionId: versionId }).where(eq(proposals.id, proposalId));
+  });
+
+  await page.goto("/#/proposals");
+  const libraryDelete = page.getByRole("table", { name: "Proposal files" }).getByRole("button", { name: "Delete Gala proposal" });
+  await expect(libraryDelete).toHaveClass(/btn-danger-outline/);
+  await editorOpenFits(page, libraryDelete);
+
+  await page.goto(`/#/events/${fallGala().id}`);
+  const eventDelete = page.locator(".proposal-row", { hasText: "Gala proposal" }).getByRole("button", { name: "Delete Gala proposal" });
+  await expect(eventDelete).toHaveClass(/btn-danger-outline/);
+  // AC2: it still asks first.
+  await eventDelete.click();
+  await page.getByRole("button", { name: "Delete proposal" }).click();
+  await expect(page.locator(".proposal-row", { hasText: "Gala proposal" })).toHaveCount(0);
+
+  // Settings › History: the row's Delete permanently is outlined; Clear history
+  // (filled, it deletes everything) sits under the table.
+  await page.goto("/#/settings?view=history");
+  const row = page.getByRole("row", { name: /Gala proposal/ });
+  const purge = row.getByRole("button", { name: "Delete Gala proposal permanently" });
+  await expect(purge).toHaveClass(/btn-danger-outline/);
+  const clear = page.getByRole("button", { name: "Clear history" });
+  expect((await clear.boundingBox())!.y).toBeGreaterThan((await row.boundingBox())!.y);
+  await editorOpenFits(page, purge, clear);
+});
+
+test("FLOW-739 AC1: the create drawers share one footer, Cancel then the primary button", async ({ page }) => {
+  await seedRecords({ clients: [juniper()], events: [fallGala()] });
+  const drawers: { path: string; open: string; title: string; primary: string }[] = [
+    { path: "/leads", open: "New lead", title: "New lead", primary: "Save lead" },
+    { path: "/events/overview", open: "New event", title: "New event", primary: "Create event" },
+    { path: "/sales/network", open: "New client", title: "New client", primary: "Save client" },
+    { path: "/proposals", open: "New proposal", title: "New proposal", primary: "Save proposal" },
+    { path: "/beos", open: "New BEO", title: "New BEO", primary: "Create BEO" },
+    { path: "/inventory/order", open: "New order list", title: "New order list", primary: "Build list" },
+  ];
+  for (const { path, open, title, primary } of drawers) {
+    await page.goto(`/#${path}`);
+    await page.getByRole("button", { name: open, exact: true }).first().click();
+    const drawer = page.getByRole("dialog", { name: title });
+    await expect(drawer).toBeVisible();
+    await expectSharedFooter(drawer, primary);
+    await drawer.locator(".drawer-foot").getByRole("button", { name: "Cancel" }).click();
+    await expect(drawer).toHaveCount(0);
+  }
+});
+
+test("FLOW-739: New lead shows its required message only after Save", async ({ page }) => {
+  await page.goto("/#/leads");
+  await page.getByRole("button", { name: "New lead", exact: true }).first().click();
+  const drawer = page.getByRole("dialog", { name: "New lead" });
+  await expect(drawer.getByRole("alert")).toHaveCount(0);
+  await drawer.getByRole("button", { name: "Save lead" }).click();
+  await expect(drawer.getByRole("alert")).toHaveText("Enter the lead's name.");
+});
+
+test("FLOW-739: Start stock count asks Count which locations? instead of repeating its label", async ({ page }) => {
+  await seedInventory({ items: [consumable("Heavy Cream", { unit: "qt" })] });
+  await page.goto("/#/kitchen/ingredients");
+  const start = page.getByRole("combobox", { name: "Start stock count" });
+  await expect(start).toHaveText(/Start stock count/);
+  await start.click();
+  const list = page.getByRole("listbox");
+  await expect(list.getByRole("group", { name: "Count which locations?" })).toBeVisible();
+  await expect(list.getByRole("option", { name: "Start stock count" })).toHaveCount(0);
+  expect(await list.getByRole("option").count()).toBeGreaterThan(0);
+  await page.keyboard.press("Escape");
+  await editorOpenFits(page, start);
+});
+
+test("FLOW-740 AC1: the profile's check boxes (positions, SMS) are square, not round", async ({ page }) => {
+  await page.goto("/#/profile");
+  const checks = page.getByRole("checkbox");
+  await expect(checks.first()).toBeVisible();
+  for (const check of await checks.all()) await expect(check).toHaveCSS("border-radius", "4px");
+
+});
+
+test("FLOW-741 AC1/AC2: Import BEOs has a drop zone, a dropped .docx starts the review, and the crumb leads back to Imports", async ({ page }) => {
+  await page.goto("/#/settings/imports/files/beos");
+  const zone = page.locator(".upload-drop-zone");
+  await expect(zone).toBeVisible();
+  // The browser's own file control draws nothing.
+  const input = page.getByLabel("BEO files");
+  expect((await input.boundingBox())?.width ?? 0).toBeLessThanOrEqual(1);
+  await editorOpenFits(page, zone);
+
+  const crumbs = page.getByRole("navigation", { name: "Breadcrumb" });
+  await expect(crumbs.getByRole("link", { name: "Imports" })).toHaveAttribute("href", "#/settings?view=imports");
+  await expect(crumbs).toContainText("Import BEOs");
+
+  const bytes = [...Buffer.from(syntheticBeoDocx())];
+  await zone.evaluate((element, data) => {
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([new Uint8Array(data)], "harbor.docx", { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" }));
+    element.dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: transfer }));
+  }, bytes);
+  await expect(page.getByRole("table", { name: "BEO files" }).getByRole("row", { name: "harbor.docx", exact: true })).toBeVisible();
+
+  await crumbs.getByRole("link", { name: "Imports" }).click();
+  await expect(page).toHaveURL(/#\/settings\?view=imports$/);
+});
+
+test("FLOW-741 AC1: New proposal and Import proposals use the drop zone, not the raw file input", async ({ page }) => {
+  await page.goto("/#/proposals");
+  await page.getByRole("button", { name: "New proposal" }).click();
+  const drawer = page.getByRole("dialog", { name: "New proposal" });
+  const zone = drawer.locator(".upload-drop-zone");
+  await expect(zone).toBeVisible();
+  await expectNoCrowding(zone);
+  await drawer.getByLabel("Proposal files").setInputFiles({ name: "Gala v1.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n%%EOF") });
+  await expect(zone).toContainText("Gala v1.pdf");
+  await drawer.getByRole("button", { name: "Cancel" }).click();
+
+  await page.goto("/#/settings/imports/files/proposals");
+  await expect(page.locator(".upload-drop-zone")).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText("Import proposals");
+});

@@ -9,7 +9,7 @@ import { LayoutItem } from "../../app/live-edit/layout-row";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { formatPhone } from "../../../shared/phone";
 
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import type { ColumnDef } from "@tanstack/react-table";
 import { usePermissions } from "../../app/permissions";
@@ -25,6 +25,7 @@ import {
   Button,
   DataTable,
   DetailDrawer,
+  DrawerFooter,
   FilterBar,
   FormField,
   LoadingSkeleton,
@@ -281,6 +282,7 @@ function AddStaffForm({ onClose, onSaved }: { onClose: () => void; onSaved: (mem
   const [positions, setPositions] = useState<string[]>([]);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const formId = useId();
   const save = async () => {
     if (!name.trim()) return setError("Name is required.");
     setSaving(true); setError("");
@@ -291,16 +293,14 @@ function AddStaffForm({ onClose, onSaved }: { onClose: () => void; onSaved: (mem
   return (
     <DetailDrawer open onClose={onClose}
       title={<T id="staff.add-staff-form.add-staff-without-account">Add staff without an account</T>}
-      description={<T id="staff.add-staff-form.no-invite-no-sign-in">No invite is sent and they can't sign in. They can be scheduled on shifts and never get notifications.</T>}>
-      <form className="settings-form" noValidate onSubmit={(event) => { event.preventDefault(); void save(); }}>
+      description={<T id="staff.add-staff-form.no-invite-no-sign-in">No invite is sent and they can't sign in. They can be scheduled on shifts and never get notifications.</T>}
+      footer={<DrawerFooter form={formId} onCancel={onClose} cancelLabel={<T id="staff.add-staff-form.cancel">Cancel</T>}
+        saveLabel={<T id="staff.add-staff-form.add-staff">Add staff</T>} saveDisabled={saving} />}>
+      <form id={formId} className="settings-form" noValidate onSubmit={(event) => { event.preventDefault(); void save(); }}>
         <ErrorText message={error} />
         <FormField label="Name"><input value={name} maxLength={200} onChange={(event) => setName(event.target.value)} /></FormField>
         <FormField label="Phone number"><input type="tel" value={mobile} maxLength={40} onChange={(event) => setMobile(event.target.value)} /></FormField>
         <ListCheckboxes list="staff_position" legend="Positions" values={positions} onChange={setPositions} />
-        <div className="form-actions">
-          <Button type="submit" disabled={saving}><T id="staff.add-staff-form.add-staff">Add staff</T></Button>
-          <Button type="button" variant="outline" onClick={onClose}><T id="staff.add-staff-form.cancel">Cancel</T></Button>
-        </div>
       </form>
     </DetailDrawer>
   );

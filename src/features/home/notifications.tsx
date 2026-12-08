@@ -25,6 +25,8 @@ const INBOX_KEY = ["notifications", "inbox"];
 // Notifications are created by the cron, which sends no "changed" ping, so the
 // bell also checks on its own while the page is visible.
 const POLL_MS = 60_000;
+// The two channels as the settings list names them (FLOW-740).
+const channelNames = { email: "Email", sms: "SMS" } as const;
 
 export function NotificationBell() {
   const [open, setOpen] = useState(false);
@@ -225,13 +227,14 @@ export function EmailSettings({ title, collapsible = false }: { title: ReactNode
                     <small>{preference.description}</small>
                   </span>
                 <span className="notification-settings__channels">
+                  {/* FLOW-740: check boxes (both can be on), labelled Email and SMS. */}
                   {(["email", "sms"] as const).map((channel) => <label key={channel}>
-                    <RoundCheck aria-label={`${preference.label} ${channel.toUpperCase()}`}
+                    <RoundCheck aria-label={`${preference.label} ${channelNames[channel]}`}
                       checked={draft[preference.type]?.[channel] ?? preference[channel]}
                       onChange={(event) => setDraft((current) => ({ ...current,
                         [preference.type]: { ...(current[preference.type] ?? { email: preference.email, sms: preference.sms }), [channel]: event.target.checked },
                       }))} />
-                    <T id={`notifications.settings.${channel}`}>{channel.toUpperCase()}</T>
+                    <T id={`notifications.settings.${channel}`}>{channelNames[channel]}</T>
                   </label>)}
                 </span>
               </li>

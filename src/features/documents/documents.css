@@ -1,6 +1,4 @@
 .document-type-tabs { display: flex; flex-wrap: wrap; gap: 7px; margin: 16px 0; }
-.document-drop-zone { display: block; border: 2px dashed var(--border); border-radius: 12px; padding: 24px; margin-bottom: 18px; }
-.document-drop-zone input { display: block; margin-top: 10px; }
 .document-picker { margin: 18px 0; }
 .document-picker-results { max-height: 180px; overflow: auto; padding: 0; list-style: none; }
 .document-picker-results button { width: 100%; text-align: left; padding: 7px; border-radius: 6px; }

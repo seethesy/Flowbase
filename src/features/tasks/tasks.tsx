@@ -254,7 +254,6 @@ export function TaskDetail() {
   const [busy, setBusy] = useState(false);
   const [comment, setComment] = useState("");
   const [archived, setArchived] = useState(false);
-  const [confirming, setConfirming] = useState(false);
   const edit = useRecordEdit<Task, TaskDraft>({
     record: task.data,
     draftOf,
@@ -299,8 +298,8 @@ export function TaskDetail() {
     if (!comment.trim()) return;
     void act(() => tasksApi.addComment(id, comment.trim()), () => setComment(""));
   };
+  // Delete task, from More (FLOW-738): it asks first, then offers Undo.
   const remove = async () => {
-    setConfirming(false);
     try { await tasksApi.setArchived(id, true); setArchived(true); } catch (cause) { setError((cause as Error).message); }
   };
   const save = () => void edit.submit(draftProblem);
@@ -406,19 +405,6 @@ export function TaskDetail() {
       <Block id="attachments" name="Task attachments" h={8}><Attachments recordType="task" recordId={id} /></Block>
       </PageGrid>
       </RecordPageLayout>
-      {/* Delete task, always at the bottom of the page (FLOW-345 A1), for whoever
-          manages the task; it asks first, then offers Undo. More offers it too. */}
-      {data.canManage && (
-        <div className="task-delete-footer">
-          {confirming
-            ? <span className="task-confirm" role="group" aria-label="Delete this task?">
-              <T id="tasks.task-detail.delete-confirm">Delete this task?</T>
-              <Button variant="destructive" disabled={busy} onClick={() => void remove()}><T id="tasks.task-detail.delete-yes">Delete</T></Button>
-              <Button variant="outline" onClick={() => setConfirming(false)}><T id="tasks.task-detail.delete-cancel">Cancel</T></Button>
-            </span>
-            : <Button variant="destructive" disabled={busy} onClick={() => setConfirming(true)}><T id="tasks.task-detail.delete">Delete task</T></Button>}
-        </div>
-      )}
     </>
   );
 }

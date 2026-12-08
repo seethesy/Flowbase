@@ -2,7 +2,7 @@ import { Dropdown } from "../../components/ui/Dropdown";
 import { useState } from "react";
 import { BUDGET_MAX, defaultLeadSources, type Lead } from "../../../shared/leads";
 import { leadsApi } from "../../services/leads";
-import { Button, DetailDrawer, FormField, ErrorText } from "../../components/shared";
+import { FormDrawer, FormField } from "../../components/shared";
 import { useListLabels } from "../common/list-fields";
 import { T } from "../../app/copy";
 
@@ -65,95 +65,82 @@ export function NewLeadForm({
     }
   };
   return (
-    <DetailDrawer
-      open
+    <FormDrawer
       onClose={onClose}
       title={<T id="lead-entry.new-lead-form.new-lead">New lead</T>}
       description={<T id="lead-entry.new-lead-form.log-a-lead-that-didn">{"Log a lead that didn't arrive on its own: a referral, phone call or walk-in."}</T>}
+      onSubmit={() => submit()}
+      error={error}
+      saving={saving}
+      saveLabel={<T id="lead-entry.new-lead-form.save-lead">Save lead</T>}
+      cancelLabel={<T id="lead-entry.new-lead-form.cancel">Cancel</T>}
     >
-      <form
-        noValidate
-        onSubmit={(e) => {
-          e.preventDefault();
-          void submit();
-        }}
-      >
-        <ErrorText message={error} />
-        <div className="form-grid">
-          <FormField label={<T id="lead-entry.new-lead-form.source">Source *</T>}>
-            <Dropdown value={source} onChange={(e) => setSource(e.target.value)}>
-              {sources.map((value) => (
-                <option key={value}>{value}</option>
-              ))}
-            </Dropdown>
-          </FormField>
-          <FormField label={<T id="lead-entry.new-lead-form.name">Name *</T>}>
-            <input value={name} onChange={(e) => setName(e.target.value)} />
-          </FormField>
-          <FormField label={<T id="lead-entry.new-lead-form.phone">Phone</T>}>
-            <input
-              type="tel"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-            />
-          </FormField>
-          <FormField label={<T id="lead-entry.new-lead-form.email">Email</T>}>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-          </FormField>
-          <FormField label={<T id="lead-entry.new-lead-form.event-date">Event date</T>}>
-            <input
-              type="date"
-              value={eventDate}
-              onChange={(e) => setEventDate(e.target.value)}
-            />
-          </FormField>
-          <FormField label={<T id="lead-entry.new-lead-form.guests">Guests</T>}>
-            <input
-              inputMode="numeric"
-              value={guests}
-              onChange={(e) => setGuests(e.target.value)}
-            />
-          </FormField>
-          <FormField label={<T id="lead-entry.new-lead-form.event-type">Event type</T>}>
-            <input
-              value={eventType}
-              onChange={(e) => setEventType(e.target.value)}
-            />
-          </FormField>
-          <FormField label={<T id="lead-entry.new-lead-form.location">Location</T>}>
-            <input
-              value={location}
-              onChange={(e) => setLocation(e.target.value)}
-            />
-          </FormField>
-          <FormField label={<T id="lead-entry.new-lead-form.budget-text">Budget</T>}>
-            <input
-              maxLength={BUDGET_MAX}
-              value={budget}
-              onChange={(e) => setBudget(e.target.value)}
-            />
-          </FormField>
-        </div>
-        <FormField label={<T id="lead-entry.new-lead-form.notes">Notes</T>}>
-          <textarea
-            rows={4}
-            value={message}
-            onChange={(e) => setMessage(e.target.value)}
+      <div className="form-grid">
+        <FormField label={<T id="lead-entry.new-lead-form.source">Source *</T>}>
+          <Dropdown value={source} onChange={(e) => setSource(e.target.value)}>
+            {sources.map((value) => (
+              <option key={value}>{value}</option>
+            ))}
+          </Dropdown>
+        </FormField>
+        <FormField label={<T id="lead-entry.new-lead-form.name">Name *</T>}>
+          <input value={name} onChange={(e) => setName(e.target.value)} />
+        </FormField>
+        <FormField label={<T id="lead-entry.new-lead-form.phone">Phone</T>}>
+          <input
+            type="tel"
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
           />
         </FormField>
-        <div className="page-actions">
-          <Button type="submit" disabled={saving}>
-            <T id="lead-entry.new-lead-form.save-lead">Save lead</T>
-          </Button>
-          <Button type="button" variant="outline" onClick={onClose}>
-            <T id="lead-entry.new-lead-form.cancel">Cancel</T>
-          </Button>
-        </div>
-      </form>
-    </DetailDrawer>
+        <FormField label={<T id="lead-entry.new-lead-form.email">Email</T>}>
+          <input
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+        </FormField>
+        <FormField label={<T id="lead-entry.new-lead-form.event-date">Event date</T>}>
+          <input
+            type="date"
+            value={eventDate}
+            onChange={(e) => setEventDate(e.target.value)}
+          />
+        </FormField>
+        <FormField label={<T id="lead-entry.new-lead-form.guests">Guests</T>}>
+          <input
+            inputMode="numeric"
+            value={guests}
+            onChange={(e) => setGuests(e.target.value)}
+          />
+        </FormField>
+        <FormField label={<T id="lead-entry.new-lead-form.event-type">Event type</T>}>
+          <input
+            value={eventType}
+            onChange={(e) => setEventType(e.target.value)}
+          />
+        </FormField>
+        <FormField label={<T id="lead-entry.new-lead-form.location">Location</T>}>
+          <input
+            value={location}
+            onChange={(e) => setLocation(e.target.value)}
+          />
+        </FormField>
+        <FormField label={<T id="lead-entry.new-lead-form.budget-text">Budget</T>}>
+          <input
+            maxLength={BUDGET_MAX}
+            value={budget}
+            onChange={(e) => setBudget(e.target.value)}
+          />
+        </FormField>
+      </div>
+      <FormField label={<T id="lead-entry.new-lead-form.notes">Notes</T>}>
+        <textarea
+          rows={4}
+          value={message}
+          onChange={(e) => setMessage(e.target.value)}
+        />
+      </FormField>
+    </FormDrawer>
   );
 }

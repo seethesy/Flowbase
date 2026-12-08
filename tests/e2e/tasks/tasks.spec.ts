@@ -335,8 +335,8 @@ test("assignees edit inline with the searchable multi-select, staff without acco
   await expect(page.locator("dd").filter({ hasText: "Robin Driver" })).toContainText(fullTimeStaff.name);
 });
 
-// FLOW-346 and FLOW-345 A1: the task page saves people and notes, lists history
-// newest first, and has Delete task at the bottom, which asks first and offers Undo.
+// FLOW-346: the task page saves people and notes, lists history newest first,
+// and More › Delete task (FLOW-738) asks first and offers Undo.
 // FLOW-609: people are saved by the Details card's Edit and notes by the Notes
 // card's Edit, each with its own Save.
 test("the task page saves assignees, managers and notes, and deletes with a confirm and Undo (FLOW-346)", async ({ page }) => {
@@ -369,18 +369,20 @@ test("the task page saves assignees, managers and notes, and deletes with a conf
   await expect(notes).toContainText("Use the cream card stock.");
   await expect(page.getByRole("list", { name: "Assignment history" }).getByRole("listitem").first()).toContainText(kitchenLead.name);
 
-  // Delete task is the page's last control, after every card.
-  const remove = page.getByRole("button", { name: "Delete task" });
-  await expect(page.locator(".task-delete-footer")).toBeVisible();
-  await remove.click();
-  const confirm = page.getByRole("group", { name: "Delete this task?" });
+  // FLOW-738: Delete task sits in More (no footer button); it asks first, then offers Undo.
+  await expect(page.locator(".task-delete-footer")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Delete task" })).toHaveCount(0);
+  const more = page.getByRole("combobox", { name: "More", exact: true });
+  await choose(more, { label: "Delete task" });
+  const confirm = page.getByRole("dialog", { name: "Delete this task?" });
   await confirm.getByRole("button", { name: "Cancel" }).click();
-  await expect(remove).toBeVisible();
-  await remove.click();
-  await page.getByRole("group", { name: "Delete this task?" }).getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(confirm).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Print menus" })).toBeVisible();
+  await choose(more, { label: "Delete task" });
+  await page.getByRole("dialog", { name: "Delete this task?" }).getByRole("button", { name: "Delete", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Task deleted." })).toBeVisible();
   await page.getByRole("button", { name: "Undo" }).click();
-  await expect(page.getByRole("button", { name: "Delete task" })).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "More", exact: true })).toBeVisible();
 });
 
 databaseTest("someone who doesn't manage a task sees no Delete task, and Drop removes only them (FLOW-346)", async ({ page }) => {
@@ -388,7 +390,8 @@ databaseTest("someone who doesn't manage a task sees no Delete task, and Drop re
   const [taskId] = await seedTasks([{ title: "Wipe tables", assigneeIds: [partTimeStaff.id, kitchenLead.id], managerIds: [admin.id] }]);
   await page.goto(`/#/tasks/${taskId}`);
   await expect(page.getByRole("heading", { name: "Wipe tables" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Delete task" })).toHaveCount(0);
+  // FLOW-738: Delete task is only in More, which they don't get (no SOP, not a manager).
+  await expect(page.getByRole("combobox", { name: "More", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Drop Wipe tables" }).click();
   // Only they leave. The task is no longer theirs to see, so the page returns
   // to the Tasks subtab, where it is gone from My Tasks.

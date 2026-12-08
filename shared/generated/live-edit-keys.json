@@ -541,6 +541,7 @@
     ],
     "documents.templates.subtitle": [],
     "documents.templates.title": [],
+    "documents.upload.cancel": [],
     "documents.upload.description": [],
     "documents.upload.drop": [],
     "documents.upload.name": [],
@@ -1527,6 +1528,7 @@
     ],
     "imports.import-flow.columns": [],
     "imports.import-flow.file": [],
+    "imports.import-flow.file-hint": [],
     "imports.import-flow.required": [],
     "imports.import-flow.sheet": [],
     "imports.import-flow.to-import": [
@@ -2327,7 +2329,10 @@
     "nav.events": [],
     "nav.help-resources": [],
     "nav.import": [],
+    "nav.import-beos": [],
+    "nav.import-proposals": [],
     "nav.import-record": [],
+    "nav.imports": [],
     "nav.ingredients": [],
     "nav.inventory": [],
     "nav.invoices": [],
@@ -2640,6 +2645,7 @@
     "photos.details.save": [],
     "photos.folders.add": [],
     "photos.folders.back": [],
+    "photos.folders.cancel": [],
     "photos.folders.count.one": [
       "count"
     ],
@@ -2651,6 +2657,7 @@
     "photos.folders.empty-description": [],
     "photos.folders.move": [],
     "photos.folders.name": [],
+    "photos.folders.new-title": [],
     "photos.folders.next": [],
     "photos.folders.page": [
       "page",
@@ -2695,6 +2702,7 @@
     "photos.lightbox.unavailable": [],
     "photos.marketing.subtitle": [],
     "photos.marketing.title": [],
+    "photos.upload.cancel": [],
     "photos.upload.choose": [],
     "photos.upload.chosen.one": [
       "count"
@@ -2982,6 +2990,7 @@
     "proposals.proposals.your-business-connected": [],
     "purchasing.new-order-list.build-list": [],
     "purchasing.new-order-list.built-from-the-events": [],
+    "purchasing.new-order-list.cancel": [],
     "purchasing.new-order-list.from": [],
     "purchasing.new-order-list.new-order-list": [],
     "purchasing.new-order-list.to": [],
@@ -3796,6 +3805,8 @@
     "shared.time-input.hour-range": [],
     "shared.time-input.minute-range": [],
     "shared.time-input.pick-all-parts": [],
+    "shared.upload.prompt-file": [],
+    "shared.upload.prompt-files": [],
     "sops.glance.version": [
       "version"
     ],
@@ -3995,6 +4006,7 @@
     "stock-counts.count-summary.item": [],
     "stock-counts.count-summary.nothing-counted": [],
     "stock-counts.start-count.start-stock-count": [],
+    "stock-counts.start-count.which-locations": [],
     "structured-beo.approval.title": [],
     "structured-beo.drinks.add-line": [],
     "structured-beo.drinks.none": [],

@@ -16,7 +16,7 @@ import {
   Undo2,
   X,
 } from "lucide-react";
-import { Button, ConfirmationDialog, DetailDrawer, EmptyState, FilterBar, LoadingSkeleton, PageHeader, ErrorText } from "../../components/shared";
+import { Button, ConfirmationDialog, DetailDrawer, EmptyState, FilterBar, FormDrawer, FormField, LoadingSkeleton, PageHeader, ErrorText, UploadDropZone } from "../../components/shared";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { RoundCheck } from "../../components/ui/round-check";
 import { Plural, T, useCopy } from "../../app/copy";
@@ -263,12 +263,10 @@ function PhotoGallery({ area, title, subtitle }: { area: PhotoArea; title: React
         </>
       ) : <>
       {marketing && canWrite && (
-        <label className="document-drop-zone photo-folder-upload" onDragOver={(event) => event.preventDefault()}
-          onDrop={(event) => { event.preventDefault(); void uploadToFolder(event.dataTransfer.files); }}>
-          <T id="photos.folders.upload">Drop photos here or choose files</T>
-          <input aria-label="Upload photos to folder" type="file" multiple accept="image/jpeg,image/png,image/webp,image/heic"
-            onChange={(event) => { if (event.target.files) void uploadToFolder(event.target.files); event.target.value = ""; }} />
-        </label>
+        <UploadDropZone className="photo-folder-upload" label="Upload photos to folder" multiple
+          accept="image/jpeg,image/png,image/webp,image/heic" disabled={busy}
+          prompt={<T id="photos.folders.upload">Drop photos here or choose files</T>}
+          onFiles={(files) => files.length > 0 && void uploadToFolder(files)} />
       )}
       {picked.length > 0 && (
         <div className="bulk-bar" role="region" aria-label="Selected photos">
@@ -465,20 +463,15 @@ function PhotoGallery({ area, title, subtitle }: { area: PhotoArea; title: React
         </div>
       )}
       {uploadOpen && <PhotoUpload area={area} onClose={() => setUploadOpen(false)} onSaved={reload} />}
-      <Dialog.Root open={Boolean(folderEdit)} onOpenChange={(open) => !open && setFolderEdit(null)}>
-        <Dialog.Portal><Dialog.Overlay className="dialog-overlay" />
-          <Dialog.Content className="photo-folder-dialog" aria-describedby={undefined}>
-            <Dialog.Title><T id="photos.folders.edit-title">Photo folder</T></Dialog.Title>
-            <form onSubmit={(event) => { event.preventDefault(); void saveFolder(); }}>
-              <label><T id="photos.folders.name">Name</T>
-                <input autoFocus required maxLength={100} value={folderName} onChange={(event) => setFolderName(event.target.value)} />
-              </label>
-              <Button type="submit" disabled={busy}><T id="photos.folders.save">Save folder</T></Button>
-            </form>
-            <ErrorText message={error} />
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
+      {/* FLOW-739: the shared drawer, with Cancel. */}
+      {folderEdit && <FormDrawer onClose={() => setFolderEdit(null)}
+        title={folderEdit === "new" ? <T id="photos.folders.new-title">New folder</T> : <T id="photos.folders.edit-title">Photo folder</T>}
+        onSubmit={saveFolder} error={error} saving={busy}
+        saveLabel={<T id="photos.folders.save">Save folder</T>} cancelLabel={<T id="photos.folders.cancel">Cancel</T>}>
+        <FormField label={<T id="photos.folders.name">Name</T>}>
+          <input autoFocus required maxLength={100} value={folderName} onChange={(event) => setFolderName(event.target.value)} />
+        </FormField>
+      </FormDrawer>}
     </>
   );
 }
@@ -573,25 +566,16 @@ function PhotoUpload({ area, onClose, onSaved }: { area: PhotoArea; onClose: () 
       onClose={onClose}
       title={<T id="photos.upload.title">Upload photos</T>}
       description={<T id="photos.upload.description">JPEG, PNG, WebP or HEIC, up to 25 MB each.</T>}
+      footer={<>
+        <Button variant="outline" onClick={onClose}><T id="photos.upload.cancel">Cancel</T></Button>
+        <Button disabled={busy || !files.length} onClick={() => void save()}>
+          <T id="photos.upload.upload">Upload</T>
+        </Button>
+      </>}
     >
       <ErrorText message={error} />
-      <label
-        className="document-drop-zone"
-        onDragOver={(drag) => drag.preventDefault()}
-        onDrop={(drop) => {
-          drop.preventDefault();
-          setFiles([...drop.dataTransfer.files]);
-        }}
-      >
-        <T id="photos.upload.choose">Choose or drop photos</T>
-        <input
-          type="file"
-          multiple
-          accept="image/jpeg,image/png,image/webp,image/heic"
-          aria-label="Photos"
-          onChange={(change) => setFiles([...(change.target.files ?? [])])}
-        />
-      </label>
+      <UploadDropZone label="Photos" multiple accept="image/jpeg,image/png,image/webp,image/heic"
+        prompt={<T id="photos.upload.choose">Choose or drop photos</T>} onFiles={setFiles} />
       {files.length > 0 && (
         <p>
           <Plural id="photos.upload.chosen" count={files.length} one="{count} photo chosen" other="{count} photos chosen" />
@@ -636,9 +620,6 @@ function PhotoUpload({ area, onClose, onSaved }: { area: PhotoArea; onClose: () 
           <T id="photos.upload.progress" values={{ done, total: files.length }}>{"Uploading {done} of {total}…"}</T>
         </p>
       )}
-      <Button disabled={busy || !files.length} onClick={() => void save()}>
-        <T id="photos.upload.upload">Upload</T>
-      </Button>
     </DetailDrawer>
   );
 }

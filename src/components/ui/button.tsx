@@ -9,9 +9,11 @@ const buttonVariants = cva("btn", {
       default: "btn-primary",
       outline: "btn-outline",
       ghost: "btn-ghost",
-      // FLOW-449: every button that deletes is red: white on red, or (an icon
-      // or a toolbar/table-row button) red text on no fill.
+      // FLOW-449: every button that deletes is red: white on red (a confirm or
+      // a page's own delete), red text and border on no fill for a row's Delete
+      // in a table or card (FLOW-738), or red text alone for an icon.
       destructive: "btn-danger",
+      "destructive-outline": "btn-danger-outline",
       "destructive-ghost": "btn-danger-ghost",
     },
     size: { default: "", icon: "btn-icon" },

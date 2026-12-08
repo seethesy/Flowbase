@@ -162,7 +162,7 @@ it("saves email and SMS choices while in-app notifications stay on", async () =>
     await screen.findByText(/Notifications always appear in the app/),
   ).toBeInTheDocument();
   expect(screen.getByText("Urgent")).toBeInTheDocument();
-  const box = screen.getByRole("checkbox", { name: /Task assigned EMAIL/ });
+  const box = screen.getByRole("checkbox", { name: /Task assigned Email/ });
   expect(box).toBeChecked();
   fireEvent.click(box);
   fireEvent.click(screen.getByRole("button", { name: "Save notification settings" }));
@@ -171,6 +171,6 @@ it("saves email and SMS choices while in-app notifications stay on", async () =>
     { email: { task_assigned: false, collector_failure: true }, sms: { task_assigned: false, collector_failure: false } },
   ]);
   await waitFor(() =>
-    expect(screen.getByRole("checkbox", { name: /Task assigned EMAIL/ })).not.toBeChecked(),
+    expect(screen.getByRole("checkbox", { name: /Task assigned Email/ })).not.toBeChecked(),
   );
 });
