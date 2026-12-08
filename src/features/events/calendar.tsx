@@ -311,8 +311,17 @@ export function CalendarPage() {
   // FLOW-722: Week and Day open at the earliest event in range, else 8 AM.
   const scrollTime = calendarScrollTime(entries, range.table);
   useEffect(() => {
-    if (view !== "month") calendarRef.current?.getApi().scrollToTime(scrollTime);
-  }, [date, view, scrollTime]);
+    if (view === "month") return;
+    calendarRef.current?.getApi().scrollToTime(scrollTime);
+    // FullCalendar may still be laying out the new view or entries: once it
+    // has drawn, put the hour's slot at the top of the grid's own scroller.
+    const frame = requestAnimationFrame(() => {
+      const slot = document.querySelector<HTMLElement>(`.calendar-panel .fc-timegrid-slot-lane[data-time="${scrollTime}"]`);
+      const scroller = slot?.closest<HTMLElement>(".fc-scroller");
+      if (slot && scroller) scroller.scrollTop += slot.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [date, view, scrollTime, calendar.data]);
   // FLOW-614: an event opens its page (Ctrl/Cmd-click a new tab; a
   // middle-click follows the chip's own link).
   const open = (click: EventClickArg) => {
