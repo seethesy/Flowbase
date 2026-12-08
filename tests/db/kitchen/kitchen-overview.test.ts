@@ -7,7 +7,7 @@ import * as schema from "../../../worker/db/schema";
 import { createApp } from "../../../worker/app";
 import type { RunWithDb } from "../../../worker/hono";
 import type { Actor, Role } from "../../../shared/access";
-import type { KitchenEventMenu, KitchenOverview } from "../../../shared/kitchen-overview";
+import type { KitchenEventMenu, KitchenEventMenus, KitchenOverview } from "../../../shared/kitchen-overview";
 import { paragraphsDoc } from "../../../shared/rich-text-plain";
 import { addLocalDays, businessTimeToUtc, utcToBusinessTime } from "../../../shared/time";
 
@@ -250,5 +250,27 @@ describe("FLOW-293, FLOW-621: Kitchen › Overview", () => {
     await db.execute(sql.raw(migration));
     expect(await assigneesOf(line.id)).toEqual([people.cook]);
     expect(await db.select().from(schema.kitchenMenuLineAssignees).where(eq(schema.kitchenMenuLineAssignees.lineId, line.id))).toHaveLength(1);
+  });
+});
+
+describe("FLOW-729: Kitchen › Menus' Event menus", () => {
+  it("lists each upcoming event whose kitchen menu has a dish, by date, with its dish count", async () => {
+    const rib = await dish("Short rib");
+    const soup = await dish("Squash soup");
+    const later = await eventWithMenu("Far gala", 40);
+    const soon = await eventWithMenu("Brunch", 1);
+    const past = await eventWithMenu("Yesterday", -1);
+    await eventWithMenu("No dishes yet", 2);
+    const lost = await eventWithMenu("Lost", 3, { status: "lost" });
+    const gone = await eventWithMenu("Archived", 3, { archived: true });
+    for (const { menu } of [later, soon, soon, past, lost, gone])
+      await db.insert(schema.kitchenMenuLines).values({ menuId: menu.id, recipeId: rib.id, course: "Mains" });
+    // An archived line isn't a dish.
+    await db.insert(schema.kitchenMenuLines).values({ menuId: later.menu.id, recipeId: soup.id, course: "Soups", archivedAt: new Date() });
+
+    const { rows } = await admin<KitchenEventMenus>("GET", "/api/kitchen/menus");
+    expect(rows.map((row) => [row.eventTitle, row.dishes])).toEqual([["Brunch", 2], ["Far gala", 1]]);
+    expect(rows[0]).toMatchObject({ eventId: soon.event.id, date: addLocalDays(today, 1) });
+    expect(Number.isNaN(Date.parse(rows[0].updatedAt))).toBe(false);
   });
 });

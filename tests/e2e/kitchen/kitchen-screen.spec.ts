@@ -9,6 +9,7 @@ import { createRecipe } from "../../../worker/records/kitchen/recipes";
 import { recipeInputSchema } from "../../../shared/recipes";
 import * as s from "../../../worker/db/schema";
 import { PDFDocument } from "pdf-lib";
+import { addLocalDays, utcToBusinessTime } from "../../../shared/time";
 import { startEditing } from "../live-edit";
 import { expectNoCrowding } from "../no-crowding";
 
@@ -88,7 +89,7 @@ test("stored client recipe books appear on Menus under the Recipe books filter (
   await expect(book).toContainText(/Recipe book/i);
   await expect(book.getByRole("link", { name: "In Documents" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Generate recipe book" })).toBeVisible();
-  await choose(page.getByRole("combobox", { name: /^Menus/ }), ["recipe_book"]);
+  await choose(page.getByRole("combobox", { name: /^Type/ }), ["recipe_book"]);
   await expect(book).toBeVisible();
   await expect(menus.getByRole("listitem").filter({ hasText: "Spring seasonal menu" })).toHaveCount(0);
 });
@@ -156,4 +157,57 @@ test("a recipe row opens the Recipe page, Ctrl or middle-click in a new tab (FLO
   await page.goBack();
   await startEditing(page);
   await expectNoCrowding(page.locator(".row-link-hint").locator(".."));
+});
+
+// FLOW-729: Menus lists each upcoming event's kitchen menu (one with a dish)
+// under Event menus, opening its kitchen menu page; uploaded files list below.
+async function seedEventMenus() {
+  const today = utcToBusinessTime(new Date()).date;
+  const gala = { ...fallGala(), date: addLocalDays(today, 2) };
+  const empty = { ...fallGala(), id: "e0000000-0000-4000-8000-000000007291", title: "Synthetic menu-less lunch", date: addLocalDays(today, 3) };
+  await seedRecords({ clients: [juniper()], events: [gala, empty] });
+  await browserDb(async (db) => {
+    const [dish] = await db.insert(s.recipes).values({ name: "Synthetic squash soup", category: "Soups" }).returning();
+    const [menu] = await db.insert(s.kitchenMenus).values({ eventId: gala.id }).returning();
+    await db.insert(s.kitchenMenuLines).values({ menuId: menu.id, recipeId: dish.id, course: "Soups", plannedQuantity: 40 });
+    await db.insert(s.kitchenMenus).values({ eventId: empty.id });
+    await db.insert(s.attachments).values({ documentId: "f7290000-0000-4000-8000-000000000001", recordType: "document",
+      recordId: "f7290000-0000-4000-8000-000000000001", fileName: "winter.pdf", displayName: "Synthetic winter menu",
+      docType: "menu", status: "ready", variants: [] });
+  });
+  return gala;
+}
+
+test("Menus lists upcoming event kitchen menus under Event menus beside the uploaded files (FLOW-729 AC1, AC2)", async ({ page }) => {
+  const gala = await seedEventMenus();
+  await page.goto("/#/kitchen/menus");
+  const row = page.getByRole("row", { name: new RegExp(gala.title) });
+  await expect(row).toContainText("1");
+  await expect(page.getByRole("row", { name: /Synthetic menu-less lunch/ })).toHaveCount(0);
+  await expect(page.getByRole("list", { name: "Menus" }).getByRole("listitem").filter({ hasText: "Synthetic winter menu" })).toContainText(/Seasonal/i);
+  // The filter is Type; Seasonal leaves the event menus out.
+  await choose(page.getByRole("combobox", { name: /^Type/ }), ["seasonal"]);
+  await expect(row).toHaveCount(0);
+  await expect(page.getByRole("list", { name: "Menus" }).getByRole("listitem").filter({ hasText: "Synthetic winter menu" })).toBeVisible();
+  await choose(page.getByRole("combobox", { name: /^Type/ }), []);
+  await (await cellUnder(row, "Dishes")).click();
+  await expect(page).toHaveURL(new RegExp(`#/kitchen/events/${gala.id}$`));
+});
+
+test("Menus shows the shared empty state when no event has a kitchen menu (FLOW-729)", async ({ page }) => {
+  await page.goto("/#/kitchen/menus");
+  await expect(page.getByText("No upcoming event menus")).toBeVisible();
+  await expect(page.getByText("No menu files yet")).toBeVisible();
+});
+
+test("Menus with the editor open at 1280×800 is uncrowded (FLOW-729)", async ({ page, isMobile }) => {
+  test.skip(isMobile, "The editor is desktop.");
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const gala = await seedEventMenus();
+  await page.goto("/#/kitchen/menus");
+  await startEditing(page);
+  await expect(page.getByRole("combobox", { name: /^Type/ })).toBeVisible();
+  await expect(page.getByRole("row", { name: new RegExp(gala.title) })).toBeVisible();
+  await expectNoCrowding(page.locator(".filter-row").first());
+  await expectNoCrowding(page.locator(".page-header-right").first());
 });

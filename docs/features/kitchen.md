@@ -5,6 +5,13 @@ Kitchen › Overview (`/kitchen/overview`, FLOW-293, FLOW-621; `src/features/kit
 - **Columns (FLOW-621):** Event, Date (weekday and date; today's events marked **Today**), Food ready by (when food leaves the kitchen, falling back to the event start) and Sales manager (the event's salesperson, `events.assigned_salesperson_id`). Every column sorts; a search box narrows by event or sales manager. The table is in `layoutTables` with `codePicker: true`. A row (click, or Enter on its link) opens the event's kitchen menu page. This replaced FLOW-404's per-menu-line table (Date, Event, Menu item, # Guests, Who, Progress, Notes).
 - **Who, Progress and Notes (FLOW-404):** still stored per menu line (`kitchen_menu_line_assignees`, `kitchen_menu_lines.progress` with its CHECK, `notes`) and changed through `PATCH /api/kitchen/lines/:id` by anyone who may edit the kitchen menu (`mayEditKitchenMenu`; others get 403), audit-logged as `kitchen_menu_line`. Only active Kitchen Lead and Kitchen Staff users (and custom roles based on them) can be added to Who. No screen shows them since FLOW-621. Migration 0104 copied `in_charge_staff_id` into Who; that column is no longer read or written.
 
+## Kitchen › Menus
+
+Kitchen › Menus (`/kitchen/menus`, FLOW-267, FLOW-729; `MenusPage` in `src/features/kitchen/kitchen-screen.tsx`) has two groups under one **Type** filter (Event, Seasonal, Recipe books):
+
+- **Event menus (FLOW-729):** `GET /api/kitchen/menus` (`getKitchenEventMenus`) lists each event the viewer may open from today on (New York time) at Negotiation or later, never Lost, whose kitchen menu has at least one live dish line, sorted by start then event: Event, Date, Dishes (live lines) and Updated (the menu's or a line's latest change). A row opens the event's kitchen menu page. The table is `kitchen-screen.event-menus` in `layoutTables`. It shows with no Type chosen or with Event; an empty list is the shared empty state.
+- **Uploaded files:** every Document of type Menu (FLOW-263) as cards: one linked to an event is an Event menu, a stored client recipe book a Recipe book, any other Seasonal. Open PDF opens the file; In Documents its page. Empty lists use the shared empty state.
+
 ## Kitchen menu page
 
 An event's kitchen menu page (`/kitchen/events/:id`, FLOW-621; `src/features/kitchen/kitchen-event-menu.tsx`, API `GET /api/kitchen/events/:id`, `getKitchenEventMenu`) is read-only, for the same viewers as Kitchen › Overview (anyone who may open the event; 404 otherwise), with a back link to the overview.

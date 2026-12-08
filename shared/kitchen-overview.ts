@@ -40,6 +40,22 @@ export const kitchenOverviewSchema = z.object({
 });
 export type KitchenOverview = z.infer<typeof kitchenOverviewSchema>;
 
+// Kitchen › Menus' Event menus (FLOW-729, GET /api/kitchen/menus): every
+// upcoming event with a kitchen menu of at least one dish, opening its kitchen
+// menu page.
+export const kitchenEventMenuRowSchema = z.object({
+  eventId: id,
+  eventTitle: z.string(),
+  // The event's New York date.
+  date: z.string(),
+  dishes: z.number().int(),
+  // The menu's or a dish line's latest change.
+  updatedAt: z.string(),
+});
+export type KitchenEventMenuRow = z.infer<typeof kitchenEventMenuRowSchema>;
+export const kitchenEventMenusSchema = z.object({ rows: z.array(kitchenEventMenuRowSchema) });
+export type KitchenEventMenus = z.infer<typeof kitchenEventMenusSchema>;
+
 // The kitchen menu page of one event (FLOW-621, GET /api/kitchen/events/:id):
 // everything the kitchen needs to prep and serve it, printable.
 export const kitchenEventDishSchema = z.object({
