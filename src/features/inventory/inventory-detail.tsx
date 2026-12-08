@@ -5,7 +5,7 @@ import { Allowed, usePermissions } from "../../app/permissions";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { FieldCard } from "../../app/live-edit/field-card";
 import { recordFieldEditor, RecordEditing } from "../../app/live-edit/record-editing";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   Archive,
@@ -52,6 +52,12 @@ import { effectiveRatio } from "../../../shared/inventory-requirements";
 import { useBusinessSettings } from "../../services/settings";
 import { canSeeRentalCosts } from "../../../shared/visibility";
 import { Plural, T, LabelT } from "../../app/copy";
+
+// One of Item facts' read facts (FLOW-749): its label over its value, in the
+// card's two-column grid; `wide` spans both columns.
+function Fact({ label, wide = false, children }: { label: ReactNode; wide?: boolean; children: ReactNode }) {
+  return <div className={wide ? "item-fact item-fact--wide" : "item-fact"}><dt className="field-label">{label}</dt><dd className="field-value">{children}</dd></div>;
+}
 
 export function InventoryDetail() {
   const { id = "" } = useParams();
@@ -186,93 +192,71 @@ export function InventoryDetail() {
               <InfoItem label={<T id="inventory-item-form.item-form-fields.stock-unit">Stock unit</T>} editing input={factInput("unit")}>{unitLabel(i.unit)}</InfoItem>
               <InfoItem wide label={<T id="inventory-detail.inventory-detail.description">Description</T>} editing input={factInput("description")}>{i.description || "—"}</InfoItem>
             </div>
-          ) : (<>
+          ) : (
+          // FLOW-749: the facts in two columns; long text (notes, description) spans both.
+          <dl className="item-facts-grid">
           {i.list === "master" && <>
-            <small><T id="inventory-item-form.item-form-fields.item">Item *</T></small>
-            <p>{i.item}</p>
-            <small><T id="inventory-item-form.item-form-fields.subitem">Subitem</T></small>
-            <p>{i.subitem || "—"}</p>
+            <Fact label={<T id="inventory-detail.inventory-detail.item">Item</T>}>{i.item || "—"}</Fact>
+            <Fact label={<T id="inventory-item-form.item-form-fields.subitem">Subitem</T>}>{i.subitem || "—"}</Fact>
           </>}
-          <small><T id="inventory-detail.inventory-detail.category">Category</T></small>
-          <p>{i.category || "—"}</p>
-          <small><T id="inventory-detail.inventory-detail.group-variant">Group / variant</T></small>
-          <p>{variantLabel(i) || "—"}</p>
-          <small><T id="inventory-detail.inventory-detail.ratio">Ratio</T></small>
-          <p>
+          <Fact label={<T id="inventory-detail.inventory-detail.category">Category</T>}>{i.category || "—"}</Fact>
+          <Fact label={<T id="inventory-detail.inventory-detail.group-variant">Group / variant</T>}>{variantLabel(i) || "—"}</Fact>
+          <Fact label={<T id="inventory-detail.inventory-detail.ratio">Ratio</T>}>
             {ratio
               ? <>{ratio.quantity} <LabelT id="labels.ratio-basis" value={ratio.basis}>{ratioBasisLabels[ratio.basis]}</LabelT>{!i.ratio && <T id="inventory-detail.inventory-detail.category-default">{" (category default)"}</T>}</>
               : "—"}
-          </p>
+          </Fact>
           {i.rental && (
             <>
-              <small><T id="inventory-detail.inventory-detail.price">Price</T></small>
-              <p>{centsLabel(i.rental.priceCents)}</p>
+              <Fact label={<T id="inventory-detail.inventory-detail.price">Price</T>}>{centsLabel(i.rental.priceCents)}</Fact>
               {actor && canSeeRentalCosts(actor) && (
                 <>
-                  <small><T id="inventory-detail.inventory-detail.internal-cost">Internal cost</T></small>
-                  <p>{centsLabel(i.rental.internalCostCents ?? null)}</p>
-                  <small><T id="inventory-detail.inventory-detail.replacement-cost">Replacement cost</T></small>
-                  <p>{centsLabel(i.rental.replacementCostCents ?? null)}</p>
+                  <Fact label={<T id="inventory-detail.inventory-detail.internal-cost">Internal cost</T>}>{centsLabel(i.rental.internalCostCents ?? null)}</Fact>
+                  <Fact label={<T id="inventory-detail.inventory-detail.replacement-cost">Replacement cost</T>}>{centsLabel(i.rental.replacementCostCents ?? null)}</Fact>
                 </>
               )}
               {i.rental.vendorId && (
                 <>
-                  <small><T id="inventory-detail.inventory-detail.sub-rented-from">Sub-rented from</T></small>
-                  <p>
+                  <Fact label={<T id="inventory-detail.inventory-detail.sub-rented-from">Sub-rented from</T>}>
                     <Link to={`/vendors/${i.rental.vendorId}`}>
                       {i.rental.vendorName ?? <T id="inventory-detail.inventory-detail.vendor">Vendor</T>}
                     </Link><T id="inventory-detail.inventory-detail.available-on-request">{" · available on request"}</T>
-                  </p>
+                  </Fact>
                   {actor && canSeeRentalCosts(actor) && (
-                    <>
-                      <small><T id="inventory-detail.inventory-detail.vendor-cost">Vendor cost</T></small>
-                      <p>{centsLabel(i.rental.vendorCostCents ?? null)}</p>
-                    </>
+                    <Fact label={<T id="inventory-detail.inventory-detail.vendor-cost">Vendor cost</T>}>{centsLabel(i.rental.vendorCostCents ?? null)}</Fact>
                   )}
-                  <small><T id="inventory-detail.inventory-detail.lead-time">Lead time</T></small>
-                  <p>
+                  <Fact label={<T id="inventory-detail.inventory-detail.lead-time">Lead time</T>}>
                     {i.rental.leadTimeDays === null
                       ? "—"
                       : <Plural id="inventory-detail.inventory-detail.days" count={i.rental.leadTimeDays} one="{count} day" other="{count} days" />}
-                  </p>
+                  </Fact>
                 </>
               )}
-              <small><T id="inventory-detail.inventory-detail.dimensions">Dimensions</T></small>
-              <p>{i.rental.dimensions || "—"}</p>
-              <small><T id="inventory-detail.inventory-detail.buffer-days-before-after">Buffer days before / after</T></small>
-              <p>
+              <Fact label={<T id="inventory-detail.inventory-detail.dimensions">Dimensions</T>}>{i.rental.dimensions || "—"}</Fact>
+              <Fact label={<T id="inventory-detail.inventory-detail.buffer-days-before-after">Buffer days before / after</T>}>
                 {i.rental.bufferDaysBefore} / {i.rental.bufferDaysAfter}
-              </p>
-              <small><T id="inventory-detail.inventory-detail.assembly-notes">Assembly notes</T></small>
-              <p>{i.rental.assemblyNotes || "—"}</p>
-              <small><T id="inventory-detail.inventory-detail.notes">Notes</T></small>
-              <p>{i.rental.notes || "—"}</p>
+              </Fact>
               {i.rental.colors.length > 0 && (
-                <>
-                  <small><T id="inventory-detail.inventory-detail.colors">Colors</T></small>
-                  <p>{i.rental.colors.join(", ")}</p>
-                </>
+                <Fact label={<T id="inventory-detail.inventory-detail.colors">Colors</T>}>{i.rental.colors.join(", ")}</Fact>
               )}
+              <Fact wide label={<T id="inventory-detail.inventory-detail.assembly-notes">Assembly notes</T>}>{i.rental.assemblyNotes || "—"}</Fact>
+              <Fact wide label={<T id="inventory-detail.inventory-detail.notes">Notes</T>}>{i.rental.notes || "—"}</Fact>
             </>
           )}
           {i.service && (
-            <>
-              <small><T id="inventory-detail.inventory-detail.price">Price</T></small>
-              <p>
-                {i.service.pricedByQuote
-                  ? <T id="inventory-detail.inventory-detail.priced-by-quote">Priced by quote</T>
-                  : <>{centsLabel(i.service.priceCents)} <LabelT id="labels.ratio-basis" value={i.service.priceBasis}>{ratioBasisLabels[i.service.priceBasis]}</LabelT></>}
-              </p>
+            <Fact wide label={<T id="inventory-detail.inventory-detail.price">Price</T>}>
+              {i.service.pricedByQuote
+                ? <T id="inventory-detail.inventory-detail.priced-by-quote">Priced by quote</T>
+                : <>{centsLabel(i.service.priceCents)} <LabelT id="labels.ratio-basis" value={i.service.priceBasis}>{ratioBasisLabels[i.service.priceBasis]}</LabelT></>}
               {i.service.addons.map((addon, index) => (
-                <p key={index}>
+                <span className="item-fact-line" key={index}>
                   <T id="inventory-detail.inventory-detail.per-guest" values={{ name: addon.name, priceCents: centsLabel(addon.priceCents) }}>{"{name}: {priceCents} per guest"}</T>
-                </p>
+                </span>
               ))}
-            </>
+            </Fact>
           )}
-          <small><T id="inventory-detail.inventory-detail.description">Description</T></small>
-          <p>{i.description || "—"}</p>
-          </>)}
+          <Fact wide label={<T id="inventory-detail.inventory-detail.description">Description</T>}>{i.description || "—"}</Fact>
+          </dl>)}
         </Section>
         </FieldCard>
         {draft && editingFacts && <ItemEditDetails item={i} draft={draft} setDraft={setDraft} />}

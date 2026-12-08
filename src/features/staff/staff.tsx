@@ -3,7 +3,7 @@ import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { FieldCard } from "../../app/live-edit/field-card";
 import { recordFieldEditor, RecordEditing } from "../../app/live-edit/record-editing";
 import { CardEditActions, useRecordEdit } from "../../components/shared/record-edit";
-import { AtAGlance } from "../../app/live-edit/glance";
+import { AtAGlance, UnlessInGlance } from "../../app/live-edit/glance";
 import { RecordPageLayout } from "../../app/live-edit/record-page";
 import { LayoutItem } from "../../app/live-edit/layout-row";
 import { Dropdown } from "../../components/ui/Dropdown";
@@ -36,6 +36,7 @@ import {
   Section,
   ErrorText,
   InfoItem,
+  EmailText,
 } from "../../components/shared";
 import { FilterItem } from "../../components/table-filters";
 import { ListCheckboxes, useListLabels } from "../common/list-fields";
@@ -599,7 +600,7 @@ function StaffSummary({ member, manage, own, edit, onSave, onChanged }: {
             // FLOW-608: names only, no counts.
             positions: member.positions.join(", ") || "—",
             mobile: mobileLabel(member.mobile),
-            email: member.email || "—",
+            email: <EmailText email={member.email} />,
             drives: yesNoLabel(member.drives),
             status: <StaffStatusPill member={member} />,
           }}
@@ -628,11 +629,12 @@ function StaffSummary({ member, manage, own, edit, onSave, onChanged }: {
             </InfoItem>
           </div>
         ) : (
+          // FLOW-749: the name is the page title and the glance shows email and
+          // phone, so read, the card keeps only what is nowhere else.
           <dl className="employee-profile-grid staff-profile-readonly">
-            <div><dt><T id="staff.staff-summary.name">Name</T></dt><dd>{member.name}</dd></div>
-            <div><dt><T id="staff.staff-summary.primary-email">Primary email</T></dt><dd>{member.email || "—"}</dd></div>
-            <div><dt><T id="staff.staff-summary.mobile">Phone number</T></dt><dd>{mobileLabel(member.mobile)}</dd></div>
-            <div><dt><T id="staff.staff-summary.secondary-email">Secondary email (optional)</T></dt><dd>{member.secondaryEmail || "—"}</dd></div>
+            <UnlessInGlance source="staff" field="email"><div><dt><T id="staff.staff-summary.primary-email">Primary email</T></dt><dd><EmailText email={member.email} /></dd></div></UnlessInGlance>
+            <UnlessInGlance source="staff" field="mobile"><div><dt><T id="staff.staff-summary.mobile">Phone number</T></dt><dd>{mobileLabel(member.mobile)}</dd></div></UnlessInGlance>
+            <div><dt><T id="staff.staff-summary.secondary-email">Secondary email (optional)</T></dt><dd><EmailText email={member.secondaryEmail} /></dd></div>
           </dl>
         )}
       </Section>

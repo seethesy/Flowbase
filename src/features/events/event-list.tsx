@@ -134,7 +134,8 @@ export function EventTable({
           if (!date || !startTime) return Promise.reject(new Error("An event needs a date and a start time."));
           return edit(row, { date, startTime });
         } } },
-    { accessorKey: "endTime", header: "End", meta: { field: { source: "events", key: "endsAt" }, edit: "time", canEdit: () => can("events.write"), onEdit: (row, value) => edit(row, { endTime: value || null }) } },
+    // FLOW-749: shown as 6:00 PM, like the start time, not 18:00.
+    { accessorKey: "endTime", header: "End", cell: ({ row }) => row.original.endTime ? time(row.original.endTime) : "—", meta: { field: { source: "events", key: "endsAt" }, edit: "time", canEdit: () => can("events.write"), onEdit: (row, value) => edit(row, { endTime: value || null }) } },
     {
       id: "client",
       header: "Client",

@@ -288,6 +288,8 @@ test("logging a call with a follow-up shows it in the lead's log and creates a t
   await page.getByRole("link", { name: "Operations", exact: true }).first().click();
   await expect(page.getByText("Nothing logged yet.")).toBeVisible();
 
+  // FLOW-749: the form opens from "Log a conversation".
+  await page.getByRole("button", { name: "Log a conversation" }).click();
   await page.getByRole("button", { name: "Log conversation" }).click();
   await expect(page.getByRole("alert")).toContainText("Enter a summary.");
   await page.getByLabel("Summary *").fill("Wants a tasting before booking.");

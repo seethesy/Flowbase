@@ -432,6 +432,7 @@
     "collector-health.collector-health-page.stub-messages-are-recorded-here": [],
     "collector-health.collector-health-page.unable-to-load-collector-health": [],
     "collector-health.collector-health-page.unable-to-load-sms-outbox": [],
+    "communications.communication-log.cancel": [],
     "communications.communication-log.communication-log": [],
     "communications.communication-log.follow-up-done": [
       "day"
@@ -440,6 +441,7 @@
       "day"
     ],
     "communications.communication-log.load-more-entries": [],
+    "communications.communication-log.log-a-conversation": [],
     "communications.communication-log.log-conversation": [],
     "communications.communication-log.next-follow-up": [],
     "communications.communication-log.nothing-logged-yet": [],
@@ -462,6 +464,7 @@
     "dashboard.home.no-tasks": [],
     "dashboard.home.no-upcoming-events": [],
     "dashboard.home.no-working-staff": [],
+    "dashboard.home.overdue": [],
     "dashboard.home.pick-up": [],
     "dashboard.home.position": [],
     "dashboard.home.review-approvals": [],
@@ -1629,6 +1632,7 @@
     "inventory-detail.inventory-detail.house-pick-for-its-tier": [],
     "inventory-detail.inventory-detail.inactive": [],
     "inventory-detail.inventory-detail.internal-cost": [],
+    "inventory-detail.inventory-detail.item": [],
     "inventory-detail.inventory-detail.item-details": [],
     "inventory-detail.inventory-detail.lead-time": [],
     "inventory-detail.inventory-detail.location": [],
@@ -4379,6 +4383,7 @@
     ],
     "tasks.task-detail.more": [],
     "tasks.task-detail.no-assignments-yet": [],
+    "tasks.task-detail.no-description": [],
     "tasks.task-detail.no-notes": [],
     "tasks.task-detail.notes": [],
     "tasks.task-detail.open-sop": [],

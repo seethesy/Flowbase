@@ -26,7 +26,7 @@ import { ClaimButton } from "./task-table";
 import { useUpcomingEvents } from "./task-form";
 import { dateTimeLabel } from "../inventory/inventory-labels";
 import { TimeInput } from "../../components/shared/time-input";
-import { AtAGlance } from "../../app/live-edit/glance";
+import { AtAGlance, useInGlance } from "../../app/live-edit/glance";
 import { RecordPageLayout } from "../../app/live-edit/record-page";
 import { LayoutItem } from "../../app/live-edit/layout-row";
 import "./tasks.css";
@@ -148,32 +148,38 @@ const draftProblem = (draft: TaskDraft) =>
 const cardActions = (allowed: boolean, edit: Parameters<typeof CardEditActions>[0]["edit"], card: string, onSave: () => void) =>
   allowed ? <CardEditActions edit={edit} card={card} onSave={onSave} /> : undefined;
 
-// Details (FLOW-609): Status, Due, Assigned to, Managers and Event; its Edit
-// (for whoever manages the task) turns only this card into a form.
+// Details (FLOW-609): its Edit (for whoever manages the task) turns only this
+// card into a form with Status, Due, Assigned to, Managers and Event. FLOW-749:
+// read, it leaves out what the header (Status) and At a glance already show,
+// so each fact is on the page once.
 function TaskDetailsCard({ task, edit, onSave }: {
   task: Task;
   edit: ReturnType<typeof useRecordEdit<Task, TaskDraft>>;
   onSave: () => void;
 }) {
   const editing = edit.editingCard("details");
+  const inGlance = useInGlance("tasks");
+  const facts = [
+    !inGlance("dueAt") && <div key="due"><dt className="field-label"><T id="tasks.task-detail.due">Due</T></dt>
+      <dd className="field-value">{task.dueAt ? dateTimeLabel(task.dueAt) : "—"}</dd></div>,
+    !inGlance("assignees") && <div key="assignees"><dt className="field-label"><T id="tasks.task-detail.assigned-to">Assigned to</T></dt>
+      <dd className="field-value">{names(task.assignees)}</dd></div>,
+    !inGlance("overseer") && <div key="managers"><dt className="field-label"><T id="tasks.task-detail.overseer">Managers</T></dt>
+      <dd className="field-value">{names(task.managers)}</dd></div>,
+    !inGlance("eventTitle") && <div key="event" className="info-item--wide"><dt className="field-label"><T id="tasks.task-detail.event">Event</T></dt>
+      <dd className="field-value">{!task.eventId ? "—" : task.eventTitle
+        ? <><Link to={`/events/${task.eventId}`}>{task.eventTitle}</Link>{task.eventDate && <> · {formatBusinessWeekdayDate(task.eventDate)}</>}</>
+        : <T id="tasks.task-detail.another-event">Another event</T>}</dd></div>,
+  ].filter(Boolean);
   return <Section title={<T id="tasks.task-detail.details">Details</T>} action={cardActions(task.canManage, edit, "details", onSave)}>
     {editing && edit.draft
       ? <TaskDetailsForm task={task} draft={edit.draft} set={edit.set} onSubmit={onSave} />
-      : <dl className="info-grid task-detail-facts">
-        <div><dt className="field-label"><T id="tasks.task-detail.status">Status</T></dt>
-          <dd className="field-value"><TaskStatusPill status={task.status} /></dd></div>
-        <div><dt className="field-label"><T id="tasks.task-detail.due">Due</T></dt>
-          <dd className="field-value">{task.dueAt ? dateTimeLabel(task.dueAt) : "—"}</dd></div>
-        <div><dt className="field-label"><T id="tasks.task-detail.assigned-to">Assigned to</T></dt>
-          <dd className="field-value">{names(task.assignees)}</dd></div>
-        <div><dt className="field-label"><T id="tasks.task-detail.overseer">Managers</T></dt>
-          <dd className="field-value">{names(task.managers)}</dd></div>
-        <div className="info-item--wide"><dt className="field-label"><T id="tasks.task-detail.event">Event</T></dt>
-          <dd className="field-value">{!task.eventId ? "—" : task.eventTitle
-            ? <><Link to={`/events/${task.eventId}`}>{task.eventTitle}</Link>{task.eventDate && <> · {formatBusinessWeekdayDate(task.eventDate)}</>}</>
-            : <T id="tasks.task-detail.another-event">Another event</T>}</dd></div>
-        {task.description && <p className="task-description info-item--wide">{task.description}</p>}
-      </dl>}
+      : facts.length || task.description
+        ? <dl className="info-grid task-detail-facts">
+          {facts}
+          {task.description && <p className="task-description info-item--wide">{task.description}</p>}
+        </dl>
+        : <p className="task-empty"><T id="tasks.task-detail.no-description">No description.</T></p>}
   </Section>;
 }
 
