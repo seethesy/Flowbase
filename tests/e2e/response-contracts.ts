@@ -3,6 +3,7 @@ import { noteDocSchema, noteDocSummarySchema } from "../../shared/notes";
 import { documentTemplateSchema, templateSummarySchema } from "../../shared/document-template";
 import { structuredCatalogSchema, structuredContextSchema, structuredDocumentSchema, structuredDrinksSchema, structuredRentalsSchema } from "../../shared/structured-document";
 import { z } from "zod";
+import { placeDetailsSchema, placeSuggestionsSchema } from "../../shared/places";
 import { operationalReportSchema } from "../../shared/operational-reports";
 import { homeDashboardSchema } from "../../shared/home-dashboard";
 import { apiErrorSchema, healthSchema } from "../../shared/api";
@@ -454,6 +455,8 @@ export function responseSchema(
     if (id === "events") return calendarEventSchema;
     return calendarSchema;
   }
+  // Address autofill (FLOW-696): the Google Places proxy.
+  if (resource === "places") return id === "details" ? placeDetailsSchema : placeSuggestionsSchema;
   // The viewer's own Google Calendar (FLOW-268).
   if (resource === "google-calendar") {
     if (id === "events") return googleEventsSchema;

@@ -1,3 +1,4 @@
+import { AddressInput } from "./address-input";
 import { PageHeader } from "../../components/shared";
 import { discardChanges } from "../../components/shared/dialog";
 import { TimeInput, focusInvalidTime } from "../../components/shared/time-input";
@@ -260,9 +261,13 @@ export function EventOperationsPage() {
       setSaving(false);
     }
   };
-  const textInput = (key: "address" | "dressCode", label: string) => (
-    <input aria-label={label} value={draft?.[key] ?? ""} onChange={(event) => set(key, event.target.value)} />
-  );
+  // FLOW-696: the Address box suggests Google Maps places as you type.
+  const textInput = (key: "address" | "dressCode", label: string) =>
+    key === "address" ? (
+      <AddressInput aria-label={label} value={draft?.address ?? ""} onChange={(value) => set("address", value)} />
+    ) : (
+      <input aria-label={label} value={draft?.[key] ?? ""} onChange={(event) => set(key, event.target.value)} />
+    );
   const timeInput = (key: "startTime" | "endTime" | "arrivalTime", label: string) => (
     <TimeInput aria-label={label} value={draft?.[key] ?? ""}
       onChange={(event) => set(key, (event.target.value || (key === "startTime" ? "" : null)) as never)} />
