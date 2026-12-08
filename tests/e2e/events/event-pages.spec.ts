@@ -94,7 +94,7 @@ test("FLOW-719: holds, rentals and consumables say None yet; Tasks is a table wi
   }
   // AC3: the shared task table's headers.
   const tasks = page.getByRole("region", { name: "Event tasks" });
-  await expect(tasks.locator("thead th")).toContainText(["Task", "Status", "Assigned to", "Due"]);
+  await expect(tasks.locator("thead th")).toContainText(["Task", "Due", "Status", "Assignee"]);
   await expect(tasks.getByRole("row", { name: /Synthetic linens/ })).toBeVisible();
 });
 
