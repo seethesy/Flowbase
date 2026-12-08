@@ -29,7 +29,10 @@ test("a lead with no date shows Needs review beside the title; Dismiss hides it 
   await seedLeads([seeded]);
   await page.goto("/#/leads");
   const row = page.getByRole("row").filter({ has: page.getByRole("link", { name: "Noah Kim", exact: true }) });
-  await expect(row.getByText("Needs review")).toBeVisible();
+  await expect(row).toBeVisible();
+  // FLOW-706: the Leads table flags only a lead with neither a client nor a
+  // contact name; Noah's warning shows on the record's page.
+  await expect(row.getByText("Needs review")).toHaveCount(0);
 
   await page.goto(`/#/events/${seeded.id}/operations`);
   const badge = page.locator(".record-heading").getByRole("button", { name: /Needs review/ });

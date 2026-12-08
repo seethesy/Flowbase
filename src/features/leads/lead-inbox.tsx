@@ -39,6 +39,7 @@ import {
   EmptyState,
   TableRefreshBar,
   usePhone,
+  RecordBubble,
 } from "../../components/shared";
 import { rowLinkProps } from "../../components/shared/row-link";
 import { useListLabels } from "../common/list-fields";
@@ -51,6 +52,7 @@ import {
   LeadStatusBadge,
   leadTitle,
 } from "./lead-shared";
+import { leadClientName, leadEventLabel, leadNeedsNameReview } from "./lead-client";
 import { T, useCopy, LabelT } from "../../app/copy";
 import { copySlug } from "../../../shared/copy";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
@@ -112,8 +114,8 @@ export function useLeadTable({ heading, statuses, shownByDefault = statuses }: L
     }, { replace: true });
   };
   // FLOW-481: the Rows per page default an Admin set in the table's inspector.
-  const tableDefault = usePageLayout(heading === "leads" ? "leads.inbox" : "sales.overview", [], null).doc?.tables["leads.inbox.table"]?.pageSize;
-  const [pageSize, setPageSize] = usePageSize(heading === "leads" ? "leads.inbox" : "sales.overview", true, tableDefault);
+  const tableDefault = usePageLayout(heading === "leads" ? "leads.inbox" : "sales.pipeline", [], null).doc?.tables["leads.inbox.table"]?.pageSize;
+  const [pageSize, setPageSize] = usePageSize(heading === "leads" ? "leads.inbox" : "sales.pipeline", true, tableDefault);
   const [pageNumber, setPageNumber] = useState(1);
   useEffect(() => { setPageNumber(1); }, [status, source, owner, search, sort, direction]);
   const [error, setError] = useState("");
@@ -195,9 +197,18 @@ export function useLeadTable({ heading, statuses, shownByDefault = statuses }: L
     { key: "status", heading: "Status", cell: (lead) => <StatusSelect label={`Status for ${leadTitle(lead)}`} value={lead.status} onChange={(value) => void changeStatus(lead, value as Lead["status"])} /> },
     { key: "receivedAt", heading: "Created", cell: (lead) => businessDate(lead.receivedAt) },
     { key: "updatedAt", heading: "Last updated", cell: (lead) => businessDate(lead.updatedAt) },
-    { key: "name", heading: "Client", cell: (lead) => <><Link className="lead-client-link" draggable={false} to={`/events/${lead.id}`}>{leadTitle(lead)}</Link>{(lead.needsReview || lead.possibleDuplicate) &&
-      <span className="badge warning" title={lead.possibleDuplicate ? "Possible duplicate" : "Needs review"}><T id="leads.inbox.needs-review">Needs review</T></span>}</> },
-    { key: "eventName", heading: "Event", cell: (lead) => lead.latestEvent?.title ?? lead.eventName ?? "—" },
+    // FLOW-706: the record's client (a bubble) when it has one, else the person
+    // who inquired; Needs review only when it has neither.
+    { key: "name", heading: "Client", cell: (lead) => <>
+      {lead.clientName && lead.convertedClientId
+        ? <RecordBubble kind="client" id={lead.convertedClientId}>{lead.clientName}</RecordBubble>
+        : <Link className="lead-client-link" draggable={false} to={`/events/${lead.id}`}>{leadClientName(lead) ?? <T id="lead-detail.lead-detail.unnamed-lead">Unnamed lead</T>}</Link>}
+      {leadNeedsNameReview(lead) && <span className="badge warning" title="Needs review"><T id="leads.inbox.needs-review">Needs review</T></span>}
+      {lead.possibleDuplicate && <span className="badge warning" title="Possible duplicate"><T id="leads.inbox.possible-duplicate">Possible duplicate</T></span>}
+    </> },
+    // FLOW-706: a lead that gave no event name shows its event type or "Inquiry",
+    // not the person's name again.
+    { key: "eventName", heading: "Event", cell: (lead) => leadEventLabel(lead) ?? <T id="leads.inbox.inquiry">Inquiry</T> },
     { key: "phone", heading: "Phone", cell: (lead) => formatPhone(lead.phone) || "—" },
     { key: "email", heading: "Email", cell: (lead) => lead.email || "—" },
     { key: "eventDate", heading: "Time & Date", cell: (lead) => {
@@ -265,7 +276,7 @@ export function useLeadTable({ heading, statuses, shownByDefault = statuses }: L
                 <tbody {...selection.bodyProps}>{shown.map((lead, index) => {
                   const row = selection.rowProps(index);
                   return <tr key={lead.id} {...row}
-                    className={[row.className, "lead-row", lead.needsReview || lead.possibleDuplicate ? "lead-needs-review" : ""].filter(Boolean).join(" ")}
+                    className={[row.className, "lead-row", leadNeedsNameReview(lead) || lead.possibleDuplicate ? "lead-needs-review" : ""].filter(Boolean).join(" ")}
                     onClick={(event) => openRow(lead, event)}
                     onAuxClick={(event) => { if (event.button === 1 && !fromRowControl(event)) window.open(`#/events/${lead.id}`, "_blank", "noopener"); }}>
                     {visible.map((column) => <td key={column.key} className={column.key === "status" ? "lead-status-cell" : column.key === "notes" ? "lead-notes-cell" : undefined}>

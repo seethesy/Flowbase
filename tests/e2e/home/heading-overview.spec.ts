@@ -16,7 +16,7 @@ test("each heading opens on its Overview, and the old tabs keep their URLs (AC1,
   for (const [heading, url, rest] of [
     // FLOW-328/329: Leads and Proposals moved to the Leads heading; Pricing is new.
     // FLOW-340: Past Events, Network and Analytics; FLOW-341: Marketing's areas.
-    ["Sales", "/sales/overview", ["Past Events", "Invoices", "Network", "Analytics", "Pricing", "Time Tracking"]],
+    ["Sales", "/sales/overview", ["Pipeline", "Past Events", "Invoices", "Network", "Analytics", "Pricing", "Time Tracking"]],
     ["Marketing", "/marketing/overview", ["Socials", "Movies", "Other Events", "SEO", "Website", "Photos", "Analytics", "Notes"]],
     // FLOW-356: Notes last on Marketing and Documents.
     ["Documents", "/documents/overview", ["Documents", "Templates", "Notes", "BEOs"]],
@@ -27,10 +27,11 @@ test("each heading opens on its Overview, and the old tabs keep their URLs (AC1,
     await expect(page).toHaveURL(new RegExp(`#${url}$`));
     await expect(tabs(page, heading)).toHaveText(["Overview", ...rest]);
     await expect(tabs(page, heading).filter({ hasText: "Overview" })).toHaveAttribute("aria-current", "page");
-    // Sales › Overview lists the late-stage leads (FLOW-328), Marketing's has the
-    // shared Notes card (FLOW-341 A2); Documents starts with the pinned Notes
-    // card (FLOW-355), empty until a doc is pinned.
-    if (heading === "Sales") await expect(page.getByLabel("Statuses", { exact: true })).toBeVisible();
+    // Sales › Overview shows its tiles (FLOW-708; the late-stage leads table is
+    // Sales › Pipeline), Marketing's has the shared Notes card (FLOW-341 A2);
+    // Documents starts with the pinned Notes card (FLOW-355), empty until a doc
+    // is pinned.
+    if (heading === "Sales") await expect(page.getByRole("button", { name: /^Booked this month/ })).toBeVisible();
     else if (heading === "Marketing") await expect(page.getByRole("textbox", { name: "Notes" })).toBeVisible();
     else await expect(page.getByText("No pinned note. Pin one from a Notes tab.")).toBeVisible();
   }
@@ -47,18 +48,18 @@ test("each heading opens on its Overview, and the old tabs keep their URLs (AC1,
 
 test("an Admin adds a card to the Sales overview that everyone sees (AC2)", async ({ page, browser }) => {
   await page.goto("/#/sales/overview");
-  // The leads table is there from the start (FLOW-328); the card goes around it.
-  await expect(page.getByLabel("Statuses", { exact: true })).toBeVisible();
+  // The tiles are there from the start (FLOW-708); the card goes around them.
+  await expect(page.getByRole("button", { name: /^Booked this month/ })).toBeVisible();
   await startEditing(page);
-  // The Leads table fills the grid, so Add card puts the card in a new row,
-  // selected with its Content tab open (FLOW-459).
+  // The tiles and Needs action fill the grid, so Add card puts the card in a
+  // new row, selected with its Content tab open (FLOW-459).
   const builder = await addCard(page);
   await setCardHeading(builder, "Pipeline at a glance");
   await choose(builder.getByRole("combobox", { name: "Shows" }), "list:leads");
   await builder.getByRole("checkbox", { name: "Show Client" }).check();
   await saveAndExit(page);
   await expect(page.getByRole("heading", { name: "Pipeline at a glance" })).toBeVisible();
-  await expect(page.getByLabel("Statuses", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Booked this month/ })).toBeVisible();
 
   const context = await browser.newContext();
   const other = await context.newPage();

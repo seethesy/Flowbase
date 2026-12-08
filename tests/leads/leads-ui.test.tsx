@@ -80,7 +80,14 @@ it("lists leads, flags the ones that need review and filters by search", async (
             needsReview: true,
             status: "inquiry",
           }),
-        ].filter((row) => row.name.toLowerCase().includes(search)),
+          // FLOW-706: only a lead with neither a client nor a name is flagged.
+          lead({
+            id: "d0000000-0000-4000-8000-000000000003",
+            name: "",
+            needsReview: true,
+            status: "inquiry",
+          }),
+        ].filter((row) => !search || row.name.toLowerCase().includes(search)),
       );
     },
   });
@@ -89,6 +96,7 @@ it("lists leads, flags the ones that need review and filters by search", async (
   expect(await screen.findByText("Noah Kim")).toBeInTheDocument();
   expect(screen.getByText("Maya Ortiz")).toBeInTheDocument();
   expect(screen.getAllByText("Needs review")).toHaveLength(1);
+  expect(screen.getByText("Unnamed lead")).toBeInTheDocument();
   await user.type(
     screen.getByRole("textbox", { name: "Search leads" }),
     "noah",

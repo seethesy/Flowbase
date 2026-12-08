@@ -81,6 +81,22 @@ it("partial/full payments and reversals update invoice status; pending edits que
   await expect(listInvoices(db, actorFor(actor.userId, "part_time_staff"))).rejects.toMatchObject({ status: 403 });
 });
 
+// FLOW-707: one balance, from the server, for the list, the page and Mark paid,
+// even when the stored balance is out of date.
+it("the list and the invoice read the same balance: total minus payments recorded now (AC1, AC2)", async () => {
+  const row = await event();
+  const invoice = await db.transaction((tx) => ensureEventInvoice(tx, actor, row.id));
+  // A stale stored balance, as an out-of-band edit could leave it.
+  await db.update(schema.invoices).set({ amountTotal: 742500, balanceDue: 242500 }).where(eq(schema.invoices.id, invoice.id));
+  const balances = async () => [(await listInvoices(db, actor))[0].balanceDue, (await getInvoice(db, actor, invoice.id)).balanceDue];
+  expect(await balances()).toEqual([742500, 742500]);
+  await recordPayment(db, actor, row.id, { amountCents: 500000, method: "zelle", receivedOn: "2026-12-01", reference: "", note: "" });
+  expect(await balances()).toEqual([242500, 242500]);
+  expect(await getInvoice(db, actor, invoice.id)).toMatchObject({ amountTotal: 742500, paidToDate: 500000 });
+  await recordPayment(db, actor, row.id, { amountCents: 100000, method: "zelle", receivedOn: "2026-12-02", reference: "", note: "" });
+  expect(await balances()).toEqual([142500, 142500]);
+});
+
 it("permanently deleting an event also removes its invoice", async () => {
   const row = await event();
   await db.transaction((tx) => ensureEventInvoice(tx, actor, row.id));

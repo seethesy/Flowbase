@@ -38,7 +38,7 @@ import {
 } from "../../../shared/leads";
 import { listHistoryPage, writeAudit } from "../../audit/log";
 import type { Db, DbLike } from "../../db/client";
-import { approvalRequests, beos, events, eventStatusHistory, proposals, users } from "../../db/schema";
+import { approvalRequests, beos, clients, events, eventStatusHistory, proposals, users } from "../../db/schema";
 import { ApiError, forbidden, notFound } from "../../hono";
 import { emitDomainEvent } from "../../jobs/queue";
 import { can, leadScope, mayCloseLead, type Scope } from "../../policy";
@@ -363,7 +363,8 @@ export async function listLeads(
     updatedAt: sql`${events.updatedAt}`,
     receivedAt: sql`${events.receivedAt}`,
     createdAt: sql`${events.createdAt}`,
-    name: sql`lower(${events.contactName})`,
+    // FLOW-706: the Client column shows the client, else the contact.
+    name: sql`lower(coalesce((select ${clients.name} from ${clients} where ${clients.id} = ${events.clientId}), ${events.contactName}))`,
     eventName: sql`lower(${events.title})`,
     phone: sql`lower(${events.contactPhone})`,
     email: sql`lower(${events.contactEmail})`,
@@ -447,9 +448,18 @@ export async function listLeads(
   for (const proposal of proposalRows) if (!latestProposal.has(proposal.eventId))
     latestProposal.set(proposal.eventId, proposal);
   const latestBeo = await latestBeosForLeads(db, ids);
+  // FLOW-706: the Client column shows the record's client when it has one.
+  const clientIds = [...new Set(rows.flatMap((row) => (row.clientId ? [row.clientId] : [])))];
+  const clientNames = new Map(
+    (clientIds.length
+      ? await db.select({ id: clients.id, name: clients.name }).from(clients).where(inArray(clients.id, clientIds))
+      : []
+    ).map((client) => [client.id, client.name]),
+  );
   // FLOW-436: the row's warning icon follows dismissals.
   const warnings = await leadWarnings(db, rows);
   return paging.page(rows, (kept) => kept.map((row) => ({ ...toLead(row, actor),
+    clientName: (row.clientId && clientNames.get(row.clientId)) || null,
     latestProposal: latestProposal.get(row.id) ?? null,
     latestBeo: latestBeo.get(row.id) ?? null,
     ...warningFlags(warnings.get(row.id)) })));

@@ -2,8 +2,8 @@ import { setDateTime } from "../time-input";
 import { choose, optionTexts } from "../dropdown";
 import { test, expect, signedInUser } from "../auth-fixture";
 import { seedUsers } from "../../../worker/db/seed";
-import { chairs, lead } from "../fixtures";
-import { seedInventory, seedLeads } from "../database";
+import { chairs, juniper, lead } from "../fixtures";
+import { seedInventory, seedLeads, seedRecords } from "../database";
 import { answerDialog } from "../dialog";
 import { cancelEditing, startEditing } from "../live-edit";
 import { expectNoCrowding } from "../no-crowding";
@@ -25,7 +25,7 @@ test("both Overview lead tables use the shared pager and carry over the old page
   await page.addInitScript((userId) => {
     localStorage.setItem(`flowbase.leads.page-size.${userId}`, "50");
   }, signedInUser.id);
-  for (const route of ["/#/leads", "/#/sales/overview"]) {
+  for (const route of ["/#/leads", "/#/sales/pipeline"]) {
     await page.goto(route);
     const pager = page.locator(".pagination");
     await expect(pager).toContainText("1–30 of 30 items");
@@ -66,7 +66,7 @@ test("overview filters and sorts on both headings, keeping choices in the URL", 
     lead({ name: "Sales Zed", source: "Bark", status: "negotiation", receivedAt: "2026-10-01T14:00:00.000Z" }),
     lead({ name: "Sales Amy", source: "Referral", status: "negotiation", receivedAt: "2026-10-03T14:00:00.000Z" }),
   ]);
-  for (const route of ["/#/leads", "/#/sales/overview"]) {
+  for (const route of ["/#/leads", "/#/sales/pipeline"]) {
     await page.goto(route);
     const rows = page.locator(".lead-pipeline-table tbody tr");
     await expect(rows.first()).toContainText(route.includes("sales") ? "Sales Amy" : "Amy");
@@ -339,4 +339,32 @@ test("FLOW-264: a row click opens the lead, only Status edits in the table, and 
   await cell("Maya Ortiz").click();
   await expect(page).toHaveURL(/#\/events\/[0-9a-f-]+$/);
   await expect(page.getByRole("heading", { name: "Maya Ortiz", level: 1 })).toBeVisible();
+});
+
+// FLOW-706: the Client column shows the event's client, else the contact; Needs
+// review only for a lead with neither; Event shows "Inquiry" or the event type
+// instead of repeating the person's name. Checked at 1280 with the editor open.
+test("Leads and Sales overview show the event's client, Needs review only without a name, and Inquiry for no event name", async ({ page }) => {
+  await seedRecords({ clients: [juniper()] });
+  await seedLeads([
+    lead({ name: "", email: "", phone: "", status: "negotiation", convertedClientId: juniper().id, eventName: "Juniper gala", needsReview: true }),
+    lead({ name: "Tara Thumb", source: "Thumbtack", eventType: "", needsReview: true }),
+    lead({ name: "", source: "Thumbtack", eventType: "Birthday", needsReview: true }),
+  ]);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/#/sales/pipeline");
+  const booked = page.getByRole("row").filter({ hasText: "Juniper gala" });
+  await expect(booked.getByRole("link", { name: "Juniper & Co." })).toBeVisible();
+  await expect(booked).not.toContainText("Unnamed lead");
+  await expect(booked.getByText("Needs review")).toHaveCount(0);
+  await page.goto("/#/leads");
+  const named = leadRow(page, "Tara Thumb");
+  await expect(named.getByText("Needs review")).toHaveCount(0);
+  await expect(named.getByRole("cell", { name: "Inquiry", exact: true })).toBeVisible();
+  const unnamed = leadRow(page, "Unnamed lead");
+  await expect(unnamed.getByText("Needs review")).toBeVisible();
+  await expect(unnamed.getByRole("cell", { name: "Birthday", exact: true })).toBeVisible();
+  await startEditing(page);
+  await expectNoCrowding(unnamed.getByRole("cell").filter({ hasText: "Unnamed lead" }));
+  await cancelEditing(page);
 });

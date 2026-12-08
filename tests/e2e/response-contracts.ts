@@ -128,7 +128,7 @@ import {
 } from "../../shared/google-calendar";
 import { inventoryChangeResultSchema, pendingInventoryChangeSchema } from "../../shared/inventory-changes";
 import { orderListSchema } from "../../shared/order-lists";
-import { salesClientSchema, salesDataSchema, salesReportSchema, salesViewSchema } from "../../shared/sales";
+import { salesClientSchema, salesDataSchema, salesOverviewSchema, salesReportSchema, salesViewSchema } from "../../shared/sales";
 import {
   importBatchResultSchema,
   importLogSchema,
@@ -216,6 +216,7 @@ export function responseSchema(
   }
   if (resource === "sales") {
     if (id === "reports") return salesReportSchema;
+    if (id === "overview") return salesOverviewSchema;
     if (id === "views") return action || method === "POST" ? salesViewSchema : salesViewSchema.array();
     if (id === "clients") return salesClientSchema;
     return salesDataSchema;

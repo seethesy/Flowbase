@@ -3,6 +3,9 @@ import { juniper, lead } from "../fixtures";
 import { browserDb, seedRecords, seedLeads } from "../database";
 import * as schema from "../../../worker/db/schema";
 import { eq } from "drizzle-orm";
+import { seedUsers } from "../../../worker/db/seed";
+import { startEditing, cancelEditing } from "../live-edit";
+import { expectNoCrowding } from "../no-crowding";
 
 // FLOW-435 Q1 B: closed value is the record's proposal totals (current versions).
 async function seedProposal(eventId: string, totalCents: number) {
@@ -81,4 +84,46 @@ test("the lead dashboard shows real conversion, closed value from proposals and 
   await expect(page.getByText("By salesperson")).toBeVisible();
   await page.getByLabel("From").fill("2026-10-01");
   await expect.poll(() => asked.at(-1)).toContain("from=2026-10-01");
+});
+
+// FLOW-705: names (never ids), blank sources as "Unknown", By status as a
+// table, the closed-value tip, and nothing clipped at 1280 with the editor open.
+test("the lead dashboard names salespeople, shows Unknown sources and a By status table at 1280 with the editor open", async ({
+  page,
+}) => {
+  const [sam, sue] = seedUsers.filter((user) => user.role === "salesperson");
+  const receivedAt = new Date(Date.now() - 86_400_000).toISOString();
+  await seedLeads([
+    lead({ receivedAt, assignedSalespersonId: sam.id }),
+    lead({ receivedAt, assignedSalespersonId: sue.id, source: "" }),
+    lead({ receivedAt, source: "Thumbtack", status: "pitching" }),
+  ]);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/#/leads/dashboard");
+  // With no saved layout the blocks have no data-block-id frames until live
+  // edit opens, so the view-mode checks find the tables by their rows.
+  const bySalesperson = page.getByRole("table").filter({ hasText: "No salesperson" });
+  await expect(bySalesperson.getByRole("link", { name: sam.name })).toBeVisible();
+  await expect(bySalesperson.getByRole("link", { name: sue.name })).toBeVisible();
+  await expect(page.locator("main")).not.toContainText(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/);
+  await expect(page.getByRole("note")).toHaveCount(0);
+  await expect(page.getByRole("img", { name: /^Closed value adds up/ })).toBeVisible();
+  await startEditing(page);
+  await expect(page.locator('[data-block-id="by-salesperson"]').getByRole("link", { name: sam.name })).toBeVisible();
+  await expect(page.locator('[data-block-id="by-source"]').getByRole("table")).toContainText("Unknown");
+  const byStatus = page.locator('[data-block-id="by-status"]').getByRole("table");
+  await expect(byStatus).toContainText("Closed value");
+  await expect(byStatus.getByRole("row").filter({ hasText: "Pitching" })).toContainText("1");
+  for (const block of ["by-source", "by-channel", "by-status", "by-salesperson"]) {
+    const table = page.locator(`[data-block-id="${block}"]`).getByRole("table");
+    await expect(table).toBeVisible();
+    // AC4: no column is cut: the table fits inside its card.
+    const fits = await table.evaluate((element) => {
+      const card = element.closest("[data-block-id]")!.getBoundingClientRect();
+      return element.getBoundingClientRect().right <= card.right + 1;
+    });
+    expect(fits, block).toBe(true);
+  }
+  await expectNoCrowding(page.locator('[data-block-id="by-status"]').getByRole("table"));
+  await cancelEditing(page);
 });

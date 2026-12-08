@@ -24,6 +24,7 @@ export const duration = (seconds: number) => {
   return `${Math.floor(hours / 24)}d ${hours % 24}h`;
 };
 export const leadTitle = (lead: Lead) => lead.name || "Unnamed lead";
+
 // The select boxes show labels; the API takes the values.
 export const valueOf = <T extends string>(labels: Record<T, string>, label: string) =>
   (Object.keys(labels) as T[]).find((key) => labels[key] === label);

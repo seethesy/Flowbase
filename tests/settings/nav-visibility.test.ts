@@ -53,7 +53,7 @@ describe("navigation by role", () => {
   it("hides Network and Analytics by their own keys (FLOW-340 AC6)", () => {
     const salesperson = actor("salesperson");
     setNavHidden({ ...emptyNavHidden(), salesperson: ["sales.network", "sales.analytics"] });
-    expect(tabs(salesperson, "Sales")).toEqual(["Overview", "Past Events", "Invoices", "Pricing", "Time Tracking"]);
+    expect(tabs(salesperson, "Sales")).toEqual(["Overview", "Pipeline", "Past Events", "Invoices", "Pricing", "Time Tracking"]);
     // A record page under a hidden Network names no heading or tab.
     expect(breadcrumbTrail("/clients/c-1", salesperson).map((crumb) => crumb.label)).toEqual(["Workspace", "Not available"]);
   });

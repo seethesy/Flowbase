@@ -9,7 +9,7 @@ import { pressFrame } from "./page-grid-helpers";
 // contract yet (as in page-grid-every-screen.spec.ts).
 export const sweepScreens = [
   "/", "/leads", "/leads/dashboard", "/leads/contracts", "/leads/payment", "/proposals",
-  "/sales/overview", "/sales/time-tracking", "/marketing/overview", "/documents/overview",
+  "/sales/overview", "/sales/pipeline", "/sales/time-tracking", "/marketing/overview", "/documents/overview",
   "/sales/past-events", "/sales/network", "/sales/analytics", "/marketing/socials", "/marketing/seo",
   "/inventory", "/inventory/order",
   "/inventory/order/approvals", "/kitchen/ingredients", "/inventory/bar",

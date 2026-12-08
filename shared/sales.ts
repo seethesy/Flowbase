@@ -67,6 +67,16 @@ export function filterSalesRows(rows: SalesRow[], filter: SalesFilter) {
   });
 }
 
+// FLOW-709: the Client / record cell: the client once, then the record's own
+// name when it differs; no leading "· " when there is no client.
+export function clientRecord(row: Pick<SalesRow, "client" | "title">) {
+  const client = row.client.trim();
+  const title = row.title.trim();
+  if (!client) return title;
+  if (!title || title.toLocaleLowerCase() === client.toLocaleLowerCase()) return client;
+  return `${client} · ${title}`;
+}
+
 export function salesCsv(rows: SalesRow[]) {
   const quote = (value: string | number | null) => {
     const content = String(value ?? "");
@@ -81,3 +91,30 @@ export function salesCsv(rows: SalesRow[]) {
       row.balanceCents === null ? null : row.balanceCents / 100,
       row.lastActivity, row.nextFollowUp].map(quote).join(","))].join("\r\n");
 }
+
+// Sales › Overview (FLOW-708): four tiles and a short Needs action list. A tile
+// is null when the viewer's role may not see what it adds up (no tiles at all
+// without Leads read).
+export const salesNeedsActionKinds = ["proposal", "contract", "invoice"] as const;
+export const salesOverviewSchema = z.object({
+  // Records that reached Closed this New York month, and their proposal totals.
+  bookedThisMonth: z.object({ count: z.number(), cents: z.number() }).nullable(),
+  // The current versions' totals of open proposals (not Closed, Finished or Lost).
+  pipelineCents: z.number().nullable(),
+  // Leads received in the last 90 days that reached Closing or later.
+  conversion: z.object({ rate: z.number().nullable(), leads: z.number(), converted: z.number() }).nullable(),
+  // Booked events starting in the next 7 days.
+  eventsNext7Days: z.number().nullable(),
+  // At most 8, soonest event first: proposals waiting on a reply (P sent),
+  // events at Closing with no signed contract, and unpaid invoices.
+  needsAction: z.object({
+    kind: z.enum(salesNeedsActionKinds),
+    id,
+    eventId: id,
+    title: z.string(),
+    eventStartsAt: timestamp,
+    amountCents: z.number().nullable(),
+  }).array().max(8),
+});
+export type SalesOverview = z.infer<typeof salesOverviewSchema>;
+export const SALES_NEEDS_ACTION_LIMIT = 8;

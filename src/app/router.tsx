@@ -71,6 +71,7 @@ const PastEventsPage = lazy(() => import("../features/sales/sales-tabs").then((m
 const SalesNetworkPage = lazy(() => import("../features/sales/sales-tabs").then((module) => ({ default: module.SalesNetworkPage })));
 const SalesAnalyticsPage = lazy(() => import("../features/sales/sales-tabs").then((module) => ({ default: module.SalesAnalyticsPage })));
 const SalesOverview = lazy(() => import("../features/sales/sales-overview").then((module) => ({ default: module.SalesOverview })));
+const SalesPipeline = lazy(() => import("../features/sales/sales-pipeline").then((module) => ({ default: module.SalesPipeline })));
 const PricingPage = lazy(() => import("../features/sales/pricing").then((module) => ({ default: module.PricingPage })));
 const SalesTimeTrackingPage = lazy(() => import("../features/sales/time-tracking-page").then((module) => ({ default: module.SalesTimeTrackingPage })));
 const MarketingAnalytics = lazy(() => import("../features/home/heading-overview").then((module) => ({ default: module.MarketingAnalytics })));
@@ -247,6 +248,8 @@ export const getRouter = () =>
         { path: "/proposals/:id", element: <ProposalPage /> },
         // The headings' Overview tabs (FLOW-295).
         { path: "/sales/overview", element: <SalesOverview /> },
+        // FLOW-708: the pipeline table, moved off Sales › Overview.
+        { path: "/sales/pipeline", element: <SalesPipeline /> },
         { path: "/marketing/overview", element: <MarketingOverview /> },
         // Marketing's working areas (FLOW-341), empty until the Admin adds cards.
         { path: "/marketing/socials", element: <MarketingSocials /> },

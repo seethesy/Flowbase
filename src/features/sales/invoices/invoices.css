@@ -1,6 +1,13 @@
 .invoice-filters, .invoice-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .invoice-filters { margin-block: 16px; }
-.invoice-actions { min-width: 180px; }
+/* FLOW-707: the row's buttons on one line, and the Actions column pinned to
+   the table's right edge so Send and Mark paid are never cut off. */
+.invoice-actions { flex-wrap: nowrap; gap: 8px; white-space: nowrap; }
+.invoices-table td:has(> .invoice-actions), .invoices-table thead th:last-child {
+  position: sticky; right: 0; z-index: var(--z-page-sticky); background: var(--surface);
+  box-shadow: -1px 0 0 var(--border);
+}
+.invoice-send-notice { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; color: var(--muted); font-size: 12px; }
 /* FLOW-610: the Invoice page's cards. */
 .invoice-send { display: inline-flex; }
 .invoice-lines td, .invoice-adjustments td { vertical-align: middle; }

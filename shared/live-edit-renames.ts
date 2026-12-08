@@ -117,6 +117,8 @@ export const liveEditRenames: LiveEditRenames = {
     "sops.detail/sop-header-facts": "at-a-glance",
     // FLOW-611: the proposal's Stage history is part of its Change log.
     "proposals.detail/history": "change-log",
+    // FLOW-705: By channel has the full width; By status is a block of its own.
+    "leads.dashboard/by-channel-status": "by-channel",
   },
   removed: {
     // FLOW-265: wording of the replaced calendar detail mode, day-of board and
@@ -125,6 +127,9 @@ export const liveEditRenames: LiveEditRenames = {
     // links and search box the Inventory screen's tabs, shortcut cards and
     // filters replace.
     copy: [
+      // FLOW-709: the Sales tracker has no "Sales reports" link of its own (its
+      // tab opens the reports).
+      "sales.sales-tracker.sales-reports",
       // FLOW-673: time off requests are gone; My availability is the usual week
       // and Unavailable entries, added in a dialog. FLOW-675: the person lists
       // group people by who can work instead of marking "(off)".
@@ -876,6 +881,12 @@ export const liveEditRenames: LiveEditRenames = {
       "staff.staff-directory.add-staff-without-account",
     ],
     blocks: [
+      // FLOW-708: the pipeline table is its own tab, Sales › Pipeline (block
+      // sales.pipeline/lead-table); the Overview keeps the tiles.
+      "sales.overview/lead-table",
+      // FLOW-709: Export CSV is in the Sales tracker table's toolbar; the
+      // "Reports and export" block is gone.
+      "sales.tracker/actions",
       // FLOW-668: the Staffing card is the Schedule's Staff and Notes, with no
       // inner layout (Production Leads moved to Event details, FLOW-666).
       "events.staff/breakdown",

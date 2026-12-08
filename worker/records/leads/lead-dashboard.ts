@@ -1,10 +1,10 @@
-import { and, desc, gte, isNull, lt, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, gte, isNull, lt, sql, type SQL } from "drizzle-orm";
 import type { Actor } from "../../../shared/access";
 import type { LeadDashboard, LeadDashboardRow } from "../../../shared/leads";
 import { isLocalDate } from "../../../shared/schema-primitives";
 import { addLocalDays, businessTimeToUtc, utcToBusinessTime } from "../../../shared/time";
 import type { DbLike } from "../../db/client";
-import { events, proposals, proposalVersions } from "../../db/schema";
+import { events, proposals, proposalVersions, users } from "../../db/schema";
 import { ApiError, forbidden } from "../../hono";
 import { leadScope } from "../../policy";
 import { visibleLeads } from "./leads";
@@ -26,7 +26,7 @@ const count = (condition?: SQL) =>
 
 // FLOW-435 Q1 B: a record's value is the total of its proposals' current
 // versions (proposals not Lost or archived); a version with no pricing adds 0.
-const proposalTotalCents = sql`(select coalesce(sum((${proposalVersions.pricing} ->> 'totalCents')::bigint), 0)
+export const proposalTotalCents = sql`(select coalesce(sum((${proposalVersions.pricing} ->> 'totalCents')::bigint), 0)
   from ${proposals} join ${proposalVersions} on ${proposalVersions.id} = ${proposals.currentVersionId}
   where ${proposals.eventId} = ${events.id} and ${proposals.archivedAt} is null and ${proposals.stage} <> 'lost')`;
 
@@ -94,32 +94,38 @@ export async function leadDashboard(
     db.select(columns).from(events);
 
   const [totals] = await base().where(where);
+  // FLOW-705: a blank source ("" or spaces) is one group; the page shows it
+  // as "Unknown".
+  const source = sql<string>`trim(${events.source})`;
   const bySource = await db
     .select({
       ...columns,
-      source: events.source,
+      source,
       hasPurchased: sql<boolean>`bool_or(${events.purchased})`,
     })
     .from(events)
     .where(where)
-    .groupBy(events.source)
-    .orderBy(desc(count()), events.source);
+    .groupBy(source)
+    .orderBy(desc(count()), source);
   const byChannel = await db
     .select({ ...columns, channel: events.channel })
     .from(events)
     .where(where)
     .groupBy(events.channel)
     .orderBy(desc(count()));
+  // FLOW-705: By status is a table with each status's closed value.
   const byStatus = await db
-    .select({ status: events.status, leads: count() })
+    .select({ status: events.status, leads: count(), estimatedClosedCents: columns.estimatedClosedCents })
     .from(events)
     .where(where)
     .groupBy(events.status);
+  // FLOW-705: each salesperson's name, so the page never shows a user id.
   const bySalesperson = await db
-    .select({ ...columns, salespersonId: events.assignedSalespersonId })
+    .select({ ...columns, salespersonId: events.assignedSalespersonId, salespersonName: users.name })
     .from(events)
+    .leftJoin(users, eq(users.id, events.assignedSalespersonId))
     .where(where)
-    .groupBy(events.assignedSalespersonId)
+    .groupBy(events.assignedSalespersonId, users.name)
     .orderBy(desc(count()));
 
   return {
@@ -133,10 +139,15 @@ export async function leadDashboard(
       hasPurchased: Boolean(row.hasPurchased),
     })),
     byChannel: byChannel.map((row) => ({ ...toRow(row), channel: row.channel })),
-    byStatus: byStatus.map((row) => ({ status: row.status, leads: Number(row.leads) })),
+    byStatus: byStatus.map((row) => ({
+      status: row.status,
+      leads: Number(row.leads),
+      estimatedClosedCents: Number(row.estimatedClosedCents),
+    })),
     bySalesperson: bySalesperson.map((row) => ({
       ...toRow(row),
       salespersonId: row.salespersonId,
+      salespersonName: row.salespersonName?.trim() || null,
     })),
   };
 }

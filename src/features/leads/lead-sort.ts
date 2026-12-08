@@ -22,7 +22,8 @@ const sortValues: Record<string, (lead: Lead) => SortValue> = {
   receivedAt: (lead) => time(lead.receivedAt),
   updatedAt: (lead) => time(lead.updatedAt),
   createdAt: (lead) => time(lead.createdAt),
-  name: (lead) => text(lead.name),
+  // FLOW-706: the Client column shows the client, else the contact.
+  name: (lead) => text(lead.clientName || lead.name),
   eventName: (lead) => text(lead.latestEvent?.title ?? lead.eventName),
   latestEvent: (lead) => text(lead.latestEvent?.title ?? lead.eventName),
   phone: (lead) => text(lead.phone),
