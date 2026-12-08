@@ -1,4 +1,5 @@
 import { AddressInput } from "./address-input";
+import { RecordLoadError } from "../../components/shared";
 import { PageHeader } from "../../components/shared";
 import { discardChanges } from "../../components/shared/dialog";
 import { TimeInput, focusInvalidTime } from "../../components/shared/time-input";
@@ -189,13 +190,10 @@ export function EventOperationsPage() {
   // the proposal's own page.
   const legacyProposal = legacyProposalRedirect(`?${params.toString()}`);
   if (legacyProposal) return <Navigate to={legacyProposal} replace />;
+  // FLOW-717: a 403 is the no-access page; other errors keep the error line.
   if (hub.error)
-    return (
-      <>
-        {back}
-        <ErrorText message={hub.error} />
-      </>
-    );
+    return <RecordLoadError load={hub} backTo="/production" trail={back}
+      title={<T id="events.operations.no-access">You can't open this event</T>} />;
   if (!hub.data) return <LoadingSkeleton />;
   const { event: e, client, sections, canEdit, canChangeStatus } = hub.data;
   const setEvent = (event: FlowEvent) => hub.replace({ ...hub.data!, event });

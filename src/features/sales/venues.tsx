@@ -1,4 +1,5 @@
 import { AddressInput } from "../events/address-input";
+import { RecordLoadError } from "../../components/shared";
 import { TrailBackLink } from "../../app/navigation-trail";
 import { formatPhone } from "../../../shared/phone";
 import { useDeletable } from "../../app/live-edit/deletable";
@@ -533,13 +534,10 @@ export function VenueDetail() {
       <T id="venues.venue-detail.all-venues">← All venues</T>
     </TrailBackLink>
   );
+  // FLOW-717: a 403 is the no-access page; other errors keep the error line.
   if (venue.error)
-    return (
-      <>
-        {back}
-        <ErrorText message={venue.error} />
-      </>
-    );
+    return <RecordLoadError load={venue} backTo="/sales/network?view=venues" trail={back}
+      title={<T id="venues.venue-detail.no-access">You can't open this venue</T>} />;
   const v = venue.data;
   if (!v) return <LoadingSkeleton />;
   const { draft, set } = edit;

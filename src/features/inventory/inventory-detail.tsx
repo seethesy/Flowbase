@@ -1,4 +1,4 @@
-import { PageHeader } from "../../components/shared";
+import { PageHeader, RecordLoadError } from "../../components/shared";
 import { TrailBackLink } from "../../app/navigation-trail";
 import { formatBusinessDateTime } from "../../../shared/time";
 import { Allowed, usePermissions } from "../../app/permissions";
@@ -98,13 +98,10 @@ export function InventoryDetail() {
       <T id="inventory-detail.inventory-detail.all-inventory">← All inventory</T>
     </TrailBackLink>
   );
+  // FLOW-717: a 403 is the no-access page; other errors keep the error line.
   if (item.error)
-    return (
-      <>
-        {back}
-        <ErrorText message={item.error} />
-      </>
-    );
+    return <RecordLoadError load={item} backTo="/inventory" trail={back}
+      title={<T id="inventory-detail.inventory-detail.no-access">You can't open this item</T>} />;
   const i = item.data;
   if (!i) return <LoadingSkeleton />;
   const c = i.consumable;

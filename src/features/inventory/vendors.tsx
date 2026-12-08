@@ -1,4 +1,4 @@
-import { PageHeader } from "../../components/shared";
+import { PageHeader, RecordLoadError } from "../../components/shared";
 import { TrailBackLink } from "../../app/navigation-trail";
 import { useDeletable } from "../../app/live-edit/deletable";
 import { formatPhone } from "../../../shared/phone";
@@ -586,13 +586,10 @@ export function VendorDetail() {
       <T id="vendors.vendor-detail.all-vendors">← All vendors</T>
     </TrailBackLink>
   );
+  // FLOW-717: a 403 is the no-access page; other errors keep the error line.
   if (vendor.error)
-    return (
-      <>
-        {back}
-        <ErrorText message={vendor.error} />
-      </>
-    );
+    return <RecordLoadError load={vendor} backTo="/vendors" trail={back}
+      title={<T id="vendors.vendor-detail.no-access">You can't open this vendor</T>} />;
   const v = vendor.data;
   if (!v) return <LoadingSkeleton />;
   const { draft, set, setDraft } = edit;

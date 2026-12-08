@@ -1,4 +1,5 @@
 import { fieldAvailable } from "../../../shared/field-availability";
+import { RecordLoadError } from "../../components/shared";
 import { TrailBackLink } from "../../app/navigation-trail";
 import { useDeletable } from "../../app/live-edit/deletable";
 import { formatPhone } from "../../../shared/phone";
@@ -712,15 +713,11 @@ export function ClientDetail() {
     onSaved: client.replace,
     what: "client",
   });
+  // FLOW-717: a 403 is the no-access page; other errors keep the error line.
   if (client.error)
-    return (
-      <>
-        <TrailBackLink to="/sales/network">
-          <T id="clients.client-detail.all-clients">← All clients</T>
-        </TrailBackLink>
-        <ErrorText message={client.error} />
-      </>
-    );
+    return <RecordLoadError load={client} backTo="/sales/network"
+      title={<T id="clients.client-detail.no-access">You can't open this client</T>}
+      trail={<TrailBackLink to="/sales/network"><T id="clients.client-detail.all-clients">← All clients</T></TrailBackLink>} />;
   const c = client.data;
   if (!c) return <LoadingSkeleton />;
   const { draft, set } = edit;

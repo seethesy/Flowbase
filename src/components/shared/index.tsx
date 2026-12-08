@@ -49,6 +49,7 @@ export { InsideRecordLink, RecordBubble, recordHref, recordKindOf, recordKinds, 
 export { fromRowControl, rowOpenProps, ROW_CONTROLS } from "./row-open";
 import { ErrorText } from "./error-text";
 export { ErrorText };
+export { NoAccess, RecordLoadError } from "./no-access";
 export { InfoItem, UnsavedLeaveGuard } from "./record-edit";
 export { EmptyBox } from "./empty-box";
 import { Dialog as AppDialog } from "./dialog";
