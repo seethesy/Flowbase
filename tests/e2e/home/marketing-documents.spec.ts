@@ -7,7 +7,7 @@ import { browserDb, seedRecords } from "../database";
 import { fallGala, juniper } from "../fixtures";
 import { seedUsers } from "../../../worker/db/seed";
 import { cancelEditing, startEditing } from "../live-edit";
-import { expectNoCrowding } from "../no-crowding";
+import { crowdingIn, expectNoCrowding } from "../no-crowding";
 
 // Batch marketing-documents (Dec 8 UI audit): FLOW-752 hides the Marketing
 // tabs that hold only notes, FLOW-753 counts proposals and BEOs on Documents,
@@ -25,15 +25,15 @@ async function applyMigration() {
   });
 }
 
-test("FLOW-752 AC1: a Marketing user sees only the Marketing tabs with content; the hidden ones still open", async ({ page }) => {
+test("FLOW-752 AC1: a Marketing user sees only the Marketing tabs with content", async ({ page }) => {
   await applyMigration();
   await mockBrowserAuth(page, { userId: marketing().id });
   await page.goto("/#/marketing/overview");
   await expect(tabs(page).getByRole("link", { name: "Photos" })).toBeVisible();
   for (const name of hiddenTabs) await expect(tabs(page).getByRole("link", { name, exact: true })).toHaveCount(0);
-  // Nothing is deleted: the page and its notes are still there.
+  // A hidden page says so (FLOW-284); the Admin can show it again.
   await page.goto("/#/marketing/socials");
-  await expect(page.getByRole("heading", { name: "Socials", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Not available for your role" })).toBeVisible();
 });
 
 test("FLOW-752: the Admin's Marketing tabs at 1280×800 with the editor open", async ({ page }) => {
@@ -43,9 +43,16 @@ test("FLOW-752: the Admin's Marketing tabs at 1280×800 with the editor open", a
   await expect(tabs(page).getByRole("link", { name: "Photos" })).toBeVisible();
   // The Admin's own list hides them from the normal view (FLOW-406).
   await expect(tabs(page).getByRole("link", { name: "SEO", exact: true })).toHaveCount(0);
-  await startEditing(page);
-  await expect(tabs(page).getByRole("link", { name: "Photos" })).toBeVisible();
   await expectNoCrowding(tabs(page));
+  // Live edit shows every tab, the hidden ones dimmed with a Hidden badge
+  // (FLOW-406), so the row is wider than the page and scrolls sideways
+  // (.section-tabs overflow-x: auto): tabs past the edge are expected, but
+  // none may overlap or touch.
+  await startEditing(page);
+  const seo = tabs(page).getByRole("link", { name: /^SEO/ });
+  await expect(seo).toHaveClass(/nav-is-hidden/);
+  await expect(seo).toContainText("Hidden");
+  expect((await crowdingIn(tabs(page))).filter((problem) => problem.kind !== "outside")).toEqual([]);
   await cancelEditing(page);
 });
 
