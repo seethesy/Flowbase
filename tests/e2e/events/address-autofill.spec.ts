@@ -101,7 +101,18 @@ test("the event page's Edit Address box picks with the keyboard, and doesn't cro
   await expect(page.locator('[data-block-id="event-details"]').first()).toBeVisible();
 });
 
-test("the venue form and the venue page suggest places too", async ({ page }) => {
+test("the New Venue form suggests places", async ({ page }) => {
+  await mockPlaces(page);
+  await page.goto("/#/venues");
+  await page.getByRole("button", { name: "New Venue", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("combobox", { name: "Address" }).fill("120 Oak");
+  await expect(suggestions(page)).toHaveCount(2);
+  await suggestions(page).first().click();
+  await expect(dialog.getByRole("combobox", { name: "Address" })).toHaveValue(picked);
+});
+
+test("the venue page's Edit suggests places", async ({ page }) => {
   await mockPlaces(page);
   await browserDb((db) => db.insert(s.venues).values({ id: venueId, name: "Maple Hall", address: "1 Old Road" }));
   await page.goto(`/#/venues/${venueId}`);
@@ -111,10 +122,4 @@ test("the venue form and the venue page suggest places too", async ({ page }) =>
   await address.fill("120 Oak");
   await suggestions(page).first().click();
   await expect(address).toHaveValue(picked);
-
-  await page.goto("/#/venues");
-  await page.getByRole("button", { name: "New Venue", exact: true }).click();
-  const dialog = page.getByRole("dialog");
-  await dialog.getByRole("combobox", { name: "Address" }).fill("120 Oak");
-  await expect(suggestions(page)).toHaveCount(2);
 });
