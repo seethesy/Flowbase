@@ -61,6 +61,9 @@ export const users = pgTable(
     // directory. Admin edits them; anyone else's own change goes to Admin approval.
     proposalTitle: text("proposal_title").notNull().default(""),
     proposalBio: text("proposal_bio").notNull().default(""),
+    // FLOW-712: when this person pressed Got it on the time tracking notice
+    // (null: not yet), so it stays dismissed on every device and browser.
+    trackingNoticeSeenAt: timestamptz("tracking_notice_seen_at"),
   },
   (table) => [
     // Staff without accounts have no email, so only real addresses are unique.

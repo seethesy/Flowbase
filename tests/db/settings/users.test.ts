@@ -7,9 +7,11 @@ import * as schema from "../../../worker/db/schema";
 import {
   changeUser,
   changeUserEmail,
+  dismissTrackingNotice,
   inviteUser,
   listUsers,
   resolveUser,
+  trackingNoticeSeen,
 } from "../../../worker/records/settings/users";
 import { listHistory, writeAudit } from "../../../worker/audit/log";
 import { recordSessions, timeReport } from "../../../worker/records/staff/time-tracking";
@@ -172,4 +174,25 @@ it("the Auth hook refuses uninvited, revoked, deactivated and non-supported prov
   await resolveUser(db, identity);
   await changeUser(db, admin, user.id, "deactivate");
   expect(await check(input.email)).toHaveProperty("error");
+});
+
+it("FLOW-712 AC2: Got it on the time tracking notice is saved for the person, not the browser", async () => {
+  const invited = await inviteUser(db, admin, input);
+  const actor = (await resolveUser(db, identity))!;
+  const other = await inviteUser(db, admin, { ...input, email: "other@gmail.com" });
+  const before = (await db.select().from(schema.users).where(eq(schema.users.id, invited.id)))[0];
+  expect(await trackingNoticeSeen(db, actor)).toEqual({ seen: false });
+  expect(await dismissTrackingNotice(db, actor)).toEqual({ seen: true });
+  // Any later session of the same person (another device or browser) reads it.
+  expect(await trackingNoticeSeen(db, { ...actor })).toEqual({ seen: true });
+  // Only their own flag; another person still sees the notice.
+  expect(await trackingNoticeSeen(db, { userId: other.id, role: "part_time_staff" })).toEqual({ seen: false });
+  const after = (await db.select().from(schema.users).where(eq(schema.users.id, invited.id)))[0];
+  expect(after.trackingNoticeSeenAt).not.toBeNull();
+  // Dismissing doesn't touch updated_at, so an open staff edit doesn't go stale.
+  expect(after.updatedAt).toEqual(before.updatedAt);
+  // A second Got it keeps the first time.
+  await dismissTrackingNotice(db, actor);
+  const again = (await db.select().from(schema.users).where(eq(schema.users.id, invited.id)))[0];
+  expect(again.trackingNoticeSeenAt).toEqual(after.trackingNoticeSeenAt);
 });

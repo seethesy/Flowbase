@@ -863,7 +863,7 @@ export function DetailDrawer({
   open,
   onClose,
   title,
-  description = <T id="shared.detail-drawer.description">Changes are simulated and reset when you refresh.</T>,
+  description,
   children,
   wide = false,
 }: {
@@ -896,11 +896,13 @@ export function DetailDrawer({
             previousFocus.current?.focus();
           }}
           className={`drawer ${wide ? "wide" : ""}`}
+          // FLOW-711: a drawer that passes no description shows none.
+          {...(description ? {} : { "aria-describedby": undefined })}
         >
           <div className="drawer-head">
             <div>
               <Dialog.Title>{title}</Dialog.Title>
-              <Dialog.Description>{description}</Dialog.Description>
+              {description && <Dialog.Description>{description}</Dialog.Description>}
             </div>
             <Dialog.Close asChild>
               <Button variant="ghost" size="icon" aria-label="Close dialog">

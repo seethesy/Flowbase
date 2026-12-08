@@ -56,7 +56,7 @@ export function NewProposalDrawer({ onClose, onCreated }: { onClose: () => void;
     <FormDrawer
       onClose={onClose}
       title={<T id="proposals.new-proposal.title">New proposal</T>}
-      description={<T id="proposals.new-proposal.description">The proposal itself is written in Google Docs; Flowbase tracks its stages and versions.</T>}
+      description={<T id="proposals.new-proposal.description">Build the proposal in the proposal editor; Flowbase tracks its stages and versions.</T>}
       onSubmit={save}
       error={error}
       saving={saving}

@@ -1870,23 +1870,6 @@ dl > div > dd,
   color: var(--muted);
   margin-top: 5px;
 }
-.placeholder-content {
-  text-align: center;
-  padding: 70px 20px;
-}
-.placeholder-content svg {
-  margin: 0 auto 20px;
-  color: #8da083;
-}
-.placeholder-content h2 {
-  font-size: 24px;
-}
-.placeholder-content p {
-  max-width: 440px;
-  margin: 15px auto 25px;
-  color: var(--muted);
-  font-size: 13px;
-}
 .search-result strong {
   font-size: 12px;
 }
@@ -2222,10 +2205,6 @@ dl > div > dd,
     padding: 15px 0;
     display: block;
     font-size: 8px;
-  }
-  .app-footer > span:last-child {
-    display: block;
-    margin-top: 7px;
   }
   .module-summary strong {
     font-size: 21px;

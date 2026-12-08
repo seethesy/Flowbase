@@ -853,6 +853,16 @@ export const liveEditRenames: LiveEditRenames = {
       "event-staff.shift-form.add-shift",
       "event-staff.shift-form.edit-shift",
       "event-staff.shift-form.save-shift",
+      // FLOW-711: prototype-era text: the drawers' "Changes are simulated"
+      // default, the footer's sample-data line, "Saved to Flowbase." subtitles.
+      "shared.detail-drawer.description",
+      "app-shell.app-shell.dashboard-contains-sample-data",
+      "clients.client-form-fields.saved-to-flowbase",
+      "recipes.recipe-form.saved-to-flowbase",
+      "venues.venue-form-fields.saved-to-flowbase",
+      // FLOW-712: the time tracking notice is one line with More.
+      "tracking-notice.tracking-notice.more-about-time-tracking",
+      "tracking-notice.tracking-notice.time-tracking-is-on",
     ],
     blocks: [
       // FLOW-668: the Staffing card is the Schedule's Staff and Notes, with no
@@ -982,6 +992,9 @@ export const liveEditRenames: LiveEditRenames = {
       "reports.time/filters",
       "staff.list/filters",
       "tasks.all/filters",
+      // FLOW-710: the "Room to grow" placeholder page is gone (Help & resources
+      // and Page not found replaced it).
+      "placeholder.page/content",
     ],
   },
 };

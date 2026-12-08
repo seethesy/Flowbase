@@ -10,9 +10,9 @@
 //   in code, and each part of it (heading, hint, button, list, table, field
 //   row) is a layout item the Admin renames, restyles, hides, deletes and
 //   moves within the card (src/app/live-edit/layout-row.tsx, CardParts);
-// - fixed (fixedBlocks): only the placeholder page, still to come.
+// - fixed (fixedBlocks): none since FLOW-710 removed the placeholder page.
 // tests/settings/layout-editability.test.ts fails for a block on a page in
-// none of these, a block other than the placeholder in fixedBlocks, or a
+// none of these, any block in fixedBlocks, or a
 // DataTable in neither layoutTables nor fixedTables.
 
 // What a built-in card of parts does, set by Flowbase (FLOW-530 to 532): its
@@ -33,10 +33,9 @@ export const partKinds = {
 } as const;
 export type PartKind = keyof typeof partKinds;
 
-// Why a block's content can't be changed: only a page still to come (FLOW-532).
-export const fixedReasons = {
-  placeholder: "This page is still to come, so it has nothing to change yet.",
-} as const;
+// Why a block's content can't be changed (FLOW-532). None today: the only
+// fixed page, the placeholder, gave way to Help and Page not found (FLOW-710).
+export const fixedReasons = {} as const;
 export type FixedReason = keyof typeof fixedReasons;
 export const fixedReasonText = (reason: FixedReason): string => fixedReasons[reason];
 
@@ -197,6 +196,10 @@ export const partBlocks: Record<string, PartKind> = {
   ...parts("marketing.seo", "notes", ["notes"]),
   ...parts("marketing.socials", "notes", ["notes"]),
   ...parts("notifications.settings", "form", ["preferences"]),
+  // FLOW-710: Help & resources and Page not found.
+  ...parts("help.page", "no-source", ["how-to", "contact"]),
+  ...parts("help.page", "controls", ["shortcuts"]),
+  ...parts("not-found.page", "controls", ["content"]),
   ...parts("production.overview", "planning", ["days", "readiness"]),
   // FLOW-419: the proposal page (its facts card is a field card), laid out
   // as Option A (FLOW-611).
@@ -273,7 +276,6 @@ export const partBlocks: Record<string, PartKind> = {
 
 // "<pageKey>/<blockId>": blocks whose content can't be changed in live edit.
 export const fixedBlocks: Record<string, FixedReason> = {
-  "placeholder.page/content": "placeholder",
 };
 
 // DataTables (copyKey or tableKey) that aren't layout-aware, with the reason.

@@ -471,7 +471,6 @@ function ClientFormFields({
     <FormDrawer
       onClose={onClose}
       title={client ? <T id="clients.client-form-fields.edit-client">Edit client</T> : <T id="clients.client-form-fields.new-client">New client</T>}
-      description={<T id="clients.client-form-fields.saved-to-flowbase">Saved to Flowbase.</T>}
       onSubmit={() => save(false)}
       before={<ErrorText message={conflict} />}
       error={error}
