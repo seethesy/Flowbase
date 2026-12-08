@@ -43,7 +43,7 @@ test("the event hub opens from the client page and the event list", async ({
 
 // FLOW-349: every way back to "all events" lands on Events › Overview. The
 // old /events address is gone (FLOW-616).
-test("All events and archiving open Events › Overview (FLOW-349)", async ({ page }) => {
+test("All events opens Events › Overview; the ops page has no Archive (FLOW-349, FLOW-718)", async ({ page }) => {
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
   await page.goto("/#/events/overview");
   await expect(page.locator(".fc-dayGridMonth-view")).toBeVisible();
@@ -51,12 +51,11 @@ test("All events and archiving open Events › Overview (FLOW-349)", async ({ pa
   await page.goto(`/#/events/${fallGala().id}`);
   await page.getByRole("link", { name: "← All events" }).click();
   await expect(page).toHaveURL(/#\/events\/overview$/);
-  // AC3: archiving from Operations returns to the Overview.
+  // AC3 retired: the ops page has no Archive (FLOW-718); the event page's
+  // More › Archive keeps the page with Restore (FLOW-667, event-fixes.spec.ts).
   await page.goto(`/#/events/${fallGala().id}/operations`);
-  await page.locator(".record-heading").getByRole("button", { name: "Archive", exact: true }).click();
-  // FLOW-667: the shared Archive question.
-  await page.getByRole("alertdialog", { name: "Archive Fall gala?" }).getByRole("button", { name: "Archive", exact: true }).click();
-  await expect(page).toHaveURL(/#\/events\/overview$/);
+  await expect(page.getByRole("heading", { name: "Fall gala", level: 1 })).toBeVisible();
+  await expect(page.locator(".record-heading").getByRole("button", { name: "Archive", exact: true })).toHaveCount(0);
 });
 
 // FLOW-335, FLOW-694: the page's one Edit turns the event's own fields into

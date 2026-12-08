@@ -1,170 +1,88 @@
-import { AddressInput } from "./address-input";
 import { PageHeader } from "../../components/shared";
 import { discardChanges } from "../../components/shared/dialog";
-import { TimeInput, focusInvalidTime } from "../../components/shared/time-input";
-import { formatPhone } from "../../../shared/phone";
 import { TrailBackLink } from "../../app/navigation-trail";
-import { Allowed, usePermissions } from "../../app/permissions";
+import { usePermissions } from "../../app/permissions";
 import { useEffect, useState, type ReactNode } from "react";
-import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Pencil, Archive, RotateCcw } from "lucide-react";
-import { contactRoleLabels, eventStatusSchema, type Client, type FlowEvent } from "../../../shared/core-records";
-import { type HubSection } from "../../../shared/event-hub";
-import { allPages, clientsApi, eventsApi, venuesApi } from "../../services/core";
+import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
+import { Pencil } from "lucide-react";
+import { eventStatusSchema, pastEventStatuses, type FlowEvent } from "../../../shared/core-records";
+import { eventsApi } from "../../services/core";
+import { eventStaffApi } from "../../services/event-staff";
 import { useResource } from "../../app/useResource";
-import { useDebounced } from "../../app/paging";
-import { Button, Section, FoldableSections, InfoItem, LoadingSkeleton, ErrorText, UnsavedLeaveGuard } from "../../components/shared";
-import { Dropdown } from "../../components/ui/Dropdown";
-import { isStale } from "../../components/stale-reload";
-import { ListSelect, ListSuggestions } from "../common/list-fields";
-import type { ListKey } from "../../../shared/settings";
-import { hidden, initials } from "../../components/record-display";
+import { Button, Section, FoldableSections, LoadingSkeleton, ErrorText, UnsavedLeaveGuard } from "../../components/shared";
 import { Attachments } from "../common/attachments";
 import { CommunicationLog } from "../common/communications";
-import { time } from "./event-format";
 import { EventInventoryCard, type InventoryCard } from "./event-planning";
 import { EventTruckSection } from "./event-trucks";
-import { EventProductionSection } from "./production";
 import { EventCloseoutSection } from "./event-closeout";
-import { EventBeoSection } from "../beo/event-beo";
-import { EventPaymentsSection } from "./event-payments";
+import { EventBeoTile } from "../beo/event-beo";
 import { EventTimelineSection } from "./event-timeline";
-import { EventKitchenMenuSection } from "./event-preparation";
-import { EventProposalsSection } from "./event-proposals";
-import { EventDocsRow } from "./event-docs";
 import { EventTasksSection } from "../tasks/task-lists";
 import { EventHistorySection } from "./event-activity";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
-import { FieldCard, useShownFields } from "../../app/live-edit/field-card";
-import { fieldAvailable } from "../../../shared/field-availability";
-import { useUnsentCheck } from "./unsent-check";
-import { recordFieldEditor, RecordEditing } from "../../app/live-edit/record-editing";
-import { refreshCards } from "../../components/custom-card";
-import { T, LabelT, useCopy } from "../../app/copy";
+import { RecordEditing } from "../../app/live-edit/record-editing";
+import { T } from "../../app/copy";
 import { LayoutItem } from "../../app/live-edit/layout-row";
-import { copySlug } from "../../../shared/copy";
 import { legacyProposalRedirect } from "../../../shared/proposals";
-import { paymentMethodLabels, paymentMethods, type PaymentMethod } from "../../../shared/payments";
 import { StatusPill, StatusSelect } from "../../components/ui/status-pill";
-import { statusLabels, when } from "./event-list";
-import { countOf, draftOf, type EventDraft } from "./event-form";
 import { EventNotesBody } from "./event-notes";
-import { QuickClient } from "./quick-client";
-import { confirmArchive, confirmLost } from "./record-confirm";
+import { confirmLost } from "./record-confirm";
 import { useEventLeadCards } from "./event-lead";
-
-// The client and point of contact in the event page's Edit mode (FLOW-335), as
-// the event form picks them: a search of the server as you type, the chosen
-// client kept selectable, and that client's contacts.
-function EventClientInput({
-  clientId,
-  pocContactId,
-  onChange,
-}: {
-  clientId: string;
-  pocContactId: string | null;
-  onChange: (change: { clientId: string; pocContactId: string | null }) => void;
-}) {
-  const searchPlaceholder = useCopy("events.event-form-fields.type-a-client-or-contact.placeholder", "Type a client or contact name");
-  const [search, setSearch] = useState("");
-  const term = useDebounced(search.trim());
-  const clients = useResource(
-    ["clients", "search", term],
-    async () => (await clientsApi.list({ search: term || undefined })).rows,
-    { reference: true, keepPrevious: true },
-  );
-  const listed = clients.data?.find((client) => client.id === clientId);
-  const fetched = useResource(["clients", clientId], () => clientsApi.get(clientId), { enabled: Boolean(clientId && !listed) });
-  // A client made with Create client (FLOW-370) before the search list has it.
-  const [created, setCreated] = useState<Client | null>(null);
-  const chosen = listed ?? (fetched.data?.id === clientId ? fetched.data : created?.id === clientId ? created : undefined);
-  const options = [...(chosen && !listed ? [chosen] : []), ...(clients.data ?? [])];
-  return (
-    <span className="info-item-inputs">
-      <input
-        type="search"
-        aria-label="Find client"
-        value={search}
-        onChange={(event) => setSearch(event.target.value)}
-        placeholder={searchPlaceholder}
-        data-copy-id="events.event-form-fields.type-a-client-or-contact.placeholder"
-      />
-      <Dropdown aria-label="Client" value={clientId} onChange={(event) => onChange({ clientId: event.target.value, pocContactId: null })}>
-        <option value="">No client</option>
-        {options.map((client) => <option key={client.id} value={client.id}>{client.name}</option>)}
-      </Dropdown>
-      <Dropdown aria-label="Point of contact" value={pocContactId ?? ""} onChange={(event) => onChange({ clientId, pocContactId: event.target.value || null })}>
-        <option value="">No point of contact</option>
-        {(chosen?.contacts ?? []).map((contact) => <option key={contact.id} value={contact.id}>{contact.name}</option>)}
-      </Dropdown>
-      <QuickClient onCreated={(client) => { setCreated(client); onChange({ clientId: client.id, pocContactId: client.contacts[0]?.id ?? null }); }} />
-      <ErrorText message={clients.error ?? ""} />
-    </span>
-  );
-}
+import { useUnsentCheck } from "./unsent-check";
+import "./event-detail.css";
 
 // The event hub (FLOW-57): one page per event with a section for each part of it.
-// Hub sections as page blocks (FLOW-253), named for the edit chrome.
-const hubSectionNames: Record<HubSection, string> = {
-  details: "Details",
-  client: "Client",
-  proposal: "Proposals",
-  booking: "Booking",
-  payments: "Payments",
-  beo: "BEO",
-  pull_list: "Pull list",
-  kitchen_menu: "Kitchen menu",
-  inventory: "Inventory",
-  tasks: "Tasks",
-  production: "Production",
-  timeline: "Timeline",
-  staff: "Staff",
-  trucks: "Trucks",
-  closeout: "Closeout",
-  files: "Files",
-  history: "History",
-};
+// FLOW-718: the operations page in day-of order. The event's own facts and
+// their Edit live on the event page; this page has the day's work.
 
-// FLOW-350: the hub sections whose cards start open. Details is three blocks
-// (FLOW-429, detailBlocks below), each with its own default.
-const openByDefault: ReadonlySet<HubSection> = new Set(["client", "proposal"]);
+// FLOW-452: the Inventory section is three blocks, one per card.
+const inventoryBlocks: { id: string; name: string; card: InventoryCard }[] = [
+  { id: "equipment-holds", name: "Equipment holds", card: "holds" },
+  { id: "rental-requests", name: "Vendor rental requests", card: "rentals" },
+  { id: "consumable-needs", name: "Consumable needs", card: "needs" },
+];
+
+// FLOW-718: a booked event (Closed or later) folds its lead cards into one
+// Lead card at the end; before that they come first.
+const booked = (event: FlowEvent) => (pastEventStatuses as readonly string[]).includes(event.status);
+
+// FLOW-718: how many of the event's staff slots are filled; the roster itself
+// is the event page's Staffing card.
+function StaffingTile({ event }: { event: FlowEvent }) {
+  const roster = useResource(["event-roster", event.id], () => eventStaffApi.roster(event.id));
+  const slots = roster.data?.shifts.flatMap((shift) => shift.slots) ?? [];
+  const filled = slots.filter((slot) => slot.assignee).length;
+  return (
+    <Section title={<T id="events.operations.staffing">Staffing</T>}
+      action={<Link to={`/events/${event.id}?tab=staff`}><T id="events.operations.open-staffing">Open staffing</T></Link>}>
+      {roster.error ? <ErrorText message={roster.error} />
+        : !roster.data ? <LoadingSkeleton />
+        : slots.length ? <p><T id="events.operations.staffing-filled" values={{ filled, total: slots.length }}>{"{filled} of {total} filled"}</T></p>
+        : <p className="muted"><T id="events.operations.none-yet">None yet</T></p>}
+    </Section>
+  );
+}
 
 // The API decides which sections the user may see; a section whose module doesn't
 // exist yet is never listed.
 export function EventOperationsPage() {
   const { id = "" } = useParams();
-  const navigate = useNavigate();
   const permissions = usePermissions();
   const hub = useResource(
     ["event-hub", id],
     () => eventsApi.hub(id),
   );
-  // FLOW-483: the cards this event shows or hides, and the ones this viewer
-  // could see on the page (for the Cards menu).
-  // FLOW-492: a non-Admin is sent only the pull lists they pull, so only those
-  // cards are on the page (and in the Cards menu). Shared with each card's load.
-  // Edit mode (FLOW-335): the event's own fields as inputs in place, saved
-  // together. Null when not editing.
-  const [draft, setDraft] = useState<EventDraft | null>(null);
-  const [areas, setAreas] = useState<string | undefined>(undefined);
+  // FLOW-436, FLOW-718: Edit lead turns the lead cards' fields into inputs,
+  // saved together. The event's own fields are edited on the event page.
+  const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [editError, setEditError] = useState("");
   const [statusError, setStatusError] = useState("");
   const unsent = useUnsentCheck();
-  const requiredText = useCopy("events.event-detail.required", "Required.");
-  // Edit shows the fields the page shows (FLOW-255): every one with the code
-  // default, else the card's visible boxes.
-  const shows = useShownFields("events.operations", "event-facts");
-  const venues = useResource(["venues", "all"], () => allPages((cursor) => venuesApi.list({}, cursor)), {
-    reference: true,
-    enabled: draft !== null,
-  });
-  // A draft belongs to one event: opening another leaves Edit mode.
-  const [draftFor, setDraftFor] = useState(id);
-  if (draftFor !== id) {
-    setDraftFor(id);
-    setDraft(null);
-    setEditError("");
+  // Editing belongs to one event: opening another leaves it.
+  const [editingFor, setEditingFor] = useState(id);
+  if (editingFor !== id) {
+    setEditingFor(id);
+    setEditing(false);
   }
   // ?tab=<card> (Leads › Payment, the Docs card's Payment link) scrolls to that
   // card once the page has loaded (FLOW-379).
@@ -178,10 +96,9 @@ export function EventOperationsPage() {
     section?.scrollIntoView({ block: "start" });
   }, [tab, loaded]);
   // FLOW-386: a lead is this record (FLOW-375), so its lead cards are here.
-  // FLOW-436: the page's Edit edits the lead's fields too.
-  const lead = useEventLeadCards(id, hub.data ? `${hub.data.event.updatedAt}:${hub.data.event.status}` : "", () => hub.reload(), draft !== null);
+  const lead = useEventLeadCards(id, hub.data ? `${hub.data.event.updatedAt}:${hub.data.event.status}` : "", () => hub.reload(), editing);
   const back = (
-    <TrailBackLink to="/production" actions={<Link to={`/events/${id}`}><T id="events.operations.open-event">Open event</T></Link>}>
+    <TrailBackLink to="/production">
       <T id="events.operations.back">← Production</T>
     </TrailBackLink>
   );
@@ -197,414 +114,186 @@ export function EventOperationsPage() {
       </>
     );
   if (!hub.data) return <LoadingSkeleton />;
-  const { event: e, client, sections, canEdit, canChangeStatus } = hub.data;
+  const { event: e, sections, canEdit, canChangeStatus } = hub.data;
   const setEvent = (event: FlowEvent) => hub.replace({ ...hub.data!, event });
-  const editing = draft !== null;
-  const areaText = e.areas.map((area) => area.name).join("\n");
-  const dirty = editing && (JSON.stringify(draft) !== JSON.stringify(draftOf(e)) || (areas !== undefined && areas !== areaText) || Boolean(lead?.edit.dirty));
-  const set = <K extends keyof EventDraft>(key: K, value: EventDraft[K]) =>
-    setDraft((current) => (current ? { ...current, [key]: value } : current));
-  const startEditing = () => {
-    setEditError("");
-    setAreas(undefined);
-    setDraft(draftOf(e));
-  };
+  const dirty = editing && Boolean(lead?.edit.dirty);
+  const canEditLead = Boolean(lead && permissions.can("leads.update"));
   const cancelEditing = async () => {
     if (dirty && !(await discardChanges())) return;
-    setDraft(null);
-    setEditError("");
+    setEditing(false);
   };
+  // A failure shows on the Lead contact card and keeps Edit lead open.
   const saveEditing = async () => {
-    if (!draft || focusInvalidTime()) return;
-    if (!draft.title.trim() || !draft.date || !draft.startTime)
-      return setEditError("Title, date and start time are required.");
     setSaving(true);
-    setEditError("");
     try {
-      await eventsApi.update(e.id, {
-        ...draft,
-        clientId: draft.clientId || null,
-        guestCount: countOf(draft.guestCount),
-        servingsCount: countOf(draft.servingsCount),
-        // Left untouched, areas follow a newly picked venue (the API copies its).
-        areas: areas === undefined ? undefined : areas.split("\n").map((area) => area.trim()).filter(Boolean),
-        updatedAt: e.updatedAt,
-      });
-      // Then the lead's fields (FLOW-436), after the event's, whose save checks
-      // the record hasn't changed. A failure shows on the Lead contact card and
-      // keeps Edit open.
-      try {
-        await lead?.edit.save();
-      } catch {
-        hub.reload();
-        return;
-      }
-      setDraft(null);
-      // The client may have changed, so reload the whole hub, and the page's
-      // "This record" cards (FLOW-388).
+      await lead?.edit.save();
+      setEditing(false);
       hub.reload();
-      void refreshCards();
-    } catch (cause) {
-      if (isStale(cause)) {
-        // FLOW-186: start again from the current version.
-        try {
-          const current = await eventsApi.get(e.id);
-          setEvent(current);
-          setDraft(draftOf(current));
-          setAreas(undefined);
-          setEditError("This event changed since you opened it, so your changes weren't saved. The page now shows the current version: make your changes again and save.");
-        } catch (reload) {
-          setEditError((reload as Error).message);
-        }
-      } else setEditError((cause as Error).message);
+    } catch {
+      hub.reload();
     } finally {
       setSaving(false);
     }
   };
-  // FLOW-696: the Address box suggests Google Maps places as you type.
-  const textInput = (key: "address" | "dressCode", label: string) =>
-    key === "address" ? (
-      <AddressInput aria-label={label} value={draft?.address ?? ""} onChange={(value) => set("address", value)} />
-    ) : (
-      <input aria-label={label} value={draft?.[key] ?? ""} onChange={(event) => set(key, event.target.value)} />
-    );
-  const timeInput = (key: "startTime" | "endTime" | "arrivalTime", label: string) => (
-    <TimeInput aria-label={label} value={draft?.[key] ?? ""}
-      onChange={(event) => set(key, (event.target.value || (key === "startTime" ? "" : null)) as never)} />
+  // FLOW-718: the header matches the event page's: the name, the status
+  // (changed here for Admin or the event's salesperson, FLOW-350) and Open event.
+  const statusBand = (
+    <div className="record-summary"><div>
+      <div className="record-heading-meta">
+        {canChangeStatus ? (
+          <StatusSelect
+            label="Event status"
+            value={e.status}
+            includeEventStages
+            options={eventStatusSchema.options}
+            onChange={async (value) => {
+              setStatusError("");
+              const status = eventStatusSchema.parse(value);
+              // A record marked Lost keeps why (FLOW-375: the lead's lost reason).
+              // FLOW-667: it asks to confirm; the reason is optional.
+              let reason = "";
+              if (status === "lost") {
+                const answer = await confirmLost({ name: e.title });
+                if (answer === null) return;
+                reason = answer;
+              }
+              // FLOW-395: P Sent or Closed before the proposal is sent or
+              // the contract signed asks first.
+              // FLOW-418: Closing asks for an optional payment method.
+              await unsent.check(e.id, status, async ({ paymentMethod }) => {
+                try {
+                  setEvent(await eventsApi.setStatus(e.id, { status, reason, paymentMethod }));
+                } catch (cause) {
+                  setStatusError((cause as Error).message);
+                }
+              });
+            }}
+          />
+        ) : (
+          <StatusPill status={e.status} />
+        )}
+        {e.archivedAt && <span className="badge error"><T id="events.event-detail.archived">Archived</T></span>}
+        {lead?.warnings}
+      </div>
+      <ErrorText message={statusError} />
+      {unsent.alert}
+    </div></div>
   );
-  const countInput = (key: "guestCount" | "servingsCount", label: string) => (
-    <input aria-label={label} type="number" min={0} value={draft?.[key] ?? ""} onChange={(event) => set(key, event.target.value)} />
-  );
-  const listInput = (key: "eventType" | "serviceType" | "foodServiceStyle", label: string, list: ListKey) => (
-    <ListSelect label={label} list={list} value={draft?.[key] ?? ""} onChange={(value) => set(key, value)} />
-  );
-  // Each fact: its label, its value, the field box it belongs to (Edit shows
-  // only what the card shows, FLOW-255) and, for a stored field, its input in
-  // Edit mode. Status changes in the Status panel, so it has
-  // no input.
-  type Fact = { label: string; value: ReactNode; field?: string; input?: ReactNode };
-  const facts: Fact[] = [
-    // FLOW-434 (A1: C): real start and end times, with a free-text note beside them.
-    { label: "When", value: <>{when(e)}{e.timeNote && <span className="event-time-note"> · {e.timeNote}</span>}</>, field: "date", input: draft && (
-      <span className="info-item-inputs">
-        <input aria-label="Date" type="date" value={draft.date} onChange={(event) => set("date", event.target.value)} />
-        {timeInput("startTime", "Start time")}
-        {timeInput("endTime", "End time")}
-        <input aria-label="Time note" maxLength={200} value={draft.timeNote ?? ""} onChange={(event) => set("timeNote", event.target.value)} />
-      </span>
+  const has = (section: (typeof sections)[number]) => sections.includes(section);
+  // The lead cards, for those who may see leads: separate cards first while
+  // the record is a lead, one folded Lead card at the end once booked.
+  const early = lead && !booked(e) ? lead : null;
+  const late = lead && booked(e) ? lead : null;
+  // FLOW-718: the day-of order. Notes are read here and edited on the event page.
+  type Card = { id: string; name: string; section: string; open: boolean; w?: number; body: ReactNode };
+  const cards = (list: (Card | false)[]) => list.filter((each): each is Card => Boolean(each));
+  const before = cards([
+    has("details") && { id: "event-notes", name: "Notes", section: "event_notes", open: true, w: 6, body: (
+      <Section title={<T id="events.event-detail.notes">Notes</T>}>
+        {/* FLOW-531: the notes are one part of the card, restyled or moved as one. */}
+        <LayoutItem id="events.event-detail.notes-body" name="Notes body"><div className="event-notes-body">
+          <EventNotesBody notes={e.eventNotes} editing={false} onChange={() => undefined} />
+        </div></LayoutItem>
+      </Section>
     ) },
-    // FLOW-350: outside Edit mode the client's name opens the client's page.
-    { label: "Client", value: e.client ? <Link to={`/clients/${e.client.id}`}>{e.client.name}</Link> : <T id="events.event-detail.no-client">No client</T>, field: "client", input: draft && (
-      <EventClientInput clientId={draft.clientId} pocContactId={draft.pocContactId ?? null}
-        onChange={(change) => setDraft((current) => (current ? { ...current, ...change } : current))} />
-    ) },
-    { label: "Venue", value: e.venue?.name ?? <T id="events.event-detail.no-venue">No venue</T>, field: "venue", input: draft && (
-      <Dropdown aria-label="Venue" value={draft.venueId ?? ""} onChange={(event) => set("venueId", event.target.value || null)}>
-        <option value="">No venue (use an address)</option>
-        {venues.data?.map((venue) => <option key={venue.id} value={venue.id}>{venue.name}</option>)}
-      </Dropdown>
-    ) },
-    { label: "Address", value: e.address || "—", field: "address", input: draft && textInput("address", "Address") },
-    { label: "Areas", value: e.areas.map((area) => area.name).join(", ") || "—", input: draft && (
-      <textarea aria-label="Areas, one per line" rows={3} value={areas ?? areaText} onChange={(event) => setAreas(event.target.value)} />
-    ) },
-    { label: "Event type", value: e.eventType || "—", field: "eventType", input: draft && listInput("eventType", "Event type", "event_type") },
-    { label: "Service type", value: e.serviceType || "—", field: "serviceType", input: draft && listInput("serviceType", "Service type", "service_type") },
-    { label: "Food service style", value: e.foodServiceStyle || "—", field: "foodServiceStyle", input: draft && listInput("foodServiceStyle", "Food service style", "food_service_style") },
-    { label: "Guests", value: e.guestCount?.toString() ?? "—", field: "guestCount", input: draft && countInput("guestCount", "Guests") },
-    { label: "Servings", value: e.servingsCount?.toString() ?? "—", field: "servingsCount", input: draft && countInput("servingsCount", "Servings") },
-    { label: "Dress code", value: e.dressCode || "—", field: "dressCode", input: draft && (
-      <>
-        <input aria-label="Dress code" list="dress-code-presets" value={draft.dressCode ?? ""} onChange={(event) => set("dressCode", event.target.value)} />
-        <ListSuggestions id="dress-code-presets" list="dress_code" />
-      </>
-    ) },
-    { label: "Arrival at venue", value: e.arrivalTime ? time(e.arrivalTime) : "—", field: "arrivalTime", input: draft && timeInput("arrivalTime", "Arrival at venue") },
-    // FLOW-418: picked when the record moved to Closing; editable here.
-    { label: "Payment method", value: e.paymentMethod ? <LabelT id="labels.payment-method" value={e.paymentMethod}>{paymentMethodLabels[e.paymentMethod]}</LabelT> : "—", field: "paymentMethod", input: draft && (
-      <Dropdown aria-label="Payment method" value={draft.paymentMethod ?? ""} onChange={(event) => set("paymentMethod", (event.target.value || null) as PaymentMethod | null)}>
-        <option value="">—</option>
-        {paymentMethods.map((method) => <option key={method} value={method}>{paymentMethodLabels[method]}</option>)}
-      </Dropdown>
-    ) },
-    { label: "Documents", value: <EventDocsRow eventId={e.id} />, field: "documents" },
-    { label: "Status", value: <LabelT id="labels.pipeline-status" value={e.status}>{statusLabels[e.status]}</LabelT> },
-  ];
-  // FLOW-388: Edit mode keeps the page's layout; each shown field box (in this
-  // card or a "This record" card) becomes its input, from the facts above.
-  const editor = draft
-    ? recordFieldEditor({
-        source: "events",
-        inputs: {
-          ...Object.fromEntries(facts.flatMap((fact) => (fact.field ? [[fact.field, fact.input ?? null]] : []))),
-          title: <input aria-label="Event" value={draft.title} onChange={(event) => set("title", event.target.value)} />,
-          startsAt: timeInput("startTime", "Start time"),
-          endsAt: timeInput("endTime", "End time"),
-          // FLOW-678: the notes as a field box edit as rich text too.
-          eventNotes: <EventNotesBody notes={draft.eventNotes} editing onChange={(notes) => set("eventNotes", notes)} />,
-          // The status changes in the Status panel (FLOW-388 AC6).
-          status: null,
-        },
-        errors: editError && (!draft.title.trim() || !draft.date || !draft.startTime)
-          ? { title: draft.title.trim() ? undefined : requiredText, date: draft.date && draft.startTime ? undefined : requiredText }
-          : {},
-      })
-    : null;
-  const factGrid = (
-    <div className="info-grid">
-      {facts.filter((fact) => !fact.field || (fieldAvailable("events", fact.field) && (!editing || shows(fact.field)))).map((fact) => (
-        fact.field === "documents" ? <div key={fact.label} className="info-item">{fact.value}</div> :
-        <InfoItem key={fact.label} label={<T id={`events.event-detail.${copySlug(fact.label)}`}>{fact.label}</T>}
-          editing={editing} input={fact.input ?? undefined}>
-          {fact.value}
-        </InfoItem>
-      ))}
-    </div>
-  );
-  // FLOW-429: the hub's Details section is three cards, each its own block
-  // (moved, resized, styled and folded on its own): Event details, Notes and
-  // the Communication log. Never combine cards into one block.
-  // FLOW-350: Event details and Notes start open, the Communication log closed.
-  const detailBlocks: { id: string; name: string; h: number; open: boolean; render: () => ReactNode }[] = [
-    { id: "event-details", name: "Event details", h: 18, open: true, render: () => (
-          // Edit mode shows the card as view mode does (FLOW-388): its saved
-          // boxes become inputs; with none, the facts show their inputs.
-          <FieldCard cardKey="event-facts" source="events" row={e as unknown as Record<string, unknown>}
-            title={<T id="events.event-detail.event-details">Event details</T>}
-            fields={["title", "date", "client", "venue", "address", "eventType", "serviceType", "foodServiceStyle", "guestCount", "servingsCount", "dressCode", "arrivalTime", "paymentMethod", "documents", "status"]}>
-          <Section title={<T id="events.event-detail.event-details">Event details</T>}>
-            {factGrid}
-            {e.venue && (
-              <p>
-                <Link to={`/venues/${e.venue.id}`}><T id="events.event-detail.open-venue">Open venue</T></Link>
-              </p>
-            )}
-          </Section>
-          </FieldCard>
-    ) },
-    { id: "event-notes", name: "Notes", h: 10, open: true, render: () => (
-          <Section title={<T id="events.event-detail.notes">Notes</T>}>
-            {/* FLOW-531: the notes are one part of the card, restyled or moved as one. */}
-            <LayoutItem id="events.event-detail.notes-body" name="Notes body"><div className="event-notes-body">
-            {/* FLOW-678: one rich-text block, no built-in headings. */}
-            {draft
-              ? <EventNotesBody notes={draft.eventNotes} editing onChange={(notes) => set("eventNotes", notes)} />
-              : <EventNotesBody notes={e.eventNotes} editing={false} onChange={() => undefined} />}
-            </div></LayoutItem>
-          </Section>
-    ) },
+    // FLOW-718: the BEO as a tile; the document is on the BEO's own page.
+    has("beo") && { id: "beo", name: "BEO", section: "beo", open: true, w: 6, body: <EventBeoTile key={`beo:${e.id}`} event={e} /> },
+    has("staff") && { id: "staffing", name: "Staffing", section: "staffing", open: true, body: <StaffingTile key={`staffing:${e.id}`} event={e} /> },
+    has("tasks") && { id: "tasks", name: "Tasks", section: "tasks", open: true, body: <EventTasksSection key={`tasks:${e.id}`} event={e} /> },
+    has("timeline") && { id: "timeline", name: "Timeline", section: "timeline", open: false, body: <EventTimelineSection key={`timeline:${e.id}`} event={e} /> },
+  ]);
+  const after = cards([
+    has("trucks") && { id: "trucks", name: "Trucks", section: "trucks", open: false, body: <EventTruckSection key={`trucks:${e.id}`} event={e} /> },
+    has("closeout") && { id: "closeout", name: "Closeout", section: "closeout", open: false, body: <EventCloseoutSection key={`closeout:${e.id}`} event={e} /> },
+    has("files") && { id: "files", name: "Files", section: "files", open: false, body: <Attachments key="files" recordType="event" recordId={e.id} title="Event files" /> },
     // Its clients.read gate stays: without it the block isn't rendered.
-    ...(permissions.can("clients.read") ? [{ id: "communication-log", name: "Communication log", h: 12, open: false, render: () => (
-          <CommunicationLog target={{ eventId: e.id }} />
-    ) }] : []),
-  ];
-  // FLOW-452: the Inventory section is four blocks, one per card. The first
-  // keeps the old "inventory" block's place (shared/live-edit-renames.ts).
-  const inventoryBlocks: { id: string; name: string; card: InventoryCard }[] = [
-    { id: "equipment-holds", name: "Equipment holds", card: "holds" },
-    { id: "rental-requests", name: "Vendor rental requests", card: "rentals" },
-    { id: "consumable-needs", name: "Consumable needs", card: "needs" },
-  ];
-  // FLOW-350: every card folds. Client and Proposals start open; the rest
-  // start closed (the Block wraps each section in FoldableSections below).
-  const render: Partial<Record<HubSection, () => ReactNode>> = {
-    client: () =>
-      client && (
-        <Section
-          key="client"
-          title={<T id="events.event-detail.client">Client</T>}
-          action={<Link to={`/clients/${client.id}`}><T id="events.event-detail.open-client">Open client</T></Link>}
-        >
-          <div className="contact-profile">
-            <span className="avatar">{initials(client.name)}</span>
-            <div>
-              <strong><Link to={`/clients/${client.id}`}>{client.name}</Link></strong>
-              <small>
-                {client.kind === "organization" ? <T id="events.event-detail.organization" values={{ value: client.tags.length ? ` · ${client.tags.join(", ")}` : "" }}>{"Organization{value}"}</T> : <T id="events.event-detail.person" values={{ value: client.tags.length ? ` · ${client.tags.join(", ")}` : "" }}>{"Person{value}"}</T>}
-              </small>
-            </div>
-          </div>
-          {client.contacts.map((contact) => (
-            <div className="contact-profile" key={contact.id}>
-              <span className="avatar">{initials(contact.name)}</span>
-              <div>
-                <strong>
-                  {contact.name}
-                  {contact.id === e.pocContactId && <T id="events.event-detail.point-of-contact">{" (point of contact)"}</T>}
-                </strong>
-                <small>
-                  <LabelT id="labels.contact-role" value={contact.role}>{contactRoleLabels[contact.role]}</LabelT> · {hidden(contact.email)} ·{" "}
-                  {contact.phone === null ? hidden(contact.phone) : formatPhone(contact.phone) || "—"}
-                </small>
-              </div>
-            </div>
-          ))}
-        </Section>
-      ),
-    proposal: () => (
-      <EventProposalsSection
-        key={`proposal:${e.id}`}
-        event={e}
-        onEventChanged={() => hub.reload()}
-      />
-    ),
-    tasks: () => <EventTasksSection key={`tasks:${e.id}`} event={e} />,
-    production: () => <EventProductionSection key={`production:${e.id}`} eventId={e.id} />,
-    timeline: () => <EventTimelineSection key={`timeline:${e.id}`} event={e} />,
-    trucks: () => <EventTruckSection key={`trucks:${e.id}`} event={e} />,
-    closeout: () => <EventCloseoutSection key={`closeout:${e.id}`} event={e} />,
-    kitchen_menu: () => (
-      <EventKitchenMenuSection key={`kitchen-menu:${e.id}`} event={e} />
-    ),
-    beo: () => <EventBeoSection key={`beo:${e.id}`} event={e} />,
-    payments: () => <EventPaymentsSection key={`payments:${e.id}`} event={e} />,
-    files: () => (
-      <Attachments
-        key="files"
-        recordType="event"
-        recordId={e.id}
-        title="Event files"
-      />
-    ),
-    history: () => (
-      <EventHistorySection
-        key={`history:${e.id}`}
-        eventId={e.id}
-        // A status change reloads the status history too (FLOW-350).
-        version={`${e.updatedAt}:${e.status}`}
-      />
-    ),
-  };
+    has("details") && permissions.can("clients.read") && { id: "communication-log", name: "Communication log", section: "communication_log", open: false, body: <CommunicationLog target={{ eventId: e.id }} /> },
+    // A status change reloads the status history too (FLOW-350).
+    has("history") && { id: "history", name: "History", section: "history", open: false, body: <EventHistorySection key={`history:${e.id}`} eventId={e.id} version={`${e.updatedAt}:${e.status}`} /> },
+  ]);
+  const inventory = has("inventory") ? inventoryBlocks : [];
   return (
     <>
       {back}
-      <div className="record-heading record-page-heading">
-      <PageHeader pageKey="events.operations" titleAside={<>
-        {lead?.warnings}
-      </>} title={draft ? <input aria-label="Title" className="record-title-input" value={draft.title} onChange={(event) => set("title", event.target.value)} /> : e.title}>{canEdit && editing && (
-          <div className="page-actions">
-            <Button variant="outline" onClick={cancelEditing}><T id="events.event-detail.cancel">Cancel</T></Button>
-            <Button disabled={saving} onClick={() => void saveEditing()}><T id="events.event-detail.save">Save</T></Button>
-          </div>
-        )}{canEdit && !editing && (
-          <div className="page-actions">
-            <Allowed action="events.write">
-              <Button variant="outline" onClick={startEditing}>
-                <Pencil size={14} />
-                <T id="events.event-detail.edit">Edit</T>
-              </Button>
-            </Allowed>
-            {e.archivedAt ? (
-              <Allowed action="events.write">
-                <Button
-                  variant="outline"
-                  onClick={async () =>
-                    setEvent(await eventsApi.setArchived(e.id, false))
-                  }
-                >
-                  <RotateCcw size={14} />
-                  <T id="events.event-detail.restore">Restore</T>
-                </Button>
-              </Allowed>
-            ) : (
-              <Allowed action="events.write">
-                <Button variant="outline" onClick={async () => {
-                  // FLOW-667: the shared Archive question.
-                  if (!(await confirmArchive(e.title))) return;
-                  await eventsApi.setArchived(e.id, true);
-                  navigate("/events/overview");
-                }}>
-                  <Archive size={14} />
-                  <T id="events.event-detail.archive">Archive</T>
-                </Button>
-              </Allowed>
-            )}
-          </div>
-        )}</PageHeader>
-      <div className="record-summary"><div>
-          <div className="record-heading-meta">
-            {/* FLOW-350: the status changes here, for Admin or the event's
-                salesperson (any status, FLOW-56); others see the pill. */}
-            {canChangeStatus ? (
-              <StatusSelect
-                label="Event status"
-                value={e.status}
-                includeEventStages
-                options={eventStatusSchema.options}
-                onChange={async (value) => {
-                  setStatusError("");
-                  const status = eventStatusSchema.parse(value);
-                  // A record marked Lost keeps why (FLOW-375: the lead's lost reason).
-                  // FLOW-667: it asks to confirm; the reason is optional.
-                  let reason = "";
-                  if (status === "lost") {
-                    const answer = await confirmLost({ name: e.title });
-                    if (answer === null) return;
-                    reason = answer;
-                  }
-                  // FLOW-395: P Sent or Closed before the proposal is sent or
-                  // the contract signed asks first.
-                  // FLOW-418: Closing asks for an optional payment method.
-                  await unsent.check(e.id, status, async ({ paymentMethod }) => {
-                    try {
-                      setEvent(await eventsApi.setStatus(e.id, { status, reason, paymentMethod }));
-                    } catch (cause) {
-                      setStatusError((cause as Error).message);
-                    }
-                  });
-                }}
-              />
-            ) : (
-              <StatusPill status={e.status} />
-            )}
-            {e.archivedAt && <span className="badge error"><T id="events.event-detail.archived">Archived</T></span>}
-          </div>
-          <ErrorText message={statusError} />
-          {unsent.alert}
-        </div></div>
+      <div className="record-heading record-page-heading event-page-heading">
+      <PageHeader pageKey="events.operations" titleAside={statusBand} title={e.title}>
+        <LayoutItem id="events.operations.open-event" name="Open event">
+          <Button variant="outline" asChild><Link to={`/events/${id}`}><T id="events.operations.open-event">Open event</T></Link></Button>
+        </LayoutItem>
+        {canEditLead && <LayoutItem id="events.operations.edit-lead" name="Edit lead">
+          {editing ? (
+            <span className="page-actions">
+              <Button variant="outline" onClick={() => void cancelEditing()}><T id="events.event-detail.cancel">Cancel</T></Button>
+              <Button disabled={saving} onClick={() => void saveEditing()}><T id="events.event-detail.save">Save</T></Button>
+            </span>
+          ) : (
+            <Button variant="outline" onClick={() => setEditing(true)}>
+              <Pencil size={14} aria-hidden />
+              <T id="events.operations.edit-lead">Edit lead</T>
+            </Button>
+          )}
+        </LayoutItem>}
+      </PageHeader>
       </div>
-      <ErrorText message={editError} />
       {editing && <UnsavedLeaveGuard dirty={dirty} />}
-      <RecordEditing source="events" editor={editor}>
+      <RecordEditing source="events" editor={null}>
       <PageGrid
         pageKey="events.operations"
         record={{ source: "events", id: e.id, row: e as unknown as Record<string, unknown> }}
         // The hub's sections, as block ids (FLOW-277 key manifest).
-        blockIds={["event-notes", "event-details", "lead-duplicates", "lead-contact", "lead-source", "lead-assignment", "lead-notes", "lead-payload", "communication-log", "booking", "beo", "equipment-holds", "rental-requests", "consumable-needs", "tasks", "timeline", "trucks", "closeout", "files", "history"]}
+        blockIds={["lead-duplicates", "lead-contact", "lead-source", "lead-assignment", "lead-notes", "lead-payload", "event-notes", "beo", "staffing", "tasks", "timeline", "equipment-holds", "rental-requests", "consumable-needs", "trucks", "closeout", "files", "communication-log", "history", "lead"]}
         hiddenHere={new Set()}
       >
-        {/* FLOW-386: the lead cards, for those who may see leads. */}
-        {lead?.duplicates && <Block id="lead-duplicates" name="Possible duplicates" h={8}>{lead.duplicates}</Block>}
-        {lead && <Block id="lead-contact" name="Lead contact" w={6} h={10}>{lead.contact}</Block>}
-        {lead && <Block id="lead-source" name="Lead source" w={6} h={10}>{lead.source}</Block>}
-        {lead && <Block id="lead-assignment" name="Salesperson" w={6} h={8}>{lead.assignment}</Block>}
-        {lead && <Block id="lead-notes" name="Lead notes" w={6} h={10}>{lead.notes}</Block>}
-        {lead?.payload && <Block id="lead-payload" name="Raw payload" h={8}>{lead.payload}</Block>}
-        {sections.filter((section) => !["client", "proposal", "payments", "pull_list", "kitchen_menu", "production", "staff"].includes(section)).flatMap((section) => section === "details"
-          ? detailBlocks.map((block) => (
-            <Block key={block.id} id={block.id} name={block.name} h={block.h}>
-              <div className="event-hub-section" data-hub-section={block.id === "event-details" ? "details" : block.id.replace(/-/g, "_")}>
-                <FoldableSections defaultOpen={block.open}>{block.render()}</FoldableSections>
-              </div>
-            </Block>
-          ))
-          : section === "inventory"
-          ? inventoryBlocks.map((block) => (
-            <Block key={block.id} id={block.id} name={block.name} h={12}>
-              <div className="event-hub-section" data-hub-section="inventory" data-inventory-card={block.card}>
-                <FoldableSections defaultOpen={openByDefault.has(section)}>
-                  <EventInventoryCard key={`${block.card}:${e.id}`} event={e} canEdit={canEdit} card={block.card} />
-                </FoldableSections>
-              </div>
-            </Block>
-          ))
-          : render[section] ? [
-            <Block key={section} id={section.replace(/_/g, "-")} name={hubSectionNames[section]} h={12}>
-              <div className="event-hub-section" data-hub-section={section}>
-                <FoldableSections defaultOpen={openByDefault.has(section)}>{render[section]!()}</FoldableSections>
-              </div>
-            </Block>,
-          ] : [])}
+        {early?.duplicates && <Block id="lead-duplicates" name="Possible duplicates" h={8}>{early.duplicates}</Block>}
+        {early && <Block id="lead-contact" name="Lead contact" w={6} h={10}>{early.contact}</Block>}
+        {early && <Block id="lead-source" name="Lead source" w={6} h={10}>{early.source}</Block>}
+        {early && <Block id="lead-assignment" name="Salesperson" w={6} h={8}>{early.assignment}</Block>}
+        {early && <Block id="lead-notes" name="Lead notes" w={6} h={10}>{early.notes}</Block>}
+        {early?.payload && <Block id="lead-payload" name="Raw payload" h={8}>{early.payload}</Block>}
+        {before.map((each) => (
+          <Block key={each.id} id={each.id} name={each.name} w={each.w} h={each.open ? 6 : 2}>
+            <div className="event-hub-section" data-hub-section={each.section}>
+              <FoldableSections defaultOpen={each.open}>{each.body}</FoldableSections>
+            </div>
+          </Block>
+        ))}
+        {inventory.map((block) => (
+          <Block key={block.id} id={block.id} name={block.name} h={4}>
+            <div className="event-hub-section" data-hub-section="inventory" data-inventory-card={block.card}>
+              <FoldableSections defaultOpen>
+                <EventInventoryCard key={`${block.card}:${e.id}`} event={e} canEdit={canEdit} card={block.card} />
+              </FoldableSections>
+            </div>
+          </Block>
+        ))}
+        {after.map((each) => (
+          <Block key={each.id} id={each.id} name={each.name} w={each.w} h={each.open ? 6 : 2}>
+            <div className="event-hub-section" data-hub-section={each.section}>
+              <FoldableSections defaultOpen={each.open}>{each.body}</FoldableSections>
+            </div>
+          </Block>
+        ))}
+        {late && (
+          <Block id="lead" name="Lead" h={2}>
+            <div className="event-hub-section" data-hub-section="lead">
+              <FoldableSections defaultOpen={false}>
+                <Section title={<T id="events.operations.lead">Lead</T>}
+                  action={<small className="muted"><T id="events.operations.lead-summary">contact, source, salesperson, notes</T></small>}>
+                  <FoldableSections defaultOpen>
+                    <div className="operations-lead-cards">
+                      {late.duplicates}
+                      {late.contact}
+                      {late.source}
+                      {late.assignment}
+                      {late.notes}
+                      {late.payload}
+                    </div>
+                  </FoldableSections>
+                </Section>
+              </FoldableSections>
+            </div>
+          </Block>
+        )}
       </PageGrid>
       </RecordEditing>
     </>

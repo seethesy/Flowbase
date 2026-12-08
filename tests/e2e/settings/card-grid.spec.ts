@@ -7,6 +7,7 @@ import type { Locator } from "@playwright/test";
 import { boxOf, builtin, edit, gridDoc, openGridPanel, putLayout, save, screenHeight, selectBlock, viewBlock, type Box } from "./page-grid-helpers";
 import { editorBar, select, inspector } from "../live-edit";
 import { answerDialog } from "../dialog";
+import { cancelEvent, editEvent, saveEvent } from "../event-page";
 
 // On the real Worker and database:
 // - FLOW-461 (replacing FLOW-389's own-height rule): a card fills its cell, as
@@ -23,8 +24,9 @@ import { answerDialog } from "../dialog";
 // Sees every lead, without layout.edit.
 const manager = seedUsers.find((user) => user.role === "sales_manager")!;
 // A lead is an Events record and opens the Event page (FLOW-375, FLOW-386),
-// so its cards are the Event page's.
-const LEAD_KEY = "events.operations";
+// so its cards are the Event page's. FLOW-718: the Event details card is on
+// the event page only (the ops page has none).
+const LEAD_KEY = "events.detail";
 
 const intersects = (a: Box, b: Box) =>
   a.x < b.x + b.width - 1 && b.x < a.x + a.width - 1 && a.y < b.y + b.height - 1 && b.y < a.y + a.height - 1;
@@ -52,16 +54,16 @@ const v3Boxes = [
   { id: "field-6", kind: "field", field: "guestCount", x: 3, y: 80, w: 6, h: 24 },
   { id: "field-7", kind: "field", field: "dressCode", x: 0, y: 110, w: 12, h: 20 },
 ];
-// Event details (tall) beside Lead notes (short) in one 10% row; the rest below.
+// Event details (tall) beside Notes (short) in one 10% row; the rest below.
 const sideBySide = (fieldBoxes: unknown) => ({
-  ...gridDoc([6000, 4000], [1000], [builtin("event-details", 0, 0), builtin("lead-notes", 1, 0)]),
+  ...gridDoc([6000, 4000], [1000], [builtin("event-details", 0, 0), builtin("event-notes", 1, 0)]),
   fieldBoxes: { "event-facts": { boxes: fieldBoxes } },
 });
 
 async function seedLead(page: Page, doc: unknown, overrides = {}) {
   const record = lead({ name: "Synthetic Couple Wedding", location: "Barn at Synthetic Farms, Long Road, VA", eventName: "Synthetic Couple Wedding", ...overrides });
   await seedLeads([record]);
-  await page.goto(`/#/events/${record.id}/operations`);
+  await page.goto(`/#/events/${record.id}`);
   const result = await putLayout(page, LEAD_KEY, doc);
   expect(result.status, JSON.stringify(result.body)).toBe(200);
   await page.reload();
@@ -78,10 +80,10 @@ for (const width of [1280, 1920])
     const viewBoxes = card.locator("[data-box-id]");
     await expect(viewBoxes).toHaveCount(v3Boxes.length);
 
-    // FLOW-461: Lead notes is as tall as Event details beside it, measured at
+    // FLOW-461: Notes is as tall as Event details beside it, measured at
     // one moment.
     const facts = viewBlock(page, LEAD_KEY, "event-details");
-    const notes = viewBlock(page, LEAD_KEY, "lead-notes");
+    const notes = viewBlock(page, LEAD_KEY, "event-notes");
     await expect.poll(async () => Math.abs((await notes.evaluate((e) => e.getBoundingClientRect().height)) - (await facts.evaluate((e) => e.getBoundingClientRect().height)))).toBeLessThanOrEqual(1);
     expect((await boxOf(notes)).height).toBeGreaterThanOrEqual((await screenHeight(page)) * 0.1 - 1);
 
@@ -164,7 +166,7 @@ test("an Admin gives a card row its own columns, sets one to 30%, merges two cel
   const other = await context.newPage();
   await mockBrowserAuth(other, { userId: manager.id });
   await other.setViewportSize({ width: 1440, height: 900 });
-  await other.goto(`/#/events/${record.id}/operations`);
+  await other.goto(`/#/events/${record.id}`);
   const card = other.locator('[data-field-card="event-facts"] .layout-boxes').first();
   await expect(card.locator("[data-box-id]").filter({ hasText: "Channel" })).toBeVisible();
   // The viewer's card re-renders as its permissions and layout settle; read the
@@ -200,7 +202,7 @@ test("a phone keeps the card's columns (FLOW-390 AC5)", async ({ page }) => {
 
 test("event Edit mode: a field moved into a This record card is edited there, a hidden one has no input, both cards save in one request (FLOW-388 AC1, AC2, AC5)", async ({ page }) => {
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
-  await page.goto(`/#/events/${fallGala().id}/operations`);
+  await page.goto(`/#/events/${fallGala().id}`);
   const doc = {
     ...gridDoc([10000], [4000, 2000], [builtin("event-details", 0, 0)]),
     blocks: [
@@ -214,13 +216,13 @@ test("event Edit mode: a field moved into a This record card is edited there, a 
       { id: "field-3", kind: "field", field: "address", x: 0, y: 1, w: 1, h: 1 },
     ] } },
   };
-  expect((await putLayout(page, "events.operations", doc)).status).toBe(200);
+  expect((await putLayout(page, "events.detail", doc)).status).toBe(200);
   await page.reload();
   const facts = page.locator('[data-field-card="event-facts"]');
   const clientCard = page.locator('[data-card-id="card-1"]');
   await expect(clientCard).toBeVisible();
 
-  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await editEvent(page);
   // AC1: Guests is edited in the Client Details card, not in Event details.
   await expect(clientCard.getByRole("spinbutton", { name: "Guests" })).toBeVisible();
   await expect(facts.getByRole("spinbutton", { name: "Guests" })).toHaveCount(0);
@@ -233,16 +235,16 @@ test("event Edit mode: a field moved into a This record card is edited there, a 
   });
   await clientCard.getByRole("spinbutton", { name: "Guests" }).fill("140");
   await facts.getByRole("combobox", { name: "Address" }).fill("200 Synthetic Ave, Arlington, VA");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await saveEvent(page);
   await expect(clientCard.getByText("140", { exact: true })).toBeVisible();
   await expect(facts.getByText("200 Synthetic Ave, Arlington, VA")).toBeVisible();
   expect(writes).toHaveLength(1);
 
   // Cancel discards both.
-  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await editEvent(page);
   await clientCard.getByRole("spinbutton", { name: "Guests" }).fill("9");
   await facts.getByRole("combobox", { name: "Address" }).fill("Nowhere");
-  await page.getByRole("button", { name: "Cancel", exact: true }).first().click();
+  await cancelEvent(page);
   await answerDialog(page, "Discard");
   await expect(clientCard.getByText("140", { exact: true })).toBeVisible();
   await expect(facts.getByText("200 Synthetic Ave, Arlington, VA")).toBeVisible();

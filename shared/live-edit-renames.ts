@@ -125,6 +125,19 @@ export const liveEditRenames: LiveEditRenames = {
     // links and search box the Inventory screen's tabs, shortcut cards and
     // filters replace.
     copy: [
+      // FLOW-718: the ops page lost its event editor (client box, open-client and
+      // open-venue links). FLOW-719: its Tasks card is the shared task table.
+      // FLOW-722: role defaults sit in the Saved views menu.
+      "calendar.calendar-page.save-role-default",
+      "events.event-detail.open-client",
+      "events.event-detail.open-venue",
+      "events.event-form-fields.type-a-client-or-contact.placeholder",
+      "task-lists.task-actions.claim",
+      "task-lists.task-actions.done",
+      "task-lists.task-line.due",
+      "task-lists.task-line.managers",
+      "task-lists.task-line.no-due-date",
+      "task-lists.task-line.unassigned",
       // FLOW-673: time off requests are gone; My availability is the usual week
       // and Unavailable entries, added in a dialog. FLOW-675: the person lists
       // group people by who can work instead of marking "(off)".
@@ -855,6 +868,10 @@ export const liveEditRenames: LiveEditRenames = {
       "event-staff.shift-form.save-shift",
     ],
     blocks: [
+      // FLOW-718: the ops page has no Event details card (its facts are on the
+      // event page); "booking" was listed there but never drawn.
+      "events.operations/booking",
+      "events.operations/event-details",
       // FLOW-668: the Staffing card is the Schedule's Staff and Notes, with no
       // inner layout (Production Leads moved to Event details, FLOW-666).
       "events.staff/breakdown",

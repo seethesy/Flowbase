@@ -216,7 +216,7 @@ export function EventDetail() {
   // FLOW-436: the page's Edit edits the lead's fields too.
 
   const back = (
-    <TrailBackLink to="/events/overview" actions={<Link to={`/events/${id}/operations`}><T id="events.navigation.operations">Operations</T></Link>}>
+    <TrailBackLink to="/events/overview">
       <T id="events.event-detail.all-events">← All events</T>
     </TrailBackLink>
   );
@@ -442,8 +442,11 @@ export function EventDetail() {
     : null;
   // FLOW-694: Event details lists the event's own details; the date, times,
   // venue, address, guests and salesperson are in the line under the name.
-  const detailsOrder = ["client", "pocContactId", "serviceType", "foodServiceStyle", "arrivalTime", "dressCode", "productionLeadId", "assistantLeadIds"];
-  const factOf = (field: string) => field === "pocContactId" ? facts.find((fact) => fact.label === "Point of contact") : facts.find((fact) => fact.field === field);
+  // FLOW-718: the Operations page no longer repeats Event details, so the
+  // facts only it showed (event type, servings, areas, payment method) are here.
+  const detailsOrder = ["client", "pocContactId", "eventType", "serviceType", "foodServiceStyle", "servingsCount", "arrivalTime", "dressCode", "areas", "paymentMethod", "productionLeadId", "assistantLeadIds"];
+  const factOf = (field: string) => field === "pocContactId" ? facts.find((fact) => fact.label === "Point of contact")
+    : field === "areas" ? facts.find((fact) => fact.label === "Areas") : facts.find((fact) => fact.field === field);
   const shownFacts = detailsOrder.flatMap((field) => {
     const fact = factOf(field);
     return fact ? [fact] : [];
@@ -469,7 +472,7 @@ export function EventDetail() {
           // boxes become inputs; with none, the facts show their inputs.
           <RecordEditing source="events" editor={editor}><FieldCard cardKey="event-facts" source="events" row={e as unknown as Record<string, unknown>}
             title={<T id="events.event-detail.event-details">Event details</T>}
-            fields={detailsOrder.filter((field) => field !== "pocContactId")}>
+            fields={detailsOrder.filter((field) => field !== "pocContactId" && field !== "areas")}>
           <Section title={<T id="events.event-detail.event-details">Event details</T>}>
             {factGrid}
           </Section>
@@ -626,6 +629,10 @@ export function EventDetail() {
           : e.title}
         titleAside={statusBand}
         belowTitle={<>{headerLine}{editErrors && <p className="error-message" role="alert">{requiredText}</p>}</>}>
+        {/* FLOW-720: Operations is a link on the title row, not the back row. */}
+        <LayoutItem id="events.detail.operations" name="Operations">
+          <Link className="page-header-link" to={`/events/${id}/operations`}><T id="events.navigation.operations">Operations</T></Link>
+        </LayoutItem>
         {/* FLOW-694: one Edit for the page, left of Documents; Cancel and Save
             changes take its place while editing. */}
         {canEdit && <LayoutItem id="events.detail.edit" name="Edit">

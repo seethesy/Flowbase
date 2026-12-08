@@ -47,7 +47,6 @@ export const blockParts: Record<string, { tables?: string[]; fieldCards?: string
   "clients.list/list": { tables: ["clients.client-list"] },
   "documents.library/documents-table": { tables: ["documents.library"] },
   "documents.templates/documents-table": { tables: ["documents.library"] },
-  "events.operations/event-details": { fieldCards: ["event-facts"] },
   "events.detail/event-details": { fieldCards: ["event-facts"] },
   "inventory.bar/list": { tables: ["inventory-lists.bar-list"] },
   "inventory.consumables/list": { tables: ["inventory-lists.ingredient-list"] },
@@ -137,7 +136,11 @@ export const partBlocks: Record<string, PartKind> = {
   ...parts("events.detail", "planning", ["drinks", "production", "rental-pull-list", "bar-pull-list", "misc-pull-list", "staff"]),
   ...parts("events.detail", "no-source", ["kitchen-menu", "payments"]),
   ...parts("events.operations", "beo", ["beo"]),
-  ...parts("events.operations", "record", ["event-notes", "booking", "closeout", "lead-contact", "lead-source", "lead-payload"]),
+  ...parts("events.operations", "record", ["event-notes", "closeout", "lead-contact", "lead-source", "lead-payload"]),
+  // FLOW-718: the Staffing tile counts the event's slots; the folded Lead card
+  // holds the lead cards once the event is booked.
+  ...parts("events.operations", "planning", ["staffing"]),
+  ...parts("events.operations", "mixed", ["lead"]),
   ...parts("events.operations", "form", ["lead-assignment"]),
   ...parts("events.operations", "notes", ["lead-notes"]),
   ...parts("events.operations", "history", ["communication-log", "history"]),

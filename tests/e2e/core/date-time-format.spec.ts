@@ -4,12 +4,10 @@ import { fallGala, juniper } from "../fixtures";
 import { seedRecords } from "../database";
 import { choose } from "../dropdown";
 import { setTime, shownTime, timeGroup } from "../time-input";
+import { editEvent, eventBasics, eventHeader, saveEvent } from "../event-page";
 
 // FLOW-433: every date reads "Nov 14, 2026". A time is saved as a real time
 // and shown as "7:00 PM".
-const card = (page: import("@playwright/test").Page, name: string) =>
-  page.locator("section.panel", { has: page.getByRole("heading", { name, exact: true }) });
-
 test("the event page, the events table and its CSV show Nov 14, 2026 (FLOW-433 AC1, AC3)", async ({ page }) => {
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
   await page.goto(`/#/events/${fallGala().id}`);
@@ -34,11 +32,11 @@ test("the event page, the events table and its CSV show Nov 14, 2026 (FLOW-433 A
 // FLOW-434's one typed box). AC5: an event at 18:00 opens showing 6 : 00 PM.
 test("the start time shows 6 : 00 PM, a missing part blocks Save, and 7 : 00 PM is saved and shown on the calendar (FLOW-691 AC3, AC5)", async ({ page }) => {
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
-  // FLOW-601: the time note and the page-wide Edit are on Operations.
-  await page.goto(`/#/events/${fallGala().id}/operations`);
-  const heading = page.locator(".record-heading");
-  await heading.getByRole("button", { name: "Edit", exact: true }).click();
-  const details = card(page, "Event details");
+  // FLOW-718: the ops page has no editor; the time is edited in the event
+  // page's line under the name (FLOW-694).
+  await page.goto(`/#/events/${fallGala().id}`);
+  await editEvent(page);
+  const details = eventBasics(page);
   expect(await shownTime(details, "Start time")).toBe("6:00 PM");
   const minute = timeGroup(details, "Start time").getByRole("combobox", { name: "Start time minute", exact: true });
 
@@ -46,8 +44,8 @@ test("the start time shows 6 : 00 PM, a missing part blocks Save, and 7 : 00 PM 
   await minute.fill("75");
   await expect(details.getByRole("alert")).toHaveText("Use a minute from 00 to 59");
   await expect(minute).toHaveAttribute("aria-invalid", "true");
-  await heading.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(heading.getByRole("button", { name: "Save", exact: true })).toBeVisible();
+  await eventHeader(page).getByRole("button", { name: "Save changes", exact: true }).click();
+  await expect(eventHeader(page).getByRole("button", { name: "Save changes", exact: true })).toBeVisible();
   await expect(minute).toBeFocused();
 
   // A one-digit minute is padded.
@@ -55,12 +53,12 @@ test("the start time shows 6 : 00 PM, a missing part blocks Save, and 7 : 00 PM 
   await minute.blur();
   await expect(minute).toHaveValue("05");
   await setTime(details, "Start time", "19:00");
-  await details.getByRole("textbox", { name: "Time note" }).fill("guests 6:30, band until 11");
-  await heading.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(heading.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
+  await page.getByRole("textbox", { name: "Time note" }).fill("guests 6:30, band until 11");
+  await saveEvent(page);
 
   await page.reload();
-  await expect(card(page, "Event details")).toContainText("Nov 14, 2026, 7:00 PM · guests 6:30, band until 11");
+  await expect(eventBasics(page)).toContainText("7:00 PM");
+  await expect(eventBasics(page)).toContainText("guests 6:30, band until 11");
   await page.goto("/#/events/overview?date=2026-11-14");
   const row = page.locator(".calendar-events-table").getByRole("row", { name: /Fall gala/ });
   await expect(row.locator(".date-time-cell__time")).toHaveText("7:00 PM");
@@ -73,9 +71,9 @@ test("the minute box suggests 00, 15, 30 and 45, and Admin settings changes the 
   const suggestions = (box: import("@playwright/test").Locator) =>
     box.evaluate((input) => [...(input as HTMLInputElement).list!.options].map((option) => option.value));
   const minuteBox = async () => {
-    await page.goto(`/#/events/${fallGala().id}/operations`);
-    await page.locator(".record-heading").getByRole("button", { name: "Edit", exact: true }).click();
-    return timeGroup(card(page, "Event details"), "Start time").getByRole("combobox", { name: "Start time minute", exact: true });
+    await page.goto(`/#/events/${fallGala().id}`);
+    await editEvent(page);
+    return timeGroup(eventBasics(page), "Start time").getByRole("combobox", { name: "Start time minute", exact: true });
   };
 
   let minute = await minuteBox();

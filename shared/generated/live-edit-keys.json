@@ -302,7 +302,10 @@
     "calendar.calendar-page.me": [],
     "calendar.calendar-page.month": [],
     "calendar.calendar-page.role-has-default": [],
-    "calendar.calendar-page.save-role-default": [],
+    "calendar.calendar-page.save-default-for": [
+      "role"
+    ],
+    "calendar.calendar-page.saved-views": [],
     "calendar.calendar-page.show-layers.one": [
       "count"
     ],
@@ -622,6 +625,18 @@
     "event-beo.event-beo-section.transportation-label": [],
     "event-beo.event-beo-section.transportation-notes": [],
     "event-beo.event-beo-section.unload": [],
+    "event-beo.event-beo-tile.approved": [
+      "when"
+    ],
+    "event-beo.event-beo-tile.beo": [],
+    "event-beo.event-beo-tile.guests": [
+      "count"
+    ],
+    "event-beo.event-beo-tile.none-yet": [],
+    "event-beo.event-beo-tile.open-beo": [],
+    "event-beo.event-beo-tile.version": [
+      "version"
+    ],
     "event-beo.marks.changed-since-approval": [],
     "event-beo.offline-status.available-offline-last-synced": [
       "when"
@@ -893,7 +908,11 @@
     ],
     "event-preparation.event-menu-card.regenerate": [],
     "event-preparation.event-menu-card.remove": [],
+    "event-preparation.event-menu-card.removed": [
+      "name"
+    ],
     "event-preparation.event-menu-card.servings": [],
+    "event-preparation.event-menu-card.undo": [],
     "event-preparation.event-pull-list-section.all-count": [
       "count"
     ],
@@ -1210,8 +1229,6 @@
     "events.event-detail.no-venue-use-address": [],
     "events.event-detail.not-set": [],
     "events.event-detail.notes": [],
-    "events.event-detail.open-client": [],
-    "events.event-detail.open-venue": [],
     "events.event-detail.organization": [
       "value"
     ],
@@ -1231,7 +1248,6 @@
     "events.event-form-fields.cancel": [],
     "events.event-form-fields.client": [],
     "events.event-form-fields.new-event": [],
-    "events.event-form-fields.type-a-client-or-contact.placeholder": [],
     "events.event-form-fields.venue": [],
     "events.event-notes.empty-hint": [],
     "events.event-picker.choose-an-event": [],
@@ -1289,7 +1305,17 @@
     "events.new-event.title-missing": [],
     "events.new-event.venue.placeholder": [],
     "events.operations.back": [],
+    "events.operations.edit-lead": [],
+    "events.operations.lead": [],
+    "events.operations.lead-summary": [],
+    "events.operations.none-yet": [],
     "events.operations.open-event": [],
+    "events.operations.open-staffing": [],
+    "events.operations.staffing": [],
+    "events.operations.staffing-filled": [
+      "filled",
+      "total"
+    ],
     "events.quick-client.add-anyway": [],
     "events.quick-client.add-client": [],
     "events.quick-client.cancel": [],
@@ -2625,6 +2651,9 @@
     "production.event-production-section.production-list": [],
     "production.operations": [],
     "production.overview.add-to-order-list": [],
+    "production.overview.hide-done": [
+      "count"
+    ],
     "production.overview.items.one": [
       "count"
     ],
@@ -2633,6 +2662,9 @@
     ],
     "production.overview.next-days": [
       "days"
+    ],
+    "production.overview.show-done": [
+      "count"
     ],
     "production.overview.today-date": [
       "date"
@@ -2891,6 +2923,7 @@
       "name",
       "time"
     ],
+    "readiness.assign": [],
     "readiness.cancel": [],
     "readiness.counts": [
       "open",
@@ -2901,6 +2934,20 @@
       "date"
     ],
     "readiness.due-date": [],
+    "readiness.open-slots-here.one": [
+      "count"
+    ],
+    "readiness.open-slots-here.other": [
+      "count"
+    ],
+    "readiness.open-slots.one": [
+      "count",
+      "event"
+    ],
+    "readiness.open-slots.other": [
+      "count",
+      "event"
+    ],
     "readiness.question": [],
     "readiness.reopen": [],
     "readiness.responded-by": [
@@ -4085,9 +4132,7 @@
     "task-lists.new-task-drawer.type": [],
     "task-lists.new-task-drawer.when-you-assign-someone-else": [],
     "task-lists.quick-assign.assign": [],
-    "task-lists.task-actions.claim": [],
     "task-lists.task-actions.delete": [],
-    "task-lists.task-actions.done": [],
     "task-lists.task-actions.drop": [],
     "task-lists.task-actions.pick-up": [],
     "task-lists.task-dashboard-page.all-tasks-card": [],
@@ -4104,12 +4149,6 @@
     "task-lists.task-dashboard-page.tasks": [],
     "task-lists.task-dashboard-page.you-don-t-oversee-any": [],
     "task-lists.task-dashboard-page.your-tasks-and-the-ones": [],
-    "task-lists.task-line.due": [
-      "date"
-    ],
-    "task-lists.task-line.managers": [],
-    "task-lists.task-line.no-due-date": [],
-    "task-lists.task-line.unassigned": [],
     "task-lists.task-list.all-tasks": [],
     "task-lists.task-list.delete-view": [
       "name"
@@ -4473,6 +4512,7 @@
     "event-activity.field.",
     "events.event-detail.",
     "events.event-table.",
+    "events.operations.tasks.",
     "fields.",
     "imports.dry-run-report.action.",
     "imports.row-table.column.",
@@ -4545,7 +4585,6 @@
     "proposals.proposals.",
     "purchasing.table.",
     "readiness.filter.",
-    "readiness.group.",
     "readiness.state.",
     "recipes.recipe-list.",
     "recipes.tag-choices.",
@@ -4732,15 +4771,14 @@
     "events.operations": {
       "blocks": [
         "beo",
-        "booking",
         "closeout",
         "communication-log",
         "consumable-needs",
         "equipment-holds",
-        "event-details",
         "event-notes",
         "files",
         "history",
+        "lead",
         "lead-assignment",
         "lead-contact",
         "lead-duplicates",
@@ -4748,6 +4786,7 @@
         "lead-payload",
         "lead-source",
         "rental-requests",
+        "staffing",
         "tasks",
         "timeline",
         "trucks"
@@ -5377,6 +5416,7 @@
     "clients.client-list",
     "documents.library",
     "events.event-table",
+    "events.operations.tasks",
     "inventory-lists.bar-list",
     "inventory-lists.ingredient-list",
     "inventory-lists.inventory-list",
