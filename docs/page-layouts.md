@@ -326,7 +326,8 @@ in cards.
   server refuses other loose content ("Content must sit in an organizer").
 - **Titles** (FLOW-582): every organizer has a required title, its name in
   the editor, Structure and Deleted panels. New ones are titled by kind:
-  "Card", "Notes", "Fields", "Table", then "Card 2" and so on
+  "Card", "Note", "Fields", "Table", then "Card 2" and so on (FLOW-763: a
+  Note was "Notes")
   (`nextTitle`, case-insensitive, the page's built-in card names counted as
   taken); a numbered one says so and puts the cursor in its Title field. An
   empty title shows an error and Save changes is off (`layoutTitleProblems`);
@@ -334,7 +335,15 @@ in cards.
   by default (FLOW-698). **Show header** off (`style.titleHidden`, in its
   Content tab and at the top of its Style tab) hides it
   on the page and in the editor alike, so the organizer is as tall in both
-  (FLOW-583); its frame and its Title field keep the name. A built-in card's block heading (`BlockHeading`, key
+  (FLOW-583); its frame and its Title field keep the name. A new Note's
+  header is its one name (FLOW-763): its notes doc shows no title of its own
+  unless the layout saved a `noteTitle`, and the empty box's hint is "Double-click
+  to write". A built-in card's Content tab starts the same way (FLOW-764,
+  `builtin-title.tsx`): **Title** edits the wording key of the heading the card
+  draws (staged and saved with the page like any wording) and **Show header**
+  saves `style.titleHidden`, which hides that heading on the page and in the
+  editor (no longer a Deleted panel entry). A card with no heading shows no
+  Title. A built-in card's block heading (`BlockHeading`, key
   `layout.block-heading.<page>.<block>`) shows only where the Admin renamed it.
 - **Record picker** (FLOW-585, `shared/record-picker.ts`): a Fields organizer
   over a main list (`source.type: "list"`, boxes) has no record to show off
@@ -389,7 +398,7 @@ in cards.
   cell, else the first empty cell or a new row (`placeRestoredBox`). Phones keep
   the card's columns. Tables inside cards keep their Columns editor.
 - **An organizer's own grid** (FLOW-533, FLOW-589): an organizer's inspector
-  has a **Grid** tab: "Inside this organizer" with Rows and Columns steppers (added or removed at the
+  has a **Grid** tab, headed "Inside this card" (FLOW-763), with Rows and Columns steppers (added or removed at the
   bottom or right; taking away one that holds a box is refused and names it),
   each column's exact % (Apply widths, totalling 100%) and the Gap, Compact /
   Fit / Spacious (6×4, 12×8, 20×14 px; `gap`, absent = Fit), then the same
@@ -472,28 +481,43 @@ in cards.
   doesn't filter for them (`rowMatches`). Paged lists send `tableWhere=<json>`
   (`tableWhereSql` for plain columns, the rest in memory per page).
 - **Header row**: "Show the header row" off saves `headerHidden`.
+- **One table in several cards** (FLOW-765, `blockTableKey` in
+  `shared/layout.ts`): where one page shows the same layout table in more than
+  one block (`sharedTableBlocks`: the Tasks dashboard's five cards hold
+  `tasks.dashboard.table`), each block's settings are saved under
+  `<table key>.<block id>`, so renaming or hiding a column in one card leaves
+  the others alone. Settings saved for the shared key earlier keep applying to
+  every card (`tableConfigOf`) until one changes; that change first copies
+  them to each card (`splitSharedTable`) and drops the shared key, so nothing
+  visible moves. The server checks a block's key as its table's (`tableOfKey`).
 - **Header bar** (FLOW-698, `src/app/live-edit/table-title.tsx`): every
-  built-in table shows its name in a bar above it: its saved `title`, else
+  built-in table shows its name on the first line inside its own card
+  (FLOW-764, `TableCardHead`: the name on the left, then its Search box and its
+  actions such as Export CSV on the right, one line that wraps only when
+  narrow; with nothing in it, it takes no room): its saved `title`, else
   the name the code passes (`TableLayout title`), else the heading of the
   Section around it, else its `layoutTables` `title` (its page's list name:
   "Leads", "Events", "All tasks"…). The bar is a group labelled by the name,
   not a page heading. In a Section (or other card with its own heading) the
-  heading already names the table, so the bar starts hidden there (the Tasks
-  dashboard's cards). It also starts hidden when its name only repeats the
+  heading already names the table, so the line shows only its tools and never
+  a second name (FLOW-764; the Tasks dashboard's cards): the table's Content
+  tab says to rename it with the card's Title, and its Style tab has no Show
+  header. It also starts hidden when its name only repeats the
   page title, word for word ("Inventory" under Master inventory; FLOW-731,
   `repeatsTitle` and the title store in `src/app/live-edit/page-title.ts`).
   The bar holds the table's info tip (`DataTable tip`, FLOW-733: how-to
   sentences such as "Click opens the page…" sit behind one "About this
-  table" button) before its Search box. The table's Content tab has **Header**: Name (empty is
-  the default name; another organizer's or table's name on the page is
-  flagged) and **Show header**, also in its Style tab; `titleHidden` saves
+  table" button) before its Search box. The table's Content tab starts with
+  **Title** (empty is the default name; another organizer's or table's name on
+  the page is flagged) and **Show header** (FLOW-764, as an organizer's), also
+  in its Style tab; `titleHidden` saves
   the choice (absent: the default). Hidden, the name still labels the table.
   The bar is separate from the column header row (`headerHidden`).
 - **Search box** (FLOW-702/703, `useTableSearch` in
   `src/components/shared/index.tsx`, `table-search.ts`): a `DataTable` with
   more than 8 rows (`TABLE_SEARCH_MIN_ROWS`, counted before the search) shows
-  a small Search box on the right of its header bar, or in a bar of its own
-  (`.layout-table-bar--search`) when the name is hidden or the table has none.
+  a small Search box on the right of its card's head line, which then has no
+  name (`.layout-table-bar--search`) when the name is hidden or the table has none.
   Typing filters the rows in the browser after a 150 ms pause over the shown
   columns' text (a column's `meta.csv` text when it has one, else its value;
   a list's entries and an object's name or title, never ids), case and accent
@@ -660,11 +684,16 @@ the element's wrapper; the look reaches the card inside (`globals.css`).
   are labels; the page subtitle is a subheading.
 - **Spacing** (FLOW-430, FLOW-534): in the Layout tab of cards, Notes and boxes
   (in Style for headings, buttons and filter bars): **Compact / Fit / Spacious**
-  (margin / padding 4/8, 8/14, 16/24 px, saved as `margin` and `paddingPx`) and
+  (margin / padding 4/8 and 16/24 px, saved as `margin` and `paddingPx`; Fit is
+  no spacing of its own, nothing saved, so the card lines up with the page's
+  built-in cards, FLOW-763; a card saved at the old Fit, 8/14, shows as Custom
+  and keeps its look) and
   **Custom**, with − / + steppers for padding, margin and border width, border
   style and "Link sides". Values clamp (padding and margin 0–64, border 0–8,
   corners 0–32) and padding and margin are capped at 8vw per side so nothing
-  overflows a phone. A new card starts at Fit. An older `padding: compact |
+  overflows a phone. A new card starts at Fit, with no style saved. On the
+  Dashboard an organizer takes the built-in cards' padding (18 px) and heading
+  size (16 px) (`src/features/home/dashboard.css`). An older `padding: compact |
   normal | roomy` renders as it was and the control notes "Saved earlier as …".
   While the pointer or focus is on Spacing, the canvas draws the element's
   margin (orange), border (indigo) and padding (green) with their px.
@@ -802,7 +831,9 @@ the element's wrapper; the look reaches the card inside (`globals.css`).
   dragging flips it; dropping with snap off makes the element Free there);
   the picked cells' Merge, Split merged cell, Merge down / Unmerge down and
   Unstack; the active row's exact height and column %, "+ Column", remove a
-  column, "Split a cell ▾", its stack rows, Remove row and its quick actions;
+  column, "Split a cell ▾", its stack rows, Remove row and its quick actions
+  (without a second "+ Column", FLOW-763); one-line hints say what Merge down
+  and Split a cell do;
   "+ Add row" (180 px). The map draws the grid small, row by row (0.14 of the
   row heights, at least 26 px), each cell showing its element's title. A click
   selects the element on the page (a selection on the page shows in the map),

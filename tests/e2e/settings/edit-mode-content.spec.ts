@@ -25,7 +25,7 @@ const text = (id: string, variant: string, words: string, x: number, y: number, 
 
 // The bar's list, then a heading, words and a note, then an empty row. Saved
 // loose, they open in organizers (FLOW-580/581): Cards "Card" and "Card 2",
-// and a Note organizer "Notes", each keeping the element's id.
+// and a Note organizer "Note", each keeping the element's id.
 async function seedBar(page: Page, blocks: LayoutBlock[] = [], wordsExtra: Record<string, unknown> = {}) {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(PATH);
@@ -142,7 +142,7 @@ test("FLOW-593 AC3, AC6: an element's Content tab has S/M/L only; words saved wi
 test("FLOW-525 AC5: a note can't be typed into after one click or a key; a double click opens it", async ({ page }) => {
   await seedBar(page);
   await startEditing(page);
-  await select(page, editBlock(page, KEY, "note-1"), "Notes");
+  await select(page, editBlock(page, KEY, "note-1"), "Note");
   const note = editBlock(page, KEY, "note-1").getByRole("textbox", { name: "Note text" });
   await note.click();
   await page.keyboard.type("zz");

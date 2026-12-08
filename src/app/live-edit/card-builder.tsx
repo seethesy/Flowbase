@@ -365,7 +365,7 @@ export function CardContent({
     <div className="layout-card-content" role="group" aria-label="Card content">
       {lockSource ? (
         <p className="layout-scope-note">
-          A built-in card: its heading and what it shows stay as they are. Choose its fields, filters, sort and rows.
+          A built-in card: what it shows stays as it is. Choose its fields, filters, sort and rows.
         </p>
       ) : (
         // FLOW-582: every organizer has a title: required, and it can be hidden.

@@ -144,7 +144,7 @@ export function SpacingField({
           type="button"
           key={option}
           aria-pressed={!open && preset === option}
-          title={`Margin ${spacingPresets[option].margin} px, padding ${spacingPresets[option].padding} px`}
+          title={option === "fit" ? "No spacing of its own: lined up with the page's cards" : `Margin ${spacingPresets[option].margin} px, padding ${spacingPresets[option].padding} px`}
           onClick={() => {
             change(spacingPresetStyle(option));
             setOpen(false);

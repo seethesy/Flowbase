@@ -47,7 +47,8 @@ export function BoxContent({ box, source, row }: { box: LayoutBox; source: Sourc
   // Note not saved yet has no doc and shows its text.
   if (box.kind === "note")
     return page?.saved && (!page.editing || layoutNotes(page.saved).some((note) => note.itemId === box.id && !note.gone))
-      ? <LazyPageNote pageKey={page.pageKey} itemId={box.id} fallback={box.text ?? ""} className="layout-box-note" />
+      // FLOW-763: a Note organizer's header names it; its doc's title shows only when set.
+      ? <LazyPageNote pageKey={page.pageKey} itemId={box.id} fallback={box.text ?? ""} className="layout-box-note" docTitle={Boolean(box.noteTitle?.trim())} />
       : box.text ? <p className="layout-box-note">{box.text}</p> : null;
   if (box.kind === "text") return box.text ? <p className="layout-box-text">{box.text}</p> : null;
   // FLOW-529: content added into an organizer.

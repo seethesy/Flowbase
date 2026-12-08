@@ -15,7 +15,8 @@ for anyone adding or changing screen text.
 - In the header, the Admin's **Edit page** button turns on edit mode (FLOW-455;
   it was a pencil): every string gets a dashed outline, a click opens an inline
   editor (a click on text inside a button or link edits it and doesn't press
-  it), a dot marks strings that differ from their default, and the editor's top
+  it; it shows the words only, never the internal wording key, FLOW-764), a dot
+  marks strings that differ from their default, and the editor's top
   bar replaces the header with **Undo** / **Redo**, **Cancel** and **Save
   changes ▾** (Save and keep editing, Save and exit), saving wording, layouts and
   the sidebar together (docs/page-layouts.md, "The editor (Workspace Builder)").

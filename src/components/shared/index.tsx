@@ -71,10 +71,10 @@ import { roleLabel } from "../../services/users";
 import { copySlug } from "../../../shared/copy";
 import { usePageLayoutContext } from "../../app/live-edit/layout-context";
 import { CardTitleContext } from "../../app/live-edit/card-title-context";
-import { TableSearchContext, TableTitled } from "../../app/live-edit/table-title";
+import { TableCardHead, TableSearchContext, TableTitled } from "../../app/live-edit/table-title";
 import { foldText, TABLE_SEARCH_DELAY_MS, TABLE_SEARCH_MIN_ROWS, textMatches, valueText } from "./table-search";
 export { TABLE_SEARCH_MIN_ROWS } from "./table-search";
-import { layoutTables } from "../../../shared/layout";
+import { layoutTables, tableConfigOf } from "../../../shared/layout";
 import { filterRows } from "../../../shared/table-filters";
 import { LayoutFilterBar, useTableFilterValues } from "../table-filters";
 import { FilterRowEnd, TableActions, useTableFiltering, type FilterState } from "../filter-row";
@@ -537,6 +537,7 @@ export function tableEmpty(empty: ReactNode | TableEmpty | undefined): TableEmpt
 }
 export function DataTable<Row>(input: DataTableProps<Row>) {
   const layout = usePageLayoutContext();
+  const blockId = useLayoutBlockId();
   const tableKey = input.tableKey ?? input.copyKey ?? "shared.data-table";
   const search = useTableSearch(input);
   // FLOW-733: the header bar holds the table's info tip, then its Search box.
@@ -552,7 +553,9 @@ export function DataTable<Row>(input: DataTableProps<Row>) {
   const props: DataTableProps<Row> = filterValues.length && filterSource
     ? { ...input, data: filterRows(actor, filterSource, input.data as unknown as Record<string, unknown>[], filterValues) as unknown as Row[] }
     : input;
-  if (!layout || !(layout.editing || layout.doc?.tables[tableKey])) {
+  // FLOW-765: this block's own settings when several blocks hold the table.
+  const saved = layout?.doc ? tableConfigOf(layout.doc, layout.pageKey, tableKey, blockId) : undefined;
+  if (!layout || !(layout.editing || saved)) {
     // Columns a table leaves out by default (FLOW-404) until a column set is
     // saved, and columns of unavailable fields (FLOW-387).
     const columns = availableColumns(props.columns).filter((column) => !column.meta?.defaultHidden).map((column) => {
@@ -781,24 +784,27 @@ function DataTableView<Row>({
     >
       {refreshing && <TableRefreshBar />}
       {rowHref && <RowNavigator target={navigator} />}
+      {/* FLOW-764: the card's first line: its name, Search, then its actions
+          (FLOW-586: those in the table's filter row when it has one). */}
+      <TableCardHead>
+        {(exportName || editor) && (
+          <TableActions table={tableKey} inline>
+            {editor}
+            <ErrorText message={exportError} />
+            {exportName && <Button
+              variant="outline"
+              disabled={!data.length || exporting !== null}
+              onClick={() => void exportCsv(exportName)}
+            >
+              <Download size={16} />
+              {exporting === null
+                ? <T id="shared.data-table.export-csv">Export CSV</T>
+                : <Plural id="shared.data-table.exporting-rows" count={exporting} one="Exporting… {count} row" other="Exporting… {count} rows" />}
+            </Button>}
+          </TableActions>
+        )}
+      </TableCardHead>
       {selection && !cards && selecting.bar}
-      {(exportName || editor) && (
-        // FLOW-586: in this table's filter row when it has one.
-        <TableActions table={tableKey}>
-          {editor}
-          <ErrorText message={exportError} />
-          {exportName && <Button
-            variant="outline"
-            disabled={!data.length || exporting !== null}
-            onClick={() => void exportCsv(exportName)}
-          >
-            <Download size={16} />
-            {exporting === null
-              ? <T id="shared.data-table.export-csv">Export CSV</T>
-              : <Plural id="shared.data-table.exporting-rows" count={exporting} one="Exporting… {count} row" other="Exporting… {count} rows" />}
-          </Button>}
-        </TableActions>
-      )}
       <TableRemoveContext.Provider value={selection?.onDelete ? selecting.remove : null}>
       <TableRowIdContext.Provider value={selection?.onDelete ? (selection.rowId as (row: unknown) => string) : null}>
       {cards ? (

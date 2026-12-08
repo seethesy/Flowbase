@@ -45,7 +45,7 @@ for (const entry of [
   // Saved before the page grid (version 1); it reads as a page grid (FLOW-321).
   const doc: LayoutDocV1 = { version: 1, tables: {}, fieldBoxes: {}, blocks: [
     { kind: "builtin", id: entry.id, x: 0, y: 0, w: 6, h: 12, style: { background: "#ffffff" }, visibleTo: ["admin", "sales_manager"] },
-    // FLOW-580: a Note element, read as a Note organizer titled "Notes".
+    // FLOW-580: a Note element, read as a Note organizer titled "Note" (FLOW-763).
     { kind: "text", id: "note-1", variant: "note", text: "Layout note", x: 0, y: 100, w: 6, h: 3 },
     { kind: "card", id: "card-1", x: 6, y: 100, w: 6, h: 8, card: { title: "Lifecycle custom", source: { type: "list", list: "events" }, limit: 5, filters: [], display: { type: "table", columns: [{ key: "title" }] } } },
   ] };
@@ -59,7 +59,7 @@ for (const entry of [
   await expect(editPage(page)).toBeVisible();
   expect((await saved(entry.key)).blocks.find((b) => b.id === entry.id)?.deleted).toBeUndefined();
   await edit(page);
-  for (const name of [entry.name, "Notes", "Lifecycle custom"]) await remove(page, name);
+  for (const name of [entry.name, "Note", "Lifecycle custom"]) await remove(page, name);
   // FLOW-466: the Deleted panel lists them with who deleted them and when;
   // this page first, then the Event page's sections with grids of their own.
   const panel = await openPanel(page, "Deleted");
@@ -79,11 +79,11 @@ for (const entry of [
   await save(page);
   expect((await saved(entry.key)).blocks.find((b) => b.id === entry.id)).toEqual(original);
   await edit(page);
-  for (const name of [entry.name, "Notes", "Lifecycle custom"]) await remove(page, name);
+  for (const name of [entry.name, "Note", "Lifecycle custom"]) await remove(page, name);
   // The editor reopens in its default view (FLOW-536): open the Deleted panel again.
   await openPanel(page, "Deleted");
   await expect(panel.getByRole("heading", { name: "Deleted (3)", exact: true }).first()).toBeVisible();
-  for (const name of [entry.name, "Notes", "Lifecycle custom"]) await remove(page, name, true);
+  for (const name of [entry.name, "Note", "Lifecycle custom"]) await remove(page, name, true);
   await save(page);
   const permanent = await saved(entry.key);
   expect(permanent.blocks.find((b) => b.id === entry.id)?.removed).toBe(true);

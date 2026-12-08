@@ -21,3 +21,10 @@
 @media (max-width: 760px) { .dashboard-cards { display: flex; flex-direction: column; }.dashboard-card--leads { order: 1; }.dashboard-card--my-tasks { order: 2; }.dashboard-card--all-tasks { order: 3; }.dashboard-card--events { order: 4; }.dashboard-card--staff { order: 5; } }
 /* FLOW-724: the Waiting for your approval card, above the others. */
 .dashboard-card--approvals p { margin: 0; }
+/* FLOW-763: an organizer on the dashboard looks like the cards around it: the
+   same padding, heading size and space under the title rule. Kept as low in
+   specificity as the card look it replaces, so an organizer's own spacing,
+   title size and the page defaults still win. */
+:where(.dashboard-cards .panel).layout-card { padding: 18px; }
+:where(.dashboard-cards .layout-card) > .section-heading { margin-bottom: var(--space-3); }
+:where(.dashboard-cards .layout-card) > .section-heading h2 { font-size: 16px; letter-spacing: -0.3px; }

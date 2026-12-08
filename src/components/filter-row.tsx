@@ -106,10 +106,11 @@ export function useTableFiltering(table: string | undefined): boolean {
 }
 
 // A table's Columns editor and Export CSV: in its filter row's actions when it
-// has one, else a toolbar above the table.
-export function TableActions({ table, children }: { table?: string; children: ReactNode }) {
+// has one, else a toolbar above the table. `inline` (FLOW-764): else in place,
+// in the line it sits in (a table card's head).
+export function TableActions({ table, inline = false, children }: { table?: string; inline?: boolean; children: ReactNode }) {
   const slot = useFilterRowSlot(table);
-  return slot ? createPortal(children, slot) : <div className="table-toolbar">{children}</div>;
+  return slot ? createPortal(children, slot) : inline ? <>{children}</> : <div className="table-toolbar">{children}</div>;
 }
 
 // ---- Clear, Saved views and the actions slot -----------------------------------

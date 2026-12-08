@@ -1,6 +1,7 @@
 import { lazy, type ReactNode } from "react";
 import { canReadField, fieldRegistry } from "../../../shared/fields";
-import { controlColumns, DELETE_COLUMN, layoutItemGone, layoutTables, type ColumnConfig, type TableConfig } from "../../../shared/layout";
+import { blockTableKey, controlColumns, DELETE_COLUMN, layoutItemGone, layoutTables, splitSharedTable, tableConfigOf, type ColumnConfig, type TableConfig } from "../../../shared/layout";
+import { useLayoutBlockId } from "./layout-deletion";
 import { usePageLayoutContext } from "./layout-state";
 import { usePermissions } from "../permissions";
 import { useTableWidths, clampColumnWidth } from "../../components/shared/table-widths";
@@ -56,7 +57,12 @@ export function useTableLayout(tableKey: string, codeColumns: CodeColumn[], page
   const { actor } = usePermissions();
   const personal = useTableWidths(tableKey);
   const target = layoutTables[tableKey];
-  const config: TableConfig | undefined = target ? layout?.doc?.tables[tableKey] : undefined;
+  // FLOW-765: in a block of a page where several blocks hold this table, the
+  // block's own settings (configKey), seeded from the shared ones.
+  const pageKey = layout?.pageKey ?? "";
+  const blockId = useLayoutBlockId();
+  const configKey = blockTableKey(pageKey, tableKey, blockId);
+  const config: TableConfig | undefined = target && layout?.doc ? tableConfigOf(layout.doc, pageKey, tableKey, blockId) : undefined;
   const saved = config?.columns;
   // A table with no source (FLOW-296) shows only its code's own columns.
   const readable = (key: string) =>
@@ -79,7 +85,10 @@ export function useTableLayout(tableKey: string, codeColumns: CodeColumn[], page
   // Changes the table's saved settings; the first change saves its columns as
   // they show now, so a rows-per-page or header change keeps them.
   const change = (values: Partial<TableConfig>) =>
-    layout?.update((doc) => ({ ...doc, tables: { ...doc.tables, [tableKey]: { ...(doc.tables[tableKey] ?? { columns }), ...values } } }));
+    layout?.update((saved) => {
+      const doc = splitSharedTable(saved, pageKey, tableKey);
+      return { ...doc, tables: { ...doc.tables, [configKey]: { ...(doc.tables[configKey] ?? { columns }), ...values } } };
+    });
   const setColumns = (next: ColumnConfig[]) => change({ columns: next });
   // Column width drag in edit mode (FLOW-273): sets one column's width, saving
   // the table's column set the first time.
@@ -94,16 +103,17 @@ export function useTableLayout(tableKey: string, codeColumns: CodeColumn[], page
     );
   };
   const resetColumns = () =>
-    layout?.update((doc) => {
+    layout?.update((saved) => {
+      const doc = splitSharedTable(saved, pageKey, tableKey);
       const tables = { ...doc.tables };
-      delete tables[tableKey];
+      delete tables[configKey];
       return { ...doc, tables };
     });
   const editing = Boolean(target && layout?.editing);
   const name = tableName(tableKey);
   // FLOW-698: the header bar (table-title.tsx).
   const bar = useTableTitle(tableKey, config, title);
-  const selectionKey = `table:${layout?.pageKey ?? "page"}:${tableKey}`;
+  const selectionKey = `table:${layout?.pageKey ?? "page"}:${configKey}`;
   return {
     // Whether a column set is saved or staged; without one the table renders
     // exactly as its code does.
@@ -134,13 +144,14 @@ export function useTableLayout(tableKey: string, codeColumns: CodeColumn[], page
           label={name}
           press="background"
           className="layout-table-selectable"
-          data={{ "data-layout-table": tableKey }}
+          data={{ "data-layout-table": tableKey, ...(configKey !== tableKey && { "data-layout-table-config": configKey }) }}
           chrome={
             <TableChrome
               layout={layout}
               tableKey={tableKey}
+              configKey={configKey}
               name={name}
-              title={{ value: config?.title ?? "", fallback: bar.fallback, shown: bar.shown, shownByDefault: bar.shownByDefault }}
+              title={{ value: config?.title ?? "", fallback: bar.fallback, shown: bar.shown, shownByDefault: bar.shownByDefault, inCard: bar.inCard }}
               columns={columns}
               codeColumns={codeColumns}
               custom={saved !== undefined}

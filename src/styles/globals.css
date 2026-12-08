@@ -3254,17 +3254,6 @@ input.round-check:disabled {
   justify-content: flex-end;
   min-width: 0;
 }
-/* FLOW-527: the key line takes its own line and ends in an ellipsis; Use
-   original, Delete text and Done wrap below it when there is no room. */
-.live-copy-editor-actions small {
-  flex: 1 1 100%;
-  min-width: 0;
-  margin-right: auto;
-  color: var(--muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .live-edit-leave {
   position: fixed;
   z-index: var(--z-dialog-panel);
@@ -3546,6 +3535,27 @@ tbody tr.is-selected:hover td { background: #d7e9dd; }
   padding-right: 28px;
   box-sizing: border-box;
 }
+/* FLOW-764: a table whose card starts with its head line (name, Search,
+   Export CSV) keeps the arrow inside the card, at that line's right end. */
+.organizer-fold:not(.is-folded):has(> .organizer-fold__head) > .organizer-fold__body > :first-child:is(
+  :has(> .table-card:first-child > .table-card-head:not(:empty)),
+  :has(> .layout-table-titled:first-child > .table-card:first-child > .table-card-head:not(:empty))
+) {
+  padding-right: 0;
+}
+.organizer-fold:not(.is-folded):has(> .organizer-fold__head) > .organizer-fold__body > :first-child > .table-card:first-child > .table-card-head,
+.organizer-fold:not(.is-folded):has(> .organizer-fold__head) > .organizer-fold__body > :first-child > .layout-table-titled:first-child > .table-card:first-child > .table-card-head {
+  min-height: 56px;
+  padding-right: 44px;
+}
+.organizer-fold:not(.is-folded):is(
+  :has(> .organizer-fold__body > :first-child > .table-card:first-child > .table-card-head:not(:empty)),
+  :has(> .organizer-fold__body > :first-child > .layout-table-titled:first-child > .table-card:first-child > .table-card-head:not(:empty))
+) > .organizer-fold__head {
+  /* Centred on the 56px head line: (56 - 28) / 2. */
+  top: 14px;
+  right: 10px;
+}
 .organizer-fold__head > .section-fold {
   margin-left: auto;
 }
@@ -3682,14 +3692,16 @@ tbody tr.is-selected:hover td { background: #d7e9dd; }
   max-width: 100%;
   box-sizing: border-box;
 }
-.layout-title-hidden > :is(.panel, .dashboard-card, section) > :is(.section-heading, .panel-heading, h2:first-child, h3:first-child),
-.layout-title-hidden > .organizer-fold > .organizer-fold__body > :is(.panel, .dashboard-card, section) > :is(.section-heading, .panel-heading, h2:first-child, h3:first-child),
+.layout-title-hidden > :is(.panel, .dashboard-card, section) > :is(.section-heading, .panel-heading, .layout-header, header, h2:first-child, h3:first-child),
+.layout-title-hidden > .organizer-fold > .organizer-fold__body > :is(.panel, .dashboard-card, section) > :is(.section-heading, .panel-heading, .layout-header, header, h2:first-child, h3:first-child),
 .layout-title-hidden > .layout-card > .section-heading,
 .layout-title-hidden > .organizer-fold > .organizer-fold__body > .layout-card > .section-heading,
 /* In the editor too, so an organizer is as tall there as on the page
-   (FLOW-583); its frame and its Title field still carry the name. */
-.layout-title-hidden > .layout-block-body > :is(.panel, .dashboard-card, section) > :is(.section-heading, .panel-heading, h2:first-child, h3:first-child),
-.layout-title-hidden > .layout-block-body > .organizer-fold > .organizer-fold__body > :is(.panel, .dashboard-card, section) > :is(.section-heading, .panel-heading, h2:first-child, h3:first-child) {
+   (FLOW-583); its frame and its Title field still carry the name. FLOW-764:
+   a built-in card's heading too (a dashboard card's header, and the heading's
+   selectable wrapper in the editor). */
+.layout-title-hidden > .layout-block-body > :is(.panel, .dashboard-card, section) > :is(.section-heading, .panel-heading, .layout-header, header, h2:first-child, h3:first-child),
+.layout-title-hidden > .layout-block-body > .organizer-fold > .organizer-fold__body > :is(.panel, .dashboard-card, section) > :is(.section-heading, .panel-heading, .layout-header, header, h2:first-child, h3:first-child) {
   display: none;
 }
 .layout-title-small :is(.section-heading, .panel-heading) :is(h2, h3),
@@ -4375,6 +4387,18 @@ tbody tr.is-selected:hover td { background: #d7e9dd; }
   display: grid;
   align-content: start;
   gap: 12px;
+}
+/* FLOW-763: an organizer's (or table's) Content tab: Title and Show header,
+   then each group, with the standard gap between groups. */
+.layout-card-content,
+.layout-table-inspector {
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+}
+.layout-card-heading {
+  display: grid;
+  gap: var(--space-2);
 }
 .layout-card-builder fieldset {
   border: 1px solid var(--border);
@@ -5549,6 +5573,10 @@ html:has(body.workspace-dock) {
 .layout-inspector-hint {
   margin: 0 0 0 22px;
   font-size: 11px;
+}
+/* FLOW-763: the Grid tab's one-line explanations of Merge down and Split a cell. */
+.editor-grid-hint {
+  margin: 0;
 }
 /* FLOW-462: a free element's stacking buttons. */
 .layout-inspector-row {
@@ -6834,15 +6862,14 @@ button.layout-delete.layout-delete--words {
   }
 }
 
-/* FLOW-698: a built-in table's header bar (its name), above the table, in a
-   column with the table's card. */
+/* FLOW-698: a built-in table's name labels a group around its card. */
 .layout-table-titled {
   display: flex;
   flex-direction: column;
   min-width: 0;
 }
 /* It takes the table card's place in the fill rules above: the card fills
-   what the bar leaves, so the bar doesn't make the block taller (FLOW-594). */
+   the block (FLOW-594). */
 :is(.page-grid-block, .layout-block-body, .organizer-fold__body) > .layout-table-titled:last-child,
 :is(.page-grid-block, .layout-block-body, .organizer-fold__body) > div:has(> .layout-table-titled:only-child):last-child,
 .layout-table-selectable > .layout-table-titled {
@@ -6856,33 +6883,34 @@ button.layout-delete.layout-delete--words {
   display: flex;
   flex-direction: column;
 }
-.layout-table-bar {
+/* FLOW-764: the table card's first line: its name on the left, then Search
+   (FLOW-702) and its actions (Export CSV) on the right, over a rule; with
+   nothing in it, it takes no room. */
+.table-card-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--gap-items);
-  margin-bottom: var(--space-3);
-  padding-bottom: var(--space-2);
+  justify-content: flex-end;
+  gap: var(--gap-control);
+  padding: 10px 12px;
   border-bottom: 1px solid var(--title-rule);
 }
-/* FLOW-702: a table's Search box, small, on the bar's right; with the name
-   hidden it has a bar of its own. */
-.layout-table-bar .table-search {
-  margin-left: auto;
+.table-card-head:empty {
+  display: none;
+}
+.table-card-head .layout-table-title {
+  margin-right: auto;
+}
+.table-card-head .table-search {
   min-width: 0;
   width: 220px;
   max-width: 100%;
 }
-.layout-table-bar .table-search input {
+.table-card-head .table-search input {
   min-width: 0;
   flex: 1;
   min-height: 30px;
   padding: 5px 0;
-}
-.layout-table-bar--search {
-  justify-content: flex-end;
-  border-bottom: 0;
-  padding-bottom: 0;
 }
 .layout-table-title {
   margin: 0;
