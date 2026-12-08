@@ -111,11 +111,12 @@ export function NotificationBell() {
               )}
               {/* FLOW-374: dates and times are hidden until asked for; email
                   preferences moved to Settings › Email settings. */}
-              <Button variant="ghost" aria-pressed={showTimes} onClick={() => setShowTimes((shown) => !shown)}>
+              {/* FLOW-733: no toggle when there is nothing to show. */}
+              {inbox.data.notifications.length > 0 && <Button variant="ghost" aria-pressed={showTimes} onClick={() => setShowTimes((shown) => !shown)}>
                 {showTimes
                   ? <T id="notifications.notification-bell.hide-date-time">Hide date & time</T>
                   : <T id="notifications.notification-bell.view-date-time">View date & time</T>}
-              </Button>
+              </Button>}
             </div>
             {inbox.data.notifications.length ? (
               <ul className="notification-list">

@@ -15,13 +15,16 @@ function Words({ label, node }: { label: string; node: ReactNode }) {
   return <label className="form-field">{label}<input value={value} disabled={!text} onChange={(event) => live.stage(id, event.target.value, fallback, placeholderNames(fallback))} />
     {!text && <span className="muted">Edit this value in the record.</span>}</label>;
 }
-export default function HeaderInspector({ layout, title, pageName, subtitle, entries }: {
-  layout: PageLayout; title: ReactNode; pageName: ReactNode; subtitle?: ReactNode; entries: { id: string; name: string }[];
+export default function HeaderInspector({ layout, title, pageName, nameShown, subtitle, entries }: {
+  layout: PageLayout; title: ReactNode; pageName: ReactNode; nameShown: boolean; subtitle?: ReactNode; entries: { id: string; name: string }[];
 }) {
   const state = layout.doc?.pageHeader;
   const change = (values: Partial<NonNullable<typeof state>>) => layout.update((doc) => ({ ...doc, pageHeader: { ...doc.pageHeader, ...values } }));
   return <InspectorPortal kind="header" name="Header" tabs={{
-    content: <><Words label="Page name" node={pageName} /><Words label="Title" node={title} />
+    // FLOW-731: a page name that repeats the title starts hidden.
+    content: <><Words label="Page name" node={pageName} />
+      <InspectorCheck label="Show page name" checked={nameShown} onChange={(pageNameShown) => change({ pageNameShown })} />
+      <Words label="Title" node={title} />
       <Words label="Subheading" node={subtitle ?? <T id={`page-header.${layout.pageKey}.subheading`}>{""}</T>} />
       <InspectorCheck label="Show subheading" checked={Boolean(state?.subheadingShown)} onChange={(subheadingShown) => change({ subheadingShown })} /></>,
     layout: <>{entries.map((entry, index) => {

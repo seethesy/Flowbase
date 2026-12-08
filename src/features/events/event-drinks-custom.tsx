@@ -115,7 +115,7 @@ export function CustomDrinkPackageForm({ barItems, menuItems, onAdd, startOpen =
         searchable
         aria-label="Add a drink to the custom package"
         value=""
-        placeholder={<T id="event-drinks.custom.add-line">+ Add a drink</T>}
+        placeholder={<><Plus size={16} aria-hidden="true" /><T id="event-drinks.custom.add-line">Add a drink</T></>}
         options={[
           ...barItems.filter((item) => !has(`bar:${item.id}`)).map((item) => ({ value: `bar:${item.id}`, label: item.name })),
           ...menuItems.filter((item) => !has(`menu:${item.id}`)).map((item) => ({ value: `menu:${item.id}`, label: `${item.name} (menu)` })),

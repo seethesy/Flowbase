@@ -88,7 +88,7 @@ test("creates and edits fixed, per-person and quoted services with includes and 
     ["Florals", "quote"],
   ]) {
     await page.goto("/#/inventory");
-    await page.getByRole("button", { name: "New Item", exact: true }).click();
+    await page.getByRole("button", { name: "New item", exact: true }).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Item *", { exact: true }).fill(name);
     // Master items read "Rental"; Stock tracking makes one a service (FLOW-289).
@@ -146,7 +146,7 @@ test("creates a decor kit and a used-up Master item, filters below par and count
 }) => {
   await seedInventory({ items: [chairs()] });
   await page.goto("/#/inventory");
-  await page.getByRole("button", { name: "New Item", exact: true }).click();
+  await page.getByRole("button", { name: "New item", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Item *", { exact: true }).fill("Candles");
   await choose(dialog.getByRole("combobox", { name: "Stock tracking", exact: true }), "used_up");
@@ -167,7 +167,7 @@ test("creates a decor kit and a used-up Master item, filters below par and count
   await expect(page).toHaveURL(/#\/inventory\/counts\/[0-9a-f-]{36}$/);
   await expect(page.getByText("Candles", { exact: true })).toBeVisible();
   await page.goto("/#/inventory");
-  await page.getByRole("button", { name: "New Item", exact: true }).click();
+  await page.getByRole("button", { name: "New item", exact: true }).click();
   await dialog
     .getByLabel("Item *", { exact: true })
     .fill("Centerpiece Candle Set");
@@ -239,7 +239,7 @@ test("creates, edits and filters ingredients", async ({ page }) => {
   await seedInventory();
   await page.goto("/#/kitchen/ingredients");
   await page
-    .getByRole("button", { name: "New Ingredient", exact: true })
+    .getByRole("button", { name: "New ingredient", exact: true })
     .click();
   let dialog = page.getByRole("dialog");
   await dialog.getByLabel("Name *", { exact: true }).fill("Heavy Cream");
@@ -267,7 +267,7 @@ test("creates, edits and filters ingredients", async ({ page }) => {
   await expect(page.getByText("$24.00")).toBeVisible();
 
   await page
-    .getByRole("button", { name: "New Ingredient", exact: true })
+    .getByRole("button", { name: "New ingredient", exact: true })
     .click();
   dialog = page.getByRole("dialog");
   await dialog.getByLabel("Name *", { exact: true }).fill("Romaine");

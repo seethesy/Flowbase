@@ -97,7 +97,7 @@ test.describe("FLOW-594: organizers fill their row", () => {
     await expect(empty).toBeVisible();
     const card = block.locator(".table-card");
     const [box, cardBox, emptyBox, icon, text] = await Promise.all([
-      block.boundingBox(), card.boundingBox(), empty.boundingBox(), empty.locator("svg").boundingBox(), empty.locator("p").boundingBox(),
+      block.boundingBox(), card.boundingBox(), empty.boundingBox(), empty.locator("svg").boundingBox(), empty.locator("h3").boundingBox(),
     ]);
     expect(Math.round(box!.height)).toBe(450);
     // The table's card reaches the bottom of the cell (the pager inside it at
@@ -213,7 +213,7 @@ test.describe("FLOW-596: one table look", () => {
     await startEditing(page);
     await expect(page.getByRole("columnheader", { name: "Number" })).toBeVisible();
     // The table scrolls sideways inside its card; its controls aren't crowded.
-    await expectNoCrowding(page.locator(".invoice-filters"));
+    await expectNoCrowding(page.locator('.filter-row[data-filter-row="invoices.table"]'));
     await expectNoCrowding(page.locator(".table-card .pagination"));
     await page.locator(".invoice-actions").first().scrollIntoViewIfNeeded();
     await expectNoCrowding(page.locator(".invoice-actions").first());

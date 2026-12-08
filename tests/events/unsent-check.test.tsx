@@ -51,7 +51,7 @@ it("asks before P Sent when no proposal is sent on record; Already Sent moves, D
   expect(screen.queryByRole("alertdialog")).toBeNull();
   expect(onMove).not.toHaveBeenCalled();
   await userEvent.click(screen.getByRole("button", { name: "Move" }));
-  await userEvent.click(await screen.findByRole("button", { name: "Already Sent" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Already sent" }));
   expect(onMove).toHaveBeenCalledTimes(1);
 });
 

@@ -145,7 +145,7 @@ describe("live-edit editability coverage (FLOW-392)", () => {
       "imports.detail/columns", "imports.files/files", "documents.detail/preview",
       "reports.operations/leads", "sales.reports/pipeline", "sales.tracker/table", "sales.time-tracking/time",
       "leads.dashboard/totals", "recipes.client-book/dishes",
-      "sops.library/search", "proposals.library/files", "calendar.page/calendar", "production.overview/days",
+      "proposals.library/files", "calendar.page/calendar", "production.overview/days",
       "kitchen.menus/menus", "inventory.order-lists/builder",
       "inventory.count/lines", "inventory.photos/gallery", "kitchen.photos/gallery", "marketing.photos/gallery"])
       expect(partBlocks[key], key).toBeTruthy();

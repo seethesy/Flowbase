@@ -101,7 +101,7 @@ databaseTest("a role without events.write sees no New event button", async ({ pa
   await expect(page.getByRole("button", { name: "New event" })).toHaveCount(0);
 });
 
-// FLOW-370: the client is optional, and + New client makes one and picks it.
+// FLOW-370: the client is optional, and New client makes one and picks it.
 test("saves an event with no client, then attaches a client made from the form", async ({ page }) => {
   await page.goto("/#/events/overview");
   await page.getByRole("button", { name: "New event" }).click();
@@ -119,12 +119,12 @@ test("saves an event with no client, then attaches a client made from the form",
   await form.getByRole("textbox", { name: "Title" }).fill("Garden brunch");
   await form.getByLabel("Date", { exact: true }).fill("2027-04-10");
   await setTime(form, "Start time", "11:00");
-  // FLOW-693 AC4: "+ New client" makes a client and selects it.
-  await form.getByRole("button", { name: "+ New client" }).click();
+  // FLOW-693 AC4: "New client" makes a client and selects it.
+  await form.getByRole("button", { name: "New client", exact: true }).click();
   await form.getByLabel("Client name").fill("Maple Synthetic Co.");
   await form.getByLabel("Client email").fill("maple@example.test");
   await form.getByRole("button", { name: "Add client" }).click();
-  await expect(form.getByRole("button", { name: "+ New client" })).toBeVisible();
+  await expect(form.getByRole("button", { name: "New client", exact: true })).toBeVisible();
   await expect(form.getByRole("combobox", { name: "Client" })).toHaveText("Maple Synthetic Co.");
   await form.getByRole("button", { name: "Create event" }).click();
   await expect(page.getByRole("heading", { name: "Garden brunch", level: 1 })).toBeVisible();

@@ -223,11 +223,11 @@ function StaffAddRow({ onAdd }: { onAdd: (input: { position: string; person: str
 
 function AddRole({ label, shiftId, onAdd }: { label: string | null; shiftId?: string; onAdd: (position: string, shiftId?: string) => void }) {
   const settings = useBusinessSettings();
-  const addRole = useCopy("staffing-sheet.role.add", "+ Add role");
+  const addRole = useCopy("staffing-sheet.role.add", "Add role");
   const positions = listOptions(settings.lists.staff_position).map((option) => ({ value: option.label, label: option.label, text: option.label }));
   return (
     <div className="sheet-role-actions">
-      <Dropdown searchable variant="filter" aria-label={label ? `${addRole} (${label})` : addRole} value="" placeholder={<>{addRole}</>}
+      <Dropdown searchable variant="filter" aria-label={label ? `${addRole} (${label})` : addRole} value="" placeholder={<><Plus size={16} aria-hidden="true" />{addRole}</>}
         onValueChange={(position) => position && onAdd(position, shiftId)} options={positions} />
     </div>
   );

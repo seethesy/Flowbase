@@ -24,7 +24,7 @@ describe("Flowbase colors (AC2)", () => {
   });
 
   // FLOW-635 AC2: grouping changes no color: every name keeps its value.
-  it("keeps every Flowbase color's name and value", () => {
+  it("keeps every Flowbase color's name and value (FLOW-737 AC2: Closed stays dark red)", () => {
     expect(Object.fromEntries(flowbaseColors.map((color) => [color.name, color.hex]))).toMatchInlineSnapshot(`
       {
         "Amber": "#92400e",

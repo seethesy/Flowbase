@@ -1,3 +1,4 @@
+import { Plus } from "lucide-react";
 import { useState } from "react";
 import type { Client, ClientInput } from "../../../shared/core-records";
 import { T, useCopy } from "../../app/copy";
@@ -62,7 +63,7 @@ export function QuickClient({ onCreated, link = false }: { onCreated: (client: C
     <Allowed action="clients.write">
       {!open ? (
         link ? <button type="button" className="link-button quick-client-link" onClick={() => setOpen(true)}>
-          <T id="events.quick-client.new-client">+ New client</T>
+          <Plus size={16} aria-hidden="true" /><T id="events.quick-client.new-client">New client</T>
         </button> : <Button type="button" variant="outline" onClick={() => setOpen(true)}>
           <T id="events.quick-client.create-client">Create client</T>
         </Button>

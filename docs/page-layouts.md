@@ -479,7 +479,12 @@ in cards.
   "Leads", "Events", "All tasks"…). The bar is a group labelled by the name,
   not a page heading. In a Section (or other card with its own heading) the
   heading already names the table, so the bar starts hidden there (the Tasks
-  dashboard's cards). The table's Content tab has **Header**: Name (empty is
+  dashboard's cards). It also starts hidden when its name only repeats the
+  page title, word for word ("Inventory" under Master inventory; FLOW-731,
+  `repeatsTitle` and the title store in `src/app/live-edit/page-title.ts`).
+  The bar holds the table's info tip (`DataTable tip`, FLOW-733: how-to
+  sentences such as "Click opens the page…" sit behind one "About this
+  table" button) before its Search box. The table's Content tab has **Header**: Name (empty is
   the default name; another organizer's or table's name on the page is
   flagged) and **Show header**, also in its Style tab; `titleHidden` saves
   the choice (absent: the default). Hidden, the name still labels the table.
@@ -520,7 +525,22 @@ in cards.
   `worker/hono.ts`). Saved views are kept per person and table in
   `localStorage` (`flowbase.saved-views.<user>.<table>`); Tasks and the Events
   calendar keep their server-side views (`views={false}`, passed as
-  `actions`). Date windows, Mine/Everyone and free-text inputs stay single.
+  `actions`); Team tasks and the Sales tracker show theirs in the same
+  `SavedViewsMenu` (FLOW-735). Date windows, Mine/Everyone and free-text inputs
+  stay single: a date is a `DateFilter` pill ("From" in the pill, never an
+  uppercase form label) and a text filter a fixed-width `filter-search-pill`
+  (FLOW-735).
+- **Tables fit their page** (FLOW-732/733/734, `src/components/shared/table-scroll.tsx`):
+  a plain-text cell stays on one line, cut with an ellipsis (full text on
+  hover), and a stored date, instant or 24-hour time shows in the shared
+  format (`formatStoredValue`, `shared/time.ts`); an empty editable choice
+  shows "—". A table that still scrolls sideways fades at its right edge
+  (`data-scroll-more`); the Actions column sizes to its buttons; "Rows per
+  page" never wraps. An empty table says what belongs in it (`DataTable
+  empty={{ title, description }}`, else "Nothing here yet"); "No records
+  found / Try adjusting your search or filters" shows only while its filter
+  row has a filter set (`useTableFiltering`) or the Admin's added filters
+  narrow it.
 
 ## Page headers (FLOW-587, FLOW-588)
 
@@ -534,7 +554,9 @@ wrap below the title on narrow screens. A hidden header occupies no space in vie
 mode; in the editor its placeholder reports the hidden action count. Settings
 are saved in `pageHeader` on the page layout, while existing wording keys keep
 their saved overrides. Record names remain record data; record pages identify
-their type in the page-name line.
+their type in the page-name line. A page name that only repeats the title starts
+hidden (FLOW-731); the Content tab's **Show page name** (`pageNameShown`) shows
+or hides it. Section tabs always sit above the title, Settings' too.
 
 ## Row items (FLOW-432)
 

@@ -90,13 +90,16 @@ test("adds, claims, completes and filters tasks, and saves a view (FLOW-59)", as
   await expect(page.getByRole("combobox", { name: "Type", exact: true })).toHaveText("Type · 1");
   await choose(page.getByRole("combobox", { name: "Assignee", exact: true }), [admin.id]);
   await expect(tasks.locator("a.task-title")).toHaveText(["Polish chafing dishes"]);
-  await page.getByLabel("View name").fill("My kitchen work");
-  await page.getByRole("button", { name: "Save view" }).click();
-  await expect(page.getByLabel("Saved view")).toHaveAttribute("data-value", /.+/);
+  // FLOW-735: the Saved views menu from Leads: "Save view" names the filters.
+  const savedViews = page.getByRole("combobox", { name: "Saved views" });
+  await savedViews.click();
+  await page.getByRole("textbox", { name: "Name this view" }).fill("My kitchen work");
+  await page.getByRole("textbox", { name: "Name this view" }).press("Enter");
+  await expect(savedViews).toHaveText("My kitchen work");
   await page.getByRole("button", { name: "Clear all filters" }).click();
   await expect(page.getByRole("button", { name: "Clear all filters" })).toBeDisabled();
   await expect(tasks.locator("a.task-title")).toHaveCount(3);
-  await choose(page.getByLabel("Saved view"), { label: "My kitchen work" });
+  await choose(savedViews, { label: "My kitchen work" });
   await expect(tasks.locator("a.task-title")).toHaveText(["Polish chafing dishes"]);
 
   // The check circle marks it done (FLOW-345): done tasks leave the open list.

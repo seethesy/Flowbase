@@ -16,11 +16,15 @@ test("sales tracker filters, saved views, export and live proposal stages", asyn
   await choose(page.getByRole("combobox", { name: "Type" }), "Proposal");
   await expect(page.getByRole("table").getByText("Gala proposal")).toBeVisible();
   await page.getByRole("textbox", { name: "Search", exact: true }).fill("Gala");
-  await page.getByLabel("New view name").fill("Gala proposals");
-  await page.getByRole("button", { name: "Save view" }).click();
-  await expect.poll(() => optionTexts(page.getByLabel("Saved views"))).toContain("Gala proposals");
+  // FLOW-735: the Saved views menu from Leads (the views stay on the server).
+  await page.getByRole("combobox", { name: "Saved views" }).click();
+  await page.getByRole("textbox", { name: "Name this view" }).fill("Gala proposals");
+  await page.getByRole("textbox", { name: "Name this view" }).press("Enter");
+  // The trigger, not its open list, which carries the same name.
+  const savedViews = page.getByRole("combobox", { name: "Saved views" });
+  await expect.poll(() => optionTexts(savedViews)).toContain("Gala proposals");
   await page.reload();
-  await choose(page.getByLabel("Saved views"), { label: "Gala proposals" });
+  await choose(savedViews, { label: "Gala proposals" });
   await expect(page.getByRole("combobox", { name: "Type" })).toHaveAttribute("data-value", "proposal");
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Export CSV" }).click();
@@ -93,9 +97,12 @@ test("the Sales tracker shows plain values, a finished-and-lost checkbox and its
   await expect(table.getByText(fallGala().title).first()).toBeVisible();
   await history.uncheck();
   await expect(table.getByText(fallGala().title)).toHaveCount(0);
-  await expect(page.locator(".table-toolbar").getByRole("button", { name: "Export CSV" })).toBeVisible();
+  // FLOW-735: one pill filter bar, Export CSV at its right end.
+  const filterRow = page.locator('.filter-row[data-filter-row="sales.sales-tracker.table"]');
+  await expect(filterRow.getByRole("button", { name: "Export CSV" })).toBeVisible();
+  await page.setViewportSize({ width: 1280, height: 800 });
   await startEditing(page);
-  await expectNoCrowding(page.locator(".sales-filters"));
+  await expectNoCrowding(filterRow);
   await expect(history).toBeVisible();
   await cancelEditing(page);
 });

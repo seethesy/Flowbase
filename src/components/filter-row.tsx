@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore, type InputHTMLAttributes, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Trash2 } from "lucide-react";
 import { useAuth } from "../app/auth";
@@ -81,6 +81,30 @@ export function useFilterRowSlot(table: string | undefined): HTMLElement | null 
   return table ? (slots.get(table) ?? null) : null;
 }
 
+// FLOW-733: whether a table's filter row has any filter set, so an empty table
+// says "no rows match" only then, and otherwise what belongs in it.
+const filtering = new Set<string>();
+const filteringListeners = new Set<() => void>();
+let filteringVersion = 0;
+function setFiltering(table: string, on: boolean) {
+  if (on === filtering.has(table)) return;
+  if (on) filtering.add(table);
+  else filtering.delete(table);
+  filteringVersion += 1;
+  for (const listener of filteringListeners) listener();
+}
+export function useTableFiltering(table: string | undefined): boolean {
+  useSyncExternalStore(
+    (listener) => {
+      filteringListeners.add(listener);
+      return () => filteringListeners.delete(listener);
+    },
+    () => filteringVersion,
+    () => filteringVersion,
+  );
+  return table ? filtering.has(table) : false;
+}
+
 // A table's Columns editor and Export CSV: in its filter row's actions when it
 // has one, else a toolbar above the table.
 export function TableActions({ table, children }: { table?: string; children: ReactNode }) {
@@ -112,6 +136,11 @@ export function FilterRowEnd({
   const slot = useCallback((element: HTMLElement | null) => {
     if (table) setSlot(table, element);
   }, [table]);
+  useEffect(() => {
+    if (!table) return;
+    setFiltering(table, active);
+    return () => setFiltering(table, false);
+  }, [table, active]);
   const clear = () => {
     if (state) state.apply(state.empty);
     if (picksTable) setPickedFor(picksTable, []);
@@ -167,41 +196,68 @@ export function SavedViews({ table, picks: picksTable, state }: { table: string;
     }
   };
   const current = views.find((view) => same(view.value, state.value) && same(view.picks, picks));
+  return (
+    <SavedViewsMenu views={views} current={current?.id}
+      onSave={(name) => {
+        const view: SavedView = { id: `view-${Date.now().toString(36)}`, name: name.slice(0, 80), value: state.value, picks };
+        write([...views.filter((each) => each.name !== view.name), view]);
+        return view.id;
+      }}
+      onPick={(id) => {
+        const view = views.find((each) => each.id === id);
+        if (!view) return;
+        state.apply(view.value);
+        if (picksTable) setPickedFor(picksTable, view.picks);
+      }}
+      onDelete={(id) => write(views.filter((view) => view.id !== id))} />
+  );
+}
+
+// The Saved views menu (Leads' look, FLOW-586): pick a view, "Save view"
+// names the current filters, and the trash button deletes the view shown.
+// FLOW-735: Team tasks and the Sales tracker keep their views on the server
+// and use this same menu.
+export function SavedViewsMenu({ views, current, onPick, onSave, onDelete }: {
+  views: { id: string; name: string }[];
+  current?: string;
+  onPick: (id: string) => void;
+  onSave: (name: string) => string | void | Promise<string | void>;
+  onDelete: (id: string) => void;
+}) {
   const label = useCopy("shared.filter-row.saved-views", "Saved views");
   const namePlaceholder = useCopy("shared.filter-row.view-name", "Name this view");
   const options: DropdownOption[] = views.map((view) => ({ value: view.id, label: view.name }));
+  const shown = views.find((view) => view.id === current);
   return (
     <span className="saved-views">
       <Dropdown
         variant="filter"
         aria-label={label}
         placeholder={label}
-        value={current?.id ?? ""}
+        value={shown?.id ?? ""}
         options={options}
         creatable={{
           label: <T id="shared.filter-row.save-view">Save view</T>,
           placeholder: namePlaceholder,
-          onCreate: (name) => {
-            const view: SavedView = { id: `view-${Date.now().toString(36)}`, name: name.slice(0, 80), value: state.value, picks };
-            write([...views.filter((each) => each.name !== view.name), view]);
-            return view.id;
-          },
+          onCreate: onSave,
         }}
-        onValueChange={(id) => {
-          const view = views.find((each) => each.id === id);
-          if (!view) return;
-          state.apply(view.value);
-          if (picksTable) setPickedFor(picksTable, view.picks);
-        }}
+        onValueChange={onPick}
       />
-      {current && (
-        <Button variant="destructive-ghost" size="icon" className="saved-views__delete" aria-label={`Delete view ${current.name}`} title={`Delete view ${current.name}`}
-          onClick={() => write(views.filter((view) => view.id !== current.id))}>
+      {shown && (
+        <Button variant="destructive-ghost" size="icon" className="saved-views__delete" aria-label={`Delete view ${shown.name}`} title={`Delete view ${shown.name}`}
+          onClick={() => onDelete(shown.id)}>
           <Trash2 size={14} aria-hidden="true" />
         </Button>
       )}
     </span>
   );
+}
+
+// ---- A date filter -----------------------------------------------------------------
+// FLOW-735: a date in a filter bar is a pill like the other filters, its
+// label inside it ("From Dec 1, 2026"), never an uppercase form label.
+export function DateFilter({ label, ...input }: { label: ReactNode } & Omit<InputHTMLAttributes<HTMLInputElement>, "type">) {
+  return <label className="filter-date-pill"><span>{label}</span><input type="date" {...input} /></label>;
 }
 
 // ---- A multi-select filter ----------------------------------------------------------

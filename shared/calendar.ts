@@ -39,7 +39,7 @@ export type CalendarEventStatus = (typeof calendarEventStatuses)[number];
 // order. The events keep their real status; only the calendar's legend, chips
 // and status filter use these. The events table keeps the pipeline status.
 // FLOW-373: Pending, Confirmed, Done and Lost (FLOW-692: Prep went with the
-// Preparation status; a filter saved with it reads as Confirmed). FLOW-380: Pending is
+// Preparation status; a filter saved with it reads as Closed, FLOW-737). FLOW-380: Pending is
 // Negotiation and Closing only; Inquiry to Proposal Sent never show anywhere in
 // the Events tab (they stay on Leads, Sales and Event Details). The upcoming-
 // events table also lists Lost events (calendarListStatuses); the calendar grid
@@ -48,7 +48,9 @@ export const calendarStatusGroups = ["pending", "confirmed", "done", "lost"] as 
 export type CalendarStatusGroup = (typeof calendarStatusGroups)[number];
 export const calendarStatusGroupLabels: Record<CalendarStatusGroup, string> = {
   pending: "Pending",
-  confirmed: "Confirmed",
+  // FLOW-737: booked events use the pipeline's word, as Leads, Sales and the
+  // event page do. The key stays `confirmed` so saved filters keep working.
+  confirmed: "Closed",
   done: "Done",
   lost: "Lost",
 };

@@ -899,6 +899,26 @@ export const liveEditRenames: LiveEditRenames = {
       "staffing-sheet.column.staff",
       // FLOW-727: Invite staff is the directory's main button; its More menu holds Add without an account.
       "staff.staff-directory.add-staff-without-account",
+      // FLOW-732: Master inventory's table name repeated the page title.
+      "inventory-lists.inventory-list.table-title",
+      // FLOW-732: Past events and Lost events are one page with a Show filter.
+      "sales.lost-events.title",
+      // FLOW-735: filters are pills in the shared filter row; saved views use
+      // the shared Saved views menu.
+      "invoices.all",
+      "sops.sop-library.find-a-procedure",
+      "sops.sop-library.category",
+      "sales.sales-tracker.type",
+      "sales.sales-tracker.stage",
+      "sales.sales-tracker.salesperson",
+      "sales.sales-tracker.sort",
+      "sales.sales-tracker.saved-views",
+      "sales.sales-tracker.save-view",
+      "sales.sales-tracker.delete",
+      "sales.sales-tracker.view-name.placeholder",
+      "task-lists.task-list.name-these-filters-to-save.placeholder",
+      "task-lists.task-list.save-view",
+      "task-lists.task-list.delete-view",
     ],
     blocks: [
       // FLOW-708: the pipeline table is its own tab, Sales › Pipeline (block
@@ -1041,6 +1061,11 @@ export const liveEditRenames: LiveEditRenames = {
       // FLOW-710: the "Room to grow" placeholder page is gone (Help & resources
       // and Page not found replaced it).
       "placeholder.page/content",
+      // FLOW-732: Lost events is the Show filter of Past events.
+      "sales.lost-events/table",
+      // FLOW-735: saved views and search moved into the filter row.
+      "sales.tracker/views",
+      "sops.library/search",
     ],
   },
 };

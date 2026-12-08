@@ -37,7 +37,7 @@ test("creates, costs, scales and edits a recipe", async ({ page, isMobile }) => 
   ).toBeVisible();
   await page.getByRole("navigation", { name: "Kitchen pages" }).getByRole("link", { name: "Recipes", exact: true }).click();
 
-  await page.getByRole("button", { name: "New Recipe", exact: true }).click();
+  await page.getByRole("button", { name: "New recipe", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Name *", { exact: true }).fill("Tuscan Chicken");
   await dialog.getByLabel(/^Yield/).fill("100");
@@ -162,7 +162,7 @@ test("an allergen and a category added in Settings are used on a recipe", async 
   }
 
   await page.goto("/#/recipes");
-  await page.getByRole("button", { name: "New Recipe", exact: true }).click();
+  await page.getByRole("button", { name: "New recipe", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Name *", { exact: true }).fill("Coconut Pancakes");
   await choose(dialog.getByLabel("Category", { exact: true }), { label: "Brunch" });
@@ -197,7 +197,7 @@ test("an archived dietary tag stays marked on a recipe but leaves the new recipe
   await expect(page.getByText("Nut-free added.", { exact: true })).toBeVisible();
 
   await page.goto("/#/recipes");
-  await page.getByRole("button", { name: "New Recipe", exact: true }).click();
+  await page.getByRole("button", { name: "New recipe", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Name *", { exact: true }).fill("Nut-free Salad");
   await dialog.getByRole("group", { name: "Dietary tags" }).getByLabel("Nut-free").check();
@@ -215,7 +215,7 @@ test("an archived dietary tag stays marked on a recipe but leaves the new recipe
   await page.goto(recipeUrl);
   await expect(page.getByText("Nut-free (archived)", { exact: true })).toBeVisible();
   await page.getByRole("navigation", { name: "Kitchen pages" }).getByRole("link", { name: "Recipes" }).click();
-  await page.getByRole("button", { name: "New Recipe", exact: true }).click();
+  await page.getByRole("button", { name: "New recipe", exact: true }).click();
   await expect(page.getByRole("dialog").getByRole("group", { name: "Dietary tags" })
     .getByLabel("Nut-free", { exact: true })).toHaveCount(0);
 });

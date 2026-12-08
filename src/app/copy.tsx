@@ -1,6 +1,7 @@
 import {
   createContext,
   Fragment,
+  isValidElement,
   useCallback,
   useContext,
   useEffect,
@@ -410,6 +411,17 @@ function currentText(live: LiveEdit, id: string, defaultText: string) {
   if (edit) return edit.text ?? defaultText;
   if (staleOverride(live.overrides, id, defaultText)) return defaultText;
   return live.overrides[id] ?? defaultText;
+}
+
+// FLOW-731: the words a heading shows now, for comparing two headings (a page
+// name and its title): a <T> as currently worded, other nodes as their text.
+export function shownText(live: LiveEdit, node: ReactNode): string {
+  if (typeof node === "string" || typeof node === "number") return String(node);
+  if (Array.isArray(node)) return node.map((part) => shownText(live, part)).join("");
+  if (!isValidElement<{ id?: string; children?: ReactNode }>(node)) return "";
+  if (node.type === T && typeof node.props.id === "string" && typeof node.props.children === "string")
+    return currentText(live, node.props.id, node.props.children);
+  return shownText(live, node.props.children);
 }
 
 function interpolate(text: string, values?: Record<string, ReactNode>): ReactNode {

@@ -1,3 +1,4 @@
+import { DateFilter } from "../../components/filter-row";
 import { baseRole } from "../../../shared/access";
 import { proposalPath } from "../../../shared/proposals";
 import { useState } from "react";
@@ -67,8 +68,9 @@ function OperationalReportsContent({ userRole, embedded, allowed }: { userRole?:
     <PageGrid pageKey="reports.operations">
     <Block id="dates" name="Dates and export" h={3}>
     <div className="sales-actions">
-      <label><T id="operational-reports.operational-reports.from">{"From "}</T><input aria-label="Report from" type="date" max={to} value={from} onChange={(e) => { if (e.target.value) setFrom(e.target.value); }} /></label>
-      <label><T id="operational-reports.operational-reports.to">{"To "}</T><input aria-label="Report to" type="date" min={from} value={to} onChange={(e) => { if (e.target.value) setTo(e.target.value); }} /></label>
+      {/* FLOW-735: date pills, as on every list page. */}
+      <DateFilter label={<T id="operational-reports.operational-reports.from">{"From "}</T>} aria-label="Report from" max={to} value={from} onChange={(e) => { if (e.target.value) setFrom(e.target.value); }} />
+      <DateFilter label={<T id="operational-reports.operational-reports.to">{"To "}</T>} aria-label="Report to" min={from} value={to} onChange={(e) => { if (e.target.value) setTo(e.target.value); }} />
       <Button onClick={() => exportCsv(rows)} disabled={!data || !timeData || !leadData}><T id="operational-reports.operational-reports.export-csv">Export CSV</T></Button>
     </div>
     {(!data || !timeData || !leadData) && <LoadingSkeleton />}

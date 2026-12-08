@@ -4,7 +4,7 @@ import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { productionWindows, type ProductionItem, type ProductionWindow } from "../../../shared/production";
-import { formatBusinessDate, utcToBusinessTime } from "../../../shared/time";
+import { formatBusinessDate, formatBusinessDateTime, utcToBusinessTime } from "../../../shared/time";
 import { useResource } from "../../app/useResource";
 import { Button, FilterBar, LoadingSkeleton, Section, ErrorText } from "../../components/shared";
 import { productionApi } from "../../services/production";
@@ -19,10 +19,9 @@ import "./production.css";
 import { MultiFilter, useFilterSet } from "../../components/filter-row";
 import { LayoutItem } from "../../app/live-edit/layout-row";
 
-const when = (instant: string) => {
-  const { date, time } = utcToBusinessTime(new Date(instant));
-  return `${date} ${time}`;
-};
+// FLOW-734: a due time as "Dec 8, 2026, 6:00 PM"; items group by their New York date.
+const when = (instant: string) => formatBusinessDateTime(instant);
+const dueDay = (instant: string) => utcToBusinessTime(new Date(instant)).date;
 
 function Item({ item }: { item: ProductionItem }) {
   return <li className="production-item">
@@ -36,7 +35,7 @@ export function EventProductionSection({ eventId }: { eventId: string }) {
   const list = useResource(["production-event", eventId], () => productionApi.event(eventId));
   const readiness = useResource(["production-readiness", eventId], () => productionApi.readiness(eventId));
   const grouped = list.data?.items.reduce<Record<string, ProductionItem[]>>((result, item) => {
-    (result[when(item.due).slice(0, 10)] ??= []).push(item);
+    (result[dueDay(item.due)] ??= []).push(item);
     return result;
   }, {}) ?? {};
   return <Section title={<T id="production.event-production-section.production-list">Production list</T>}>
@@ -46,7 +45,7 @@ export function EventProductionSection({ eventId }: { eventId: string }) {
       <p><strong><T id="production.event-production-section.complete" values={{ percent: list.data.percent }}>{"{percent}% complete"}</T></strong><T id="production.event-production-section.of-items" values={{ complete: list.data.complete, total: list.data.total }}>{" · {complete} of {total} items"}</T></p>
       {list.data.items.length === 0 && <p className="muted"><T id="production.event-production-section.no-assigned-production-items-yet">No assigned production items yet.</T></p>}
       {Object.entries(grouped).map(([date, items]) =>
-        <div key={date}><h3>{date}</h3><ul className="production-items">{items.map((item) => <Item key={item.id} item={item} />)}</ul></div>)}
+        <div key={date}><h3>{formatBusinessDate(date)}</h3><ul className="production-items">{items.map((item) => <Item key={item.id} item={item} />)}</ul></div>)}
       {readiness.data && <ReadinessQuestions questions={readiness.data.map((check) => ({ ...check, eventId }))} eventId={eventId} onChanged={() => { readiness.reload(); list.reload(); }} />}
       <Link to={`/events/${eventId}/operations`}><T id="production.operations">Operations</T></Link>
     </>}

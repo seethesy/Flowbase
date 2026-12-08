@@ -341,7 +341,7 @@ export function Proposals() {
       >
         <Button onClick={() => setCreate(true)}>
           <Plus size={16} />
-          <T id="proposals.proposals.new-proposal">New Proposal</T>
+          <T id="proposals.proposals.new-proposal">New proposal</T>
         </Button>
       </PageHeader>
       <OpenAddendums />

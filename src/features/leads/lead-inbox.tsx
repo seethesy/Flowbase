@@ -38,6 +38,8 @@ import {
   ErrorText,
   EmptyState,
   TableRefreshBar,
+  TableScroll,
+  cellContent,
   usePhone,
   RecordBubble,
 } from "../../components/shared";
@@ -260,7 +262,7 @@ export function useLeadTable({ heading, statuses, shownByDefault = statuses }: L
             return <>
               {layout.editor && <TableActions table="leads.inbox.table">{layout.editor}</TableActions>}
               <div className={["table-card", selection.dragging ? "is-selecting" : ""].filter(Boolean).join(" ")} tabIndex={0} onKeyDown={selection.onKeyDown}
-                aria-busy={leads.refreshing || undefined}>{leads.refreshing && <TableRefreshBar />}<div className="table-scroll"><table className="lead-pipeline-table table-with-resize">
+                aria-busy={leads.refreshing || undefined}>{leads.refreshing && <TableRefreshBar />}<TableScroll><table className="lead-pipeline-table table-with-resize">
                 <thead className={layout.headerHidden ? "sr-only" : undefined}><tr>{visible.map((column) => {
                   const heading = code(column.key)?.heading;
                   const width = layout.personalWidths[column.key] ?? column.width;
@@ -282,11 +284,11 @@ export function useLeadTable({ heading, statuses, shownByDefault = statuses }: L
                     {visible.map((column) => <td key={column.key} className={column.key === "status" ? "lead-status-cell" : column.key === "notes" ? "lead-notes-cell" : undefined}>
                       {column.key === DELETE_COLUMN
                         ? deletable.onDelete && <RowDeleteButton name={lead.name} onDelete={() => selection.remove([lead.id])} />
-                        : code(column.key)?.cell(lead) ?? <FieldValue source="leads" field={column.key} row={lead as unknown as Record<string, unknown>} />}
+                        : cellContent(code(column.key)?.cell(lead)) ?? <FieldValue source="leads" field={column.key} row={lead as unknown as Record<string, unknown>} />}
                     </td>)}
                   </tr>;
                 })}</tbody>
-              </table></div></div>
+              </table></TableScroll></div>
             </>;
           }}
         </TableLayout>}

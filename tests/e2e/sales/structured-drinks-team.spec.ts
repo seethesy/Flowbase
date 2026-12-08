@@ -54,9 +54,9 @@ async function addHolidayPackage(page: Page) {
   // Before anything is typed, Down lists every package, the create option last.
   await search.focus();
   await page.keyboard.press("ArrowDown");
-  await expect(list.getByRole("option").last()).toHaveText("+ Create a custom package");
+  await expect(list.getByRole("option").last()).toHaveText("Create a custom package");
   await search.fill("Holiday");
-  await expect(list.getByRole("option")).toHaveText(["+ Create a custom package"]);
+  await expect(list.getByRole("option")).toHaveText(["Create a custom package"]);
   await page.keyboard.press("Enter");
   const form = page.getByRole("form", { name: "Custom package" });
   await form.getByLabel("Custom package name").fill("Holiday Signature Cocktails");

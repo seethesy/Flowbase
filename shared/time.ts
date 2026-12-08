@@ -58,6 +58,18 @@ export function formatBusinessDate(value: string | Date | null | undefined): str
   return `${MONTHS[date.month - 1]} ${date.day}, ${date.year}`;
 }
 
+// FLOW-734: a stored date or time that reached the screen as plain text (a
+// table cell) in the shared format: "2026-12-08" reads "Dec 8, 2026", an
+// instant "Dec 8, 2026, 6:00 PM" and "23:00" "11:00 PM". Other text is unchanged.
+export const STORED_DATE_OR_TIME = /^(\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}.*)?|\d{2}:\d{2}(:\d{2})?)$/;
+export function formatStoredValue(text: string): string {
+  const value = text.trim();
+  if (!STORED_DATE_OR_TIME.test(value)) return text;
+  if (DATE_ONLY.test(value)) return formatBusinessDate(value);
+  if (value.includes("T")) return formatBusinessDateTime(value) || text;
+  return formatBusinessTime(value.slice(0, 5));
+}
+
 // A short weekday before the date ("Fri, Dec 11, 2026"), where a schedule needs it.
 export function formatBusinessWeekdayDate(value: string | Date | null | undefined): string {
   if (!value) return "";

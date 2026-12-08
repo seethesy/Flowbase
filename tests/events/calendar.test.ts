@@ -305,19 +305,19 @@ describe("where Week and Day open (FLOW-722)", () => {
 });
 
 describe("calendar statuses (FLOW-354, FLOW-373)", () => {
-  it("are Pending, Confirmed, Done and Lost, in that order (FLOW-373 AC1, FLOW-692)", () => {
+  it("are Pending, Closed, Done and Lost, in that order (FLOW-373 AC1, FLOW-692, FLOW-737 AC1)", () => {
     expect(calendarStatusGroups.map((group) => calendarStatusGroupLabels[group])).toEqual([
-      "Pending", "Confirmed", "Done", "Lost",
+      "Pending", "Closed", "Done", "Lost",
     ]);
   });
 
-  it("groups Negotiation and Closing as Pending, then Confirmed, Done and Lost (FLOW-380)", () => {
+  it("groups Negotiation and Closing as Pending, then Closed, Done and Lost (FLOW-380)", () => {
     for (const status of ["negotiation", "closing"])
       expect(calendarStatusGroup(status), status).toBe("pending");
     expect(calendarGroupStatuses.pending).toEqual(["negotiation", "closing"]);
     expect(calendarStatusGroup("closed")).toBe("confirmed");
     expect(calendarStatusGroup("preparation")).toBeNull();
-    // FLOW-692 AC5: a link or saved view with the old Prep group shows Confirmed.
+    // FLOW-692 AC5: a link or saved view with the old Prep group shows Closed (the confirmed group).
     expect(calendarFilterFromParams(new URLSearchParams("status=preparation,done")).status).toEqual(["confirmed", "done"]);
     expect(calendarFilterSchema.parse({ status: ["preparation", "confirmed"] }).status).toEqual(["confirmed"]);
     expect(calendarStatusGroup("finished")).toBe("done");

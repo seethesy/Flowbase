@@ -7,7 +7,7 @@ import { invoiceStatuses, type Invoice, type InvoiceContent } from "../../../../
 import { paymentMethodLabels, paymentMethods, type PaymentMethod, formatCents } from "../../../../shared/payments";
 import { personPoc } from "../../../../shared/core-records";
 import { clientFields } from "../../../../shared/fields/clients";
-import { businessToday, formatBusinessWeekdayDate, utcToBusinessTime } from "../../../../shared/time";
+import { businessToday, formatBusinessDate, formatBusinessWeekdayDate, utcToBusinessTime } from "../../../../shared/time";
 import { daysBetween } from "../../../../shared/sub-rentals";
 import { usePermissions } from "../../../app/permissions";
 import { useResource } from "../../../app/useResource";
@@ -17,7 +17,8 @@ import { LabelT, Plural, T, useCopy } from "../../../app/copy";
 import { Block, PageGrid } from "../../../app/live-edit/page-grid";
 import { LayoutItem } from "../../../app/live-edit/layout-row";
 import { GlanceTiles, RecordPageLayout } from "../../../app/live-edit/record-page";
-import { Button, DataTable, ErrorText, FormField, LoadingSkeleton, PageHeader, Section } from "../../../components/shared";
+import { Button, DataTable, ErrorText, FilterBar, FormField, LoadingSkeleton, PageHeader, SearchInput, Section } from "../../../components/shared";
+import { useFilterSet } from "../../../components/filter-row";
 import { UnsavedLeaveGuard } from "../../../components/shared/record-edit";
 import { initials } from "../../../components/record-display";
 import { clientsApi, eventsApi } from "../../../services/core";
@@ -36,7 +37,9 @@ export function InvoicesPage() {
   const [search, setSearch] = useState("");
   const [pay, setPay] = useState<Invoice | null>(null);
   const [error, setError] = useState("");
-  const allLabel = useCopy("invoices.all", "All");
+  const searchPlaceholder = useCopy("invoices.search", "Search client or number");
+  const statusLabel = useCopy("invoices.filter", "Status");
+  const filters = useFilterSet({ status: [status, setStatus, "all"], search: [search, setSearch, ""] });
   const rows = (resource.data ?? []).filter((row) => (status === "all" || row.status === status) && `${row.clientName} ${row.number}`.toLowerCase().includes(search.toLowerCase()));
   const viewPdf = async (invoice: Invoice) => {
     setError("");
@@ -44,13 +47,14 @@ export function InvoicesPage() {
   };
   return <><PageHeader pageKey="sales.invoices" title={<T id="invoices.title">Invoices</T>} /><PageGrid pageKey="sales.invoices"><Block id="invoices" name="Invoices" h={24}>
     {!allowed ? <p><T id="invoices.no-permission">Payments permission is required.</T></p> : <>
-      <div className="invoice-filters">
-        <FormField label={<T id="invoices.search">Search client or number</T>}><input value={search} onChange={(e) => setSearch(e.target.value)} /></FormField>
-        <FormField label={<T id="invoices.filter">Status</T>}><Dropdown value={status} onChange={(e) => setStatus(e.target.value)}>
-          <option value="all">{allLabel}</option>
-          {invoiceStatuses.map((value) => <option key={value} value={value}>{value === "pending" ? <T id="invoices.status.pending">Pending</T> : value === "sent" ? <T id="invoices.status.sent">Sent</T> : <T id="invoices.status.paid">Paid</T>}</option>)}
-        </Dropdown></FormField>
-      </div>
+      {/* FLOW-735: the pill filter bar every list uses. */}
+      <FilterBar state={filters} actionsOf="invoices.table" views={false}>
+        <SearchInput value={search} onChange={setSearch} placeholder={searchPlaceholder} copyId="invoices.search" />
+        <LayoutItem id="invoices.status-filter" name="Status"><Dropdown variant="filter" aria-label={statusLabel} value={status} className={status !== "all" ? "is-filtering" : undefined}
+          options={[{ value: "all", label: <T id="invoices.all-statuses">All statuses</T> },
+            ...invoiceStatuses.map((value) => ({ value, label: value === "pending" ? <T id="invoices.status.pending">Pending</T> : value === "sent" ? <T id="invoices.status.sent">Sent</T> : <T id="invoices.status.paid">Paid</T> }))]}
+          onValueChange={setStatus} /></LayoutItem>
+      </FilterBar>
       {/* FLOW-707: a small notice above the table, not text on its title. */}
       <p role="note" className="invoice-send-notice"><Info size={14} aria-hidden="true" /><T id="invoices.send-unavailable">Sending is unavailable until email and Square invoice delivery are connected.</T></p>
       <ErrorText message={error || resource.error} />
@@ -58,7 +62,7 @@ export function InvoicesPage() {
           Actions column stays in view at the table's right edge. */}
       <div className="invoices-table">
         <DataTable search={false} data={rows} columns={invoiceColumns(viewPdf, setPay)} copyKey="invoices.table" label={<T id="invoices.label">invoices</T>}
-          empty={<T id="invoices.empty">No invoices match.</T>} />
+          empty={{ title: <T id="invoices.empty">No invoices yet</T>, description: <T id="invoices.empty-description">An invoice is made when a proposal is signed.</T> }} />
       </div>
       {pay && <PayInvoice invoice={pay} onClose={() => setPay(null)} onPaid={() => { setPay(null); resource.reload(); void queryClient.invalidateQueries({ queryKey: ["invoices"] }); void queryClient.invalidateQueries({ queryKey: ["event-payments", pay.eventId] }); }} />}
     </>}
@@ -373,13 +377,14 @@ function invoiceColumns(viewPdf: (invoice: Invoice) => Promise<void>, pay: (invo
     },
     { id: "client", header: "Client", accessorFn: (invoice) => invoice.clientName },
     { id: "event", header: "Event", accessorFn: (invoice) => invoice.eventTitle, cell: ({ row: { original: invoice } }) => <Link to={`/events/${invoice.eventId}`}>{invoice.eventTitle}</Link> },
-    { id: "eventDate", header: "Event date", accessorFn: (invoice) => invoice.eventDate },
+    // FLOW-734: dates read "Dec 8, 2026"; each column still sorts on its stored value.
+    { id: "eventDate", header: "Event date", accessorFn: (invoice) => invoice.eventDate, cell: ({ row }) => formatBusinessDate(row.original.eventDate) },
     { id: "method", header: "Method", accessorFn: (invoice) => (invoice.method ? paymentMethodLabels[invoice.method] : "—") },
     { id: "total", header: "Total", accessorFn: (invoice) => invoice.amountTotal, cell: ({ row }) => formatCents(row.original.amountTotal), meta: { numeric: true } },
     { id: "balance", header: "Balance due", accessorFn: (invoice) => invoice.balanceDue, cell: ({ row }) => formatCents(row.original.balanceDue), meta: { numeric: true } },
     { id: "status", header: "Status", accessorFn: (invoice) => invoice.status, cell: ({ row }) => <InvoiceStatus status={row.original.status} /> },
-    { id: "sentOn", header: "Sent on", accessorFn: (invoice) => invoice.sentAt?.slice(0, 10) ?? "—" },
-    { id: "paidOn", header: "Paid on", accessorFn: (invoice) => invoice.paidAt?.slice(0, 10) ?? "—" },
+    { id: "sentOn", header: "Sent on", accessorFn: (invoice) => invoice.sentAt ?? "", cell: ({ row }) => formatBusinessDate(row.original.sentAt) || "—" },
+    { id: "paidOn", header: "Paid on", accessorFn: (invoice) => invoice.paidAt ?? "", cell: ({ row }) => formatBusinessDate(row.original.paidAt) || "—" },
     {
       id: "actions", header: "Actions", enableSorting: false,
       cell: ({ row: { original: invoice } }) => <div className="invoice-actions">{invoice.status === "pending" ? <Link to={`/sales/invoices/${invoice.id}`}><T id="invoices.review">Review</T></Link> : <Button variant="outline" onClick={() => void viewPdf(invoice)}><T id="invoices.view-pdf">View PDF</T></Button>}

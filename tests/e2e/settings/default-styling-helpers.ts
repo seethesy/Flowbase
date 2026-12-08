@@ -146,7 +146,8 @@ export async function reportElements(page: Page): Promise<ElementLook[]> {
       },
       input: {
         selector: "input:not([type]), input[type=text], input[type=search], input[type=number], input[type=date], input[type=email], input[type=tel], textarea",
-        variant: (element) => (element.closest(".search-input") ? "search" : element.tagName.toLowerCase() === "textarea" ? "textarea" : "field"),
+        // FLOW-735: a date filter's input sits inside its pill (the pill is the look).
+        variant: (element) => (element.closest(".search-input") ? "search" : element.closest(".filter-date-pill") ? "date-pill" : element.tagName.toLowerCase() === "textarea" ? "textarea" : "field"),
         props: ["border-radius", "font-size", "border-top-width", "border-top-color", "background-color"],
       },
       status: {

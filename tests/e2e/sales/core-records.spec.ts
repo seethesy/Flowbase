@@ -15,7 +15,7 @@ const saveCard = (page: Page, id: string) => card(page, id).getByRole("button", 
 test("client create, edit, archive and restore", async ({ page }) => {
   await seedRecords();
   await page.goto("/#/sales/network");
-  await page.getByRole("button", { name: "New Client", exact: true }).click();
+  await page.getByRole("button", { name: "New client", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Save client" }).click();
   await expect(dialog.getByRole("alert")).toContainText("Name is required");
@@ -57,7 +57,7 @@ test("event created at a venue picks up its address and areas, then edits", asyn
 }) => {
   await seedRecords({ clients: [juniper()] });
   await page.goto("/#/sales/network?view=venues");
-  await page.getByRole("button", { name: "New Venue", exact: true }).click();
+  await page.getByRole("button", { name: "New venue", exact: true }).click();
   let dialog = page.getByRole("dialog");
   await dialog.getByLabel("Name *", { exact: true }).fill("The Glasshouse");
   await dialog
@@ -160,7 +160,7 @@ test("a stale client save from a second page shows the conflict and the current 
 test("a Person client takes its POC's name, and renaming the POC renames it (FLOW-352 AC1, AC2)", async ({ page }) => {
   await seedRecords();
   await page.goto("/#/sales/network");
-  await page.getByRole("button", { name: "New Client", exact: true }).click();
+  await page.getByRole("button", { name: "New client", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await choose(dialog.getByLabel("Type"), { label: "Person" });
   await expect(dialog.getByLabel("Name *", { exact: true })).toHaveCount(0);

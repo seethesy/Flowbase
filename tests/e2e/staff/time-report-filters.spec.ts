@@ -4,7 +4,7 @@ import { browserDb } from "../database";
 import { choose } from "../dropdown";
 import * as s from "../../../worker/db/schema";
 import { seedUsers } from "../../../worker/db/seed";
-import { addLocalDays, businessTimeToUtc, utcToBusinessTime } from "../../../shared/time";
+import { addLocalDays, businessTimeToUtc, formatBusinessDate, utcToBusinessTime } from "../../../shared/time";
 
 // FLOW-444: Sales › Time Tracking filters every table by user (multi-select with
 // Select all) and shows time per day, user and context in the By date view.
@@ -40,9 +40,11 @@ test("filters time by user and lists it by date, newest first", async ({ page })
   const rows = table.locator("tbody tr").filter({ hasText: new RegExp([a, b, c].map((user) => escape(names[user.id])).join("|")) });
   await expect(rows).toHaveCount(4);
   // AC2: one row per day/user/context with summed hours, newest day first.
-  await expect(rows.first()).toContainText(dayTwo);
-  await expect(table.locator("tbody tr", { hasText: names[a.id] }).filter({ hasText: dayTwo })).toContainText("1.00");
-  await expect(rows.last()).toContainText(dayOne);
+  // FLOW-734: the day shows in the shared date format.
+  const [shownOne, shownTwo] = [formatBusinessDate(dayOne), formatBusinessDate(dayTwo)];
+  await expect(rows.first()).toContainText(shownTwo);
+  await expect(table.locator("tbody tr", { hasText: names[a.id] }).filter({ hasText: shownTwo })).toContainText("1.00");
+  await expect(rows.last()).toContainText(shownOne);
   // Re-sorts by a header: longest or shortest first, whichever way it starts.
   await table.getByRole("button", { name: "Hours" }).click();
   await expect.poll(async () => [await rows.first().textContent(), await rows.last().textContent()]

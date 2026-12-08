@@ -2,6 +2,7 @@ import type { MouseEvent, MutableRefObject } from "react";
 import { useNavigate, type NavigateFunction } from "react-router-dom";
 import { rowOpenProps } from "./row-open";
 import { T } from "../../app/copy";
+import { InfoTip } from "./table-scroll";
 
 // Rows that open their record's page (FLOW-614). A plain click on the row
 // opens the page here; Ctrl-click, Cmd-click or a middle-click opens it in a
@@ -49,11 +50,9 @@ export function rowLinkProps(path: string, navigate: () => void) {
   };
 }
 
-// The hint under a list whose rows open their page (FLOW-614).
+// The hint of a list whose rows open their page (FLOW-614): an info tip by
+// the table's title (FLOW-733), or a table's `tip`.
+export const rowLinkTip = <T id="shared.row-link.hint">Click opens the page · Ctrl or middle-click opens it in a new tab</T>;
 export function RowLinkHint() {
-  return (
-    <p className="table-hint row-link-hint">
-      <T id="shared.row-link.hint">Click opens the page · Ctrl or middle-click opens it in a new tab</T>
-    </p>
-  );
+  return <InfoTip className="row-link-hint">{rowLinkTip}</InfoTip>;
 }
