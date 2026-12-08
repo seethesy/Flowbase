@@ -198,7 +198,7 @@ export function EventForm({ onClose, onSaved }: { onClose: () => void; onSaved: 
           </div>
           <div className="new-event__field">
             <label className="new-event__label" htmlFor="new-event-address"><T id="events.event-form-fields.address">Address</T></label>
-            <AddressInput id="new-event-address" aria-label="Address" value={draft.address} onChange={(value) => set("address", value)} />
+            <AddressInput id="new-event-address" aria-label="Address" value={draft.address ?? ""} onChange={(value) => set("address", value)} />
             <small className="new-event__hint"><T id="events.new-event.address-hint">{"Leave empty to use the venue's address."}</T></small>
           </div>
           <p className="new-event__note"><T id="events.new-event.later">Status starts at Closed. Point of contact, arrival time and the event details are set later on the event page.</T></p>

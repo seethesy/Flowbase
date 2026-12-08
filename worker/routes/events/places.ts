@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { requireActor, type ResolveActor } from "../../auth";
+import { requireActor, requireAnyPermission, type ResolveActor } from "../../auth";
 import { fail, runDb, type AppContext, type AppEnv, type RunWithDb } from "../../hono";
 import { getCachedSettings } from "../../records/settings/settings";
 import {
@@ -18,7 +18,7 @@ import {
 // Proxies Google Places API (New) with the GOOGLE_MAPS_API_KEY Worker secret.
 // Without the key, or when Google fails, it answers empty (no suggestions, a
 // null address) so the address box stays a plain text box; that is logged once
-// per isolate. Signed-in users only, PLACES_RATE_LIMIT requests a minute each.
+// per isolate. Signed-in users who can edit an event or a venue only, PLACES_RATE_LIMIT requests a minute each.
 
 const GOOGLE = "https://places.googleapis.com/v1";
 const CACHE_TTL_MS = 5 * 60_000;
@@ -88,7 +88,7 @@ async function google(key: string, path: string, init: RequestInit & { fieldMask
 // Where the business is: the company address (Settings › Company), looked up
 // once per isolate and address. Without one, suggestions are US-wide.
 async function businessArea(c: AppContext, key: string, withDb?: RunWithDb): Promise<LatLng | null> {
-  let address = "";
+  let address: string;
   try {
     address = (await runDb(withDb, c, (db) => getCachedSettings(db))).company.address.trim();
   } catch {
@@ -122,13 +122,15 @@ type Prediction = {
 export function placesRoutes(options: { withDb?: RunWithDb; resolveActor?: ResolveActor }) {
   const routes = new Hono<AppEnv>();
   routes.use("*", requireActor(options.resolveActor));
+  // Whoever can edit an event's or a venue's address.
+  const guard = requireAnyPermission("events.write", "venues.write");
   routes.use("*", async (c, next) => {
     if (limited(c.get("actor").userId, Date.now()))
       return fail(c, 429, "RATE_LIMITED", "Too many address lookups. Try again in a minute.");
     await next();
   });
 
-  routes.get("/autocomplete", async (c) => {
+  routes.get("/autocomplete", guard, async (c) => {
     const empty = { suggestions: [] as PlaceSuggestion[] };
     const q = (c.req.query("q") ?? "").trim().slice(0, PLACES_MAX_LENGTH);
     const session = placesSessionSchema.safeParse(c.req.query("session"));
@@ -174,7 +176,7 @@ export function placesRoutes(options: { withDb?: RunWithDb; resolveActor?: Resol
     }
   });
 
-  routes.get("/details/:placeId", async (c) => {
+  routes.get("/details/:placeId", guard, async (c) => {
     const empty: PlaceDetails = { address: null, location: null };
     const placeId = c.req.param("placeId");
     if (!/^[A-Za-z0-9_-]{1,300}$/.test(placeId)) return fail(c, 400, "VALIDATION_FAILED", "Unknown place.");
