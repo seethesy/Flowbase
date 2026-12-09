@@ -39,7 +39,9 @@ async function seed() {
   });
 }
 
-const people = (page: Page) => page.locator('[data-block-id="people"]');
+// The People card (a nested page layout's blocks carry no data-block-id).
+const people = (page: Page) => page.getByRole("region", { name: "Time by person" })
+  .or(page.locator("section.panel", { has: page.getByRole("heading", { name: "Time by person" }) })).first();
 // The people table's rows (not an opened row's split below it, nor the split's own rows).
 const personRows = (page: Page) => people(page).locator("table:not(.time-split-table) > tbody > tr:not(.table-row-detail)");
 const rowOf = (page: Page, name: string) => personRows(page).filter({ hasText: name });
@@ -104,8 +106,10 @@ test("By event shows Effort per booking, and an old Summary link opens it (AC4)"
   await page.goto("/#/sales/time-tracking?view=summary");
   const views = page.getByRole("group", { name: "View" });
   await expect(views.getByRole("button", { name: "By event" })).toHaveAttribute("aria-pressed", "true");
-  await expect(page.locator('[data-block-id="effort"]').getByRole("link", { name: "Fall gala" })).toBeVisible();
-  await expect(page.locator('[data-block-id="workload"]')).toHaveCount(0);
+  const effort = page.getByRole("region", { name: "Effort per booking" })
+    .or(page.locator("section.panel", { has: page.getByRole("heading", { name: "Effort per booking" }) })).first();
+  await expect(effort.getByRole("link", { name: "Fall gala" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Workload" })).toHaveCount(0);
   await views.getByRole("button", { name: "People" }).click();
   await expect(page).not.toHaveURL(/view=/);
   await expect(people(page)).toBeVisible();
