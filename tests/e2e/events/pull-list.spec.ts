@@ -3,6 +3,8 @@ import { databaseTest, test, expect, mockBrowserAuth } from "../auth-fixture";
 import { chairs, fallGala, juniper } from "../fixtures";
 import { browserDb, seedInventory, seedRecords } from "../database";
 import { choose } from "../dropdown";
+import { cancelEditing, startEditing } from "../live-edit";
+import { expectNoCrowding } from "../no-crowding";
 import { seedUsers } from "../../../worker/db/seed";
 import * as s from "../../../worker/db/schema";
 
@@ -179,10 +181,103 @@ test("prints one sheet with a section per shown list and leaves a hidden list of
   await openPullList(page);
   await page.evaluate(() => { window.print = () => {}; });
   await card(page, "Rental").getByRole("button", { name: "Print" }).click();
-  const sheet = page.locator(".pull-print-sheet");
-  await expect(sheet.locator("section h3")).toHaveText([/Rental Pull List/, /Bar Pull List/]);
+  const sheet = page.locator("body > .print-portal .pull-print-sheet");
+  await expect(sheet.locator("section h2")).toHaveText([/Rental Pull List/, /Bar Pull List/]);
   await expect(sheet).toContainText("Synthetic ice bins");
   await expect(sheet).not.toContainText("Synthetic vases");
+});
+
+// FLOW-684: the printout is drawn beside the app, so it starts at the top left
+// of page 1 in 14pt type, and the hidden page adds no blank sheet.
+const printPullList = async (page: Page) => {
+  await page.evaluate(() => { window.print = () => { document.body.dataset.printed = "yes"; }; });
+  await card(page, "Rental").getByRole("button", { name: "Print" }).click();
+  await expect(page.locator("body")).toHaveAttribute("data-printed", "yes");
+  await page.emulateMedia({ media: "print" });
+  const sheet = page.locator("body > .print-portal .pull-print-sheet");
+  await expect(sheet).toBeVisible();
+  return sheet;
+};
+const pdfPages = async (page: Page) =>
+  ((await page.pdf({ preferCSSPageSize: true, printBackground: true })).toString("latin1").match(/\/Type\s*\/Page[^s]/g) ?? []).length;
+
+test("prints one page from the top left in big type, with the event's facts (FLOW-684 AC1)", async ({ page, isMobile }) => {
+  test.skip(isMobile, "Printing is the same on every viewport.");
+  await seedList([{ itemId: chairs().id, name: "Chiavari Chair", quantity: 40, notes: "Gold" }], ["bar-pull-list", "misc-pull-list"]);
+  await openPullList(page);
+  const sheet = await printPullList(page);
+  await expect(page.locator("#root")).toBeHidden();
+  const box = (await sheet.boundingBox())!;
+  expect(box.x).toBeLessThan(20);
+  expect(box.y).toBeLessThan(20);
+  const sizes = await sheet.evaluate((el) => {
+    const size = (selector: string) => getComputedStyle(el.querySelector(selector)!).fontSize;
+    return { body: size("td"), title: size("h1"), list: size("section h2"), box: getComputedStyle(el.querySelector(".pull-print-check")!).width };
+  });
+  // 14pt, 20pt and 16pt in CSS pixels; the box is a 14pt square.
+  expect(sizes).toEqual({ body: "18.6667px", title: "26.6667px", list: "21.3333px", box: "18.6667px" });
+  await expect(sheet.locator("h1")).toHaveText(/Fall gala — pull list/);
+  await expect(sheet.locator(".pull-print-facts").first()).toContainText(/Printed \w{3} \d{1,2}, \d{4}, \d{1,2}:\d{2} [AP]M/);
+  const rental = sheet.locator('section[data-list="rental"]');
+  await expect(rental.locator("thead .pull-print-columns th")).toHaveText(["\u2610", "Qty", "Item", "Notes"]);
+  await expect(rental.locator("tbody tr")).toHaveText([/40\s*Chiavari Chair\s*Gold/]);
+  await expect(sheet.locator('section[data-list="bar"] .pull-print-empty')).toHaveText("Nothing to pull.");
+  await expect(sheet.locator('section[data-list="misc"] .pull-print-empty')).toHaveCSS("font-size", "18.6667px");
+  expect(await pdfPages(page)).toBe(1);
+});
+
+test("a 60-line list runs across pages with its heading repeated and no row cut (FLOW-684 AC2)", async ({ page, isMobile }) => {
+  test.skip(isMobile, "Printing is the same on every viewport.");
+  await seedList(Array.from({ length: 60 }, (_, index) => ({ name: `Synthetic item ${index + 1}`, quantity: index + 1, notes: "Synthetic note" })));
+  await openPullList(page);
+  const sheet = await printPullList(page);
+  const rental = sheet.locator('section[data-list="rental"]');
+  await expect(rental.locator("tbody tr")).toHaveCount(60);
+  // The list's heading and column heads sit in the table head, which repeats on every page.
+  await expect(rental.locator("thead h2")).toHaveText(/Rental Pull List/);
+  expect(await rental.evaluate((el) => ({
+    head: getComputedStyle(el.querySelector("thead")!).display,
+    row: getComputedStyle(el.querySelector("tbody tr")!).breakInside,
+  }))).toEqual({ head: "table-header-group", row: "avoid" });
+  // Long enough for more than one page, and no blank page after it.
+  const height = (await sheet.boundingBox())!.height;
+  const pages = await pdfPages(page);
+  expect(pages).toBeGreaterThan(1);
+  // 10in of Letter between 0.5in margins is 960 CSS px; repeated heads add a little.
+  expect(pages).toBeLessThanOrEqual(Math.ceil(height / 960) + 1);
+});
+
+test("a checked line prints ticked and a TBD line says TBD (FLOW-684 AC3)", async ({ page, isMobile }) => {
+  test.skip(isMobile, "Printing is the same on every viewport.");
+  await seedList([
+    { itemId: chairs().id, name: "Chiavari Chair", quantity: 40, status: "pulled" },
+    { name: "Synthetic vases", quantity: null },
+  ]);
+  await openPullList(page);
+  const sheet = await printPullList(page);
+  const line = (name: string) => sheet.locator("tbody tr", { hasText: name });
+  await expect(line("Chiavari Chair").getByRole("img", { name: "Checked" })).toHaveText("\u2713");
+  await expect(line("Synthetic vases").getByRole("img", { name: "Not checked" })).toHaveText("");
+  await expect(line("Synthetic vases").locator(".pull-print-qty")).toHaveText("TBD");
+});
+
+test("the pull list's Print with the editor open at 1280×800 is uncrowded, and closing the dialog puts the page back (FLOW-684)", async ({ page, isMobile }) => {
+  test.skip(isMobile, "The editor is desktop.");
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await seedList([{ itemId: chairs().id, name: "Chiavari Chair", quantity: 40 }]);
+  await openPullList(page);
+  await startEditing(page);
+  await expect(card(page, "Rental").getByRole("button", { name: "Print" })).toBeVisible();
+  await expectNoCrowding(card(page, "Rental").locator(".page-actions").first());
+  await cancelEditing(page);
+  const opened: string[] = [];
+  page.context().on("page", (other) => opened.push(other.url()));
+  await printPullList(page);
+  await page.emulateMedia({ media: "screen" });
+  await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+  await expect(page.locator("body > .print-portal")).toHaveCount(0);
+  await expect(card(page, "Rental").getByRole("button", { name: "Print" })).toBeVisible();
+  expect(opened).toEqual([]);
 });
 
 // FLOW-479 AC5: the Admin keeps every FLOW-478 control.

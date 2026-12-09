@@ -477,6 +477,8 @@ export function buildProposalModel(input: RenderInput): DocModel {
   const inch = (value: number) => Math.round(value * PT_PER_IN * 10) / 10;
   return {
     header: builder.header,
+    // FLOW-683: a BEO's page header prints on page 1 only; a proposal's repeats.
+    ...(builder.beo && { headerFirstPageOnly: true }),
     footer: [],
     body: builder.body,
     page: {

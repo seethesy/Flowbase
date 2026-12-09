@@ -168,22 +168,3 @@ export function ChangeLogCard({ entries }: { entries: ChangeLogEntry[] }) {
     </Section>
   );
 }
-
-// Prints a PDF from a hidden frame, so the person sees the browser's print
-// dialog for the document itself.
-export function printPdf(url: string) {
-  const frame = document.createElement("iframe");
-  frame.className = "document-print-frame";
-  frame.title = "Print";
-  frame.src = url;
-  frame.onload = () => {
-    try {
-      frame.contentWindow?.focus();
-      frame.contentWindow?.print();
-    } catch {
-      window.open(url, "_blank", "noopener");
-    }
-    window.setTimeout(() => frame.remove(), 60_000);
-  };
-  document.body.append(frame);
-}

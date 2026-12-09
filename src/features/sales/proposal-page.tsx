@@ -48,7 +48,8 @@ import { ProposalDownloadMenu } from "./proposal-download";
 import { ProposalPdfView, useProposalPdf } from "./proposal-pdf-view";
 import { ProposalStatusControl } from "./proposal-status";
 import { ProposalMoreMenu } from "./proposal-more";
-import { ChangeLogCard, DocumentCard, DocumentClientCard, DocumentEventCard, clientKindText, printPdf, useClientSummary } from "./document-page";
+import { ChangeLogCard, DocumentCard, DocumentClientCard, DocumentEventCard, clientKindText, useClientSummary } from "./document-page";
+import { PrintBusy, usePdfPrint } from "../../components/print/print-document";
 import {
   EventDetailsEditor,
   PricedLinesEditor,
@@ -117,12 +118,22 @@ export function ProposalPage() {
   const beoAllowed = Boolean(docs.data?.beo.allowed);
   const beo = useResource(["event-beo", eventId], () => beoApi.get(eventId), { enabled: Boolean(eventId) && beoAllowed });
   const client = useClientSummary(event.data?.client?.id);
-  useEffect(() => {
-    if (!printing || !pdf.pdf) return;
-    setPrinting(false);
-    printPdf(pdf.pdf.url);
-  }, [printing, pdf.pdf]);
   const [error, setError] = useState("");
+  // FLOW-682: Print waits for the PDF, then opens the print dialog over this
+  // page; the button spins meanwhile.
+  const pdfPrint = usePdfPrint();
+  useEffect(() => {
+    if (!printing) return;
+    if (pdf.pdf) {
+      setPrinting(false);
+      void pdfPrint.print(pdf.pdf.blob);
+    } else if (pdf.error) {
+      setPrinting(false);
+      pdfPrint.setError(pdf.error);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the print state changes on every render.
+  }, [printing, pdf.pdf, pdf.error]);
+  const printBusy = printing || pdfPrint.busy;
   const [busy, setBusy] = useState(false);
   const uploadError = useUploadError();
   // Edit mode (FLOW-420).
@@ -312,8 +323,8 @@ export function ProposalPage() {
           </LayoutItem>
         )}
         <LayoutItem id="proposal-page.print" name="Print">
-          <Button variant="outline" disabled={!currentVersion || printing} onClick={() => { setWantPdf(true); setPrinting(true); }}>
-            <Printer size={14} aria-hidden /><T id="proposal-page.header.print">Print</T>
+          <Button variant="outline" disabled={!currentVersion || printBusy} aria-busy={printBusy || undefined} onClick={() => { setWantPdf(true); setPrinting(true); }}>
+            {printBusy ? <PrintBusy /> : <Printer size={14} aria-hidden />}<T id="proposal-page.header.print">Print</T>
           </Button>
         </LayoutItem>
         {editDocument && <LayoutItem id="proposal-page.edit-document" name="Edit document">{editDocument}</LayoutItem>}
@@ -322,6 +333,7 @@ export function ProposalPage() {
         </LayoutItem>
       </PageHeader>
       <ErrorText message={error} />
+      <ErrorText message={pdfPrint.error} />
       <ErrorText message={editError} />
       {confirmReplace && (
         <ConfirmationDialog open onClose={() => setConfirmReplace(false)}

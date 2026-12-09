@@ -1,3 +1,4 @@
+import { choose } from "../dropdown";
 import { startEditing } from "../live-edit";
 import { expectNoCrowding } from "../no-crowding";
 import { test, expect } from "../auth-fixture";
@@ -47,4 +48,29 @@ test("previews the default invoice with its number and deposit", async ({ page }
   const actions = page.locator(".template-builder-actions");
   await expect(actions.getByRole("button", { name: "Preview with a sample event" })).toBeVisible();
   await expectNoCrowding(page.locator(".template-builder-head"));
+});
+
+// FLOW-683: a BEO's page header prints on page 1 only, so a BEO template's
+// Locked text says so instead of offering the every-page header; a proposal
+// template keeps the checkbox.
+test("BEO templates say the header prints on the first page only; proposals keep the checkbox (FLOW-683)", async ({ page, isMobile }) => {
+  test.skip(isMobile, "Settings › Templates is a desktop builder.");
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/#/settings?view=templates");
+  const list = page.locator("section.template-list");
+  const settings = page.getByRole("region", { name: "Block settings" });
+  await list.getByRole("button", { name: /Base default proposal/ }).click();
+  await page.getByRole("listitem", { name: /^Header, Locked text, block 1 of/ }).locator(".template-block-name").click();
+  await expect(settings.getByText("Print at the top of every page (page header)")).toBeVisible();
+  await expect(settings.getByText("On BEOs the header prints on the first page only")).toHaveCount(0);
+
+  await list.getByRole("button", { name: /Base default BEO/ }).click();
+  await choose(page.getByRole("combobox", { name: "Add block" }), { label: "Locked text" });
+  await expect(settings.getByText("On BEOs the header prints on the first page only")).toBeVisible();
+  await expect(settings.getByText("Print at the top of every page (page header)")).toHaveCount(0);
+  await expectNoCrowding(settings.locator(".template-block-settings"));
+  // Editor open at 1280×800 (agents workflow §4.3): the block settings stay uncrowded.
+  await startEditing(page);
+  await expect(settings).toBeVisible();
+  await expectNoCrowding(settings.locator(".template-block-settings, .template-settings > p").first());
 });

@@ -1017,10 +1017,19 @@
     "event-preparation.pull-line-row.not-linked-to-an-inventory": [],
     "event-preparation.pull-line-row.notes.placeholder": [],
     "event-preparation.pull-line-row.pick-a-subitem": [],
+    "event-preparation.pull-print-sheet.guests": [
+      "count"
+    ],
+    "event-preparation.pull-print-sheet.item": [],
+    "event-preparation.pull-print-sheet.notes": [],
+    "event-preparation.pull-print-sheet.printed": [
+      "at"
+    ],
     "event-preparation.pull-print-sheet.pulling-starts": [
       "date",
       "scheduledTime"
     ],
+    "event-preparation.pull-print-sheet.qty": [],
     "event-preparation.pull-print-sheet.title": [
       "title"
     ],
@@ -4450,6 +4459,7 @@
     "templates.settings.adjustments": [],
     "templates.settings.aliases": [],
     "templates.settings.as-printed": [],
+    "templates.settings.beo-header-note": [],
     "templates.settings.fields": [],
     "templates.settings.heading": [],
     "templates.settings.max-photos": [],

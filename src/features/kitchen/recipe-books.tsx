@@ -9,6 +9,7 @@ import { useResource } from "../../app/useResource";
 import { recipesApi } from "../../services/core";
 import { usePermissions } from "../../app/permissions";
 import { PrintLayout } from "../../components/print/PrintLayout";
+import { usePrintDocument } from "../../components/print/print-document";
 import { Button, FilterBar, LoadingSkeleton, PageHeader, ErrorText } from "../../components/shared";
 import { useArchivedMarks, useListLabels } from "../common/list-fields";
 import "./recipe-books.css";
@@ -43,7 +44,10 @@ export function ClientRecipeBook() {
   const resource = useResource(["recipes", "client", category], () => recipesApi.clientList({ category: category || undefined }));
   const dishes = resource.data ?? [];
   const toggle = (id: string, checked: boolean) => setSelected((ids) => checked ? [...ids, id] : ids.filter((other) => other !== id));
-  const printSelection = `/print/recipes/client?ids=${selected.join(",")}`;
+  // FLOW-682: Print opens the print dialog over this page with the selected
+  // dishes, else the category, else every dish.
+  const printer = usePrintDocument();
+  const printed = selected.length ? dishes.filter((dish) => selected.includes(dish.id)) : dishes;
   // FLOW-301: store this book (the selection, else the category, else every dish)
   // as a PDF on Kitchen › Menus, under Recipe books.
   const { can } = usePermissions();
@@ -65,12 +69,10 @@ export function ClientRecipeBook() {
     <PageHeader pageKey="recipes.client-book" title={<T id="recipe-books.client-recipe-book.client-recipe-book">Client recipe book</T>} subtitle={<T id="recipe-books.client-recipe-book.choose-dishes-to-show-your">Choose dishes to show your client or save as a branded PDF.</T>}>
       {/* FLOW-740: one Print button that says what it prints: the selected
           dishes, else the category, else every dish. */}
-      <LayoutItem id="recipe-books.print" name="Print"><Button asChild variant={selected.length ? "default" : "outline"}>
-        <Link to={selected.length ? printSelection : `/print/recipes/client${category ? `?category=${encodeURIComponent(category)}` : ""}`}>
-          {selected.length ? <T id="recipe-books.client-recipe-book.print-selected" values={{ selectedCount: selected.length }}>{"Print {selectedCount} selected"}</T>
-            : category ? <T id="recipe-books.client-recipe-book.print-category">Print category</T>
-              : <T id="recipe-books.client-recipe-book.print-all-dishes">Print all dishes</T>}
-        </Link>
+      <LayoutItem id="recipe-books.print" name="Print"><Button variant={selected.length ? "default" : "outline"} onClick={printer.print}>
+        {selected.length ? <T id="recipe-books.client-recipe-book.print-selected" values={{ selectedCount: selected.length }}>{"Print {selectedCount} selected"}</T>
+          : category ? <T id="recipe-books.client-recipe-book.print-category">Print category</T>
+            : <T id="recipe-books.client-recipe-book.print-all-dishes">Print all dishes</T>}
       </Button></LayoutItem>
       {can("attachments.write") && <Button variant="outline" disabled={saving} onClick={() => void saveBook()}><T id="recipe-books.client-recipe-book.save-to-menus">Save PDF to Menus</T></Button>}
     </PageHeader>
@@ -94,10 +96,18 @@ export function ClientRecipeBook() {
     </>}
     </Block>
     </PageGrid>
+    {printer.portal(() => <ClientRecipeBookDocument dishes={printed} subtitle={category ? markCategory(category) : undefined} />, "recipe-book-print")}
   </>;
 }
 
 /* eslint-disable live-copy/no-literal-text -- Recipe print views are documents, not screens (FLOW-243). */
+// The client recipe book on paper: Print on the page and the preview page.
+function ClientRecipeBookDocument({ dishes, subtitle }: { dishes: ClientRecipe[]; subtitle?: string }) {
+  return <PrintLayout title="Recipe book" subtitle={subtitle}>
+    {dishes.length ? dishes.map((dish) => <ClientDish key={dish.id} dish={dish} />) : <p>No dishes selected.</p>}
+  </PrintLayout>;
+}
+
 export function ClientRecipePrint() {
   const [params] = useSearchParams();
   const category = params.get("category") || undefined;
@@ -107,9 +117,7 @@ export function ClientRecipePrint() {
   if (resource.error) return <ErrorText message={resource.error} />;
   if (!resource.data) return <LoadingSkeleton />;
   const dishes = resource.data.filter((dish) => !ids || ids.has(dish.id));
-  return <PrintLayout title="Recipe book" subtitle={category ? markCategory(category) : undefined}>
-    {dishes.length ? dishes.map((dish) => <ClientDish key={dish.id} dish={dish} />) : <p>No dishes selected.</p>}
-  </PrintLayout>;
+  return <ClientRecipeBookDocument dishes={dishes} subtitle={category ? markCategory(category) : undefined} />;
 }
 
 export function KitchenRecipePrint() {

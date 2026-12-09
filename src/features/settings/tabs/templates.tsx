@@ -283,7 +283,7 @@ function TemplateBuilder({ id, onChanged }: { id: string; onChanged: () => void 
           </Dropdown>
         </section>
         <section className="template-settings" aria-label="Block settings">
-          {block ? <BlockSettings block={block} onChange={updateBlock} /> : <p className="muted"><T id="templates.settings.pick">Pick a block to see its settings.</T></p>}
+          {block ? <BlockSettings block={block} documentType={template.documentType} onChange={updateBlock} /> : <p className="muted"><T id="templates.settings.pick">Pick a block to see its settings.</T></p>}
           <StyleSettings templateId={id} style={content.style} pictureUrls={pictureUrls}
             onPicture={(attachmentId, url) => setPictureUrls((urls) => ({ ...urls, [attachmentId]: url }))}
             onChange={(style) => edit({ ...content, style })} />
@@ -298,7 +298,7 @@ function Labelled({ label, children }: { label: ReactNode; children: ReactNode }
   return <label className="template-setting"><span>{label}</span>{children}</label>;
 }
 
-function BlockSettings({ block, onChange }: { block: TemplateBlock; onChange: (block: TemplateBlock) => void }) {
+function BlockSettings({ block, documentType, onChange }: { block: TemplateBlock; documentType: DocumentType; onChange: (block: TemplateBlock) => void }) {
   const heading = (value: string) => (
     <Labelled label={<T id="templates.settings.heading">Heading</T>}>
       <input aria-label="Heading" value={value} maxLength={120} onChange={(event) => onChange({ ...block, heading: event.target.value } as TemplateBlock)} />
@@ -315,7 +315,11 @@ function BlockSettings({ block, onChange }: { block: TemplateBlock; onChange: (b
       {block.kind === "locked" && (
         <>
           {nameInput(block.name)}
-          <label className="template-check"><RoundCheck checked={block.repeat} onChange={(event) => onChange({ ...block, repeat: event.target.checked })} /> <T id="templates.settings.repeat">Print at the top of every page (page header)</T></label>
+          {/* FLOW-683: a BEO's header prints on page 1 only, so BEO templates
+              say so instead of offering the every-page header. */}
+          {documentType === "beo"
+            ? <p className="muted template-header-note"><T id="templates.settings.beo-header-note">On BEOs the header prints on the first page only</T></p>
+            : <label className="template-check"><RoundCheck checked={block.repeat} onChange={(event) => onChange({ ...block, repeat: event.target.checked })} /> <T id="templates.settings.repeat">Print at the top of every page (page header)</T></label>}
           <RichField key={block.id} label={`Text of ${block.name || "locked text"}`} value={block.content} tokens onChange={(content) => onChange({ ...block, content })} />
           <details>
             <summary><T id="templates.settings.as-printed">How it reads</T></summary>

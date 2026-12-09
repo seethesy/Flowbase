@@ -1,5 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
+import type { ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Eye, Printer } from "lucide-react";
 import { kitchenDisplayLabels } from "../../../shared/kitchen-menu";
@@ -12,6 +11,7 @@ import { TrailBackLink } from "../../app/navigation-trail";
 import { useResource } from "../../app/useResource";
 import { Button, ErrorText, LoadingSkeleton, PageHeader } from "../../components/shared";
 import { PrintLayout } from "../../components/print/PrintLayout";
+import { usePrintDocument } from "../../components/print/print-document";
 import { kitchenApi } from "../../services/kitchen";
 import { time } from "../events/event-format";
 import { RichTextView } from "../../components/rich-text/RichTextView";
@@ -151,21 +151,6 @@ function KitchenEventDocument({ data, toolbar }: { data: KitchenEventMenu; toolb
   );
 }
 
-// Print from the page: the printout is drawn beside the app (a portal on
-// <body>), and while printing every other part of the page is left out.
-function usePrintDocument() {
-  const [printing, setPrinting] = useState(false);
-  useEffect(() => {
-    if (!printing) return;
-    document.body.classList.add("printing-kitchen-event");
-    const clear = () => { document.body.classList.remove("printing-kitchen-event"); setPrinting(false); };
-    window.addEventListener("afterprint", clear, { once: true });
-    const frame = requestAnimationFrame(() => window.print());
-    return () => { cancelAnimationFrame(frame); window.removeEventListener("afterprint", clear); document.body.classList.remove("printing-kitchen-event"); };
-  }, [printing]);
-  return { printing, print: () => setPrinting(true) };
-}
-
 export function KitchenEventMenuPage() {
   const { id = "" } = useParams();
   const menu = useResource(["kitchen-event-menu", id], () => kitchenApi.eventMenu(id));
@@ -213,10 +198,8 @@ export function KitchenEventMenuPage() {
           </section>
         </Block>
       </PageGrid>
-      {printer.printing && createPortal(
-        <div className="kitchen-event-print"><KitchenEventDocument data={data} /></div>,
-        document.body,
-      )}
+      {/* Print from the page (FLOW-682: the shared print hook). */}
+      {printer.portal(() => <KitchenEventDocument data={data} />, "kitchen-event-print")}
     </>
   );
 }

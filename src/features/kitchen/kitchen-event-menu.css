@@ -46,12 +46,10 @@
 .kitchen-event-facts dd { margin: 0; font-weight: 700; }
 .kitchen-event-document h2 { margin: 16px 0 6px; font-size: 13pt; }
 .kitchen-event-document .kitchen-allergies { break-inside: avoid; }
-/* Print from the page: only the printout, drawn beside the app on <body>. */
-.kitchen-event-print { display: none; }
+/* Print from the page: only the printout, drawn beside the app on <body>
+   (print-document.css). */
 @media print {
   @page { size: letter portrait; margin: 0.5in; }
-  body.printing-kitchen-event > *:not(.kitchen-event-print) { display: none !important; }
-  body.printing-kitchen-event .kitchen-event-print { display: block; }
   .kitchen-event-document .kitchen-event-table tr { break-inside: avoid; }
   .kitchen-event-document .kitchen-event-table thead { display: table-header-group; }
   .kitchen-event-document a::after { content: none !important; }

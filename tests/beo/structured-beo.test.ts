@@ -1,13 +1,15 @@
 import { describe, expect, it } from "vitest";
 import * as pdfjs from "pdfjs-dist/legacy/build/pdf.mjs";
-import { baseBeoContent, type PublishedTemplate } from "../../shared/document-template";
+import { baseBeoContent, baseProposalContent, templateContentSchema, type PublishedTemplate } from "../../shared/document-template";
 import { beoSectionChanges, beoTimelineRows, buildBeoDocument, changedBeoParts, proposalChanges, resyncBeoDocument, type BeoBuildInput } from "../../shared/structured-beo";
 import { structuredDocumentSchema, type RentalLine, type StructuredDocument } from "../../shared/structured-document";
 import { plainText, type DocModel } from "../../src/features/documents/export/doc-model";
 import { readDocx } from "../../src/features/documents/export/docx-reader";
 import { writeDocxBytes } from "../../src/features/documents/export/docx-writer";
 import { buildProposalModel, type RenderInput } from "../../src/features/documents/render/proposal-model";
-import { renderPdf } from "../../src/features/documents/render/pdf";
+import { prepare, renderPdf } from "../../src/features/documents/render/pdf";
+import { layoutText, type TextItem } from "../../src/features/documents/render/layout";
+import JSZip from "jszip";
 import { nodeFonts, SAMPLE_VALUES } from "../fixtures/proposals/structured-sample";
 
 // FLOW-521: a structured BEO built from a structured proposal version: the
@@ -197,6 +199,82 @@ describe("FLOW-521 BEO output", () => {
     const { model: read } = await readDocx(await writeDocxBytes(model));
     const fromWord = allText(read);
     for (const expected of every) expect(fromWord).toContain(expected);
+  });
+});
+
+// FLOW-683: a BEO's page header (locked text marked to print at the top of
+// the page) prints on page 1 only, in the preview/PDF pages and in Word; a
+// proposal's still repeats on every page.
+describe("FLOW-683 BEO header on the first page only", () => {
+  const headerBlock = {
+    id: "page-header", kind: "locked", name: "Header", repeat: true,
+    content: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Synthetic header line" }] }] },
+  };
+  const [first, ...rest] = baseBeoContent().blocks;
+  // Two page breaks make the BEO at least three pages long.
+  const longBeo: PublishedTemplate = {
+    ...BEO_TEMPLATE,
+    content: templateContentSchema.parse({
+      ...baseBeoContent(),
+      blocks: [headerBlock, first, { id: "break-1", kind: "page_break" }, ...rest.slice(0, 3), { id: "break-2", kind: "page_break" }, ...rest.slice(3)],
+    }),
+  };
+  const beoInput = (): RenderInput => ({
+    template: longBeo, document: buildBeoDocument(input()), values: { ...SAMPLE_VALUES, guestCount: "45" }, title: SAMPLE_VALUES.eventTitle, guestCount: 45, images: {},
+  });
+  const wordXml = async (model: DocModel) => {
+    const zip = await JSZip.loadAsync(await writeDocxBytes(model));
+    const files = Object.keys(zip.files);
+    const read = (name: string) => zip.file(name)!.async("string");
+    const headers = await Promise.all(files.filter((name) => /^word\/header\d+\.xml$/.test(name)).map(async (name) => ({ name, xml: await read(name) })));
+    return { document: await read("word/document.xml"), rels: await read("word/_rels/document.xml.rels"), headers };
+  };
+
+  it("puts the header on page 1 only of a 3-page BEO, and pages 2+ start higher (AC1)", async () => {
+    const model = buildProposalModel(beoInput());
+    expect(model.headerFirstPageOnly).toBe(true);
+    expect(model.header.map((one) => plainText([one]))).toEqual(["Synthetic header line"]);
+    const { layout } = await prepare(model, nodeFonts);
+    expect(layout.pages.length).toBeGreaterThanOrEqual(3);
+    const pages = layoutText(layout).map((texts) => texts.join(" "));
+    expect(pages[0]).toContain("Synthetic header line");
+    for (const page of pages.slice(1)) expect(page).not.toContain("Synthetic header line");
+    // Pages 2+ gain the header's room: their first line sits higher than page 1's body.
+    const topOf = (index: number) => Math.min(...layout.pages[index].items.filter((item): item is TextItem => item.kind === "text" && item.text !== "Synthetic header line" && !/^\d+$/.test(item.text)).map((item) => item.y));
+    expect(topOf(1)).toBeLessThan(topOf(0));
+  });
+
+  it("has the header on page 1 only in the saved PDF (AC1)", async () => {
+    const { bytes } = await renderPdf(buildProposalModel(beoInput()), nodeFonts);
+    const pdf = await pdfjs.getDocument({ data: bytes.slice() }).promise;
+    expect(pdf.numPages).toBeGreaterThanOrEqual(3);
+    const texts: string[] = [];
+    for (let number = 1; number <= pdf.numPages; number++)
+      texts.push((await (await pdf.getPage(number)).getTextContent()).items.map((item) => ("str" in item ? item.str : "")).join(""));
+    expect(texts[0].replace(/\s+/g, "")).toContain("Syntheticheaderline");
+    for (const text of texts.slice(1)) expect(text.replace(/\s+/g, "")).not.toContain("Syntheticheaderline");
+  });
+
+  it("writes the header as Word's first-page header (titlePage) (AC1)", async () => {
+    const { document, rels, headers } = await wordXml(buildProposalModel(beoInput()));
+    expect(document).toContain("<w:titlePg");
+    const firstRef = /<w:headerReference w:type="first" r:id="(rId\d+)"/.exec(document)?.[1];
+    const defaultRef = /<w:headerReference w:type="default" r:id="(rId\d+)"/.exec(document)?.[1];
+    expect(firstRef).toBeTruthy();
+    const target = (id: string) => new RegExp(`Id="${id}"[^>]*Target="([^"]+)"`).exec(rels)?.[1] ?? new RegExp(`Target="([^"]+)"[^>]*Id="${id}"`).exec(rels)?.[1];
+    const xmlOf = (id: string | undefined) => headers.find((one) => id && one.name === `word/${target(id)}`)?.xml ?? "";
+    expect(xmlOf(firstRef)).toContain("Synthetic header line");
+    expect(xmlOf(defaultRef)).not.toContain("Synthetic header line");
+  });
+
+  it("keeps a proposal's header on every page (AC3)", async () => {
+    const proposal: PublishedTemplate = { ...BEO_TEMPLATE, documentType: "proposal", content: baseProposalContent() };
+    const model = buildProposalModel({ ...beoInput(), template: proposal, document: { ...buildBeoDocument(input()), documentType: "proposal", beo: null } });
+    expect(model.headerFirstPageOnly).toBeUndefined();
+    expect(model.header.length).toBeGreaterThan(0);
+    const { document } = await wordXml(model);
+    expect(document).not.toContain("<w:titlePg");
+    expect(document).not.toContain('w:type="first"');
   });
 });
 

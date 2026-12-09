@@ -219,11 +219,18 @@ export function buildDocx(model: DocModel) {
   const margin = page
     ? { top: Math.round(page.margins.top * 20), bottom: Math.round(page.margins.bottom * 20), left: Math.round(page.margins.left * 20), right: Math.round(page.margins.right * 20) }
     : { top: 1440, bottom: 1440, left: 1440, right: 1440 };
-  const header = [...(page ? watermarkParagraph(page) : []), ...(model.header.length ? writeBlocks(model.header) as Paragraph[] : [])];
-  const footer = [
+  // FLOW-683: a header for page 1 only goes in Word's first-page header
+  // (titlePage); the other pages' header keeps only the watermark.
+  const firstOnly = Boolean(model.headerFirstPageOnly && model.header.length);
+  const headerOf = (withBlocks: boolean) => [...(page ? watermarkParagraph(page) : []), ...(withBlocks && model.header.length ? writeBlocks(model.header) as Paragraph[] : [])];
+  const header = headerOf(!firstOnly);
+  const firstHeader = firstOnly ? headerOf(true) : [];
+  // Word asks for each header and footer apart, so each is made anew.
+  const footerOf = () => [
     ...(model.footer.length ? writeBlocks(model.footer) as Paragraph[] : []),
     ...(page?.pageNumbers ? [new Paragraph({ alignment: AlignmentType.LEFT, children: [new TextRun({ children: [PageNumber.CURRENT], size: 18 })] })] : []),
   ];
+  const footer = footerOf();
   try {
     return new Document({
       creator: "Flowbase",
@@ -245,9 +252,13 @@ export function buildDocx(model: DocModel) {
         ],
       },
       sections: [{
-        properties: { page: { size: { width: 12240, height: 15840 }, margin } },
-        headers: header.length ? { default: new Header({ children: header }) } : undefined,
-        footers: footer.length ? { default: new Footer({ children: footer }) } : undefined,
+        properties: { page: { size: { width: 12240, height: 15840 }, margin }, ...(firstOnly && { titlePage: true }) },
+        headers: firstOnly
+          ? { default: new Header({ children: header.length ? header : [new Paragraph({ children: [] })] }), first: new Header({ children: firstHeader }) }
+          : header.length ? { default: new Header({ children: header }) } : undefined,
+        footers: footer.length
+          ? { default: new Footer({ children: footer }), ...(firstOnly && { first: new Footer({ children: footerOf() }) }) }
+          : undefined,
         // Word needs at least one paragraph in the body.
         children: model.body.length ? writeBlocks(model.body) : [new Paragraph({ children: [] })],
       }],

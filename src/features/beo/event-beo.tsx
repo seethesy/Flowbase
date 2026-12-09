@@ -37,6 +37,7 @@ import { LayoutItem } from "../../app/live-edit/layout-row";
 import "./event-beo.css";
 import { ImportBeoButton } from "./import-beo";
 import { BeoDownloadMenu } from "./beo-download";
+import { BeoPrintButton, useBeoPrint } from "./beo-print";
 import { StructuredBeoEditor } from "./structured-beo-editor";
 import { cachedFile, savedPdfKey } from "../../offline/db";
 
@@ -161,6 +162,8 @@ export function EventBeoSection({
   const beo = useResource(["event-beo", event.id], () => beoApi.get(event.id));
   const [error, setError] = useState("");
   const [notes, setNotes] = useState<{ setup: string; transportation: string; extra: string; components: string; setupStart: string; setupEnd: string; breakdownStart: string; breakdownEnd: string; guests: string } | null>(null);
+  // FLOW-682: Print opens the print dialog over this page.
+  const printer = useBeoPrint(beo.data);
   if (beo.error)
     return (
       <Section title={<T id="event-beo.event-beo-section.banquet-event-order">Banquet event order</T>}>
@@ -469,14 +472,8 @@ export function EventBeoSection({
             </Button>
           )}
           {/* FLOW-604: Print on the BEO page only, not on the event's BEO card. */}
-          {standalone && (
-            <Button variant="outline" asChild>
-              <Link to={`/print/events/${event.id}/beo`}>
-                <Printer size={14} />
-                <T id="event-beo.event-beo-section.print">Print</T>
-              </Link>
-            </Button>
-          )}
+          {standalone && <BeoPrintButton printer={printer} />}
+          {standalone && printer.printout}
           {/* FLOW-402: the print layout as a PDF, or the BEO as Word. */}
           <BeoDownloadMenu view={data} />
           {/* FLOW-338: a Word or PDF BEO into this event's BEO. */}

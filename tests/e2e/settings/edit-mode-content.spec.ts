@@ -63,14 +63,18 @@ test("FLOW-525 AC1: in edit mode a button and a link select and don't act; outsi
   await expect(page.getByRole("dialog", { name: "New proposal" })).toBeVisible();
 
   await page.goto("/#/recipes/client");
-  const print = page.getByRole("link", { name: "Print all dishes" });
+  // FLOW-682: Print opens the print dialog over the page.
+  await page.evaluate(() => { window.print = () => { document.body.dataset.printed = "yes"; }; });
+  const print = page.getByRole("button", { name: "Print all dishes" });
   await startEditing(page);
   await print.click();
   await expect(page).toHaveURL(/#\/recipes\/client$/);
   await expect(header).toHaveAttribute("data-selected", "true");
+  await expect(page.locator("body")).not.toHaveAttribute("data-printed", "yes");
   await cancelEditing(page);
   await print.click();
-  await expect(page).toHaveURL(/#\/print\/recipes\/client/);
+  await expect(page.locator("body")).toHaveAttribute("data-printed", "yes");
+  await expect(page).toHaveURL(/#\/recipes\/client$/);
 });
 
 test("FLOW-525 AC2: a double click on a heading edits its words; typing on a selected heading adds the key", async ({ page }) => {

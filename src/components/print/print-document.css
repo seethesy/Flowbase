@@ -1,0 +1,26 @@
+/* Printing from a page (FLOW-682, print-document.tsx). */
+
+/* The printout drawn beside the app: never on screen; while printing it is
+   the only thing on paper, and the app takes no room. */
+.print-portal { display: none; }
+@media print {
+  body.printing-document > *:not(.print-portal) { display: none !important; }
+  body.printing-document > .print-portal { display: block; }
+}
+
+/* The frame a PDF prints from: loaded, but taking no room. */
+.print-pdf-frame {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  width: 0;
+  height: 0;
+  border: 0;
+}
+
+/* A Print button's spinner while the PDF is fetched. */
+.loading-spinner.print-busy {
+  width: 14px;
+  height: 14px;
+  border-width: 2px;
+}

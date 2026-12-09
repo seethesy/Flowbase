@@ -161,6 +161,8 @@ export function beoDocModel(view: BeoView, options: { printedAt: string; company
       paragraph([...(company.logo ? [company.logo, text("  ")] : []), text(company.name, { bold: true })]),
       ...[company.salesContact, company.website].filter((line): line is string => !!line).map((line) => paragraph(line)),
     ],
+    // FLOW-683: the company header on page 1 only, as in the print view.
+    headerFirstPageOnly: true,
     footer: [paragraph(`BEO status: ${status ? beoStatusLabels[status] : "Not generated (preview)"} · Printed at ${options.printedAt}`, { align: "center" })],
     body: [
       heading(`BEO ${content.event.title}`, 1),
