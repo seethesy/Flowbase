@@ -1,24 +1,39 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { z } from "zod";
 import { authConfigSchema } from "../../shared/users";
 import { CLIENT_HEADER } from "../../shared/realtime";
+
+let config: Promise<z.infer<typeof authConfigSchema>> | undefined;
+// The Worker's public sign-in config, read once (and again after a failure).
+export function authConfig() {
+  if (!config)
+    config = fetch("/api/auth/config")
+      .then(async (response) => {
+        if (!response.ok)
+          throw new Error("Sign-in is not configured. Contact your Admin.");
+        return authConfigSchema.parse(await response.json());
+      })
+      .catch((error) => {
+        config = undefined;
+        throw error;
+      });
+  return config;
+}
 
 let client: Promise<SupabaseClient> | undefined;
 export function authClient() {
   if (!client)
-    client = fetch("/api/auth/config")
-      .then(async (response) => {
-        if (!response.ok)
-          throw new Error("Sign-in is not configured. Contact your Admin.");
-        const config = authConfigSchema.parse(await response.json());
-        return createClient(config.url, config.publishableKey, {
+    client = authConfig()
+      .then((settings) =>
+        createClient(settings.url, settings.publishableKey, {
           auth: {
             flowType: "pkce",
             detectSessionInUrl: false,
             persistSession: true,
             autoRefreshToken: true,
           },
-        });
-      })
+        }),
+      )
       .catch((error) => {
         client = undefined;
         throw error;

@@ -67,6 +67,9 @@ jobs:
   static:
     runs-on: ubuntu-latest
     timeout-minutes: 8
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -82,6 +85,15 @@ jobs:
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
       - run: npm run docs:check-links
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+      # FLOW-796: a PR touching src/ or worker/routes/ adds a changelog entry
+      # (changelog/README.md) or carries the `no-changelog` label. Labels are
+      # read now, so after adding the label re-run this job.
+      - name: Changelog entry
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && github.event_name == 'pull_request' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: node scripts/check-changelog.mjs
       # FLOW-648: a high or critical advisory in a production dependency fails
       # the job unless scripts/audit-allowlist.json covers it with a reason.
       - name: Audit production dependencies
@@ -358,37 +370,73 @@ jobs:
           }
           JS
 
-  # FLOW-548: production deploys only code that passed the full suite. After a
-  # green full run on `main`, CI fast-forwards the `production` branch to that
-  # commit; Cloudflare Workers Builds deploys from `production`, not `main`
-  # (docs/development.md, Deploy). A red run leaves production where it was.
-  promote:
+  # FLOW-797: after a green full run on `main`, the dev site (Worker
+  # `flowbase-dev`, https://dev.acecrm.cloud, dev database and storage) gets
+  # this commit: dev migrations, deploy, health check. Production no longer
+  # follows main: it moves only when the Release workflow runs
+  # (docs/development.md, Deploy). The secrets are the `dev` environment's,
+  # which only `main` may use (FLOW-799); until they are set the job says so
+  # and passes.
+  deploy-dev:
     needs: ci-ok
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.ci-ok.result == 'success'
     runs-on: ubuntu-latest
-    timeout-minutes: 3
-    permissions:
-      contents: write
+    timeout-minutes: 10
+    environment:
+      name: dev
+      url: https://dev.acecrm.cloud
+    concurrency:
+      group: deploy-dev
+      cancel-in-progress: false
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
-      - name: Fast-forward production to this commit
+      - name: Is the dev site set up?
+        id: ready
         env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          SHA: ${{ github.sha }}
+          DEV_DATABASE_URL: ${{ secrets.DEV_DATABASE_URL }}
         run: |
-          if gh api "repos/$REPO/git/ref/heads/production" > /dev/null 2>&1; then
-            # force=false: refuses anything but a fast-forward.
-            gh api -X PATCH "repos/$REPO/git/refs/heads/production" -f sha="$SHA" -F force=false > /dev/null
+          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ] && [ -n "$DEV_DATABASE_URL" ]; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
           else
-            gh api -X POST "repos/$REPO/git/refs" -f ref=refs/heads/production -f sha="$SHA" > /dev/null
+            echo "::notice::The dev site is not set up yet (CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, DEV_DATABASE_URL; FLOW-799), so nothing was deployed."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
           fi
-          echo "production is now $SHA" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.ready.outputs.ok == 'true'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.ready.outputs.ok == 'true'
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - if: steps.ready.outputs.ok == 'true'
+        run: npm ci
+      # The SPA this run's tests used.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: steps.ready.outputs.ok == 'true'
+        with:
+          name: spa-dist
+          path: dist
+      - name: Apply migrations to the dev database
+        if: steps.ready.outputs.ok == 'true'
+        env:
+          DATABASE_URL: ${{ secrets.DEV_DATABASE_URL }}
+        run: npm run deploy:migrate
+      - name: Deploy the dev Worker
+        if: steps.ready.outputs.ok == 'true'
+        run: npx wrangler deploy --env dev
+      - name: Check the dev site's health
+        if: steps.ready.outputs.ok == 'true'
+        env:
+          HEALTH_URL: https://dev.acecrm.cloud
+        run: node scripts/check-health.mjs
 
   # FLOW-548: a red full run on `main` opens an issue (or comments on the open
-  # one) so the failure is not missed; production stays on the last green commit.
+  # one) so the failure is not missed. FLOW-797: so does a failed dev deploy.
   main-red:
-    needs: ci-ok
-    if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.ci-ok.result == 'failure'
+    needs: [ci-ok, deploy-dev]
+    if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main' && (needs.ci-ok.result == 'failure' || needs.deploy-dev.result == 'failure')
     runs-on: ubuntu-latest
     timeout-minutes: 3
     permissions:
@@ -400,9 +448,9 @@ jobs:
           REPO: ${{ github.repository }}
           TITLE: "CI: the full suite is failing on main"
           BODY: |
-            The full suite failed on `main` at ${{ github.sha }} (merged by @${{ github.actor }}).
+            ${{ needs.ci-ok.result == 'failure' && 'The full suite failed' || 'The dev site deploy failed' }} on `main` at ${{ github.sha }} (merged by @${{ github.actor }}).
             Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-            Production stays on the last commit that passed until `main` is green again.
+            Production moves only when the Release workflow runs, and Release refuses while `main` is red.
         run: |
           number=$(gh api "repos/$REPO/issues?state=open&per_page=100" \
             --jq "[.[] | select(.title == \"$TITLE\" and (.pull_request | not))][0].number // empty")

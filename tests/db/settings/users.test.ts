@@ -8,10 +8,12 @@ import {
   changeUser,
   changeUserEmail,
   dismissTrackingNotice,
+  dismissVersionNotice,
   inviteUser,
   listUsers,
   resolveUser,
   trackingNoticeSeen,
+  versionNoticeSeen,
 } from "../../../worker/records/settings/users";
 import { listHistory, writeAudit } from "../../../worker/audit/log";
 import { recordSessions, timeReport } from "../../../worker/records/staff/time-tracking";
@@ -195,4 +197,23 @@ it("FLOW-712 AC2: Got it on the time tracking notice is saved for the person, no
   await dismissTrackingNotice(db, actor);
   const again = (await db.select().from(schema.users).where(eq(schema.users.id, invited.id)))[0];
   expect(again.trackingNoticeSeenAt).toEqual(after.trackingNoticeSeenAt);
+});
+
+it("FLOW-798 AC3: the after-update note is recorded per person and version, not per browser", async () => {
+  const invited = await inviteUser(db, admin, input);
+  const actor = (await resolveUser(db, identity))!;
+  const other = await inviteUser(db, admin, { ...input, email: "other@gmail.com" });
+  const before = (await db.select().from(schema.users).where(eq(schema.users.id, invited.id)))[0];
+  // Never recorded: the app records the current version quietly.
+  expect(await versionNoticeSeen(db, actor)).toEqual({ seenVersion: null });
+  expect(await dismissVersionNotice(db, actor, "0.1.0")).toEqual({ seenVersion: "0.1.0" });
+  expect(await versionNoticeSeen(db, { ...actor })).toEqual({ seenVersion: "0.1.0" });
+  // Closing the note for a newer version replaces it.
+  await dismissVersionNotice(db, actor, "0.2.0");
+  expect(await versionNoticeSeen(db, actor)).toEqual({ seenVersion: "0.2.0" });
+  // Only their own record.
+  expect(await versionNoticeSeen(db, { userId: other.id, role: "part_time_staff" })).toEqual({ seenVersion: null });
+  // It leaves updated_at alone, so an open staff edit doesn't go stale.
+  const after = (await db.select().from(schema.users).where(eq(schema.users.id, invited.id)))[0];
+  expect(after.updatedAt).toEqual(before.updatedAt);
 });

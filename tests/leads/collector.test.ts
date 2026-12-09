@@ -158,9 +158,15 @@ describe("no credentials in the repo (AC3)", () => {
       expect(line).toMatch(/\$\{\{ secrets\.[A-Z_]+ \}\}/);
   });
 
-  it("uses no secrets in the Flowbase CI workflow", () => {
-    for (const path of files(".github/workflows"))
-      expect(readFileSync(path, "utf8")).not.toMatch(/secrets\./);
+  // FLOW-797: the only secrets are the dev site deploy's (the `dev`
+  // environment); no collector credential is in any workflow.
+  it("uses no secrets in the Flowbase workflows but the dev site deploy's", () => {
+    const allowed = new Set(["CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID", "DEV_DATABASE_URL"]);
+    for (const path of files(".github/workflows")) {
+      const used = [...readFileSync(path, "utf8").matchAll(/secrets\.(\w+)/g)].map((match) => match[1]);
+      expect(used.filter((name) => !allowed.has(name)), path).toEqual([]);
+      if (!path.endsWith("ci.yml")) expect(used, path).toEqual([]);
+    }
   });
 });
 

@@ -39,7 +39,7 @@ Worktrees sit beside the main checkout (`Flowbase`) in the same parent folder, o
 - **Automation** (the Linear GitHub app) performs every status transition: to In Progress when a branch or draft PR with the key appears, to In Review when the PR is opened for review, to Done when it merges into `main`. If a status looks wrong, report it to the developer. Do not fix it.
 - **Issue key linking**: automation matches work to tickets by key, so every branch name, PR title, and commit message contains the key (`FLOW-123`).
 - **CI** (`.github/workflows/ci.yml`) is the only test authority. Read a failure from the job `ci-ok` names. Jobs, shards and tiers: `docs/development.md`, "CI and testing". Never hand-edit `tests/e2e/timings.json`; only `node scripts/e2e-timings.mjs refresh` writes it (FLOW-497).
-- **How much CI runs** (FLOW-548): a PR push runs the tests its changes affect (Markdown and `docs/` run none); a push that only merges `main` runs the essentials; a merge to `main` runs the full suite, and production deploys only after it passes. A red `main` opens the issue "CI: the full suite is failing on main": fix it first. For a risky cross-cutting change, run the full suite on the PR (Actions → Platform quality → Run workflow).
+- **How much CI runs** (FLOW-548): a PR push runs the tests its changes affect (Markdown and `docs/` run none); a push that only merges `main` runs the essentials; a merge to `main` runs the full suite and, when it passes, deploys the dev site (`dev.acecrm.cloud`). Production updates only when the developer runs the Release workflow (FLOW-797, `docs/development.md`, Deploy), and Release refuses while `main` is red. A red `main` opens the issue "CI: the full suite is failing on main": fix it first. For a risky cross-cutting change, run the full suite on the PR (Actions → Platform quality → Run workflow).
   - Put new screens, routes, record modules and specs in their area's folder (README → Folder map); a file added to a flat folder (`src/services/`, `shared/`) goes into its area's `paths` in `tests/e2e/areas.json`. `tests/core/select-e2e.test.ts` fails on a spec in no area or a path that no longer exists.
 - **Developer-only actions**: merging PRs (squash merge), closing rejected PRs, deciding what happens to their tickets.
 
@@ -117,6 +117,11 @@ Start only when the developer prompts you with a ticket key (or several keys, se
 - Every routed page must render a `PageGrid` with stable `Block` ids around its sections (FLOW-283). `tests/settings/page-layout-coverage.test.ts` follows routed components and fails for uncovered pages. Print views, sign-in and offline BEO screens are exempt; redirects render no page. Keep record data in its own editor.
 - The Admin's saved wording and layouts are matched by key (FLOW-277). Renaming or removing a wording key, a layout `Block` id or a field-card id needs an entry in `shared/live-edit-renames.ts` (rename or `removed`); never rename a nav `copyId`. Regenerate `shared/generated/live-edit-keys.json` with `npm run live-edit:keys` (a generator, not a check) and commit it. CI fails on a stale manifest or a key lost without an entry. Details: `docs/live-text-editing.md`.
 - Write or update tests for every delivered AC and for edge cases and regressions the change risks: Vitest in `tests/`, Playwright in `tests/e2e/`.
+- **Changelog entry** (FLOW-796): a PR that changes something a user can see adds one new file in `changelog/unreleased/` (`flow-123-short-slug.json`; format in `changelog/README.md`): kind `New`, `Improved` or `Fixed`, one plain-words sentence for staff, the area, an optional app path and the keys. Staff read it in Help › What's new after the next release, so write what they will notice, not what the code does; never a FLOW key or a code term in the sentence. A batch PR may list several entries in its file. A PR that changes nothing visible (tests, CI, docs, refactors) adds none and, if it touches `src/` or `worker/routes/`, gets the `no-changelog` label as soon as it is opened (CI's `static` job reads the label when it runs; after adding it later, re-run the failed job).
+  - Good: `{ "kind": "Improved", "text": "The staffing person picker shows who is free, busy part of the day or unavailable.", "area": "Staffing", "link": "/staffing/schedule", "keys": ["FLOW-772"] }`
+  - Good: `{ "kind": "Fixed", "text": "BEO prints and PDFs show the header on the first page only.", "area": "Documents", "keys": ["FLOW-683"] }`
+  - Bad: `"FLOW-772: PersonPicker popover with availability"` (a ticket key and a component name; staff don't know either).
+  - Bad: `"Refactored useCardRows to read real values while editing"` (describes code, and nothing a user can see changed: no entry, `no-changelog` label instead).
 - **Stale tests** (FLOW-557): before committing a behavior or wording change, grep `tests/` and `tests/e2e/` for the old label, role name, `<T id>`, route, `Block` id or error text, and update every hit in the same commit.
 - **UI changes**: for every screen the change touches, add a Playwright check at **1280×800 with the editor open** (`startEditing`, the inspector docked) that the changed controls are visible and `expectNoCrowding` passes on them. Narrow screens hide crowding that wide ones don't.
 - While coding you may run single checks (`npm run typecheck`, `npx eslint <files>`, `npx vitest run <test files>`), never Playwright (§3). Before a push, run the pre-push check in §4.5; CI remains the authority.
@@ -128,6 +133,7 @@ Start only when the developer prompts you with a ticket key (or several keys, se
 1. Mark each AC delivered or not delivered. Unfinished or untested work is not delivered.
 2. If any AC is not delivered, complete §6 first.
 3. List manual checks the developer must do for anything automated tests cannot cover.
+4. Changelog: a user-visible change has its `changelog/unreleased/` file; anything else touching `src/` or `worker/routes/` gets the `no-changelog` label (§4.3).
 
 ### 4.5 Open the PR
 **Pre-push check** (FLOW-553). Before every push, including a push that only merges `main` (§4.6 step 3), `npm run verify` must pass: what CI's `static` and `unit` jobs would run for the branch's diff from `origin/main` (both typechecks, ESLint on the changed files, docs links, the live-edit keys manifest, and Vitest on CI's affected selection from `scripts/select-tests.mjs`, including source-scanning tests). A docs-only branch runs only the docs link check. One line per check; full output only for a failure, with the whole log under `.git/flowbase-verify/`.
@@ -155,6 +161,9 @@ Closes FLOW-123
 
 ## Tests
 - <test file>: <what it covers>
+
+## Changelog
+- <the entry's sentence, or "None: nothing visible (no-changelog)">
 
 ## Manual checks
 - <steps for the developer>

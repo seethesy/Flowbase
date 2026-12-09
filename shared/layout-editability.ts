@@ -218,7 +218,9 @@ export const partBlocks: Record<string, PartKind> = {
   ...parts("marketing.socials", "notes", ["notes"]),
   ...parts("notifications.settings", "form", ["preferences"]),
   // FLOW-710: Help & resources and Page not found.
-  ...parts("help.page", "no-source", ["how-to", "contact"]),
+  ...parts("help.page", "no-source", ["how-to", "contact", "whats-new"]),
+  // FLOW-798: every released version, from the changelog file.
+  ...parts("help-changelog.page", "no-source", ["versions"]),
   ...parts("help.page", "controls", ["shortcuts"]),
   ...parts("not-found.page", "controls", ["content"]),
   ...parts("production.overview", "planning", ["days", "readiness"]),

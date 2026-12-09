@@ -24,6 +24,7 @@
     "app-update.notice.save-first": [],
     "app-update.route-error.loading-new-version": [],
     "app-update.route-error.unable-to-display": [],
+    "app.dev-site-banner": [],
     "approval-queue.approval-queue.approvals": [],
     "approval-queue.approval-queue.approve": [],
     "approval-queue.approval-queue.approve-edited": [],
@@ -1453,6 +1454,14 @@
     "heading-overview.reports.title": [],
     "heading-overview.sales.eyebrow": [],
     "heading-overview.sales.title": [],
+    "help-changelog.page.current": [],
+    "help-changelog.page.empty": [],
+    "help-changelog.page.search.placeholder": [],
+    "help-changelog.page.title": [],
+    "help-changelog.page.version": [
+      "version"
+    ],
+    "help-changelog.page.versions": [],
     "help.contact.ask-admin": [],
     "help.contact.title": [],
     "help.how-to.availability": [],
@@ -1467,9 +1476,25 @@
     "help.how-to.menu.area": [],
     "help.how-to.title": [],
     "help.page.title": [],
+    "help.page.version": [
+      "version"
+    ],
     "help.shortcuts.close": [],
     "help.shortcuts.search": [],
     "help.shortcuts.title": [],
+    "help.whats-new.kind.fixed": [],
+    "help.whats-new.kind.improved": [],
+    "help.whats-new.kind.new": [],
+    "help.whats-new.none": [],
+    "help.whats-new.open": [],
+    "help.whats-new.see-all": [],
+    "help.whats-new.title": [],
+    "help.whats-new.updated": [
+      "date"
+    ],
+    "help.whats-new.version": [
+      "version"
+    ],
     "imports.commit-summary.imported": [],
     "imports.commit-summary.imported-created-updated-unchanged-failed": [
       "created",
@@ -2443,6 +2468,7 @@
     "nav.vendors": [],
     "nav.venue": [],
     "nav.website": [],
+    "nav.whats-new": [],
     "nav.workspace": [],
     "not-found.page.back": [],
     "not-found.page.message": [
@@ -4572,6 +4598,14 @@
     "tracking-notice.tracking-notice.less": [],
     "tracking-notice.tracking-notice.more": [],
     "tracking-notice.tracking-notice.summary": [],
+    "update-note.update-note.close": [],
+    "update-note.update-note.more": [
+      "count"
+    ],
+    "update-note.update-note.see": [],
+    "update-note.update-note.title": [
+      "version"
+    ],
     "usage.usage-page.current-usage": [],
     "usage.usage-page.free-tier-limits": [],
     "usage.usage-page.save-limits": [],
@@ -5036,11 +5070,18 @@
       ],
       "fieldCards": []
     },
+    "help-changelog.page": {
+      "blocks": [
+        "versions"
+      ],
+      "fieldCards": []
+    },
     "help.page": {
       "blocks": [
         "contact",
         "how-to",
-        "shortcuts"
+        "shortcuts",
+        "whats-new"
       ],
       "fieldCards": []
     },

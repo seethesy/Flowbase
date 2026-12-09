@@ -24,7 +24,7 @@ Where to look for evidence that a manual step happened, from a cloud session or 
 | Ops runs | `gh api "repos/seethesy/flowbase-ops/actions/runs?per_page=10" --jq '.workflow_runs[] \| "\(.name) \(.event) \(.conclusion) \(.created_at)"'` | Ops secret names and values are refused by the cloud proxy: can't read |
 | Ops commits | `gh api "repos/seethesy/flowbase-ops/commits?per_page=8"` | When the workflows were last changed |
 | Developer's commit email | `gh api "repos/seethesy/Flowbase/commits?author=seethesy&per_page=5" --jq '.[].commit.author.email'` | `…@users.noreply.github.com` = private email on |
-| Commit to pin for ops | `for s in $(git log origin/main --first-parent --format=%H -5); do echo "$s $(gh api repos/seethesy/Flowbase/commits/$s/check-runs?per_page=100 --jq '[.check_runs[]\|select(.name=="ci-ok" or .name=="promote")\|"\(.name)=\(.conclusion)"]\|join(",")')"; done` | Newest with both `success`. Then follow `docs/restore.md`, "Update the scripts the ops repo runs", step 1, for what changed |
+| Commit to pin for ops | `for s in $(git log origin/main --first-parent --format=%H -5); do echo "$s $(gh api repos/seethesy/Flowbase/commits/$s/check-runs?per_page=100 --jq '[.check_runs[]\|select(.name=="ci-ok")\|"\(.name)=\(.conclusion)"]\|join(",")')"; done` | Newest with `ci-ok=success`. Then follow `docs/restore.md`, "Update the scripts the ops repo runs", step 1, for what changed |
 
 ## Supabase (MCP)
 

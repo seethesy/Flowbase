@@ -64,6 +64,9 @@ export const users = pgTable(
     // FLOW-712: when this person pressed Got it on the time tracking notice
     // (null: not yet), so it stays dismissed on every device and browser.
     trackingNoticeSeenAt: timestamptz("tracking_notice_seen_at"),
+    // FLOW-798: the newest version whose after-update note this person has seen
+    // or closed (null: never recorded), so it shows once per version.
+    seenVersion: text("seen_version"),
   },
   (table) => [
     // Staff without accounts have no email, so only real addresses are unique.

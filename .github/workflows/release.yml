@@ -1,0 +1,122 @@
+name: Release
+# FLOW-797: production updates only when someone runs this (GitHub › Actions ›
+# Release › Run workflow, on `main`). It checks that main's latest commit passed
+# the full suite, bumps the version, moves changelog/unreleased/ under it
+# (scripts/release.mjs), and commits that as "Release vX.Y.Z" on a
+# `release/vX.Y.Z` branch. The main and production rulesets require `ci-ok` on
+# a commit before either branch may point at it, so the workflow starts CI's
+# full suite on that branch, waits for it, then fast-forwards `main` to the
+# release commit, tags it `vX.Y.Z` and fast-forwards `production`, which
+# Workers Builds deploys (docs/development.md, Deploy).
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "Which number goes up: patch (fixes only), minor (new or improved things), major"
+        type: choice
+        options: [patch, minor, major]
+        default: minor
+permissions:
+  contents: read
+concurrency:
+  group: release
+  cancel-in-progress: false
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    permissions:
+      contents: write
+      actions: write
+      checks: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      SHA: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      # Refused first when there is nothing to release, so that message wins.
+      - name: Stamp the version and the changelog
+        id: stamp
+        run: node scripts/release.mjs "${{ inputs.bump }}"
+      - name: Check main's latest commit passed the full suite
+        run: |
+          # The newest full run (a push to main or a manual run) of CI on this commit.
+          run=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$SHA&per_page=20" \
+            --jq '[.workflow_runs[] | select(.event == "push" or .event == "workflow_dispatch")] | sort_by(.created_at) | last | "\(.id) \(.status)"')
+          if [ -z "$run" ] || [ "$run" = "null null" ]; then
+            echo "::error::main's latest commit ${SHA:0:7} has no full CI run yet. Wait for it, or run CI on main (Actions › Platform quality › Run workflow)."
+            exit 1
+          fi
+          set -- $run
+          if [ "$2" != "completed" ]; then
+            echo "::error::CI is still running on main's latest commit ${SHA:0:7}. Run Release again once it is green."
+            exit 1
+          fi
+          ok=$(gh api "repos/$REPO/actions/runs/$1/jobs?per_page=100" --jq '[.jobs[] | select(.name == "ci-ok")][0].conclusion')
+          if [ "$ok" != "success" ]; then
+            echo "::error::main's latest full CI run is red (ci-ok: $ok). Fix main, then run Release again. Run: https://github.com/$REPO/actions/runs/$1"
+            exit 1
+          fi
+          echo "main's latest commit ${SHA:0:7} passed the full suite (run $1)."
+      - name: Commit the release on its own branch
+        id: commit
+        env:
+          VERSION: ${{ steps.stamp.outputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A package.json package-lock.json shared/changelog.json changelog/
+          git commit -q -m "Release v$VERSION"
+          git push -q origin "HEAD:refs/heads/release/v$VERSION"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      # Pushes made with this workflow's token start no workflows, but a manual
+      # run does: CI runs its full suite on the release branch.
+      - name: Run the full suite on the release commit
+        env:
+          VERSION: ${{ steps.stamp.outputs.version }}
+          RELEASE_SHA: ${{ steps.commit.outputs.sha }}
+        run: |
+          gh api -X POST "repos/$REPO/actions/workflows/ci.yml/dispatches" -f ref="release/v$VERSION" > /dev/null
+          for attempt in $(seq 1 30); do
+            run=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$RELEASE_SHA&event=workflow_dispatch&per_page=5" --jq '.workflow_runs[0].id // empty')
+            [ -n "$run" ] && break
+            sleep 10
+          done
+          if [ -z "$run" ]; then echo "::error::CI did not start on release/v$VERSION."; exit 1; fi
+          echo "CI run: https://github.com/$REPO/actions/runs/$run"
+          while [ "$(gh api "repos/$REPO/actions/runs/$run" --jq .status)" != "completed" ]; do sleep 30; done
+          ok=$(gh api "repos/$REPO/actions/runs/$run/jobs?per_page=100" --jq '[.jobs[] | select(.name == "ci-ok")][0].conclusion')
+          if [ "$ok" != "success" ]; then
+            echo "::error::The full suite failed on the release commit (ci-ok: $ok): https://github.com/$REPO/actions/runs/$run. Nothing was released. Fix what failed (or, for a flaky test, simply run Release again)."
+            exit 1
+          fi
+      - name: Move main, tag and move production
+        env:
+          VERSION: ${{ steps.stamp.outputs.version }}
+          RELEASE_SHA: ${{ steps.commit.outputs.sha }}
+        run: |
+          # force=false: only a fast-forward. It fails when something merged into
+          # main while the release was checked; run Release again then.
+          if ! gh api -X PATCH "repos/$REPO/git/refs/heads/main" -f sha="$RELEASE_SHA" -F force=false > /dev/null; then
+            echo "::error::main moved while the release was checked, so nothing was released. Run Release again."
+            exit 1
+          fi
+          gh api -X POST "repos/$REPO/git/refs" -f ref="refs/tags/v$VERSION" -f sha="$RELEASE_SHA" > /dev/null
+          if gh api "repos/$REPO/git/ref/heads/production" > /dev/null 2>&1; then
+            gh api -X PATCH "repos/$REPO/git/refs/heads/production" -f sha="$RELEASE_SHA" -F force=false > /dev/null
+          else
+            gh api -X POST "repos/$REPO/git/refs" -f ref=refs/heads/production -f sha="$RELEASE_SHA" > /dev/null
+          fi
+          echo "Released v$VERSION ($RELEASE_SHA): main, tag v$VERSION and production point at it; Workers Builds deploys production now." >> "$GITHUB_STEP_SUMMARY"
+      - name: Remove the release branch
+        if: always() && steps.commit.outcome == 'success'
+        env:
+          VERSION: ${{ steps.stamp.outputs.version }}
+        run: gh api -X DELETE "repos/$REPO/git/refs/heads/release/v$VERSION" > /dev/null || true

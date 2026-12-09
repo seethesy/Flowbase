@@ -27,7 +27,9 @@ import { fullSuite, globToRegExp, listSpecs, readMap, selectSpecs, shardMatrix }
 export const DB_SHARDS = 2;
 
 // Changes no test can notice.
-export const NO_TESTS = ["**/*.md", "docs/**", ".gitattributes", ".ignore"];
+// FLOW-796: changelog/unreleased/ entries are read only by a Release and by
+// tests/core/changelog.test.ts, which scans the folder.
+export const NO_TESTS = ["**/*.md", "docs/**", ".gitattributes", ".ignore", "changelog/**"];
 // Config every Vitest suite depends on: a change runs all of them in full.
 export const VITEST_FULL = [
   "package.json",

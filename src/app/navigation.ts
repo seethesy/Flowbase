@@ -294,6 +294,8 @@ const subPages: Record<string, NavLabel> = {
   // FLOW-741: the bulk file imports, below Settings › Imports.
   "/settings/imports/files/proposals": { copyId: "import-proposals", label: "Import proposals" },
   "/settings/imports/files/beos": { copyId: "import-beos", label: "Import BEOs" },
+  // FLOW-798: every released version, below Help & resources.
+  "/help/changelog": { copyId: "whats-new", label: "What's new" },
 };
 // Path segments with no page of their own that still get a crumb, linking where
 // their pages are listed: every import page sits under Settings › Imports
