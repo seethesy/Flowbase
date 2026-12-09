@@ -24,7 +24,7 @@ Single source of truth for Claude Code and Codex when implementing FLOW tickets 
 
 **History**: FLOW tickets were tracked in Jira until FLOW-754 imported every one of them into Linear with the same key (FLOW-1 onwards) on 2026-12-08. Imported issues carry the `Migrated` label. The old Jira project is a read-only archive; never write to it.
 
-Worktrees sit beside the main checkout (`Flowbase`) in the same parent folder, on Windows and macOS (`../Flowbase-Claude`). Claude and Codex may run at the same time: work only in your own worktree and branches, never in the other agent's or the main checkout. Read `Flowbase-Data` only when a ticket needs a real source file; never write to it.
+Worktrees sit beside the main checkout (`Flowbase`) in the same parent folder, on Windows and macOS (`../Flowbase-Claude`; on the developer's Windows PC `C:\Coding-Projects\Flowbase-Repo\Flowbase`, `Flowbase-Claude`, `Flowbase-Codex`). Claude and Codex may run at the same time: work only in your own worktree and branches, never in the other agent's or the main checkout. The main checkout, the two agent worktrees, `main` and the base branches `Flowbase-Claude` and `Flowbase-Codex` are permanent: every new branch is built from a base branch, so never remove or delete them. Every other worktree (for example one Claude Code makes under `.claude/worktrees/`) and every ticket branch is temporary and is removed after its PR merges or closes (§4.8). Read `Flowbase-Data` only when a ticket needs a real source file; never write to it.
 
 **Cloud sessions** (Claude Code on the web, Claude projects) have no worktree. Use the branch the session assigns, even when it carries no key; then the key goes in the PR title and in every commit message. Use `gh api` where `gh pr` and `gh issue` are unavailable.
 
@@ -49,6 +49,8 @@ Never:
 - run Playwright locally: no `npm run verify:e2e`, `npx playwright test` or `npm run test:e2e*`, not even one spec. CI runs every Playwright spec the change affects; read its result (§4.6);
 - run the full suite, the DB tests or `npm run build` locally (`npm run verify`, §4.5, runs what it needs itself);
 - run `git reset --hard`, `git clean`, `git stash`, `git checkout -- <path>`, `git rebase`, or `git push --force*`;
+- leave build or test output in a checkout: delete any `dist/`, `test-results/`, `playwright-report/`, `coverage/` or other output folder you created before you finish (§4.8);
+- remove the main checkout or the `Flowbase-Claude` / `Flowbase-Codex` worktrees, or delete `main` or their base branches (§1);
 - discard, overwrite, or commit changes you did not make;
 - invent product decisions, file paths, APIs, or issue keys;
 - explore the repo beyond what the current task needs;
@@ -58,7 +60,7 @@ When blocked, stop and tell the developer the exact obstacle and what you need. 
 
 ## 4. Implementing a ticket
 
-Start only when the developer prompts you with a ticket key (or several keys, see §5).
+Start only when the developer prompts you with a ticket key (or several keys, see §5). Before you start, clean up after your earlier PRs that have merged or closed since (§4.8).
 
 ### 4.1 Read
 1. Fetch the issue with its description, labels, status, project and relations, then read its comments separately (Linear returns comments apart from the issue). Read every AC, Q, and A.
@@ -164,18 +166,29 @@ One `Closes FLOW-<n>` line per delivered ticket, right under the `Linear:` line,
 
 ### 4.6 CI and hand-off
 1. `gh pr checks <pr> --watch`
-2. On failure: Claude Code asks the **`ci-triage`** subagent (PR number or run id), including for CI auto-fix events, and works from the list it returns; never read `--log-failed` or job logs in the main conversation. Codex runs `node scripts/ci-failures.mjs --pr <number>` (or `--run <run id>`), which prints the same list. Fix, commit, run the pre-push check (§4.5), push once. After 5 failed fix attempts, stop and report. When the developer has turned on CI auto-fix for the PR, the same limit applies to fixes you push on its events.
+2. On failure: Claude Code asks the **`ci-triage`** subagent (PR number or run id), including for CI auto-fix events, and works from the list it returns; never read `--log-failed` or job logs in the main conversation. Codex runs `node scripts/ci-failures.mjs --pr <number>` (or `--run <run id>`), which prints the same list. Fix, commit, run the pre-push check (§4.5), push once. After 3 failed fix attempts, stop and report. When the developer has turned on CI auto-fix for the PR, the same limit applies to fixes you push on its events. The one exception is a combined PR (§5.2), which keeps fixing until the full suite passes.
 3. To bring the branch up to date with `main`, `git merge origin/main` and push that merge on its own, with no other changes, so CI runs only the essentials (§2). The pre-push check (§4.5) runs for this push too. Never rebase.
 4. When CI passes, report to the developer: PR link, CI result (affected tests), follow-up tickets, manual checks. Then stop.
 
 ### 4.7 After hand-off
 - Changes requested: same branch, same PR, then §4.6.
-- Merged: nothing to do; automation moves the ticket to Done.
-- Closed without merging: do nothing unless the developer instructs.
+- Merged: automation moves the ticket to Done. Clean up (§4.8).
+- Closed without merging: leave the tickets as they are unless the developer instructs. Clean up (§4.8), but keep the remote branch unless all its commits are in `main`.
+
+### 4.8 Clean up
+Do this as soon as you learn that one of your PRs merged or closed (a PR event, the developer telling you, or the check at the start of your next task, §4), from the main checkout or your own agent worktree (§1), never from the worktree you are removing. It never touches the permanent checkouts and branches in §1, or another agent's branches.
+1. **Find your finished branches.** For each of your local ticket branches (`git branch --list "claude/*"`; Codex: `"codex/*"`), look up its PR: `gh api "repos/seethesy/Flowbase/pulls?state=all&head=seethesy:<branch>" --jq '.[0] | "\(.number) \(.state) \(.merged_at)"'`. Clean up only a branch whose PR is `closed`. A branch with an open PR, or with no PR and commits that are not on `origin`, stays.
+2. **Remove its worktree**, if it has one (`git worktree list`): `git worktree remove <path>`, then `git worktree prune`. If git refuses because the worktree has changes, stop and report them; never add `--force`.
+3. **Delete the local branch**: `git branch -D <branch>` (squash merges leave commits that `git branch -d` does not see as merged). For a PR that closed without merging, first check that `git log origin/<branch>..<branch>` prints nothing, so no unpushed work is lost; otherwise stop and report.
+4. **Delete the remote branch** when the PR merged, or when it closed and `git merge-base --is-ancestor origin/<branch> origin/main` succeeds (all its commits are in `main`): `gh api -X DELETE repos/seethesy/Flowbase/git/refs/heads/<branch>`. The PR page can restore it. Otherwise keep it: the developer decides what happens to closed, unmerged work.
+5. **Delete build and test output** you left in the checkout: `dist/`, `test-results/`, `playwright-report/`, `coverage/`, `e2e-timings/` and any `*.tar.gz`. Delete them by name (`rm -rf dist test-results`; PowerShell: `Remove-Item -Recurse -Force dist, test-results`), never with `git clean` (§3). `node_modules/`, `.env*` and `.dev.vars*` stay.
+6. Run `git fetch --prune` so deleted remote branches drop out of `git branch -r`, and report in one line what you removed.
+
+Cloud sessions have no worktree and lose their container, so only step 4 applies there.
 
 ## 5. Multiple tickets
 
-When asked to implement several tickets, or a batch (`batch-<slug>` label, §8), always use one Batch PR.
+When asked to implement several tickets, or a batch (`batch-<slug>` label, §8), always use one Batch PR. To merge several open PRs into one, see §5.2.
 
 ### 5.1 Batch PR
 - A batch: fetch the FLOW team's issues with the label `batch-<slug>`, ordered by key, then implement in the order of each ticket's `Batch:` line.
@@ -184,6 +197,9 @@ When asked to implement several tickets, or a batch (`batch-<slug>` label, §8),
 - PR title: every key, e.g. `FLOW-12, FLOW-13: <summary>`. Body: one `Closes` line per delivered ticket (§4.5) and one AC checklist per ticket.
 - Commits: the key(s) each commit serves.
 - Apply §4.4 to every ticket in the batch.
+
+### 5.2 Combined PR
+When the developer asks to combine or stack open PRs into one PR (merged onto current `main`, conflicts and migration numbers fixed, the full suite green), use the `combine-prs` skill (`.claude/skills/combine-prs/`). A combined PR runs the full suite, not the affected tests, and is exempt from the 3-attempt limit in §4.6: keep fixing until CI is green.
 
 ## 6. Partial delivery
 
