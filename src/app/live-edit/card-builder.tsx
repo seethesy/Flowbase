@@ -23,7 +23,11 @@ import { addFieldBox, addTextBox, emptyBoxGrid, variantNames } from "./box-edito
 import { ColumnPicker } from "./column-picker";
 import { usePermissions } from "../permissions";
 import { cardSourceKey } from "../../../shared/card-source";
-import { pickerSource, recordPickerNouns, recordPickerOffered } from "../../../shared/record-picker";
+import { pickerSource, recordOwnPage, recordPickerDetailPath, recordPickerNouns, recordPickerOffered } from "../../../shared/record-picker";
+import { RecordPicker } from "../../components/record-picker";
+import { useQuery } from "@tanstack/react-query";
+import { queryClient } from "../queryClient";
+import { cardsApi } from "../../services/layout";
 
 
 // An organizer's settings (FLOW-256/327), shown in the inspector's Content tab
@@ -103,14 +107,18 @@ export function withPickedFields(card: CardConfig, keys: string[]): CardConfig {
     const columns = card.display.columns;
     return { ...card, display: { type: "table", columns: keys.map((key) => columns.find((column) => column.key === key) ?? { key }) } };
   }
+  return { ...card, display: { type: "boxes", ...pickFieldBoxes(boxGridOf(card.display), keys) } };
+}
+
+// A boxes grid with exactly these fields (a Fields organizer, and FLOW-770 a
+// record page's field card): an unpicked field's cell is left empty; a picked
+// one goes into the first empty cell, or a new row at the bottom (FLOW-390).
+export function pickFieldBoxes(current: BoxGrid, keys: string[]): BoxGrid {
   const wanted = new Set(keys);
-  const current = boxGridOf(card.display);
-  // An unpicked field's cell is left empty; a picked one goes into the first
-  // empty cell, or a new row at the bottom (FLOW-390).
   let container: BoxGrid = { ...current, boxes: current.boxes.filter((box) => box.kind !== "field" || layoutItemGone(box) || wanted.has(box.field!)) };
-  const placed = new Set(pickedFields({ ...card, display: { type: "boxes", ...container } }));
+  const placed = new Set(container.boxes.filter((box) => box.kind === "field" && !layoutItemGone(box)).map((box) => box.field!));
   for (const key of keys) if (!placed.has(key)) container = addFieldBox(container, key);
-  return { ...card, display: { type: "boxes", ...container } };
+  return container;
 }
 
 // Switching Table | Boxes carries the picked fields over.
@@ -134,15 +142,18 @@ export function cardSaveProblem(card: CardConfig, source: SourceKey | null): str
 }
 
 // One field picker for both displays (FLOW-327; FLOW-459: one list with drag
-// handles, checkboxes and, for boxes, "Label ✓"): the picked fields in their
-// order with handles and arrows, then search and the rest.
-function FieldPicker({
+// handles, checkboxes and, for boxes, "Show label ✓"): the picked fields in
+// their order with handles and arrows, then search and the rest (FLOW-770: not
+// on a field card, whose "+ Add a field" adds).
+export function FieldPicker({
   fields,
   picked,
   noun,
   onChange,
   labels,
+  more = true,
 }: {
+  more?: boolean;
   fields: FieldDef[];
   picked: string[];
   noun: "columns" | "fields";
@@ -196,9 +207,10 @@ function FieldPicker({
                 {label(key)}
               </label>
               {labels && (
+                // FLOW-769: "Show label", not a bare "Label".
                 <label className="layout-field-label-toggle" title="Show this field's label">
-                  <RoundCheck checked={labels.shown(key)} aria-label={`Label of ${label(key)}`} onChange={(event) => labels.set(key, event.target.checked)} />
-                  Label
+                  <RoundCheck checked={labels.shown(key)} aria-label={`Show the label of ${label(key)}`} onChange={(event) => labels.set(key, event.target.checked)} />
+                  Show label
                 </label>
               )}
               <span className="layout-column-moves">
@@ -213,6 +225,7 @@ function FieldPicker({
           ))}
         </ol>
       )}
+      {more && <>
       <input type="search" aria-label="Search fields" placeholder="Search fields…" value={search} onChange={(event) => setSearch(event.target.value)} />
       <ul className="layout-field-options" aria-label="More fields">
         {rest.map((field) => (
@@ -225,20 +238,61 @@ function FieldPicker({
         ))}
         {!rest.length && <li className="muted">{term ? "No field matches." : "Every field is shown."}</li>}
       </ul>
+      </>}
     </div>
+  );
+}
+
+// FLOW-769: a Fields organizer's Which record, off its source's record page:
+// People pick one (each viewer, with the record picker) or Always the same one
+// (the record the Admin picks here). Choosing Always the same one applies once
+// a record is picked.
+function WhichRecord({ source, record, onChange }: { source: SourceKey; record: string | undefined; onChange: (record: string | undefined) => void }) {
+  const [fixing, setFixing] = useState(false);
+  const mode = record || fixing ? "fixed" : "pick";
+  const name = `which-record-${source}`;
+  const picked = useQuery({
+    queryKey: ["layout-card-fixed", source, record],
+    queryFn: () => cardsApi.rows(recordPickerDetailPath(source, record!, []), true),
+    enabled: Boolean(record),
+  }, queryClient);
+  return (
+    <fieldset className="layout-which-record">
+      <legend>Which record</legend>
+      <label className="layout-which-record__option">
+        <input type="radio" name={name} checked={mode === "pick"} onChange={() => { setFixing(false); onChange(undefined); }} />
+        People pick one
+      </label>
+      <small className="layout-field-help">{`Each viewer picks ${recordPickerNouns[source]}; their pick is remembered.`}</small>
+      <label className="layout-which-record__option">
+        <input type="radio" name={name} checked={mode === "fixed"} onChange={() => setFixing(true)} />
+        Always the same one
+      </label>
+      {mode === "fixed" && (
+        <>
+          <RecordPicker source={source} value={record ?? null} picked={picked.data?.[0] ?? null} onPick={(id) => onChange(id)} label="Record" />
+          {!record && <small className="layout-field-help">Pick the record everyone sees here.</small>}
+        </>
+      )}
+    </fieldset>
   );
 }
 
 // FLOW-533: the Content tab's one "+ Add": the source's fields not shown
 // yet and, on a boxes card, Heading, Text and Note. The card's grid itself is
 // edited in its Layout tab and on the canvas.
-function AddMenu({
+export function AddMenu({
   fields,
   texts,
   onField,
   onText,
   kinds = textVariants,
+  label = "+ Add",
+  menuLabel = "Add to this card",
 }: {
+  // FLOW-770: a field card's "+ Add a field" and "+ Add text".
+  label?: string;
+  menuLabel?: string;
   fields: FieldDef[];
   texts: boolean;
   onField: (key: string) => void;
@@ -255,10 +309,10 @@ function AddMenu({
   return (
     <div className="layout-add-menu">
       <Button variant="outline" aria-expanded={open} aria-haspopup="menu" onClick={() => setOpen(!open)}>
-        + Add
+        {label}
       </Button>
       {open && (
-        <div className="layout-add-menu__list" role="menu" aria-label="Add to this card" onKeyDown={(event) => event.key === "Escape" && setOpen(false)}>
+        <div className="layout-add-menu__list" role="menu" aria-label={menuLabel} onKeyDown={(event) => event.key === "Escape" && setOpen(false)}>
           {fields.length > 0 && <span className="layout-add-menu__group">Fields</span>}
           {fields.map((field) => (
             <button key={field.key} type="button" role="menuitem" onClick={() => pick(() => onField(field.key))}>
@@ -320,9 +374,11 @@ export function CardContent({
   const source = cardSourceKey(card, recordSource);
   const fields = source && actor ? readableFields(actor, source) : [];
   const update = (changed: CardConfig) => {
-    // FLOW-585: the record picker goes with a Fields organizer over a main list.
-    const { picker, ...rest } = changed;
-    const next: CardConfig = picker && recordPickerOffered(changed, recordSource) ? changed : rest;
+    // FLOW-769: FLOW-585's picker switch is retired; Always the same one's
+    // record goes with a Fields organizer over a main list, off its record page.
+    const next: CardConfig = { ...changed };
+    delete next.picker;
+    if (!recordPickerOffered(next, recordSource)) delete next.record;
     setCard(next);
     if (cardSaveProblem(next, cardSourceKey(next, recordSource)) === null) {
       const parsed = cardConfigSchema.parse(next);
@@ -358,6 +414,9 @@ export function CardContent({
     : undefined;
   const addable = fields.filter((field) => !picked.includes(field.key));
   const contentOnly = Boolean(card.organizer);
+  // FLOW-769: a Fields organizer over a main list of records shows one record
+  // (Which record, or its record page's own); its boxes on the canvas show it.
+  const oneRecord = pickerSource(card) !== null;
   const titleError = !card.title.trim()
     ? "Enter a title. Save changes is refused until this organizer has one."
     : titleOptions?.taken(card.title)
@@ -430,13 +489,9 @@ export function CardContent({
         <p role="status" className="layout-scope-note">{`Not in this source, so dropped: ${dropped.join(", ")}.`}</p>
       )}
       {!lockSource && recordPickerOffered(card, recordSource) && (
-        <InspectorCheck
-          label="Show a record picker"
-          checked={Boolean(card.picker)}
-          onChange={(on) => set({ picker: on || undefined })}
-          hint={`Each viewer picks ${recordPickerNouns[pickerSource(card)!]} to show here; their pick is remembered.`}
-        />
+        <WhichRecord source={pickerSource(card)!} record={card.record} onChange={(record) => set({ record })} />
       )}
+      {recordOwnPage(card, recordSource) && <p className="layout-scope-note">Shows this page's record.</p>}
       {source && card.display.type === "table" && (
         // FLOW-768: a Table's columns, in the same Columns list as a built-in
         // table's (FLOW-767): check a "Not shown" one to add it. A column's own
@@ -465,7 +520,8 @@ export function CardContent({
           />
         </fieldset>
       )}
-      {isList && source && (
+      {/* FLOW-769: a Fields organizer that shows one record has no Which rows. */}
+      {isList && source && !oneRecord && (
         <fieldset className="layout-card-rows">
           <legend>Which rows</legend>
           {card.filters.length > 0 && (
@@ -600,7 +656,7 @@ export function CardContent({
           {`Not applied yet: ${problem}`}
         </p>
       )}
-      {!contentOnly && source && picked.length > 0 && (
+      {!contentOnly && source && picked.length > 0 && !oneRecord && (
         <section className="layout-card-preview" aria-label="Preview">
           <h3>Preview</h3>
           <small className="layout-field-help">The first rows, as you see them.</small>

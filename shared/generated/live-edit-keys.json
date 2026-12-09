@@ -2179,9 +2179,11 @@
     "kitchen-screen.uploaded-files.no-recipe-books.description": [],
     "kitchen-screen.uploaded-files.no-recipe-books.title": [],
     "kitchen-screen.uploaded-files.title": [],
+    "layout.custom-card.editing-example": [],
     "layout.custom-card.no-data": [],
     "layout.custom-card.no-fields": [],
     "layout.custom-card.no-source": [],
+    "layout.custom-card.record-unavailable": [],
     "layout.organizer-fold.rows.one": [
       "count"
     ],

@@ -10,8 +10,9 @@ import { T } from "../app/copy";
 import { usePermissions } from "../app/permissions";
 import { cardFields, cardRequestPath, cardsApi } from "../services/layout";
 import { BoxesView, FieldEditorContext } from "./layout-boxes";
-import { PickRecordPrompt, RecordPicker, useRecordPick } from "./record-picker";
-import { recordPickerDetailPath, recordPickerShown } from "../../shared/record-picker";
+import { PickRecordPrompt, RecordPicker, recordName, useRecordPick } from "./record-picker";
+import { recordExamplePath, recordFixed, recordOwnPage, recordPickerDetailPath, recordPickerShown } from "../../shared/record-picker";
+import { usePageLayoutContext } from "../app/live-edit/layout-context";
 import { ApiRequestError } from "../services/core";
 import { OrganizerTable } from "./organizer-table";
 import { CONTENT_ORGANIZER_SOURCE } from "../../shared/organizers";
@@ -55,27 +56,61 @@ export function cardProblem(
 // (FLOW-388), its "This record" cards show the saved values.
 export const refreshCards = () => queryClient.invalidateQueries({ queryKey: ["layout-card"] });
 
+// FLOW-769: the rows a card loads, as CustomCard and the editor's canvas
+// (OrganizerCanvas) both show them, from the same query. A Fields organizer
+// over a main list shows one record: the page's own on its source's record
+// page, the Admin's (Always the same one) or the viewer's pick (People pick
+// one). While editing, an organizer whose viewers pick shows the editor's
+// pick or, with none, the source's first record as an example, so its boxes
+// show real values.
+export function useCardRows(card: CardConfig, cardId: string, pageKey: string, record: Record_, editing = false) {
+  // FLOW-580: a Card or Note organizer shows its content and reads no rows.
+  const contentOnly = Boolean(card.organizer);
+  const recordSource = record?.source ?? null;
+  const target = contentOnly ? null : cardTarget(card, record);
+  const picker = contentOnly ? null : recordPickerShown(card, recordSource);
+  const fixed = contentOnly ? null : recordFixed(card, recordSource);
+  const own = !contentOnly && record && recordOwnPage(card, recordSource) ? record : null;
+  const [pick, setPick] = useRecordPick(pageKey, cardId);
+  const fields = cardFields(card);
+  const one = picker ? (pick ? { source: picker, id: pick } : null) : (fixed ?? own);
+  const example = editing && picker !== null && !pick;
+  const path = example
+    ? recordExamplePath(picker, fields)
+    : one ? recordPickerDetailPath(one.source, one.id, fields)
+    : picker ? null
+    : target ? cardRequestPath(card, target.source, record?.id ?? null, target.relationPath) : null;
+  const single = !example && (one !== null || card.source.type === "record");
+  const rows = useQuery({
+    queryKey: ["layout-card", target?.source ?? null, cardId, path],
+    queryFn: () => cardsApi.rows(path!, single),
+    enabled: path !== null,
+  }, queryClient);
+  // A pick (or the Admin's record) that is gone, or not the viewer's to see.
+  const lost = (picker !== null || fixed !== null) && !example && rows.error instanceof ApiRequestError && (rows.error.status === 404 || rows.error.status === 403);
+  const shown = (picker ?? fixed?.source) && !lost ? (rows.data?.[0] ?? null) : null;
+  // "Showing while you edit: <record>" names the record the boxes show.
+  const editingName = editing && shown && (picker ?? fixed?.source) ? recordName((picker ?? fixed?.source)!, shown) : null;
+  return { target, picker, fixed, pick, setPick, path, rows, lost, editingName };
+}
+
+// FLOW-769: the small line above an organizer's boxes while editing.
+export function EditingExample({ name }: { name: string }) {
+  return (
+    <p className="layout-card-example muted" role="note">
+      <T id="layout.custom-card.editing-example">Showing while you edit:</T> <strong>{name}</strong>
+    </p>
+  );
+}
+
 // preview (FLOW-327): the card builder's live preview, without the header's
 // layout controls. pageKey keeps a record picker's pick per page (FLOW-585).
 export function CustomCard({ card, cardId, record, pageKey = "preview", preview = false, titleHidden = false, organizer = false }: { card: CardConfig; cardId: string; record: Record_; pageKey?: string; preview?: boolean; titleHidden?: boolean; organizer?: boolean }) {
   const { actor } = usePermissions();
   const navigate = useNavigate();
-  // FLOW-580: a Card or Note organizer shows its content and reads no rows.
+  const editing = Boolean(usePageLayoutContext()?.editing) && !preview;
   const contentOnly = Boolean(card.organizer);
-  const target = contentOnly ? null : cardTarget(card, record);
-  // FLOW-585: with a record picker, the organizer shows the viewer's pick.
-  const picker = contentOnly ? null : recordPickerShown(card, record?.source ?? null);
-  const [pick, setPick] = useRecordPick(pageKey, cardId);
-  const path = picker
-    ? pick ? recordPickerDetailPath(picker, pick, cardFields(card)) : null
-    : target ? cardRequestPath(card, target.source, record?.id ?? null, target.relationPath) : null;
-  const rows = useQuery({
-    queryKey: ["layout-card", target?.source ?? null, cardId, path],
-    queryFn: () => cardsApi.rows(path!, picker !== null || card.source.type === "record"),
-    enabled: path !== null,
-  }, queryClient);
-  // A pick that is gone, or no longer the viewer's to see, asks for a new one.
-  const pickLost = picker !== null && rows.error instanceof ApiRequestError && (rows.error.status === 404 || rows.error.status === 403);
+  const { target, picker, fixed, pick, setPick, path, rows, lost: pickLost, editingName } = useCardRows(card, cardId, pageKey, record, editing);
   const source = target?.source;
   const problem = cardProblem(card, source ?? null, actor);
   // FLOW-463: a custom card folds when the Admin lets people collapse it. A
@@ -111,13 +146,18 @@ export function CustomCard({ card, cardId, record, pageKey = "preview", preview 
         </FoldBody>
       ) : (
       <FoldBody fold={fold}>
-      {picker && <RecordPicker source={picker} value={pick} picked={pickLost ? null : rows.data?.[0] ?? null} onPick={setPick} />}
+      {picker && <RecordPicker source={picker} value={pick} picked={pickLost || !pick ? null : rows.data?.[0] ?? null} onPick={setPick} />}
+      {editingName && <EditingExample name={editingName} />}
       {problem === "no-source" || !source ? (
         <p role="alert" className="error-message">
           <T id="layout.custom-card.no-source">This card's source isn't available on this page.</T>
         </p>
       ) : picker && (!path || pickLost) ? (
         <PickRecordPrompt source={picker} />
+      ) : fixed && pickLost ? (
+        <p role="alert" className="error-message">
+          <T id="layout.custom-card.record-unavailable">The record this card shows is gone, or isn't yours to see.</T>
+        </p>
       ) : !path ? (
         <p className="muted layout-card-empty">
           <T id="layout.custom-card.no-data">No data</T>

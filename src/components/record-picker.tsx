@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { fieldRegistry, type SourceKey } from "../../shared/fields";
 import { isRecordId, recordPickKey, recordPickerNouns, recordPickerSearchPath } from "../../shared/record-picker";
@@ -38,7 +38,8 @@ export function useRecordPick(pageKey: string, cardId: string): [string | null, 
   ];
 }
 
-const nameOf = (source: SourceKey, row: CardRow) => {
+// A record's name, as the picker and "Showing while you edit" (FLOW-769) say it.
+export const recordName = (source: SourceKey, row: CardRow) => {
   const value = row[fieldRegistry[source].titleField];
   return typeof value === "string" && value.trim() ? value : "Untitled";
 };
@@ -50,11 +51,14 @@ export function RecordPicker({
   value,
   picked,
   onPick,
+  label,
 }: {
   source: SourceKey;
   value: string | null;
   picked: CardRow | null;
   onPick: (id: string) => void;
+  // FLOW-769: the inspector's Always the same one names it "Record".
+  label?: ReactNode;
 }) {
   const [typed, setTyped] = useState("");
   const [text, setText] = useState("");
@@ -71,16 +75,16 @@ export function RecordPicker({
   }, queryClient);
   const options: DropdownOption[] = (results.data ?? [])
     .filter((row): row is CardRow & { id: string } => isRecordId(row.id))
-    .map((row) => ({ value: row.id, label: nameOf(source, row) }));
+    .map((row) => ({ value: row.id, label: recordName(source, row) }));
   if (value && picked && !options.some((option) => option.value === value))
-    options.unshift({ value, label: nameOf(source, picked) });
+    options.unshift({ value, label: recordName(source, picked) });
   const noun = recordPickerNouns[source] ?? "a record";
   const pickLabel = useCopy("layout.record-picker.pick", "Pick {record}", { record: noun });
   const choose = useCopy("layout.record-picker.placeholder", "Choose…");
   return (
     <div className="layout-record-picker">
       <span className="layout-record-picker__label">
-        <T id="layout.record-picker.showing">Showing</T>
+        {label ?? <T id="layout.record-picker.showing">Showing</T>}
       </span>
       <Dropdown
         variant="field"

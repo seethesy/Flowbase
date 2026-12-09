@@ -4,9 +4,10 @@ import { fallGala, juniper, lead } from "../fixtures";
 import { seedLeads, seedRecords } from "../database";
 import { choose } from "../dropdown";
 import type { Locator } from "@playwright/test";
-import { boxOf, builtin, edit, gridDoc, openGridPanel, putLayout, save, screenHeight, selectBlock, viewBlock, type Box } from "./page-grid-helpers";
-import { editorBar, select, inspector } from "../live-edit";
+import { boxOf, builtin, edit, editBlock, gridDoc, openGridPanel, putLayout, save, screenHeight, selectBlock, viewBlock, type Box } from "./page-grid-helpers";
+import { editorBar, select, inspector, inspectorTab } from "../live-edit";
 import { answerDialog } from "../dialog";
+import { expectNoCrowding } from "../no-crowding";
 import { defaultBoxGrid } from "../../../shared/page-grid";
 import { cancelEvent, editEvent, saveEvent } from "../event-page";
 
@@ -129,7 +130,7 @@ test("an Admin gives a card row its own columns, sets one to 30%, merges two cel
   const toolbar = editor.getByRole("toolbar", { name: "Fields of event-facts: layout" });
   // Selecting a box points the Grid panel at the card's grid.
   await select(page, editor.locator(".layout-card-box-frame").first(), "Event");
-  const panel = await openGridPanel(page);
+  let panel = await openGridPanel(page);
   await expect(panel.getByText("Grid: Fields of event-facts: grid")).toBeVisible();
   await panel.getByRole("button", { name: "Add a column to row 1" }).click();
   const width = panel.getByRole("textbox", { name: "Row 1, column 3 width (%)" });
@@ -139,15 +140,14 @@ test("an Admin gives a card row its own columns, sets one to 30%, merges two cel
   // Row 2 keeps its two columns.
   await expect(panel.getByRole("textbox", { name: "Row 2, column 3 width (%)" })).toHaveCount(0);
 
-  // Place Channel (not on the card yet) in row 1's new cell, by keyboard (the
-  // selected box's mini toolbar sits over the card's own toolbar).
-  const addField = toolbar.getByRole("combobox", { name: "Add field" });
-  await addField.focus();
-  await page.keyboard.press("Enter");
-  await choose(addField, { label: "Channel" });
-  const cell = editor.getByRole("button", { name: "Place here: Empty cell, row 1, column 3" });
-  await cell.focus();
-  await page.keyboard.press("Enter");
+  // FLOW-770: Channel (not on the card yet) is added from the card's Content
+  // tab, at once, into its first empty cell: row 1's new one. The card's own
+  // toolbar has no Add menus.
+  await expect(toolbar.getByRole("combobox", { name: "Add field" })).toHaveCount(0);
+  await select(page, editBlock(page, LEAD_KEY, "event-details"), "Event details");
+  const content = await inspectorTab(page, "Content");
+  await content.getByRole("button", { name: "+ Add a field" }).click();
+  await content.getByRole("menu", { name: "Fields to add" }).getByRole("menuitem", { name: "Channel", exact: true }).click();
   const channel = editor.locator(".layout-card-box-frame").filter({ hasText: "Channel" });
   await expect(channel).toHaveAttribute("aria-label", /^Channel, row 1, column 3/);
 
@@ -160,7 +160,8 @@ test("an Admin gives a card row its own columns, sets one to 30%, merges two cel
   await page.keyboard.press("Enter");
   await expect(name).toHaveAttribute("aria-label", /row 1, column 2/);
 
-  // Split row 2's first cell into a stack.
+  // Split row 2's first cell into a stack (the Grid panel again: the moved box is selected).
+  panel = await openGridPanel(page);
   await panel.getByRole("button", { name: "Row 2 in the map", exact: true }).click();
   await choose(panel.getByRole("combobox", { name: "Split a cell of row 2 into a stack" }), { label: "Column 1" });
   await expect(editorBar(page).getByRole("status")).toContainText("Split row 2, column 1 into a stack of 2 rows");
@@ -280,4 +281,54 @@ test("record-list cards have a pencil and save their setup; a built-in card list
   const parts = inspector(page).getByRole("list", { name: "Files parts" });
   await expect(parts.getByRole("button", { name: "Upload", exact: true })).toBeVisible();
   await expect(inspector(page)).not.toContainText("can't be changed here");
+});
+
+// FLOW-770: a record page's field card adds and selects fields like a Fields
+// organizer: its Content tab lists the fields and adds them into the first
+// empty cell at once; one press on a field box selects that box.
+test("Event details: one press selects a field box, the Content tab adds Guests into the first empty cell, saved boxes stay put (FLOW-770 AC1–AC4)", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  // Three fields two to a row: row 2, column 2 is empty.
+  await seedLead(page, { ...gridDoc([10000], [3000], [builtin("event-details", 0, 0)]), fieldBoxes: { "event-facts": defaultBoxGrid(["title", "eventType", "serviceType"]) } });
+  const card = page.locator('[data-field-card="event-facts"]');
+  // AC4: the saved boxes show as saved, in their cells.
+  const order = () => card.locator("[data-box-id]").evaluateAll((elements) => elements.map((element) => element.getAttribute("data-box-id")));
+  await expect(card.locator("[data-box-id]")).toHaveCount(3);
+  const saved = await order();
+
+  await edit(page);
+  const editor = page.getByRole("group", { name: "Fields of event-facts", exact: true });
+  await expect(editor.getByRole("combobox", { name: /Add field|Add text/ })).toHaveCount(0);
+  const block = editBlock(page, LEAD_KEY, "event-details");
+  // The card's header selects the card; its Content tab lists its fields.
+  await block.getByRole("heading", { name: "Event details" }).first().click();
+  await expect(page.getByRole("toolbar", { name: "Event details tools" })).toBeVisible();
+  const content = await inspectorTab(page, "Content");
+  await expect(content.getByText("This card's content is set by the page.")).toHaveCount(0);
+  const list = content.getByRole("list", { name: "Shown fields, in order" });
+  await expect(list.getByRole("listitem")).toHaveCount(3);
+  await expect(list.getByText("Show label", { exact: true })).toHaveCount(3);
+  await expectNoCrowding(content);
+
+  // AC1, AC2: "+ Add a field" puts Guests in the first empty cell at once.
+  await content.getByRole("button", { name: "+ Add a field" }).click();
+  await content.getByRole("menu", { name: "Fields to add" }).getByRole("menuitem", { name: "Guests", exact: true }).click();
+  const guests = editor.locator(".layout-card-box-frame").filter({ hasText: "Guests" });
+  await expect(guests).toHaveAttribute("aria-label", /^Guests, row 2, column 2/);
+  await expect(page.getByText(/Pick an empty cell/)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "New row at bottom" })).toHaveCount(0);
+
+  // AC3: one press on a field box selects that box, its toolbar and inspector.
+  const service = editor.locator(".layout-card-box-frame").filter({ hasText: "Service type" });
+  await service.click();
+  await expect(service).toHaveAttribute("data-selected", "true");
+  await expect(page.getByRole("toolbar", { name: "Service type tools" })).toBeVisible();
+  await expect((await inspectorTab(page, "Content")).getByRole("checkbox", { name: "Show the field's label" })).toBeVisible();
+  await expectNoCrowding(editor);
+  await save(page);
+
+  await expect(card.locator("[data-box-id]").filter({ hasText: "Guests" })).toBeVisible();
+  await expect(card.locator("[data-box-id]")).toHaveCount(4);
+  // The three saved boxes keep their ids and order; Guests joined after them.
+  expect((await order()).slice(0, 3)).toEqual(saved);
 });

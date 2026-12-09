@@ -1,39 +1,41 @@
-import { lazy, Suspense, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, type ReactNode } from "react";
 import type { SourceKey } from "../../../shared/fields";
-import { layoutItemGone, type BoxGrid } from "../../../shared/layout";
+import { type BoxGrid } from "../../../shared/layout";
 import { LoadingIndicator, Section } from "../../components/shared";
-import { Button } from "../../components/ui/button";
 import { usePageLayoutContext } from "./layout-state";
+import { useFieldCardRegistry } from "./field-card-registry";
 const CardGridEditor = lazy(() => import("./card-grid-editor"));
 
 // A field card in live edit (FLOW-255, FLOW-390): the card's own grid, edited
 // like the page grid. Every box can be hidden or deleted, required fields too
-// (FLOW-431). Edit chrome wording isn't wrapped in <T>.
+// (FLOW-431). FLOW-770: as a Fields organizer, its fields are listed and added
+// (into the first empty cell) in its block's Content tab (field-card-content.tsx),
+// not with canvas menus, and one press on a box selects that box. Edit chrome
+// wording isn't wrapped in <T>.
 export default function FieldCardEditor({
   cardKey,
   source,
   row,
   title,
   container,
-  custom,
+  fields,
 }: {
   cardKey: string;
   source: SourceKey;
   row: Record<string, unknown>;
   title: ReactNode;
   container: BoxGrid;
-  custom: boolean;
+  // The page's own fields, in order, for the default boxes.
+  fields: string[];
 }) {
   const layout = usePageLayoutContext()!;
   const set = (next: BoxGrid) => layout.update((doc) => ({ ...doc, fieldBoxes: { ...doc.fieldBoxes, [cardKey]: next } }));
-  const reset = () =>
-    layout.update((doc) => {
-      // Reset fields must not resurrect tombstoned boxes. Only a page reset does.
-      if (container.boxes.some(layoutItemGone)) return doc;
-      const fieldBoxes = { ...doc.fieldBoxes };
-      delete fieldBoxes[cardKey];
-      return { ...doc, fieldBoxes };
-    });
+  const register = useFieldCardRegistry();
+  const fieldList = fields.join(",");
+  useEffect(() => {
+    register?.(cardKey, { source, fields: fieldList ? fieldList.split(",") : [] });
+    return () => register?.(cardKey, null);
+  }, [register, cardKey, source, fieldList]);
   return (
     <Section title={title}>
       <div className="layout-field-card editing" data-field-card={cardKey}>
@@ -44,11 +46,8 @@ export default function FieldCardEditor({
             container={container}
             onChange={set}
             row={row}
-            actions={
-              <Button variant="ghost" disabled={!custom || container.boxes.some(layoutItemGone)} onClick={reset}>
-                Reset fields
-              </Button>
-            }
+            adds={false}
+            directSelect
           />
         </Suspense>
       </div>

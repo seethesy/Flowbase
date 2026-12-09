@@ -17,7 +17,7 @@ describe("required field boxes (FLOW-431)", () => {
         <EditorProvider>
         <PageLayoutProvider value={layout}>
           <FieldCardEditor cardKey="event-facts" source="events" row={{ title: "Synthetic Gala", guestCount: 80 }} title="Event details"
-            container={defaultFieldBoxes(["title", "guestCount"])} custom={false} />
+            container={defaultFieldBoxes(["title", "guestCount"])} fields={["title", "guestCount"]} />
         </PageLayoutProvider>
         </EditorProvider>
       </TestAuth>,

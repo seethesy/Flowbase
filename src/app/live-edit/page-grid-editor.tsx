@@ -1,6 +1,6 @@
 import { gridActions } from "./grid-actions";
 import { blockElementKind, blockOrganizerKind, elementName } from "./element-kinds";
-import { lazy, Suspense, useContext, useEffect, useState, type DragEvent, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useContext, useEffect, useState, type DragEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { AlignHorizontalJustifyStart, EyeOff, Lock, Pencil, Unlock } from "lucide-react";
 import { Button } from "../../components/ui/button";
@@ -68,6 +68,16 @@ import { cardSourceKey } from "../../../shared/card-source";
 import { tableName } from "./table-layout";
 const CardPartsList = lazy(() => import("./card-parts").then((module) => ({ default: module.CardPartsList })));
 const CardContent = lazy(() => import("./card-builder").then((module) => ({ default: module.CardContent })));
+const FieldCardContent = lazy(() => import("./field-card-content"));
+import { FieldCardRegistry, type FieldCardInfo } from "./field-card-registry";
+
+// FLOW-770: the record-page field cards a block holds: Event details holds
+// event-facts (blockParts); a client page's client-facts block is its own card.
+function blockFieldCards(pageKey: string, blockId: string): string[] {
+  const cards = recordPages[pageKey]?.fieldCards ?? [];
+  const held = blockParts[`${pageKey}/${blockId}`]?.fieldCards ?? (cards.includes(blockId) ? [blockId] : []);
+  return held.filter((card) => cards.includes(card));
+}
 // Selects a card's table so its inspector shows the table's Columns.
 function selectTable(blockId: string, tableKey: string) {
   const block = document.querySelector(`[data-block-id="${CSS.escape(blockId)}"]`);
@@ -158,6 +168,20 @@ export default function PageGridEditor({
   // FLOW-581: where dragged content would go in the organizer under the pointer.
   const [insertLine, setInsertLine] = useState<{ id: string; top: number } | null>(null);
   const [message, setMessage] = useState({ text: "", refused: false });
+  // FLOW-770: the field cards drawn on this grid, with their default fields.
+  const [fieldCards, setFieldCards] = useState<Record<string, FieldCardInfo>>({});
+  const registerFieldCard = useCallback((cardKey: string, info: FieldCardInfo | null) =>
+    setFieldCards((current) => {
+      if (!info) {
+        if (!(cardKey in current)) return current;
+        const next = { ...current };
+        delete next[cardKey];
+        return next;
+      }
+      const same = current[cardKey];
+      return same && same.source === info.source && same.fields.join(",") === info.fields.join(",") ? current : { ...current, [cardKey]: info };
+    }), []);
+  const fieldCardsOf = (block: LayoutBlock) => (block.kind === "builtin" ? blockFieldCards(layout.pageKey, block.id).filter((key) => fieldCards[key]) : []);
   const gridKey = `page:${layout.pageKey}`;
   const hidden = doc.blocks.filter((block) => !layoutItemGone(block) && block.kind === "builtin" && block.hidden);
   // FLOW-480: hidden tables, filter bars and row items (buttons) on this page.
@@ -364,7 +388,7 @@ export default function PageGridEditor({
     if (block.kind === "text" && block.variant === "divider") return { ...base, disabled: "A divider has no words." };
     if (block.kind === "text")
       return { ...base, label: "Edit words", onClick: () => document.querySelector<HTMLTextAreaElement>(`[data-block-id="${block.id}"] textarea`)?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true })) };
-    if (block.id === "at-a-glance" || block.kind === "card" || builtinCard(layout.pageKey, block.id, block.data) || blockPartKind(layout.pageKey, block.id))
+    if (block.id === "at-a-glance" || block.kind === "card" || builtinCard(layout.pageKey, block.id, block.data) || blockPartKind(layout.pageKey, block.id) || fieldCardsOf(block).length)
       return { ...base, onClick: () => editor?.showInspector("content") };
     const reason = blockFixedReason(layout.pageKey, block.id);
     return { ...base, disabled: reason ? fixedReasonText(reason) : "This card's content is set by the page." };
@@ -641,6 +665,11 @@ export default function PageGridEditor({
       ) : block.kind === "text" ? (
         // FLOW-529/525: words, a Button's link, a List's markers, the text's size.
         <ContentSettings name={name} values={{ ...block, kind: block.variant }} onChange={(change) => patch(block.id, change)} />
+      ) : fieldCardsOf(block).length ? (
+        // FLOW-770: a record page's field card lists and adds its fields here, as a Fields organizer does.
+        <Suspense fallback={null}>
+          {fieldCardsOf(block).map((cardKey) => <FieldCardContent key={cardKey} cardKey={cardKey} info={fieldCards[cardKey]} />)}
+        </Suspense>
       ) : partKind ? (
         // FLOW-530 to 532: what the card does stays in code; its parts are listed.
         <Suspense fallback={null}><CardPartsList key={block.id} blockId={block.id} name={name} kind={partKind} /></Suspense>
@@ -954,6 +983,7 @@ export default function PageGridEditor({
     <div className={`page-grid-editing${nested ? " page-grid-editing--nested" : ""}`} data-page-layout={layout.pageKey}>
       {toolbarHost ? createPortal(toolbar, toolbarHost) : toolbar}
       <PageDefaultsStyle pageKey={layout.pageKey} defaults={pageDefaults} />
+      <FieldCardRegistry.Provider value={registerFieldCard}>
       <GridCanvas<LayoutBlock>
         fillDefault={fillDefault}
         folded={folds.folded}
@@ -1055,6 +1085,10 @@ export default function PageGridEditor({
                       container={organizerShown(block, item.selected, name)!.container}
                       source={organizerShown(block, item.selected, name)!.source!}
                       onChange={(next) => saveBoxes(block, next)}
+                      card={organizerShown(block, item.selected, name)!.card}
+                      cardId={block.id}
+                      pageKey={layout.pageKey}
+                      record={layout.record ? { source: layout.record.source, id: layout.record.id } : null}
                     />
                   ) : (
                     <BlockFoldConfigContext.Provider value={block.fold ?? null}>
@@ -1073,6 +1107,7 @@ export default function PageGridEditor({
           );
         }}
       />
+      </FieldCardRegistry.Provider>
       {/* The selected card's inspector tabs, drawn in the shell's inspector frame (FLOW-455, FLOW-459). */}
       {grouped ? groupInspector() : selected && inspectorFor(selected)}
       {/* Room to scroll the last row out from under the fixed toolbar; below the frame, so it never moves it. */}
