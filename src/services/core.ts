@@ -12,6 +12,7 @@ import { inventoryChangeResultSchema, pendingInventoryChangeSchema,
 import {
   clientSchema,
   duplicateErrorSchema,
+  internalArchiveSchema,
   eventSchema,
   eventStatusChangeSchema,
   venueSchema,
@@ -235,6 +236,8 @@ export const eventsApi = {
   },
   get: (id: string) => request(eventSchema, at("events", id)),
   hub: (id: string) => request(eventHubSchema, at("events", id, "hub")),
+  // FLOW-775: what turning Internal on would archive.
+  internalArchive: (id: string) => request(internalArchiveSchema, at("events", id, "internal-archive")),
   // FLOW-483: which cards the event shows, for everyone who opens it.
   cards: (id: string) => request(eventCardStateSchema, at("events", id, "cards")),
   setCards: (id: string, cards: Record<string, boolean>) =>

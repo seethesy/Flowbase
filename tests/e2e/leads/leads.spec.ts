@@ -14,8 +14,9 @@ const priya = () => lead({ name: "Priya Shah", source: "Referral", channel: "man
 const leadRow = (page: import("@playwright/test").Page, name: string) =>
   page.getByRole("row").filter({ has: page.getByRole("link", { name, exact: true }) });
 // FLOW-260/264: Ctrl/Cmd+click on a row (outside Status and links) selects it.
+// The cells: the warning triangle (FLOW-777), Status, then Created.
 const ctrlSelect = (page: import("@playwright/test").Page, name: string) =>
-  leadRow(page, name).getByRole("cell").nth(1).click({ modifiers: ["ControlOrMeta"] });
+  leadRow(page, name).getByRole("cell").nth(2).click({ modifiers: ["ControlOrMeta"] });
 
 test("both Overview lead tables use the shared pager and carry over the old page size", async ({ page }) => {
   await seedLeads([
@@ -321,7 +322,7 @@ test("FLOW-264: a row click opens the lead, only Status edits in the table, and 
   await expect(leadRow(page, "Maya Ortiz").getByRole("cell").last()).toHaveText("—");
 
   // AC3: drag and Shift select instead of opening.
-  const cell = (name: string) => leadRow(page, name).getByRole("cell").nth(1);
+  const cell = (name: string) => leadRow(page, name).getByRole("cell").nth(2);
   await cell("Maya Ortiz").hover();
   await page.mouse.down();
   await cell("Noah Kim").hover();
@@ -343,30 +344,47 @@ test("FLOW-264: a row click opens the lead, only Status edits in the table, and 
   await expect(page.getByRole("heading", { name: "Maya Ortiz", level: 1 })).toBeVisible();
 });
 
-// FLOW-706: the Client column shows the event's client, else the contact; Needs
-// review only for a lead with neither; Event shows "Inquiry" or the event type
-// instead of repeating the person's name. Checked at 1280 with the editor open.
-test("Leads and Sales overview show the event's client, Needs review only without a name, and Inquiry for no event name", async ({ page }) => {
+// FLOW-706/777: the Client column shows the event's client as a bubble, else
+// the contact, else nothing; Event shows "Inquiry" or the event type instead of
+// repeating the person's name. Warnings are a yellow row and a triangle at the
+// far left, never words. Checked at 1280 with the editor open.
+test("Leads and Sales overview show the event's client, a warning triangle instead of badges, and Inquiry for no event name", async ({ page }) => {
   await seedRecords({ clients: [juniper()] });
   await seedLeads([
     lead({ name: "", email: "", phone: "", status: "negotiation", convertedClientId: juniper().id, eventName: "Juniper gala", needsReview: true }),
-    lead({ name: "Tara Thumb", source: "Thumbtack", eventType: "", needsReview: true }),
-    lead({ name: "", source: "Thumbtack", eventType: "Birthday", needsReview: true }),
+    lead({ name: "Tara Thumb", source: "Thumbtack", eventType: "" }),
+    lead({ name: "", source: "Thumbtack", eventType: "Birthday" }),
   ]);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/#/sales/pipeline");
   const booked = page.getByRole("row").filter({ hasText: "Juniper gala" });
   await expect(booked.getByRole("link", { name: "Juniper & Co." })).toBeVisible();
   await expect(booked).not.toContainText("Unnamed lead");
-  await expect(booked.getByText("Needs review")).toHaveCount(0);
+  await expect(booked).not.toContainText("Needs review");
+  // No email or phone: Needs review, as a triangle on a yellow row.
+  await expect(booked).toHaveClass(/lead-needs-review/);
+  const triangle = booked.getByRole("img", { name: "Needs review" });
+  await expect(triangle).toBeVisible();
+  await triangle.hover();
+  const tip = page.getByRole("tooltip");
+  await expect(tip).toContainText("No email or phone");
+  await expect(tip).toContainText("Open the record to dismiss.");
+  await page.mouse.move(0, 0);
+  // Keyboard focus shows it too.
+  await triangle.focus();
+  await expect(page.getByRole("tooltip")).toBeVisible();
+  await triangle.blur();
+  await startEditing(page);
+  await expectNoCrowding(booked.getByRole("cell").first());
+  await expectNoCrowding(booked.getByRole("cell").nth(1));
+  await cancelEditing(page);
+
   await page.goto("/#/leads");
   const named = leadRow(page, "Tara Thumb");
-  await expect(named.getByText("Needs review")).toHaveCount(0);
+  await expect(named.getByRole("img", { name: /review|duplicate/ })).toHaveCount(0);
+  await expect(named).not.toHaveClass(/lead-needs-review/);
   await expect(named.getByRole("cell", { name: "Inquiry", exact: true })).toBeVisible();
-  const unnamed = leadRow(page, "Unnamed lead");
-  await expect(unnamed.getByText("Needs review")).toBeVisible();
-  await expect(unnamed.getByRole("cell", { name: "Birthday", exact: true })).toBeVisible();
-  await startEditing(page);
-  await expectNoCrowding(unnamed.getByRole("cell").filter({ hasText: "Unnamed lead" }));
-  await cancelEditing(page);
+  const nameless = page.getByRole("row").filter({ hasText: "Birthday" });
+  await expect(nameless).not.toContainText("Unnamed lead");
+  await expect(nameless.getByRole("cell", { name: "Birthday", exact: true })).toBeVisible();
 });

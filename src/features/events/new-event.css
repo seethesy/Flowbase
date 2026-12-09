@@ -59,3 +59,64 @@
 @media (max-width: 520px) {
   .new-event-form .new-event__row { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* FLOW-776: the Internal event switch (New event, the event page's Edit). */
+.internal-switch {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-4);
+  background: #f7faf8;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  cursor: pointer;
+}
+.internal-switch input[role="switch"] {
+  appearance: none;
+  flex: none;
+  position: relative;
+  width: 36px;
+  height: 20px;
+  margin: 2px 0 0;
+  display: inline-block;
+  border: 0;
+  border-radius: 999px;
+  background: #cbd5e1;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+/* A RoundCheck drawn as a switch: no tick. */
+.internal-switch input[role="switch"]::before { display: none; }
+.internal-switch input[role="switch"]::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
+  transition: transform 0.15s;
+}
+.internal-switch input[role="switch"]:checked { background: var(--primary); }
+.internal-switch input[role="switch"]:checked::after { transform: translateX(16px); }
+.internal-switch input[role="switch"]:focus-visible { outline: 2px solid var(--ring, #2563eb); outline-offset: 2px; }
+.internal-switch__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.internal-switch__text strong { font-size: 14px; color: var(--text); }
+.internal-switch__text small { font-size: 13px; color: var(--muted); }
+.internal-switch[data-checked] { background: #f2f7f3; border-color: #d5e5da; }
+/* FLOW-776: the small neutral Internal tag (event page, Events list, calendar). */
+.internal-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #eef0f2;
+  color: #4b5563;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  white-space: nowrap;
+}

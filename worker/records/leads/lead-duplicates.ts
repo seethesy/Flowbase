@@ -76,6 +76,8 @@ export async function recordLeadDuplicates(tx: DbLike, lead: LeadRow) {
       and(
         ne(events.id, lead.id),
         isNull(events.archivedAt),
+        // FLOW-775: an internal event is never a duplicate.
+        eq(events.internal, false),
         or(...tests.map((test) => test.condition)),
       ),
     )
@@ -163,6 +165,8 @@ export async function leadMatchesFor(
   actor: Actor,
   lead: LeadRow,
 ): Promise<{ duplicates: LeadMatch[]; assignedElsewhere: boolean }> {
+  // FLOW-775: an internal event has no duplicate warning.
+  if (lead.internal) return { duplicates: [], assignedElsewhere: false };
   const rows = await db
     .select()
     .from(leadDuplicates)
@@ -188,7 +192,7 @@ export async function leadMatchesFor(
     const other = otherId(row);
     if (other) {
       const match = others.get(other);
-      if (!match || match.archivedAt) continue;
+      if (!match || match.archivedAt || match.internal) continue;
       if (leadVisibleTo(actor, match))
         duplicates.push({
           duplicateId: row.id,

@@ -96,7 +96,7 @@ export const leadNeedsReview = (lead: {
   phone: string;
 }) => needsReviewCausesOf(lead).length > 0;
 
-// A record's warnings (FLOW-436), shown as one badge beside the page title. Each
+// A record's warnings (FLOW-436), shown as a triangle beside its status (FLOW-778). Each
 // warning has causes: Needs review's are needsReviewCauses; Possible duplicate's
 // are the open lead_duplicates rows (their ids). Dismissing a warning dismisses
 // its current causes for everyone; Q1 B (Ash, 2026-12-02): it comes back when a
@@ -270,7 +270,8 @@ export const leadSchema = z.object({
   // FLOW-436: true only while the Needs review warning isn't dismissed (and
   // possibleDuplicate likewise for Possible duplicate).
   needsReview: z.boolean(),
-  // Detail response only (FLOW-436): the warnings not dismissed.
+  // The warnings not dismissed (FLOW-436), on the detail and list responses
+  // (FLOW-777).
   warnings: leadWarningSchema.array().optional(),
   // Debugging payload as received. Present only for FT+ users and only on the detail
   // response; null for everyone else.

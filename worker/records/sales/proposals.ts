@@ -401,7 +401,9 @@ export async function insertProposal(
 ): Promise<string> {
   // FLOW-443 A2 (B): a new proposal becomes its event's Active one. The event
   // row is locked so two new proposals can't both take it.
-  await tx.select({ id: events.id }).from(events).where(eq(events.id, input.eventId)).for("update");
+  const [locked] = await tx.select({ internal: events.internal }).from(events).where(eq(events.id, input.eventId)).for("update");
+  // FLOW-775: an internal event has no proposals.
+  if (locked?.internal) throw new ApiError(400, "INTERNAL_EVENT", "An internal event has no proposals.");
   await tx.update(proposals).set({ active: false, updatedBy: actor?.userId ?? null })
     .where(and(eq(proposals.eventId, input.eventId), eq(proposals.active, true)));
   const [row] = await tx

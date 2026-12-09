@@ -134,7 +134,8 @@ export async function seedRecords(
           title: row.title,
           startsAt,
           endsAt,
-          clientId: row.client!.id,
+          // FLOW-775: an internal event has no client.
+          clientId: row.client?.id ?? null,
           pocContactId: row.pocContactId,
           address: row.address,
           eventType: row.eventType,
@@ -148,6 +149,7 @@ export async function seedRecords(
           dressCode: row.dressCode,
           eventNotes: row.eventNotes ?? null,
           status: row.status,
+          internal: row.internal ?? false,
         });
       for (const [sortOrder, area] of row.areas.entries())
         await db
