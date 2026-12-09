@@ -25,6 +25,12 @@ export type AuditEntity =
   // Staff availability (FLOW-619, FLOW-673): Unavailable entries and the usual week.
   | "staff_time_off"
   | "staff_usual_week"
+  // Staff skills (FLOW-805): categories, skills, a person's skills, and a
+  // position's suggested skills (FLOW-806).
+  | "skill_category"
+  | "skill"
+  | "staff_skill"
+  | "position_skills"
   // The event timeline (FLOW-126), its payment schedule and the payments
   // recorded against it (FLOW-131).
   | "event_timeline_entry"
@@ -66,6 +72,8 @@ export type AuditEntity =
   | "drink_package"
   // Settings › Templates (FLOW-515): created, draft saved, published, made default.
   | "document_template"
+  // Settings › Templates › Email templates (FLOW-807): created, edited, deleted.
+  | "email_template"
   // Proposals and their stage changes and versions (FLOW-122/123).
   | "proposal"
   | "contract"
@@ -95,7 +103,9 @@ export type AuditEntity =
   | "kitchen_menu_line"
   | "event_planning"
   | "truck"
-  | "truck_assignment";
+  | "truck_assignment"
+  // Marketing's Canva design links (FLOW-781).
+  | "canva_design";
 export type HistoryEntry = {
   id: string;
   action: "create" | "update" | "archive" | "restore";

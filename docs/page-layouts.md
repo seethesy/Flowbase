@@ -1049,10 +1049,18 @@ Each page grid registers its `PageTools` (nested grids too).
   `destructive-outline` (red text and border, no fill, FLOW-738); an icon
   `destructive-ghost`; disabled red buttons don't fade. Removing a filter in live edit is neutral.
   `tests/core/red-delete-buttons.test.ts` guards it.
-- **Create drawers** (FLOW-739): every create drawer is `FormDrawer` (or a
-  `DetailDrawer` with `footer={<DrawerFooter …/>}`): one footer pinned to the
-  drawer's bottom, an optional note on the left, then Cancel, then the primary
-  button. Required-field messages show only after the first Save.
+- **Forms are centered cards** (FLOW-808, footer FLOW-739): every Add, New and
+  Edit form is `FormDrawer` (or a `DetailDrawer` with `card` and
+  `footer={<DrawerFooter …/>}`), a card centered over the dimmed page: title and
+  hint at the top, one footer pinned to its bottom (an optional note on the
+  left, then Cancel, then the primary button), ✕ in the corner. Widths: `md`
+  560px (default), `lg` 760px (`wide`: two columns or tables), `xl` 960px
+  (imports with a drop zone and review table); at most 90% of the window high,
+  the body scrolling; the whole screen at phone width. Esc, ✕ and a click on
+  the dimmed page close it, first asking "Discard your unsaved changes?" when
+  something was typed; focus stays inside and returns to the opener. Record
+  previews from a table row stay side drawers (`DetailDrawer` without `card`).
+  Required-field messages show only after the first Save.
 - **Check boxes** (FLOW-740): `RoundCheck` is a 16 px rounded square, the same
   box as a Dropdown's checkbox options, so a multi-select never looks like a
   single-choice radio.

@@ -1,6 +1,5 @@
 import { useDeletable } from "../../app/live-edit/deletable";
 import { useUnsentCheck } from "../events/unsent-check";
-import { proposalPath } from "../../../shared/proposals";
 import { formatPhone } from "../../../shared/phone";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { Allowed } from "../../app/permissions";
@@ -207,7 +206,7 @@ export function useLeadTable({ heading, statuses, shownByDefault = statuses }: L
     { key: "name", heading: "Client", cell: (lead) => {
       if (lead.clientName && lead.convertedClientId) return <RecordBubble kind="client" id={lead.convertedClientId}>{lead.clientName}</RecordBubble>;
       const name = leadClientName(lead);
-      return name ? <Link className="lead-client-link" draggable={false} to={`/events/${lead.id}`}>{name}</Link> : "";
+      return name ? <RecordBubble kind="lead" id={lead.id} to={`/events/${lead.id}`} className="lead-client-link" draggable={false}>{name}</RecordBubble> : "";
     } },
     // FLOW-706: a lead that gave no event name shows its event type or "Inquiry",
     // not the person's name again.
@@ -221,8 +220,8 @@ export function useLeadTable({ heading, statuses, shownByDefault = statuses }: L
     } },
     { key: "notes", heading: "Notes", cell: (lead) => notesText(lead.notes) || "—" },
     { key: "source", heading: "Source", cell: (lead) => <LeadSourceBubble source={lead.source} url={lead.sourceLeadUrl} /> },
-    { key: "latestProposal", heading: "Proposal", cell: (lead) => lead.latestProposal ? <Link draggable={false} to={proposalPath(lead.latestProposal.id)}>{lead.latestProposal.title}</Link> : "—" },
-    { key: "latestBeo", heading: "BEO", cell: (lead) => lead.latestBeo ? <Link draggable={false} to={`/events/${lead.latestBeo.eventId}/beo/${lead.latestBeo.id}`}><T id="leads.inbox.beo-version" values={{ version: lead.latestBeo.version }}>{"BEO v{version}"}</T></Link> : "—" },
+    { key: "latestProposal", heading: "Proposal", cell: (lead) => lead.latestProposal ? <RecordBubble kind="proposal" id={lead.latestProposal.id} draggable={false}>{lead.latestProposal.title}</RecordBubble> : "—" },
+    { key: "latestBeo", heading: "BEO", cell: (lead) => lead.latestBeo ? <RecordBubble kind="beo" to={`/events/${lead.latestBeo.eventId}/beo/${lead.latestBeo.id}`} draggable={false}><T id="leads.inbox.beo-version" values={{ version: lead.latestBeo.version }}>{"BEO v{version}"}</T></RecordBubble> : "—" },
   ];
   const table = <>
       <FilterBar table="leads.inbox.table" state={filters}>
@@ -314,7 +313,7 @@ function LeadCard({ lead, open }: { lead: Lead; open: () => void }) {
   const event = lead.latestEvent?.title ?? lead.eventName;
   return <li className="table-phone-card table-row-openable lead-phone-card" tabIndex={0} {...rowLinkProps(`/events/${lead.id}`, open)}>
     <span className="phone-card-main">
-      <Link className="lead-client-link" draggable={false} to={`/events/${lead.id}`}>{leadTitle(lead)}</Link>
+      <RecordBubble kind="lead" id={lead.id} to={`/events/${lead.id}`} className="lead-client-link" draggable={false}>{leadTitle(lead)}</RecordBubble>
       <span className="phone-card-meta">
         {event && <span>{event}</span>}
         {startsAt && <span>{formatBusinessDate(startsAt)}</span>}
@@ -334,7 +333,7 @@ export function LeadInbox() {
   const leads = useLeadTable({ heading: "leads", statuses: leadsHeadingStatuses, shownByDefault: leadsHeadingDefaultStatuses });
   return <>
     <PageHeader pageKey="leads.inbox" title={<T id="leads.inbox.title">Leads</T>} subtitle={<T id="leads.inbox.subtitle">Every inquiry from every source, in one place.</T>} eyebrow={<T id="leads.inbox.eyebrow">Leads</T>}>
-      <Allowed action="leads.create"><Button onClick={() => setEntering(true)}><T id="leads.inbox.new-lead">New lead</T></Button></Allowed>
+      <Allowed action="leads.create"><Button data-guide="leads.new-lead" onClick={() => setEntering(true)}><T id="leads.inbox.new-lead">New lead</T></Button></Allowed>
       <Button variant="outline" asChild><Link to="/leads/dashboard"><T id="leads.inbox.lead-dashboard">Lead dashboard</T></Link></Button>
     </PageHeader>
     <PageGrid pageKey="leads.inbox">

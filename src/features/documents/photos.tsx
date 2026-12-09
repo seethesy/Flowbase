@@ -38,6 +38,8 @@ import {
 import { formatBusinessDate, utcToBusinessTime } from "../../../shared/time";
 import "./photos.css";
 import { LayoutItem } from "../../app/live-edit/layout-row";
+import { AreaNotesCard } from "../home/heading-overview";
+import { CanvaDesignsCard } from "../home/marketing-cards";
 
 const UNDO_MS = 10_000;
 const today = () => utcToBusinessTime(new Date()).date;
@@ -562,6 +564,7 @@ function PhotoUpload({ area, onClose, onSaved }: { area: PhotoArea; onClose: () 
   };
   return (
     <DetailDrawer
+      card="md"
       open
       onClose={onClose}
       title={<T id="photos.upload.title">Upload photos</T>}
@@ -628,7 +631,7 @@ export function MarketingPhotosPage() {
   return (
     <PhotoGallery
       area="marketing"
-      title={<T id="photos.marketing.title">Photos</T>}
+      title={<T id="photos.marketing.content-title">Content</T>}
       subtitle={<T id="photos.marketing.subtitle">Every event, food and team photo, in one place.</T>}
     />
   );
@@ -655,7 +658,9 @@ export function InventoryPhotosPage() {
 }
 
 function GalleryOrganizers({ area, filters, gallery }: { area: PhotoArea; filters: ReactNode; gallery: ReactNode }) {
-  if (area === "marketing") return <PageGrid pageKey="marketing.photos"><Block id="filters" name="Photo filters" h={4}>{filters}</Block><Block id="gallery" name="Photo gallery" h={20}>{gallery}</Block></PageGrid>;
+  // Marketing › Content (FLOW-779, the Photos tab before) keeps its page key, so
+  // the saved layout stays, and has the shared Notes card under the gallery.
+  if (area === "marketing") return <PageGrid pageKey="marketing.photos"><Block id="filters" name="Photo filters" h={4}>{filters}</Block><Block id="gallery" name="Photo gallery" h={20}>{gallery}</Block><Block id="notes" name="Notes" h={12}><AreaNotesCard noteKey="marketing.content" /></Block><Block id="canva-designs" name="Canva designs" h={8}><CanvaDesignsCard tab="content" /></Block></PageGrid>;
   if (area === "kitchen") return <PageGrid pageKey="kitchen.photos"><Block id="filters" name="Photo filters" h={4}>{filters}</Block><Block id="gallery" name="Photo gallery" h={20}>{gallery}</Block></PageGrid>;
   return <PageGrid pageKey="inventory.photos"><Block id="filters" name="Photo filters" h={4}>{filters}</Block><Block id="gallery" name="Photo gallery" h={20}>{gallery}</Block></PageGrid>;
 }

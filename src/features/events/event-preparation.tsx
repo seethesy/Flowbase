@@ -28,7 +28,7 @@ import {
 import { kitchenDisplayLabels, kitchenDisplays, type KitchenDisplay, type KitchenLine, type KitchenMenu } from "../../../shared/kitchen-menu";
 import { useResource } from "../../app/useResource";
 import { usePermissions } from "../../app/permissions";
-import { Button, EmptyBox, FormField, LoadingSkeleton, Section, ErrorText } from "../../components/shared";
+import { Button, EmptyBox, FormField, LoadingSkeleton, Section, ErrorText, RecordBubble } from "../../components/shared";
 import { preparationApi } from "../../services/preparation";
 import { allPages, eventsApi, inventoryApi, recipesApi, sectionsApi } from "../../services/core";
 import { queryClient } from "../../app/queryClient";
@@ -989,7 +989,7 @@ function EventMenuCard({ event }: { event: FlowEvent }) {
             {lines.map((line) => (
               <tr key={line.id} data-tbd={line.tbd || undefined}>
                 <td>
-                  <Link to={`/recipes/${line.recipeId}`}>{line.name}</Link>
+                  <RecordBubble kind="recipe" id={line.recipeId}>{line.name}</RecordBubble>
                 </td>
                 <td>{line.dietaryTags.join(", ")}</td>
                 <td>
@@ -1136,7 +1136,7 @@ function KitchenMenuView({ event }: { event: FlowEvent }) {
             {course.lines.map((line) => (
               <li key={line.id} data-tbd={line.tbd || undefined}>
                 <span className="pull-name">
-                  <strong><Link to={`/recipes/${line.recipeId}`}>{line.name}</Link></strong>
+                  <strong><RecordBubble kind="recipe" id={line.recipeId}>{line.name}</RecordBubble></strong>
                   {!line.generated && <AddedTag by={line.addedBy} />}
                   {line.plannedQuantity !== null && line.scalable && (
                     <small><Link to={`/recipes/${line.recipeId}?servings=${line.plannedQuantity}#scale`}><T id="event-preparation.event-kitchen-menu-section.method-and-ingredients-for-servings" values={{ plannedQuantity: line.plannedQuantity }}>{"Method and ingredients for {plannedQuantity} servings"}</T></Link></small>

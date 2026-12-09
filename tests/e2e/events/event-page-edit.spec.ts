@@ -30,7 +30,8 @@ test("AC1: no card has its own Edit; the page has one Edit, left of Documents, t
   await expect(page.locator(".eyebrow").first()).toHaveText("Event");
   const actions = await eventHeader(page).locator("[data-header-action]").evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-header-action")));
   // FLOW-720: the Operations link joins the title row, before Edit.
-  expect(actions).toEqual(["events.detail.operations", "events.detail.edit", "events.docs.menu", "events.detail.more"]);
+  // FLOW-807: Email sits after Documents.
+  expect(actions).toEqual(["events.detail.operations", "events.detail.edit", "events.docs.menu", "events.detail.email", "events.detail.more"]);
   await expect(page.getByRole("button", { name: "Edit", exact: true })).toHaveCount(1);
   for (const block of ["event-details", "event-notes", "client", "venue", "staff"])
     await expect(page.locator(`[data-block-id="${block}"]`).getByRole("button", { name: "Edit", exact: true })).toHaveCount(0);

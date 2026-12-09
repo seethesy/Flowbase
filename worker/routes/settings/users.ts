@@ -15,7 +15,8 @@ import {
   type AppEnv,
   type RunWithDb,
 } from "../../hono";
-import { changeUser, changeUserEmail, dismissTrackingNotice, inviteUser, listUsers, toUser, trackingNoticeSeen } from "../../records/settings/users";
+import { changeUser, changeUserEmail, dismissTrackingNotice, dismissVersionNotice, inviteUser, listUsers, toUser, trackingNoticeSeen, versionNoticeSeen } from "../../records/settings/users";
+import { versionNoticeDismissSchema } from "../../../shared/changelog";
 import { users } from "../../db/schema";
 import { eq } from "drizzle-orm";
 import type { Bindings } from "../../bindings";
@@ -113,6 +114,7 @@ export function authRoutes(options: { withDb?: RunWithDb }) {
     const config = authConfigSchema.safeParse({
       url: c.env?.SUPABASE_URL,
       publishableKey: c.env?.SUPABASE_PUBLISHABLE_KEY,
+      devSite: c.env?.DEV_SITE === "true",
     });
     c.header("Cache-Control", "no-store");
     if (!config.success)
@@ -144,6 +146,15 @@ export function authRoutes(options: { withDb?: RunWithDb }) {
   routes.post("/tracking-notice/dismiss", requirePermission("auth.read"), async (c) =>
     c.json(await record(c, (db, actor) => dismissTrackingNotice(db, actor))),
   );
+  // FLOW-798: the after-update note, shown once per version per person.
+  routes.get("/version-notice", requirePermission("auth.read"), async (c) => {
+    c.header("Cache-Control", "no-store");
+    return c.json(await record(c, (db, actor) => versionNoticeSeen(db, actor)));
+  });
+  routes.post("/version-notice/dismiss", requirePermission("auth.read"), async (c) => {
+    const { version } = await parseBody(c, versionNoticeDismissSchema);
+    return c.json(await record(c, (db, actor) => dismissVersionNotice(db, actor, version)));
+  });
   return routes;
 }
 

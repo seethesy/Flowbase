@@ -33,6 +33,7 @@ import { createEvent, getEvent, lockVisibleEvent, makeInternal, moveToInternalSt
 import { getRoster } from "../events/event-staff";
 import { assertListLabels } from "../settings/settings";
 import { unavailableBetween, usualWeeksOf } from "./availability";
+import { staffSkillsByUser } from "./skills";
 
 // Staffing › Schedule. My shifts (FLOW-410) for everyone; the staffing sheet
 // (FLOW-617) and the week Grid (FLOW-618) for Admin and Sales Manager, with
@@ -144,7 +145,10 @@ async function staffList(db: DbLike): Promise<SchedulePerson[]> {
   const rows = await db.select({ id: users.id, name: users.name, email: users.email, positions: users.positions }).from(users)
     .where(and(eq(users.status, "active"), isNull(users.archivedAt)))
     .orderBy(asc(users.name));
-  return rows.map((row) => ({ id: row.id, name: row.name || row.email, positions: row.positions }));
+  // FLOW-806: their skill ids, for the person picker's Skill filter.
+  const skills = await staffSkillsByUser(db, rows.map((row) => row.id));
+  return rows.map((row) => ({ id: row.id, name: row.name || row.email, positions: row.positions,
+    skills: (skills.get(row.id) ?? []).map((skill) => skill.id) }));
 }
 
 async function namesOf(db: DbLike, ids: string[]) {

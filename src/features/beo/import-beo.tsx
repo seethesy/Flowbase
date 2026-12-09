@@ -178,7 +178,7 @@ export function ImportBeoDrawer({ event: fixed, onImported, onClose }: { event?:
 
   if (saved)
     return (
-      <FormDrawer onClose={onClose} title={<T id="beo.import.title">Import BEO</T>}
+      <FormDrawer size="xl" onClose={onClose} title={<T id="beo.import.title">Import BEO</T>}
         onSubmit={() => { navigate(`/events/${saved.eventId}/beo/${saved.beoId}`); onClose(); }}
         error={error} saveLabel={<T id="beo.import.open-beo">Open BEO</T>} cancelLabel={<T id="beo.import.close">Close</T>}>
         <p><T id="beo.import.saved">The BEO was saved. Upload the file on the event to keep it in Documents.</T></p>
@@ -188,6 +188,7 @@ export function ImportBeoDrawer({ event: fixed, onImported, onClose }: { event?:
   if (!review)
     return (
       <FormDrawer
+        size="xl"
         onClose={onClose}
         title={<T id="beo.import.title">Import BEO</T>}
         description={<T id="beo.import.description">A Word (.docx) or PDF BEO in the company template. You review what was read before anything is saved.</T>}
@@ -214,7 +215,7 @@ export function ImportBeoDrawer({ event: fixed, onImported, onClose }: { event?:
   return (
     <FormDrawer
       onClose={onClose}
-      wide
+      size="xl"
       title={<T id="beo.import.review-title">Review the import</T>}
       description={<T id="beo.import.review-description" values={{ file: review.file.name }}>{"Read from {file}. Fix or skip anything before importing; nothing is saved until then."}</T>}
       onSubmit={confirm}

@@ -1619,6 +1619,9 @@ tbody tr.table-row-openable {
   margin: 18px 0;
 }
 .contact-profile strong {
+  /* A line of its own, so its box holds the record bubble it may carry
+     (an inline strong is only as tall as its text). */
+  display: block;
   font-size: 13px;
 }
 .contact-profile small {
@@ -1808,6 +1811,36 @@ tbody tr.table-row-openable {
   background: var(--surface);
 }
 .drawer-foot .form-actions__note { margin-right: auto; color: var(--muted); font-size: 13px; }
+/* FLOW-808: every Add, New and Edit form is a centered card over the dimmed
+   page (the drawer's head, body and pinned footer), at most 90% of the window
+   high with the body scrolling, and the whole screen on a phone. */
+/* Centered with inset 0 and auto margins, not a transform: a transform would
+   make the card the containing block of the dropdown lists portaled into it
+   (position: fixed), putting them in the wrong place and clipping them. */
+.form-card {
+  inset: 0;
+  margin: auto;
+  height: fit-content;
+  width: min(var(--form-card-width, 560px), calc(100vw - 32px));
+  max-height: 90vh;
+  border-radius: var(--radius);
+  box-shadow: 0 24px 64px #14251c33;
+  overflow: hidden;
+  outline: none;
+}
+.form-card-md { --form-card-width: 560px; }
+.form-card-lg { --form-card-width: 760px; }
+.form-card-xl { --form-card-width: 960px; }
+.form-card .drawer-foot.form-actions { border-top: 1px solid var(--border); }
+@media (max-width: 640px) {
+  .form-card {
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    max-height: none;
+    border-radius: 0;
+  }
+}
 .form-field {
   display: flex;
   flex-direction: column;
@@ -7001,3 +7034,11 @@ button.layout-delete.layout-delete--words {
 .empty-box__text { min-width: 0; overflow-wrap: anywhere; }
 .empty-box__title { display: block; font-size: 14px; font-weight: 600; }
 .empty-box__text p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+
+/* A help guide's data-guide anchor around a control that can't carry the
+   attribute itself, such as the Start stock count menu (FLOW-800). */
+.guide-anchor {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 4px;
+}

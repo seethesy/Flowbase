@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, ne } from "drizzle-orm";
 import type { Actor } from "../../../shared/access";
 import { DOCUMENT_TYPES, IMAGE_TYPES } from "../../../shared/attachments";
 import type { Document, documentChangeSchema, documentUploadSchema } from "../../../shared/documents";
@@ -84,7 +84,8 @@ export async function listDocuments(db: Db, actor: Actor, env: Partial<Bindings>
   search?: string; docType?: string; recordType?: string; uploadedBy?: string; since?: Date;
 } = {}) {
   const rows = await db.select().from(attachments)
-    .where(and(eq(attachments.status, "ready"), isNull(attachments.archivedAt)))
+    // A help guide's screenshots (FLOW-800) live on the guide, not in the library.
+    .where(and(eq(attachments.status, "ready"), isNull(attachments.archivedAt), ne(attachments.recordType, "help_guide")))
     .orderBy(desc(attachments.updatedAt));
   const groups = new Map<string, Row[]>();
   for (const row of rows) {

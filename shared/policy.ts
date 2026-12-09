@@ -25,6 +25,9 @@ const common = [
   "tasks.write",
   // Their own notifications and email preferences (FLOW-43).
   "notifications.read",
+  // Messages (FLOW-802): every signed-in user messages any other; who is in
+  // each conversation decides what they read. Admins post announcements.
+  "messages.use",
   "sops.read",
   // Approval requests (FLOW-44): anyone may have made one or be its approver;
   // the engine checks who may see, decide or withdraw each request.
@@ -94,6 +97,9 @@ const adminOnly = [
   // Settings › Connections (FLOW-627): outside services' status. Outside the
   // Roles & permissions areas too: Admin only.
   "connections.read",
+  // Help guides (FLOW-800, Q15): write, reorder, publish and delete the
+  // "How do I…" guides. Outside the Roles & permissions areas: Admin only.
+  "help.manage",
 ] as const;
 // Contact details and staff notes, and item and recipe costs (FLOW-688): every
 // built-in role but Part Time Staff by default, through the "Contact details"
@@ -114,6 +120,9 @@ export const actions = [
     // Changing a staff member's role from the staff directory, one by one or in
     // bulk (FLOW-270 A5): Admin and Technical. Only an Admin grants or removes Admin.
     "staff.roles",
+    // Adding and removing people's skills (FLOW-805): Admin; other roles only
+    // when an Admin gives them Write on Staff directory in Roles & permissions.
+    "staff.skills.write",
     "events.status",
     // Naming an event's Production Leads (FLOW-140 Q-40): Admin and Sales Manager.
     "events.production_leads",
@@ -141,6 +150,9 @@ export const actions = [
     "recipes.write",
     "attachments.write",
     "sops.write",
+    // Email templates for clients (FLOW-807): Admin and Sales Manager manage
+    // them; Influencers templates follow marketing.write.
+    "email_templates.manage",
   ] as const),
 ];
 export type Action = (typeof actions)[number];
@@ -181,6 +193,7 @@ export const permissionMap: Record<Role, Partial<Record<Action, Rule>>> = {
       "tasks.triage",
       "tasks.templates",
       "reports.operations.read",
+      "email_templates.manage",
     ]),
   },
   // FLOW-688: the seeded rules that were "full-time or above" are plain grants;
@@ -378,6 +391,8 @@ export const attachmentWriteActions = {
   task: "tasks.write",
   sop: "sops.write",
   beo_area: "events.write",
+  // A help guide's step screenshots (FLOW-800).
+  help_guide: "help.manage",
 } as const satisfies Record<string, Action>;
 
 export const canChangeProtectedDocumentType = (actor: Actor) => actor.role === "admin";

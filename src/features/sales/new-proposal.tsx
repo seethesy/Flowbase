@@ -15,7 +15,7 @@ export function NewProposalButton({ onCreated }: { onCreated: () => void }) {
   const [open, setOpen] = useState(false);
   return (
     <Allowed action="proposals.write">
-      <Button onClick={() => setOpen(true)}><T id="proposals.library.new-proposal">New proposal</T></Button>
+      <Button data-guide="proposals.new-proposal" onClick={() => setOpen(true)}><T id="proposals.library.new-proposal">New proposal</T></Button>
       {open && <NewProposalDrawer onClose={() => setOpen(false)} onCreated={onCreated} />}
     </Allowed>
   );

@@ -1,0 +1,137 @@
+import { and, eq } from "drizzle-orm";
+import { test, expect, databaseTest, mockBrowserAuth, signedInUser } from "../auth-fixture";
+import { browserDb, seedRecords } from "../database";
+import { fallGala, juniper } from "../fixtures";
+import { choose } from "../dropdown";
+import { startEditing } from "../live-edit";
+import { expectNoCrowding } from "../no-crowding";
+import { seedUsers } from "../../../worker/db/seed";
+import * as s from "../../../worker/db/schema";
+
+// FLOW-807: email templates with fill-in fields. Drafting from the event page
+// fills the fields, highlights the empty ones and opens Gmail's compose
+// window; Settings › Templates keeps the templates. Invented data only.
+
+const seed = () => seedRecords({ clients: [juniper()], events: [{ ...fallGala(), assignedSalespersonId: signedInUser.id }] });
+const header = (page: import("@playwright/test").Page) => page.locator("[data-page-header]").first();
+
+// window.open is replaced so the test reads the Gmail address without leaving.
+async function captureOpens(page: import("@playwright/test").Page) {
+  await page.evaluate(() => {
+    const opened: string[] = [];
+    (window as unknown as { opened: string[] }).opened = opened;
+    window.open = ((url?: string | URL) => { opened.push(String(url)); return null; }) as typeof window.open;
+  });
+}
+
+test("AC1, AC2, AC4: Email › Proposal sent fills the event, highlights the empty field and opens Gmail", async ({ page }) => {
+  await seed();
+  await page.goto(`/#/events/${fallGala().id}`);
+  await expect(page.getByRole("heading", { name: "Fall gala", level: 1 })).toBeVisible();
+  await captureOpens(page);
+  await header(page).getByRole("button", { name: "Email", exact: true }).click();
+  const card = page.getByRole("dialog", { name: "Draft an email" });
+  await expect(card).toHaveClass(/form-card/);
+  await choose(card.getByRole("combobox", { name: "Template" }), "Proposal sent");
+  // AC1: first name, event date and salesperson name in the preview.
+  const preview = card.getByRole("region", { name: "Preview" });
+  await expect(preview).toContainText("Your proposal for Fall gala");
+  await expect(preview).toContainText("Hi Olivia,");
+  await expect(preview).toContainText("Nov 14, 2026");
+  await expect(preview).toContainText("Test Admin");
+  await expect(preview).not.toContainText("{{");
+  // AC4: there's no proposal link to fill, so it's highlighted.
+  await expect(preview.locator("mark.email-missing", { hasText: "[Proposal link]" })).toBeVisible();
+  await expect(preview.getByRole("note")).toContainText("have no value");
+  // Typing the value in clears the highlight.
+  const message = card.getByRole("textbox", { name: "Message" });
+  await message.fill((await message.inputValue()).replace("[Proposal link]", "https://example.com/p/1"));
+  await expect(preview.locator("mark.email-missing")).toHaveCount(0);
+  // AC2: Gmail's compose window with To, Subject and Body filled.
+  await card.getByRole("button", { name: "Open in Gmail" }).click();
+  const [opened] = await page.evaluate(() => (window as unknown as { opened: string[] }).opened);
+  const url = new URL(opened);
+  expect(url.hostname).toBe("mail.google.com");
+  expect(url.searchParams.get("view")).toBe("cm");
+  expect(url.searchParams.get("to")).toBe("olivia@juniper.example");
+  expect(url.searchParams.get("su")).toBe("Your proposal for Fall gala");
+  expect(url.searchParams.get("body")).toContain("Hi Olivia,");
+  expect(url.searchParams.get("body")).toContain("https://example.com/p/1");
+  // The draft is noted on the event's communication log.
+  await expect.poll(async () => (await browserDb((db) => db.select().from(s.communications)
+    .where(and(eq(s.communications.eventId, fallGala().id), eq(s.communications.kind, "email"))))).map((row) => row.summary))
+    .toEqual(["Email drafted from Proposal sent"]);
+});
+
+test("Copy puts the subject and message on the clipboard", async ({ page }) => {
+  await seed();
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto(`/#/events/${fallGala().id}`);
+  await header(page).getByRole("button", { name: "Email", exact: true }).click();
+  const card = page.getByRole("dialog", { name: "Draft an email" });
+  await choose(card.getByRole("combobox", { name: "Template" }), "Follow-up after inquiry");
+  await card.getByRole("button", { name: "Copy", exact: true }).click();
+  await expect(card.getByRole("status")).toHaveText("Copied. Paste it into your email.");
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copied).toMatch(/^Subject: Your event with /);
+  expect(copied).toContain("Hi Olivia,");
+});
+
+test("Settings › Templates: a new email template with a field from the menu, then drafted from the event", async ({ page }) => {
+  await seed();
+  await page.goto("/#/settings?view=templates");
+  const section = page.getByRole("region", { name: "Email templates" });
+  await expect(section.getByText("Proposal sent")).toBeVisible();
+  await expect(section.getByText("Invitation to an event")).toBeVisible();
+  await section.getByRole("button", { name: "New email template" }).click();
+  const card = page.getByRole("dialog", { name: "New email template" });
+  await expect(card).toHaveClass(/form-card/);
+  await card.getByRole("textbox", { name: "Name" }).fill("Tasting invite");
+  await card.getByRole("textbox", { name: "Subject" }).fill("A tasting for ");
+  await choose(card.getByRole("combobox", { name: "Insert field in subject" }), "Event name");
+  await expect(card.getByRole("textbox", { name: "Subject" })).toHaveValue("A tasting for {{event_name}}");
+  await card.getByRole("textbox", { name: "Message" }).click();
+  await page.keyboard.type("Hi ");
+  await choose(card.getByRole("combobox", { name: "Insert field in message" }), "Client first name");
+  await card.getByRole("button", { name: "Save template" }).click();
+  await expect(card).toHaveCount(0);
+  await expect(section.getByText("Tasting invite")).toBeVisible();
+
+  await page.goto(`/#/events/${fallGala().id}`);
+  await header(page).getByRole("button", { name: "Email", exact: true }).click();
+  const draft = page.getByRole("dialog", { name: "Draft an email" });
+  await choose(draft.getByRole("combobox", { name: "Template" }), "Tasting invite");
+  await expect(draft.getByRole("region", { name: "Preview" })).toContainText("A tasting for Fall gala");
+  await expect(draft.getByRole("region", { name: "Preview" })).toContainText("Hi Olivia");
+});
+
+databaseTest("AC5: Staff get no Templates tab and no email templates to edit", async ({ page }) => {
+  await seed();
+  const staff = seedUsers.find((user) => user.role === "staff")!;
+  await mockBrowserAuth(page, { userId: staff.id });
+  await page.goto("/#/settings?view=templates");
+  await expect(page.getByRole("tab", { name: "Templates" })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Email templates" })).toHaveCount(0);
+});
+
+databaseTest("a Sales Manager gets Settings › Templates with only the email templates", async ({ page }) => {
+  await seed();
+  const manager = seedUsers.find((user) => user.role === "sales_manager")!;
+  await mockBrowserAuth(page, { userId: manager.id });
+  await page.goto("/#/settings?view=templates");
+  const section = page.getByRole("region", { name: "Email templates" });
+  await expect(section.getByText("Proposal sent")).toBeVisible();
+  await expect(section.getByRole("button", { name: "Edit Proposal sent" })).toBeVisible();
+  await expect(page.locator('[data-block-id="builder"]')).toHaveCount(0);
+});
+
+test("1280×800 with the editor open: the event header's Email button doesn't crowd", async ({ page }) => {
+  await seed();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`/#/events/${fallGala().id}`);
+  await expect(page.getByRole("heading", { name: "Fall gala", level: 1 })).toBeVisible();
+  await startEditing(page);
+  const email = header(page).getByRole("button", { name: "Email", exact: true });
+  await expect(email).toBeVisible();
+  await expectNoCrowding(email.locator("xpath=ancestor::*[@data-header-action][1]/.."));
+});

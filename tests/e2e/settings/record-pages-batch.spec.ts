@@ -183,8 +183,9 @@ test("FLOW-608: the staff page has Status and More in the header, a glance and c
   const status = heading(page).getByRole("combobox", { name: "Status", exact: true });
   await expect(status.locator(".status-pill")).toHaveText("Active");
   await expect(heading(page).getByRole("combobox", { name: "More", exact: true })).toBeVisible();
-  await expectGlance(page, ["role", "positions", "mobile", "email", "drives", "status"]);
-  await expect(glance(page).locator('[data-glance="status"] .status-pill')).toHaveText("Active");
+  // FLOW-805: Skills in place of Status, which the header shows.
+  await expectGlance(page, ["role", "positions", "skills", "mobile", "email", "drives"]);
+  await expect(glance(page).locator('[data-glance="skills"]')).toContainText("0");
   await editCard(page, {
     card: "staff-facts", other: "staff-positions",
     input: (card) => card.getByRole("textbox", { name: "Name", exact: true }),

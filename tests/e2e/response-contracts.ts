@@ -4,6 +4,7 @@ import { noteDocSchema, noteDocSummarySchema } from "../../shared/notes";
 import { documentTemplateSchema, templateSummarySchema } from "../../shared/document-template";
 import { structuredCatalogSchema, structuredContextSchema, structuredDocumentSchema, structuredDrinksSchema, structuredRentalsSchema } from "../../shared/structured-document";
 import { z } from "zod";
+import { skillCatalogSchema, skillCategorySchema, skillSchema, staffSkillSchema } from "../../shared/skills";
 import { placeDetailsSchema, placeSuggestionsSchema } from "../../shared/places";
 import { operationalReportSchema } from "../../shared/operational-reports";
 import { homeDashboardSchema } from "../../shared/home-dashboard";
@@ -19,6 +20,7 @@ import { scheduleWeekSchema, sheetEventSchema, shiftRowSchema, staffingSheetSche
 import { personAvailabilitySchema, unavailableSchema } from "../../shared/availability";
 import { navVisibilitySchema } from "../../shared/nav-visibility-schema";
 import { authConfigSchema, trackingNoticeSchema, userSchema } from "../../shared/users";
+import { versionNoticeSchema } from "../../shared/changelog";
 import { recordSchemas } from "../../shared/records";
 import {
   clientSchema,
@@ -92,6 +94,7 @@ import { attachmentSchema, uploadTicketSchema } from "../../shared/attachments";
 import { documentSchema, documentUploadCancelSchema, documentUploadTicketSchema } from "../../shared/documents";
 import { photoFolderSchema, photoSchema } from "../../shared/photos";
 import { communicationSchema } from "../../shared/communications";
+import { emailFillSchema, emailTemplateSchema } from "../../shared/email-templates";
 import { sopSchema, sopSummarySchema } from "../../shared/sops";
 import { historyEntrySchema } from "../../shared/audit";
 import { clientRecipeSchema, recipeSchema, scaledRecipeSchema } from "../../shared/recipes";
@@ -110,6 +113,15 @@ import {
   notificationPreferenceSchema,
   notificationSchema,
 } from "../../shared/notifications";
+import {
+  conversationDetailSchema,
+  conversationListSchema,
+  messagePageSchema,
+  messagePeopleSchema,
+  messageReadersSchema,
+  messageSchema,
+  quickPickListSchema,
+} from "../../shared/messages";
 import {
   applyTemplateResultSchema,
   taskDashboardSchema,
@@ -141,6 +153,8 @@ import { kitchenEventMenuSchema, kitchenEventMenusSchema, kitchenLineResultSchem
 import { fieldAvailabilitySchema } from "../../shared/field-availability";
 import { roleHolderSchema, roleInfoSchema } from "../../shared/access";
 import { areaNoteSchema } from "../../shared/area-notes";
+import { guideSchema, guideSummarySchema } from "../../shared/help-guides";
+import { canvaDesignListSchema, canvaDesignSchema, socialLinksSchema } from "../../shared/marketing";
 
 export function responseSchema(
   path: string,
@@ -199,7 +213,7 @@ export function responseSchema(
   if (resource === "admin" && id === "jobs" && action) return z.object({ id: z.string(), status: z.string() });
   if (resource === "admin" && ["jobs", "ingest-receipts"].includes(id ?? "")) return z.array(z.unknown());
   if (resource === "auth")
-    return id === "config" ? authConfigSchema : id === "tracking-notice" ? trackingNoticeSchema : userSchema;
+    return id === "config" ? authConfigSchema : id === "tracking-notice" ? trackingNoticeSchema : id === "version-notice" ? versionNoticeSchema : userSchema;
   if (resource === "demo") {
     const schema = recordSchemas[id as keyof typeof recordSchemas];
     if (schema) return method === "GET" ? schema.array() : schema;
@@ -426,13 +440,39 @@ export function responseSchema(
     if (action === "rows") return importBatchResultSchema;
     return !id && method === "GET" ? importLogSchema.array() : importLogSchema;
   }
+  // A person's whole set of skills (FLOW-805).
+  if (resource === "staff" && action === "skills") return staffSkillSchema.array();
   if (resource === "staff")
     return !id && method === "GET" ? staffMemberSchema.array() : staffMemberSchema;
+  // Skills and their categories (FLOW-805), and position suggestions (FLOW-806).
+  if (resource === "skills") {
+    if (id === "categories") return action === "order" ? skillCatalogSchema : skillCategorySchema;
+    if (id === "bulk") return z.object({ changed: z.number().int() });
+    if (!id && method === "POST") return skillSchema;
+    if (!id || id === "order" || id === "positions") return skillCatalogSchema;
+    return skillSchema.partial({ people: true });
+  }
   // Staff pay and the Payroll tab (FLOW-270).
   if (resource === "staff-pay") {
     if (id === "exceptions")
       return method === "DELETE" ? z.object({ archived: z.string() }) : payExceptionSchema;
     return method === "GET" ? payrollSchema : staffPaySchema;
+  }
+  // Messages (FLOW-802..804).
+  if (resource === "messages") {
+    const [, , , , , messageId, sub] = path.split("/");
+    if (!id) return conversationListSchema;
+    if (id === "people") return messagePeopleSchema;
+    if (id === "quick-picks") return quickPickListSchema;
+    if (id === "direct" || id === "groups") return conversationDetailSchema;
+    if (action === "read") return z.object({ ok: z.literal(true) });
+    if (action === "members") return method === "DELETE" ? z.object({ ok: z.literal(true) }) : conversationDetailSchema;
+    if (action === "messages") {
+      if (!messageId) return method === "GET" ? messagePageSchema : messageSchema;
+      if (sub === "readers") return messageReadersSchema;
+      return messageSchema;
+    }
+    return conversationDetailSchema;
   }
   // Notification center and email settings (FLOW-43).
   if (resource === "notifications") {
@@ -459,6 +499,11 @@ export function responseSchema(
   }
   if (resource === "sops")
     return !id && method === "GET" ? sopSummarySchema.array() : sopSchema;
+  // Help guides (FLOW-800): Help's list, Manage guides' reorder, one guide.
+  if (resource === "help-guides") {
+    if (action === "archive" || action === "restore") return z.object({ id: z.string(), archived: z.boolean() });
+    return (!id && method === "GET") || id === "reorder" ? guideSummarySchema.array() : guideSchema;
+  }
   // Basic calendar (FLOW-63), its default views (FLOW-66) and one event for the
   // side panel (FLOW-409).
   if (resource === "calendar") {
@@ -485,6 +530,13 @@ export function responseSchema(
     return !id && method === "GET" ? orderListSchema.array() : orderListSchema;
   // Shared Marketing notes (FLOW-341 A2).
   if (resource === "area-notes") return areaNoteSchema;
+  // Marketing's social links (FLOW-780) and Canva designs (FLOW-781).
+  if (resource === "marketing") {
+    if (id === "socials") return socialLinksSchema;
+    const [, , , , , designAction] = path.split("/");
+    if (designAction === "archive" || designAction === "restore") return z.object({ id: z.string().uuid() });
+    return method === "GET" ? canvaDesignListSchema : canvaDesignSchema;
+  }
   // Stored roles (FLOW-393).
   if (resource === "roles") return id === "holders" ? roleHolderSchema.array() : !id && method === "GET" ? roleInfoSchema.array() : roleInfoSchema;
   // Notes docs (FLOW-355/356).
@@ -501,5 +553,11 @@ export function responseSchema(
     return !id && method === "GET" ? invoiceSchema.array() : invoiceSchema;
   }
   if (resource === "document-templates") return !id && method === "GET" ? templateSummarySchema.array() : documentTemplateSchema;
+  // Email templates and drafting from an event (FLOW-807).
+  if (resource === "email-templates") {
+    if (id === "fill") return emailFillSchema;
+    if (action === "used") return communicationSchema;
+    return !id && method === "GET" ? emailTemplateSchema.array() : emailTemplateSchema;
+  }
   throw new Error(`Missing shared response contract for ${method} ${path}`);
 }

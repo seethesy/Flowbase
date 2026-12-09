@@ -1,9 +1,12 @@
 import { expect, it } from "vitest";
 import { areaNoteSchema } from "../../shared/area-notes";
+import { guideSchema, guideSummarySchema } from "../../shared/help-guides";
+import { canvaDesignListSchema, canvaDesignSchema, socialLinksSchema } from "../../shared/marketing";
 import { responseSchema } from "../e2e/response-contracts";
 import { juniper } from "../e2e/fixtures";
 import { productionListSchema, productionOverviewSchema } from "../../shared/production";
 import { readinessCheckSchema } from "../../shared/readiness";
+import { skillCatalogSchema, skillCategorySchema, skillSchema, staffSkillSchema } from "../../shared/skills";
 import {
   googleCalendarStatusSchema,
   googleConnectSchema,
@@ -41,4 +44,49 @@ it("maps the Google Calendar responses to their shared contracts (FLOW-268)", ()
 it("maps the shared Marketing notes to their contract (FLOW-341)", () => {
   expect(responseSchema("/api/area-notes/marketing.socials", "GET", 200)).toBe(areaNoteSchema);
   expect(responseSchema("/api/area-notes/marketing.socials", "PUT", 200)).toBe(areaNoteSchema);
+});
+
+it("maps the help guides to their contracts (FLOW-800)", () => {
+  const id = "00000000-0000-4000-8000-000000000800";
+  expect(responseSchema("/api/help-guides", "GET", 200)).toEqual(guideSummarySchema.array());
+  expect(responseSchema("/api/help-guides/reorder", "POST", 200)).toEqual(guideSummarySchema.array());
+  expect(responseSchema(`/api/help-guides/${id}`, "GET", 200)).toBe(guideSchema);
+  expect(responseSchema("/api/help-guides", "POST", 201)).toBe(guideSchema);
+  expect(responseSchema(`/api/help-guides/${id}`, "PUT", 200)).toBe(guideSchema);
+});
+
+it("maps Marketing's social links and Canva designs to their contracts (FLOW-780/781)", () => {
+  const id = "d0000000-0000-4000-8000-000000000001";
+  expect(responseSchema("/api/marketing/socials", "GET", 200)).toBe(socialLinksSchema);
+  expect(responseSchema("/api/marketing/socials", "PUT", 200)).toBe(socialLinksSchema);
+  expect(responseSchema("/api/marketing/designs", "GET", 200)).toBe(canvaDesignListSchema);
+  expect(responseSchema("/api/marketing/designs", "POST", 201)).toBe(canvaDesignSchema);
+  expect(responseSchema(`/api/marketing/designs/${id}`, "PATCH", 200)).toBe(canvaDesignSchema);
+  expect(responseSchema(`/api/marketing/designs/${id}/archive`, "POST", 200).parse({ id })).toEqual({ id });
+});
+
+it("maps the skills responses to their shared contracts (FLOW-805/806)", () => {
+  const someId = "e0000000-0000-4000-8000-000000000001";
+  expect(responseSchema("/api/skills", "GET", 200)).toBe(skillCatalogSchema);
+  expect(responseSchema("/api/skills", "POST", 201)).toBe(skillSchema);
+  expect(responseSchema("/api/skills/categories", "POST", 201)).toBe(skillCategorySchema);
+  expect(responseSchema(`/api/skills/categories/${someId}/archive`, "POST", 200)).toBe(skillCategorySchema);
+  expect(responseSchema("/api/skills/categories/order", "POST", 200)).toBe(skillCatalogSchema);
+  expect(responseSchema(`/api/skills/positions/${someId}`, "PUT", 200)).toBe(skillCatalogSchema);
+  expect(responseSchema("/api/skills/order", "POST", 200)).toBe(skillCatalogSchema);
+  expect(responseSchema("/api/skills/bulk", "POST", 200).parse({ changed: 2 })).toEqual({ changed: 2 });
+  expect(responseSchema(`/api/skills/${someId}`, "PATCH", 200).parse({ id: someId, categoryId: someId, name: "Bartending", sortOrder: 0, archived: false }))
+    .toMatchObject({ name: "Bartending" });
+  expect(responseSchema(`/api/staff/${someId}/skills`, "PUT", 200)).toEqual(staffSkillSchema.array());
+});
+
+it("maps the email template responses to their shared contracts (FLOW-807)", async () => {
+  const { emailFillSchema, emailTemplateSchema } = await import("../../shared/email-templates");
+  const { communicationSchema } = await import("../../shared/communications");
+  const templateId = "e8070000-0000-4000-8000-000000000001";
+  expect(responseSchema("/api/email-templates", "GET", 200)).toEqual(emailTemplateSchema.array());
+  expect(responseSchema("/api/email-templates", "POST", 201)).toBe(emailTemplateSchema);
+  expect(responseSchema(`/api/email-templates/${templateId}`, "PUT", 200)).toBe(emailTemplateSchema);
+  expect(responseSchema("/api/email-templates/fill", "GET", 200)).toBe(emailFillSchema);
+  expect(responseSchema(`/api/email-templates/${templateId}/used`, "POST", 201)).toBe(communicationSchema);
 });

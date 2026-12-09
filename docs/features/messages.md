@@ -1,0 +1,27 @@
+## Messages
+
+Staff chat inside the app (FLOW-802 server, FLOW-803 page, FLOW-804 announcements; `shared/messages.ts`, `worker/records/home/messages.ts`, `worker/routes/home/messages.ts`, `src/features/home/messages.tsx`). Every active user with an account may message any other (`messages.use`, in every role). Three kinds of conversation share the `conversations`, `conversation_members` and `chat_messages` tables (migration 0180):
+
+- **Direct:** two people, found again by its `direct_key` (the two user ids sorted), so the same pair always lands in the same chat. A deactivated person or yourself is refused (400).
+- **Group:** a name and members. The creator or an Admin adds and removes people; anyone may leave. Someone added later sees only what is sent from then on (`joined_at`); someone who left or was removed keeps what they saw but gets nothing new (`left_at`). Quick picks by role, by position and "Working <weekday date>" (the people with a slot on a shift that business day, from the next day with shifts) are expanded when the group is created; the group does not follow later role changes.
+- **Announcements:** one channel for everyone, created the first time anyone lists conversations. Only Admins (and custom roles based on Admin: `can(actor, "settings.manage")`) post; everyone else reads. A post may be pinned (up to three stay at the top; a fourth pin is refused with 409) and sends an `announcement` bell notification to every other active user with the first line as its title and the channel as its link, through the jobs outbox (`messages.announcement_posted`). Admins see "Read by N of M" per post (M = the active audience minus the sender, read = `last_read_at` at or after the post) and can list who has and hasn't; they edit or delete announcements at any time. Admins cannot read other people's direct chats or groups they are not in.
+
+**Messages** are plain text, 1 to 4,000 characters, trailing whitespace trimmed. The sender edits or deletes their own message for 15 minutes (`withinEditWindow`); after that the API answers 409 `EDIT_WINDOW_CLOSED`. A delete is soft: the row stays with `deleted_at`, the text is blank for everyone and the list preview reads "Message deleted"; an edited message shows "(edited)". Opening a conversation marks it read (`last_read_at`); unread counts per conversation and the total come with the list and feed the sidebar badge.
+
+**Live delivery (private Realtime).** A write pings each member of the conversation on their own private topic `flowbase-messages:<users.id>` with `{at, conversationId}` and nothing else (`publishMessagePings` in `worker/realtime.ts`, after the response). Migration 0181 adds `flowbase_private.own_messages_topic(uuid)` and recreates `install_realtime_policies()` so an active staff session may join only its own topic and nobody may send; so someone outside a conversation never hears of its messages. The shared changes ping skips `/api/messages/`. The page (`useMessagePings` in `src/app/liveUpdates.ts`) refetches the pinged conversation and the list; without a Realtime connection it polls every 5 seconds instead, which is what the browser tests rely on.
+
+| Route | Purpose |
+| --- | --- |
+| `GET /api/messages` | The caller's conversations (Announcements first, then by last message) with previews, unread counts and `unreadTotal` |
+| `GET /api/messages/people`, `GET /api/messages/quick-picks` | Other active people to message; roles, positions and the next "Working" day with counts |
+| `POST /api/messages/direct` `{userId}` | Open (or find again) a direct chat |
+| `POST /api/messages/groups` `{name, userIds?, picks?}` | Create a group; a pick that holds nobody is 400 |
+| `GET /api/messages/<id>` | One conversation with its members, `canPost`, `canManage` and `left` |
+| `POST /api/messages/<id>/read` | Mark it read |
+| `POST /api/messages/<id>/members` `{userIds}`, `DELETE …/members/<userId>` | Add people; remove one (or yourself) |
+| `GET /api/messages/<id>/messages?before=` | A page of messages, oldest first, with pinned announcements; a non-member gets 403 |
+| `POST /api/messages/<id>/messages` `{body, pinned?}` | Send; non-Admins get 403 on the Announcements channel |
+| `PATCH …/messages/<messageId>` `{body}`, `DELETE …` | Edit or delete within the window (Admins any time on announcements) |
+| `POST …/messages/<messageId>/pin` `{pinned}`, `GET …/messages/<messageId>/readers` | Pin or unpin; who has read it (Admins, announcements only) |
+
+**Page (`/messages`, `/messages/<id>`; sidebar "Messages" with the unread badge).** The left column lists Announcements, Groups and Direct messages with avatar, preview, time and unread count, and a search box; the right column shows the open conversation grouped by day, the caller's messages on the right, a Members drawer (add, remove, leave), and the composer: Enter sends, Shift+Enter makes a new line, the emoji button opens a picker (about 200 emoji in Recent / Smileys / People / Food & drink / Celebration / Objects / Symbols with search; the list is loaded only when the picker opens; the last 16 picked are kept per browser in `flowbase.emoji.recent`), and `:xx` after two letters suggests emoji, Enter taking the first. **New message** picks people and quick picks: one person opens a direct chat, more than one makes a group with a prefilled name. A staff page's **Message** button opens the direct chat with that person. On a phone the list and the conversation are two screens with a back arrow.

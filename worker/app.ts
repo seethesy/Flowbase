@@ -43,6 +43,7 @@ import { settingsRoutes } from "./routes/settings/settings";
 import { copyRoutes } from "./routes/settings/copy";
 import { layoutRoutes } from "./routes/settings/layout";
 import { documentTemplateRoutes } from "./routes/settings/document-templates";
+import { emailTemplateRoutes } from "./routes/settings/email-templates";
 import { layoutPaletteRoutes } from "./routes/settings/layout-palette";
 import { permissionRoutes } from "./routes/settings/permissions";
 import { roleRoutes } from "./routes/settings/roles";
@@ -51,6 +52,7 @@ import { invalidatePolicy, lastMatrix, loadMatrix } from "./records/settings/per
 import { setPolicyMatrix } from "../shared/role-permissions";
 import { fieldProjection } from "./fields";
 import { staffRoutes } from "./routes/staff/staff";
+import { skillRoutes } from "./routes/staff/skills";
 import { staffPayRoutes } from "./routes/staff/staff-pay";
 import { scheduleRoutes } from "./routes/staff/schedule";
 import { eventStaffRoutes } from "./routes/events/event-staff";
@@ -60,6 +62,7 @@ import { beoListRoutes, beoRoutes, offlineBeoRoutes } from "./routes/beo/beo";
 import { beoSync } from "./beo-sync";
 import { paymentRoutes } from "./routes/sales/payments";
 import { planningRoutes } from "./routes/events/planning";
+import { messageRoutes } from "./routes/home/messages";
 import { notificationRoutes } from "./routes/home/notifications";
 import { taskRoutes } from "./routes/tasks/tasks";
 import { sopRoutes } from "./routes/tasks/sops";
@@ -78,6 +81,8 @@ import { drinkPackageRoutes } from "./routes/inventory/drink-packages";
 import { operationalReportRoutes } from "./routes/home/operational-reports";
 import { homeRoutes } from "./routes/home/home";
 import { areaNoteRoutes } from "./routes/home/area-notes";
+import { helpGuideRoutes } from "./routes/home/help-guides";
+import { marketingRoutes } from "./routes/home/marketing";
 import { vendorRoutes } from "./routes/inventory/vendors";
 import { deletionRoutes } from "./routes/settings/deletions";
 import { orderListRoutes } from "./routes/inventory/order-lists";
@@ -387,10 +392,13 @@ export function createApp(options: Options = {}) {
   // The Admin's saved colors (FLOW-456).
   app.route("/api/layout-palette", layoutPaletteRoutes(options));
   app.route("/api/document-templates", documentTemplateRoutes(options));
+  // Email templates and drafting from an event (FLOW-807).
+  app.route("/api/email-templates", emailTemplateRoutes(options));
   app.route("/api/permissions", permissionRoutes(options));
   app.route("/api/roles", roleRoutes(options));
   app.route("/api/notes", notesRoutes(options));
   app.route("/api/staff", staffRoutes(options));
+  app.route("/api/skills", skillRoutes(options));
   app.route("/api/staff-pay", staffPayRoutes(options));
   // Staffing › Schedule (FLOW-410).
   app.route("/api/schedule", scheduleRoutes(options));
@@ -413,6 +421,7 @@ export function createApp(options: Options = {}) {
   // Kitchen › Overview (FLOW-293).
   app.route("/api/kitchen", kitchenRoutes(options));
   app.route("/api/notifications", notificationRoutes(options));
+  app.route("/api/messages", messageRoutes(options));
   app.route("/api/proposals", proposalRoutes(options));
   app.route("/api/sales", salesRoutes(options));
   app.route("/api/pricing", pricingRoutes(options));
@@ -421,6 +430,9 @@ export function createApp(options: Options = {}) {
   app.route("/api/operational-reports", operationalReportRoutes(options));
   app.route("/api/home", homeRoutes(options));
   app.route("/api/area-notes", areaNoteRoutes(options));
+  // Help guides (FLOW-800).
+  app.route("/api/help-guides", helpGuideRoutes(options));
+  app.route("/api/marketing", marketingRoutes(options));
   app.route("/api/vendors", vendorRoutes(options));
   app.route("/api/deletions", deletionRoutes(options));
   app.route("/api", planningRoutes(options));

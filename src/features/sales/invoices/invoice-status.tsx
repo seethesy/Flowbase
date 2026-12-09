@@ -1,9 +1,9 @@
 import { formatCents } from "../../../../shared/payments";
-import { Link } from "react-router-dom";
 import type { Invoice } from "../../../../shared/invoices";
 import { T } from "../../../app/copy";
 import { usePermissions } from "../../../app/permissions";
 import { useResource } from "../../../app/useResource";
+import { RecordBubble } from "../../../components/shared/record-bubble";
 import { invoicesApi } from "../../../services/invoices";
 import "./invoices.css";
 
@@ -18,5 +18,5 @@ export function EventInvoiceStatus({ eventId }: { eventId: string }) {
   const allowed = usePermissions().can("payments.record");
   const resource = useResource(["invoices", eventId], () => invoicesApi.list(eventId), { enabled: allowed });
   if (!allowed || !resource.data?.length) return null;
-  return <div className="invoice-actions">{resource.data.map((invoice) => <Link key={invoice.id} to={`/sales/invoices/${invoice.id}`}>{invoice.number} <InvoiceStatus status={invoice.status} />{invoice.balanceDue > 0 && <span> · <T id="invoices.outstanding">Balance due</T> {formatCents(invoice.balanceDue)}</span>}</Link>)}</div>;
+  return <div className="invoice-actions">{resource.data.map((invoice) => <span key={invoice.id}><RecordBubble kind="invoice" id={invoice.id}>{invoice.number}</RecordBubble> <InvoiceStatus status={invoice.status} />{invoice.balanceDue > 0 && <span> · <T id="invoices.outstanding">Balance due</T> {formatCents(invoice.balanceDue)}</span>}</span>)}</div>;
 }

@@ -56,6 +56,7 @@ const expected: Record<Action, string> = {
   "operations.read": "11000000",
   "reports.operations.read": "11100000",
   "notifications.read": "11111111",
+  "messages.use": "11111111",
   "approvals.read": "11111111",
   "approvals.write": "11111111",
   "settings.manage": "10000000",
@@ -89,6 +90,7 @@ const expected: Record<Action, string> = {
   "jobs.manage": "10000000",
   "imports.run": "10000000",
   "connections.read": "10000000",
+  "help.manage": "10000000",
   "ingest.manage": "10000000",
   "inventory.sections": "10000000",
   "inventory.write": "11101000",
@@ -111,9 +113,12 @@ const expected: Record<Action, string> = {
   "staff.pay.write": "11000000",
   // Changing staff roles from the directory (FLOW-270 A5): Admin and Technical.
   "staff.roles": "11000000",
+  "staff.skills.write": "10000000",
   // Marketing photos (FLOW-271): everyone reads, Sales roles and Admin write.
   "marketing.read": "11111111",
   "marketing.write": "11110001",
+  // FLOW-807: Clients email templates (Admin, Sales Manager).
+  "email_templates.manage": "10100000",
 };
 // Every Admin has live editing, wording and layout (FLOW-253 comment, FLOW-269).
 it("gives every Admin both live-edit permissions", () => {

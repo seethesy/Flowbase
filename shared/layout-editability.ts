@@ -117,6 +117,8 @@ const parts = (page: string, kind: PartKind, blocks: string[]) =>
 // pages; FLOW-532 event planning, BEO, closeout and payments).
 export const partBlocks: Record<string, PartKind> = {
   ...parts("approvals.queue", "no-source", ["queue"]),
+  // FLOW-803: the Messages page's chat list and open conversation, with their own search and composer.
+  ...parts("messages.page", "mixed", ["conversations"]),
   // FLOW-724: the Dashboard's Waiting for your approval count.
   ...parts("dashboard.home", "report", ["approvals"]),
   // FLOW-521: the structured BEO editor. (The BEOs tab on Events and Documents
@@ -149,7 +151,7 @@ export const partBlocks: Record<string, PartKind> = {
   ...parts("events.closeout", "no-source", ["sub-rentals"]),
   ...parts("events.detail", "record", ["client", "event-notes", "venue", "at-a-glance"]),
   ...parts("events.detail", "planning", ["drinks", "production", "rental-pull-list", "bar-pull-list", "misc-pull-list", "staff"]),
-  ...parts("events.detail", "no-source", ["kitchen-menu", "payments"]),
+  ...parts("events.detail", "no-source", ["kitchen-menu", "payments", "canva-designs"]),
   ...parts("events.operations", "beo", ["beo"]),
   ...parts("events.operations", "record", ["event-notes", "closeout", "lead-contact", "lead-source", "lead-payload"]),
   // FLOW-718: the Staffing tile counts the event's slots; the folded Lead card
@@ -199,8 +201,18 @@ export const partBlocks: Record<string, PartKind> = {
   // FLOW-708: Sales › Overview's tiles and Needs action.
   ...parts("sales.overview", "report", ["sales-tiles", "needs-action"]),
   ...parts("leads.payment", "no-source", ["list"]),
-  ...parts("marketing.movies", "notes", ["notes"]),
-  ...parts("marketing.other-events", "notes", ["notes"]),
+  // FLOW-780/781: the social channel buttons and each tab's Canva designs.
+  ...parts("marketing.overview", "no-source", ["social-buttons", "canva-designs"]),
+  ...parts("marketing.socials", "no-source", ["social-buttons"]),
+  ...Object.fromEntries(["socials", "influencers", "photos", "partners", "events", "orders", "seo", "website", "analytics"]
+    .map((page) => [`marketing.${page}/canva-designs`, "no-source" as PartKind])),
+  // FLOW-779: every Marketing tab's shared Notes card.
+  ...parts("marketing.influencers", "notes", ["notes"]),
+  ...parts("marketing.partners", "notes", ["notes"]),
+  ...parts("marketing.events", "notes", ["notes"]),
+  ...parts("marketing.orders", "notes", ["notes"]),
+  ...parts("marketing.website", "notes", ["notes"]),
+  ...parts("marketing.analytics", "notes", ["notes"]),
   ...parts("marketing.overview", "notes", ["notes", "pinned-note"]),
   // Notes docs (FLOW-355/356): rich text, and the Notes tab's list and controls.
   ...parts("documents.overview", "notes", ["pinned-note"]),
@@ -214,13 +226,20 @@ export const partBlocks: Record<string, PartKind> = {
   // Settings › Fields (FLOW-387): one Available toggle per field.
   ...parts("marketing.photos", "controls", ["filters"]),
   ...parts("marketing.photos", "photos", ["gallery"]),
+  ...parts("marketing.photos", "notes", ["notes"]),
   ...parts("marketing.seo", "notes", ["notes"]),
   ...parts("marketing.socials", "notes", ["notes"]),
   ...parts("notifications.settings", "form", ["preferences"]),
   // FLOW-710: Help & resources and Page not found.
-  ...parts("help.page", "no-source", ["how-to", "contact"]),
+  ...parts("help.page", "no-source", ["how-to", "contact", "whats-new"]),
+  // FLOW-798: every released version, from the changelog file.
+  ...parts("help-changelog.page", "no-source", ["versions"]),
   ...parts("help.page", "controls", ["shortcuts"]),
   ...parts("not-found.page", "controls", ["content"]),
+  // FLOW-801: a help guide's page, Manage guides and the guide editor.
+  ...parts("help.guide", "no-source", ["steps"]),
+  ...parts("help.guides", "mixed", ["guides"]),
+  ...parts("help.guide-editor", "form", ["guide"]),
   ...parts("production.overview", "planning", ["days", "readiness"]),
   // FLOW-419: the proposal page (its facts card is a field card), laid out
   // as Option A (FLOW-611).
@@ -236,7 +255,8 @@ export const partBlocks: Record<string, PartKind> = {
   // FLOW-401: the proposal document editor.
   ...parts("proposals.editor", "form", ["document"]),
   // FLOW-515: Settings › Templates, the template list and the builder.
-  ...parts("settings.templates", "form", ["templates", "builder"]),
+  // FLOW-807: and the email templates.
+  ...parts("settings.templates", "form", ["templates", "builder", "email-templates"]),
   // FLOW-448: one document's page: its file and its earlier versions.
   ...parts("documents.detail", "files", ["preview"]),
   ...parts("documents.detail", "history", ["history"]),
@@ -290,6 +310,8 @@ export const partBlocks: Record<string, PartKind> = {
   ...parts("staff.detail", "form", ["staff-proposal"]),
   // FLOW-674: the person's usual week and Unavailable entries.
   ...parts("staff.detail", "form", ["staff-availability"]),
+  // FLOW-805: the person's skills, edited with the card's own Edit.
+  ...parts("staff.detail", "form", ["staff-skills"]),
   ...parts("tasks.detail", "record", ["assignments", "details"]),
   ...parts("tasks.detail", "files", ["attachments"]),
   ...parts("tasks.detail", "notes", ["comments", "notes"]),

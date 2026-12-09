@@ -33,6 +33,7 @@ import { EventDrinksSection } from "./event-drinks";
 import { pullListCards, pullListKeys, pullListLabels } from "../../../shared/pull-list";
 import { EventProposalsSection } from "./event-proposals";
 import { EventDocsMenu, EventDocsRow } from "./event-docs";
+import { EmailButton } from "../common/email-draft";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { FieldCard, useShownFields } from "../../app/live-edit/field-card";
 import { fieldAvailable } from "../../../shared/field-availability";
@@ -54,6 +55,7 @@ import { EventNotesBody } from "./event-notes";
 import { QuickClient } from "./quick-client";
 import { confirmArchive, confirmInternalSwitch } from "./record-confirm";
 import { usePermissions } from "../../app/permissions";
+import { CanvaDesignsCard, useCanvaDesigns } from "../home/marketing-cards";
 import { can as roleCan, eventScope } from "../../../shared/policy";
 import { staffApi } from "../../services/staff";
 import { eventStaffApi } from "../../services/event-staff";
@@ -189,6 +191,9 @@ export function EventDetail() {
   const warnings = useResource(["leads", id, "warnings"], () => leadsApi.get(id), {
     enabled: Boolean(hub.data) && !internalEvent && can("leads.read"),
   });
+  // FLOW-781: Canva designs tagged with this event (a movie poster), for
+  // anyone with marketing.read; the card shows only when there are some.
+  const designs = useCanvaDesigns({ eventId: id }, can("marketing.read"));
   const [saving, setSaving] = useState(false);
   const [editError, setEditError] = useState("");
   const [statusError, setStatusError] = useState("");
@@ -677,6 +682,8 @@ export function EventDetail() {
           )}
         </LayoutItem>}
         <LayoutItem id="events.docs.menu" name="Documents"><EventDocsMenu eventId={e.id} /></LayoutItem>
+        {/* FLOW-807: draft an email to the client from a template. */}
+        {!editing && !internal && can("clients.read") && <LayoutItem id="events.detail.email" name="Email"><EmailButton eventId={e.id} /></LayoutItem>}
         {/* FLOW-667: Archive (Restore once archived) is back on the event page.
             FLOW-694: the Cards menu is in More too. */}
         {(canArchive || showCards) && <LayoutItem id="events.detail.more" name="More">
@@ -714,10 +721,10 @@ export function EventDetail() {
       <RecordPageLayout pageKey="events.detail">
       <PageGrid
         pageKey="events.detail"
-        columns={{ columns: [["event-details", "proposal", "kitchen-menu", "drinks", "production", "payments"], ["client", "event-notes", "venue", "staff", "rental-pull-list", "bar-pull-list", "misc-pull-list"]], above: ["at-a-glance"], weights: [2, 1] }}
+        columns={{ columns: [["event-details", "proposal", "kitchen-menu", "drinks", "production", "payments"], ["client", "event-notes", "venue", "canva-designs", "staff", "rental-pull-list", "bar-pull-list", "misc-pull-list"]], above: ["at-a-glance"], weights: [2, 1] }}
         record={{ source: "events", id: e.id, row: e as unknown as Record<string, unknown> }}
         // The hub's sections, as block ids (FLOW-277 key manifest).
-        blockIds={["at-a-glance", "venue", "event-details", "event-notes", "client", "proposal", "payments", "rental-pull-list", "bar-pull-list", "misc-pull-list", "kitchen-menu", "drinks", "production", "staff"]}
+        blockIds={["at-a-glance", "venue", "event-details", "event-notes", "client", "proposal", "payments", "rental-pull-list", "bar-pull-list", "misc-pull-list", "kitchen-menu", "drinks", "production", "staff", "canva-designs"]}
         hiddenHere={hiddenHere}
         onVisibleIds={setVisibleIds}
       >
@@ -726,6 +733,7 @@ export function EventDetail() {
           {e.venue ? <RecordBubble kind="venue" id={e.venue.id}>{e.venue.name}</RecordBubble> : <T id="events.event-detail.no-venue">No venue</T>}
           <p>{e.address || notSet}</p>
         </Section></FoldableSections></Block>}
+        {Boolean(designs.data?.length) && <Block id="canva-designs" name="Canva designs" h={4}><CanvaDesignsCard eventId={e.id} /></Block>}
         {sections.filter((section) => ["details", "client", "proposal", "payments", "pull_list", "kitchen_menu", "production", "staff"].includes(section)).flatMap((section) => section === "details"
           ? detailBlocks.map((block) => (
             <Block key={block.id} id={block.id} name={block.name} h={block.h}>

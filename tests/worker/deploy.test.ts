@@ -63,18 +63,68 @@ describe("production deploy (FLOW-25)", () => {
       { pattern: "www.acecrm.cloud", custom_domain: true },
     ]);
     expect(wrangler.env.production.workers_dev).toBe(true);
-    expect(wrangler.env.dev.routes).toBeUndefined();
     expect(wrangler.assets.run_worker_first).toBe(true);
     expect(wrangler.observability.logs.invocation_logs).toBe(false);
   });
 
-  // FLOW-548: CI runs the full suite on a push to `main` and then moves the
-  // `production` branch, which Workers Builds deploys. Actions itself never
-  // deploys and holds no deploy credentials.
-  it("is never run by GitHub Actions", () => {
+  // FLOW-548, FLOW-797: CI runs the full suite on a push to `main`; production
+  // moves only when the Release workflow fast-forwards the `production` branch,
+  // which Workers Builds deploys. Actions itself never deploys production.
+  it("is never deployed by GitHub Actions", () => {
+    for (const file of [".github/workflows/ci.yml", ".github/workflows/release.yml"]) {
+      const text = read(file);
+      // `deploy:migrate` runs on the dev database; `npm run deploy` is production's.
+      expect(text).not.toMatch(/--env production|npm run deploy(?![:\w])|wrangler versions/);
+      expect([...text.matchAll(/wrangler deploy[^\n]*/g)].map((match) => match[0])).toEqual(
+        file.endsWith("ci.yml") ? ["wrangler deploy --env dev"] : [],
+      );
+    }
+  });
+
+  it("moves production only from the Release workflow, never on every green main", () => {
     const ci = read(".github/workflows/ci.yml");
-    expect(ci).not.toMatch(/wrangler (?:deploy|versions)|npm run deploy|deploy:migrate/);
-    expect(ci).not.toMatch(/secrets\./);
+    expect(ci).not.toMatch(/^ {2}promote:/m);
+    expect(ci).not.toMatch(/heads\/production/);
+    const release = read(".github/workflows/release.yml");
+    expect(release).toMatch(/workflow_dispatch:/);
+    expect(release).toMatch(/options: \[patch, minor, major\]/);
+    // It checks main's full run, then the release commit's own full run, before
+    // any branch moves; every move is a fast-forward.
+    const checked = release.indexOf("Check main's latest commit passed the full suite");
+    const ownRun = release.indexOf("Run the full suite on the release commit");
+    const moved = release.indexOf("git/refs/heads/production");
+    expect(checked).toBeGreaterThan(0);
+    expect(ownRun).toBeGreaterThan(checked);
+    expect(moved).toBeGreaterThan(ownRun);
+    expect([...release.matchAll(/-X PATCH [^\n]*/g)].every((match) => match[0].includes("force=false"))).toBe(true);
+  });
+});
+
+// FLOW-797: the dev site is its own Worker on the dev database, deployed by CI
+// after a green full run on main with the dev environment's secrets only.
+describe("dev site (FLOW-797)", () => {
+  it("is the flowbase-dev Worker at dev.acecrm.cloud with the dev database and the dev bar", () => {
+    expect(wrangler.env.dev.name).toBe("flowbase-dev");
+    expect(wrangler.env.dev.routes).toEqual([{ pattern: "dev.acecrm.cloud", custom_domain: true }]);
+    expect(wrangler.env.dev.hyperdrive).toEqual([{ binding: "HYPERDRIVE", id: "925a83ae72554fdd8e25e630cc7060d8" }]);
+    expect(wrangler.env.dev.vars.DEV_SITE).toBe("true");
+    expect(wrangler.env.production.vars.DEV_SITE).toBeUndefined();
+  });
+
+  it("deploys only after a green full run on main, with only the three dev secrets", () => {
+    const ci = read(".github/workflows/ci.yml");
+    const job = ci.slice(ci.indexOf("  deploy-dev:"), ci.indexOf("  main-red:"));
+    expect(job).toContain("if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.ci-ok.result == 'success'");
+    expect(job).toContain("name: dev");
+    expect(job.indexOf("npm run deploy:migrate")).toBeLessThan(job.indexOf("wrangler deploy --env dev"));
+    expect(job.indexOf("wrangler deploy --env dev")).toBeLessThan(job.indexOf("node scripts/check-health.mjs"));
+    expect(job).toContain("HEALTH_URL: https://dev.acecrm.cloud");
+    expect(new Set([...ci.matchAll(/secrets\.(\w+)/g)].map((match) => match[1]))).toEqual(
+      new Set(["CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID", "DEV_DATABASE_URL"]),
+    );
+    // A failed dev deploy opens or comments on the main-red issue.
+    expect(ci).toMatch(/needs: \[ci-ok, deploy-dev\]/);
+    expect(ci).toContain("needs.deploy-dev.result == 'failure'");
   });
 });
 

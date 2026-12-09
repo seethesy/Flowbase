@@ -21,7 +21,7 @@ import { fieldAvailability, normalizeFieldAvailability, setFieldAvailability } f
 import { authClient, authFetch, configureAuthRequest } from "../services/auth";
 import { Button } from "../components/shared";
 import { queryClient } from "./queryClient";
-import { onDataChanged, sessionRechecks, useLiveUpdates } from "./liveUpdates";
+import { onDataChanged, sessionRechecks, useLiveUpdates, useMessagePings } from "./liveUpdates";
 import { cachedProfile, clearOfflineData, isNetworkError, rememberProfile } from "../offline/db";
 import { syncOfflineBeos } from "../offline/sync";
 
@@ -95,6 +95,8 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const [client, setClient] = useState<SupabaseClient | null>(null);
   // Open screens follow other users' changes while someone is signed in.
   useLiveUpdates(user ? client : null);
+  // Messages (FLOW-802): the signed-in person's own ping topic.
+  useMessagePings(user ? client : null, user?.id);
   useEffect(() => {
     let active = true;
     let dispose = () => {};

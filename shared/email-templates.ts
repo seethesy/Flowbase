@@ -1,0 +1,241 @@
+import type { JSONContent } from "@tiptap/core";
+import { z } from "zod";
+import { id, text, timestamp } from "./schema-primitives";
+import { sopContentSchema } from "./sops";
+
+// Email templates (FLOW-807): emails people write again and again, with fill-in
+// fields. Salespeople email clients from an event or lead (Clients templates);
+// Marketing emails influencers (Influencers templates). Drafting fills the
+// fields, then opens Gmail's compose window or copies the text: nothing is
+// sent from the app (that comes with FLOW-544).
+
+export const emailAudiences = ["clients", "influencers"] as const;
+export const emailAudienceSchema = z.enum(emailAudiences);
+export type EmailAudience = z.infer<typeof emailAudienceSchema>;
+export const emailAudienceLabels: Record<EmailAudience, string> = { clients: "Clients", influencers: "Influencers" };
+
+// Fill-in fields, written {{key}} in a subject or body.
+export const clientEmailFields = [
+  "client_first_name", "client_name", "event_name", "event_date", "event_time", "venue", "guest_count",
+  "salesperson_name", "salesperson_email", "salesperson_phone", "company_name", "proposal_link",
+] as const;
+export const influencerEmailFields = [
+  "influencer_name", "influencer_handle", "event_name", "event_date", "venue", "sender_name", "company_name",
+] as const;
+export type EmailField = (typeof clientEmailFields)[number] | (typeof influencerEmailFields)[number];
+export const emailFieldLabels: Record<EmailField, string> = {
+  client_first_name: "Client first name",
+  client_name: "Client name",
+  event_name: "Event name",
+  event_date: "Event date",
+  event_time: "Event time",
+  venue: "Venue",
+  guest_count: "Guest count",
+  salesperson_name: "Salesperson name",
+  salesperson_email: "Salesperson email",
+  salesperson_phone: "Salesperson phone",
+  company_name: "Company name",
+  proposal_link: "Proposal link",
+  influencer_name: "Influencer name",
+  influencer_handle: "Influencer handle",
+  sender_name: "Sender name",
+};
+export const emailFieldsFor = (audience: EmailAudience): readonly EmailField[] =>
+  audience === "clients" ? clientEmailFields : influencerEmailFields;
+export const fieldToken = (field: EmailField) => `{{${field}}}`;
+
+export const emailBodySchema = sopContentSchema;
+export const emailTemplateInputSchema = z.object({
+  name: text(120).min(1, "Enter a name."),
+  audience: emailAudienceSchema,
+  subject: text(300).default(""),
+  body: emailBodySchema,
+  // false keeps the template to its owner.
+  shared: z.boolean().default(true),
+});
+export type EmailTemplateInput = z.input<typeof emailTemplateInputSchema>;
+export const emailTemplateSchema = z.object({
+  id,
+  name: z.string(),
+  audience: emailAudienceSchema,
+  subject: z.string(),
+  body: emailBodySchema,
+  shared: z.boolean(),
+  ownerId: id.nullable(),
+  ownerName: z.string().nullable(),
+  // Whether the viewer may edit or delete it.
+  canEdit: z.boolean(),
+  updatedAt: timestamp,
+});
+export type EmailTemplate = z.infer<typeof emailTemplateSchema>;
+
+// What an event fills in (GET /api/email-templates/fill?eventId=): the client's
+// email when the viewer may see contact details, and each field's value, ""
+// when there is none.
+export const emailFillSchema = z.object({
+  to: z.string(),
+  values: z.record(z.string(), z.string()),
+});
+export type EmailFill = z.infer<typeof emailFillSchema>;
+
+// POST /api/email-templates/<id>/used: the event's activity notes the draft.
+export const emailUsedSchema = z.object({ eventId: id });
+
+// ---- Filling ------------------------------------------------------------------
+
+const tokenPattern = /\{\{\s*([a-z_]+)\s*\}\}/g;
+
+// A field with no value stays visible as "[Event date]", so the preview can
+// highlight it and the person can type the value in.
+export const missingField = (field: string) => `[${emailFieldLabels[field as EmailField] ?? field}]`;
+
+export function fillText(source: string, values: Record<string, string>): string {
+  return source.replace(tokenPattern, (_whole, key: string) => {
+    const value = values[key]?.trim();
+    return value ? value : missingField(key);
+  });
+}
+
+// The missing-field markers ("[Event date]") a filled text still holds.
+export function missingFields(filled: string): string[] {
+  const labels = new Set(Object.values(emailFieldLabels));
+  return [...filled.matchAll(/\[([^\]\n]+)\]/g)].map((match) => match[1]).filter((label) => labels.has(label));
+}
+
+// Splits filled text into plain runs and missing-field markers, for the preview.
+export function previewParts(filled: string): { text: string; missing: boolean }[] {
+  const labels = new Set(Object.values(emailFieldLabels));
+  const parts: { text: string; missing: boolean }[] = [];
+  let last = 0;
+  for (const match of filled.matchAll(/\[([^\]\n]+)\]/g)) {
+    if (!labels.has(match[1])) continue;
+    if (match.index! > last) parts.push({ text: filled.slice(last, match.index), missing: false });
+    parts.push({ text: match[0], missing: true });
+    last = match.index! + match[0].length;
+  }
+  if (last < filled.length) parts.push({ text: filled.slice(last), missing: false });
+  return parts;
+}
+
+// The body as email text: paragraphs apart by a blank line, list items as
+// "• " (numbered lists "1. "), and a link as "text (address)".
+export function bodyText(doc: JSONContent | null | undefined): string {
+  const inline = (node: JSONContent): string => {
+    if (node.type === "hardBreak") return "\n";
+    if (node.type === "text") {
+      const value = node.text ?? "";
+      const href = node.marks?.find((mark) => mark.type === "link")?.attrs?.href as string | undefined;
+      return href && href !== value && `mailto:${value}` !== href ? `${value} (${href})` : value;
+    }
+    return (node.content ?? []).map(inline).join("");
+  };
+  const block = (node: JSONContent, depth = 0): string[] => {
+    switch (node.type) {
+      case "paragraph":
+      case "heading":
+        return [inline(node)];
+      case "bulletList":
+      case "taskList":
+      case "orderedList":
+        return (node.content ?? []).flatMap((item, index) => {
+          const [first = "", ...rest] = (item.content ?? []).flatMap((child) => block(child, depth + 1));
+          const bullet = node.type === "orderedList" ? `${index + 1}. ` : "• ";
+          return [`${"  ".repeat(depth)}${bullet}${first}`, ...rest];
+        });
+      default:
+        return (node.content ?? []).flatMap((child) => block(child, depth));
+    }
+  };
+  const blocks = (doc?.content ?? []).map((node) => block(node).join("\n"));
+  return blocks.join("\n\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+
+// ---- Gmail -------------------------------------------------------------------
+
+// Gmail's compose window, with To, Subject and Body filled. Browsers and Gmail
+// cut very long addresses, so a link over this length isn't offered: Copy instead.
+export const GMAIL_URL_LIMIT = 8000;
+export function gmailComposeUrl(draft: { to: string; subject: string; body: string }): string | null {
+  const url = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(draft.to.trim())}&su=${encodeURIComponent(draft.subject)}&body=${encodeURIComponent(draft.body)}`;
+  return url.length <= GMAIL_URL_LIMIT ? url : null;
+}
+
+// ---- Seeded templates ----------------------------------------------------------
+
+// A paragraph; "\n" is a line break inside it.
+const p = (line: string): JSONContent => ({
+  type: "paragraph",
+  content: line.split("\n").flatMap((part, index): JSONContent[] => [
+    ...(index ? [{ type: "hardBreak" }] : []),
+    ...(part ? [{ type: "text", text: part }] : []),
+  ]),
+});
+const doc = (...content: JSONContent[]): JSONContent => ({ type: "doc", content });
+
+export const seededEmailTemplates: { key: string; name: string; audience: EmailAudience; subject: string; body: JSONContent }[] = [
+  {
+    key: "follow-up-after-inquiry",
+    name: "Follow-up after inquiry",
+    audience: "clients",
+    subject: "Your event with {{company_name}}",
+    body: doc(
+      p("Hi {{client_first_name}},"),
+      p("Thank you for reaching out about {{event_name}} on {{event_date}}. We'd love to help make it a great day."),
+      p("Do you have a few minutes this week to talk through your guest count, the venue and the menu you have in mind?"),
+      p("Best,"),
+      p("{{salesperson_name}}\n{{company_name}}\n{{salesperson_phone}}"),
+    ),
+  },
+  {
+    key: "proposal-sent",
+    name: "Proposal sent",
+    audience: "clients",
+    subject: "Your proposal for {{event_name}}",
+    body: doc(
+      p("Hi {{client_first_name}},"),
+      p("Your proposal for {{event_name}} on {{event_date}} is ready: {{proposal_link}}"),
+      p("Have a look and let me know about any changes. I'm happy to walk you through it."),
+      p("Best,"),
+      p("{{salesperson_name}}\n{{salesperson_email}} · {{salesperson_phone}}"),
+    ),
+  },
+  {
+    key: "deposit-reminder",
+    name: "Deposit reminder",
+    audience: "clients",
+    subject: "Deposit for {{event_name}}",
+    body: doc(
+      p("Hi {{client_first_name}},"),
+      p("A friendly reminder that the deposit for {{event_name}} on {{event_date}} holds your date with us."),
+      p("Reply here with any questions about payment."),
+      p("Thank you,"),
+      p("{{salesperson_name}}\n{{company_name}}"),
+    ),
+  },
+  {
+    key: "influencer-invitation",
+    name: "Invitation to an event",
+    audience: "influencers",
+    subject: "You're invited: {{event_name}}",
+    body: doc(
+      p("Hi {{influencer_name}},"),
+      p("We love what you share as {{influencer_handle}}, and we'd like to invite you to {{event_name}} on {{event_date}} at {{venue}}."),
+      p("Let us know if you can make it and how many guests you'd bring."),
+      p("Warmly,"),
+      p("{{sender_name}}\n{{company_name}}"),
+    ),
+  },
+  {
+    key: "influencer-thank-you",
+    name: "Thank you and results",
+    audience: "influencers",
+    subject: "Thank you for coming to {{event_name}}",
+    body: doc(
+      p("Hi {{influencer_name}},"),
+      p("Thank you for joining us at {{event_name}}. Your posts reached so many people, and we're grateful."),
+      p("We'd love to work together again soon."),
+      p("Warmly,"),
+      p("{{sender_name}}\n{{company_name}}"),
+    ),
+  },
+];

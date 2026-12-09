@@ -7,7 +7,7 @@ import { seedUsers } from "../../../worker/db/seed";
 const salesperson = seedUsers.find((u) => u.role === "salesperson")!;
 const partTimeStaff = seedUsers.find((u) => u.role === "part_time_staff")!;
 
-const allHeadings = ["Dashboard", "Leads", "Sales", "Events", "Staffing", "Inventory", "Kitchen", "Marketing", "Documents"];
+const allHeadings = ["Dashboard", "Leads", "Sales", "Events", "Staffing", "Inventory", "Kitchen", "Marketing", "Messages", "Documents"];
 async function headings(page: Page, isMobile: boolean) {
   if (isMobile) await page.getByRole("button", { name: "Open navigation" }).click();
   return page.getByRole("navigation", { name: "Main" }).getByRole("link").allTextContents();
@@ -33,9 +33,9 @@ test("a heading opens its first tab", async ({ page, isMobile }) => {
   await expect(page.getByRole("heading", { name: "Schedule", level: 1 })).toBeVisible();
   await expect(page.getByText("No pinned note. Pin one from a Notes tab.")).toBeVisible();
   await expect(tabs(page, "Staffing")).toHaveText(["Schedule", "Staff directory", "SOPs", "Payroll", "Notes"]);
-  // Marketing is the Photos gallery since FLOW-271, no longer a placeholder.
+  // Marketing › Content is the photo gallery (FLOW-271; Photos until FLOW-779).
   await page.goto("/#/marketing");
-  await expect(page.getByRole("heading", { name: "Photos", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Content", level: 1 })).toBeVisible();
   // Documents is a live library since FLOW-263, no longer a placeholder.
   await page.goto("/#/documents");
   await expect(page.getByRole("heading", { name: "Documents", level: 1 })).toBeVisible();

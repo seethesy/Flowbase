@@ -25,6 +25,7 @@ import { findBeoArea } from "../records/beo/beo-edit";
 import { findVenue } from "../records/sales/venues";
 import { findVisibleLead } from "../records/leads/leads";
 import { findVendor } from "../records/inventory/vendors";
+import { findVisibleGuide } from "../records/home/help-guides";
 import { fileStorage } from "./storage";
 import { isPhotoArea, photoAreaActions } from "../../shared/photos";
 
@@ -61,6 +62,8 @@ const parents: Record<
   sop: { find: (db, _actor, id) => findSop(db, id), write: attachmentWriteActions.sop },
   // Setup and layout area photos (FLOW-146, 147): anyone who can open the event.
   beo_area: { find: findBeoArea, write: attachmentWriteActions.beo_area },
+  // A help guide's step screenshots (FLOW-800): whoever reads the guide.
+  help_guide: { find: findVisibleGuide, write: attachmentWriteActions.help_guide },
 };
 
 // Anyone who can open the event adds the "actual" photos of a setup area on the

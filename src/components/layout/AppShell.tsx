@@ -30,14 +30,19 @@ import { DetailDrawer, LoadingIndicator, RoleText, TopLoadingBar, usePhone } fro
 import { FOLD_ALL_RANK, FoldAllProvider, FoldAllSlot } from "../shared/card-fold";
 import { collapseTrail, NavigationTrail, TrailBackLink, useNavigationTrail } from "../../app/navigation-trail";
 import { TrackingNotice } from "../TrackingNotice";
+import { UpdateNote } from "../UpdateNote";
 import { AppUpdateNotice } from "../AppUpdateNotice";
 import { GlobalSearch } from "../../features/home/search";
 import { NotificationBell } from "../../features/home/notifications";
+import { useUnreadMessages } from "../../features/home/messages-badge";
 import { useActivityTracking } from "../../app/useActivityTracking";
 import { LiveEditControls, LiveEditLayer } from "../../app/live-edit/live-edit";
 import { EditorProvider } from "../../app/live-edit/editor-context";
 // The Workspace Builder's shell (FLOW-455) loads only when an Admin edits.
 const EditorShell = lazy(() => import("../../app/live-edit/editor-shell"));
+// FLOW-801: a help guide's walkthrough or Pick on page, loaded only while one runs.
+const GuideOverlay = lazy(() => import("../../features/help/guide-tour").then((module) => ({ default: module.GuideOverlay })));
+import { useGuideOverlay } from "../../features/help/guide-state";
 import { T, useCopy, useLiveEdit } from "../../app/copy";
 import { useAuth } from "../../app/auth";
 import {
@@ -300,11 +305,18 @@ function SidebarHeading({ shown, active, close }: { shown: NavGroup; active: boo
         <span className="sidebar-text">
           <NavName item={shown} />
         </span>
+        {shown.copyId === "messages" && <MessagesBadge />}
         {hidden && <NavEdit kind="hidden" group={group} />}
       </Link>
       {/* Which roles see a heading is set in Settings › Navigation (FLOW-539). */}
     </>
   );
+}
+// FLOW-803 AC1: unread messages across every conversation, on the Messages heading.
+function MessagesBadge() {
+  const unread = useUnreadMessages();
+  if (!unread) return null;
+  return <span className="sidebar-badge" aria-label={`${unread} unread messages`}>{unread > 99 ? "99+" : unread}</span>;
 }
 function SectionTab({ group, tab, active }: { group: NavGroup; tab: NavTab; active: boolean }) {
   const hidden = useHiddenClass(group, tab);
@@ -505,6 +517,7 @@ export function AppShell() {
   const [collapsed, setCollapsedState] = useState(storedCollapsed);
   const [mobile, setMobile] = useState(false);
   useActivityTracking();
+  const guideOverlay = useGuideOverlay();
   // FLOW-614: Back returns to a list at the scroll position it was left at.
   useBackScroll();
   const live = useLiveEdit();
@@ -548,6 +561,8 @@ export function AppShell() {
           </div>
           </FoldAllProvider>
         </main>
+        {/* FLOW-798: what changed, once per new version; not over the editor. */}
+        {!live.editing && <UpdateNote />}
         <footer className="app-footer">
           <span>
             <span className="footer-dot" /><T id="app-shell.app-shell.flowbase-workspace">{" Flowbase workspace."}</T>
@@ -555,6 +570,7 @@ export function AppShell() {
         </footer>
       </div>
       <LiveEditLayer />
+      {guideOverlay && <Suspense fallback={null}><GuideOverlay /></Suspense>}
       {mobile && (
         <button
           className="drawer-mobile-close"

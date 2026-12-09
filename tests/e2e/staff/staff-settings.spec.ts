@@ -48,7 +48,8 @@ test("filters the staff directory by position and exports the filtered list", as
     .split("\r\n");
   // Employment type left with Part-time Staff becoming a role (FLOW-249).
   // Staff ID, Address, Drives and Has a car joined in FLOW-333.
-  expect(lines[0]).toBe("Name,Positions,Role,Phone,Email,Status,Staff ID,Address,Drives,Has a car");
+  // Skills joined in FLOW-805.
+  expect(lines[0]).toBe("Name,Positions,Skills,Role,Phone,Email,Status,Staff ID,Address,Drives,Has a car");
   expect(lines).toHaveLength(3);
   expect(lines.join("\n")).toContain(server.email);
   expect(lines.join("\n")).toContain(inactiveServer.email);

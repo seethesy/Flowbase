@@ -1,4 +1,3 @@
-import { Link } from "react-router-dom";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
   beoListStatuses,
@@ -14,7 +13,7 @@ import { useResource } from "../../app/useResource";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { LabelT, T } from "../../app/copy";
 import { beoApi } from "../../services/beo";
-import { DataTable, DateTimeCell, FilterBar, LoadingSkeleton, ErrorText } from "../../components/shared";
+import { DataTable, DateTimeCell, FilterBar, LoadingSkeleton, ErrorText, RecordBubble } from "../../components/shared";
 import { rowLinkTip } from "../../components/shared/row-link";
 import { useBackState } from "../../app/back-state";
 import { Dropdown } from "../../components/ui/Dropdown";
@@ -94,7 +93,7 @@ export function BeoList() {
   const deletable = useDeletable("beo", () => ownerList.reload());
 
   const columns: ColumnDef<BeoListRow, unknown>[] = [
-    { id: "event", header: "Event", accessorFn: (row) => row.eventTitle },
+    { id: "event", header: "Event", accessorFn: (row) => row.eventTitle, cell: ({ row }) => <RecordBubble kind="beo" to={`/events/${row.original.eventId}/beo/${row.original.id}`}>{row.original.eventTitle}</RecordBubble> },
     { id: "date", header: "Date", accessorFn: (row) => row.eventStartsAt, cell: ({ row }) => eventDay(row.original) },
     {
       id: "status",
@@ -120,9 +119,9 @@ export function BeoList() {
       accessorFn: (row) => row.pdf?.name ?? "",
       cell: ({ row }) =>
         row.original.pdf ? (
-          <Link to={`/documents/${row.original.pdf.documentId}`} onClick={(event) => event.stopPropagation()}>
+          <RecordBubble kind="document" id={row.original.pdf.documentId} onClick={(event) => event.stopPropagation()}>
             {row.original.pdf.name}
-          </Link>
+          </RecordBubble>
         ) : (
           "—"
         ),

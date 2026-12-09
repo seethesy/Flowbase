@@ -16,7 +16,7 @@ import { daysBetween } from "../../../shared/sub-rentals";
 import { usePermissions } from "../../app/permissions";
 import { useResource } from "../../app/useResource";
 import { optimistic } from "../../app/optimistic";
-import { Button, FormField, LoadingSkeleton, PageHeader, Section, ErrorText } from "../../components/shared";
+import { Button, FormField, LoadingSkeleton, PageHeader, Section, ErrorText, RecordBubble } from "../../components/shared";
 import { CardEditActions, useRecordEdit } from "../../components/shared/record-edit";
 import { confirmDialog } from "../../components/shared/dialog";
 import { staffApi } from "../../services/staff";
@@ -168,7 +168,7 @@ function TaskDetailsCard({ task, edit, onSave }: {
       <dd className="field-value">{names(task.managers)}</dd></div>,
     !inGlance("eventTitle") && <div key="event" className="info-item--wide"><dt className="field-label"><T id="tasks.task-detail.event">Event</T></dt>
       <dd className="field-value">{!task.eventId ? "—" : task.eventTitle
-        ? <><Link to={`/events/${task.eventId}`}>{task.eventTitle}</Link>{task.eventDate && <> · {formatBusinessWeekdayDate(task.eventDate)}</>}</>
+        ? <><RecordBubble kind="event" id={task.eventId}>{task.eventTitle}</RecordBubble>{task.eventDate && <> · {formatBusinessWeekdayDate(task.eventDate)}</>}</>
         : <T id="tasks.task-detail.another-event">Another event</T>}</dd></div>,
   ].filter(Boolean);
   return <Section title={<T id="tasks.task-detail.details">Details</T>} action={cardActions(task.canManage, edit, "details", onSave)}>
@@ -354,7 +354,7 @@ export function TaskDetail() {
             status: <TaskStatusPill status={data.status} />,
             dueAt: data.dueAt ? formatBusinessWeekdayDate(utcToBusinessTime(new Date(data.dueAt)).date) : "—",
             assignees: names(data.assignees),
-            eventTitle: data.eventId && data.eventTitle ? <Link to={`/events/${data.eventId}`}>{data.eventTitle}</Link> : "—",
+            eventTitle: data.eventId && data.eventTitle ? <RecordBubble kind="event" id={data.eventId}>{data.eventTitle}</RecordBubble> : "—",
             overseer: managers.value,
           }}
           sublines={{

@@ -29,9 +29,9 @@ const trail = (path: string, who: Actor | null = admin, from?: string) =>
 describe("navigation groups", () => {
   it("lists the headings and moved tabs in order (FLOW-339/342)", () => {
     expect(navigationGroups.map((group) => group.name)).toEqual([
-      "Dashboard", "Leads", "Sales", "Events", "Staffing", "Inventory", "Kitchen", "Marketing", "Documents",
+      "Dashboard", "Leads", "Sales", "Events", "Staffing", "Inventory", "Kitchen", "Marketing", "Messages", "Documents",
     ]);
-    expect(headings(admin)).toHaveLength(9);
+    expect(headings(admin)).toHaveLength(10);
     // FLOW-365: no Approvals tab.
     expect(tabs(admin, "Dashboard")).toEqual(["Overview", "Tasks"]);
     // FLOW-328: Leads (early stages) and Sales (late stages); FLOW-329: Pricing.
@@ -43,8 +43,9 @@ describe("navigation groups", () => {
     expect(tabs(admin, "Staffing")).toEqual(["Schedule", "Staff directory", "SOPs", "Payroll", "Notes"]);
     expect(tabs(admin, "Inventory")).toEqual(["Inventory", "Bar Inventory", "Order", "Vendors", "Photos"]);
     expect(tabs(admin, "Kitchen")).toEqual(["Overview", "Recipes", "Ingredients", "Menus", "Photos"]);
-    // FLOW-341: the working areas before Photos, and Analytics after it (A1).
-    expect(tabs(admin, "Marketing")).toEqual(["Overview", "Socials", "Movies", "Other Events", "SEO", "Website", "Photos", "Analytics", "Notes"]);
+    // FLOW-779: Influencers, Content (was Photos), Partners, Events (was Movies
+    // and Other Events) and Orders; Analytics is the same page as on Sales (A1).
+    expect(tabs(admin, "Marketing")).toEqual(["Overview", "Socials", "Influencers", "Content", "Partners", "Events", "Orders", "SEO", "Website", "Analytics", "Notes"]);
     // FLOW-330: Templates after Documents.
     expect(tabs(admin, "Documents")).toEqual(["Overview", "Documents", "Templates", "Notes", "BEOs"]);
   });
@@ -57,14 +58,14 @@ describe("navigation groups", () => {
     expect(tabs(staff, "Leads")).toEqual(["BEOs"]);
     // Network for the venues they may read (FLOW-340).
     expect(tabs(staff, "Sales")).toEqual(["Overview", "Past Events", "Network", "Time Tracking"]);
-    expect(tabs(staff, "Marketing")).toEqual(["Overview", "Socials", "Movies", "Other Events", "SEO", "Website", "Photos", "Analytics", "Notes"]);
+    expect(tabs(staff, "Marketing")).toEqual(["Overview", "Socials", "Influencers", "Content", "Partners", "Events", "Orders", "SEO", "Website", "Analytics", "Notes"]);
     expect(tabs(staff, "Documents")).toEqual(["Overview", "Documents", "Templates", "Notes", "BEOs"]);
     expect(tabs(staff, "Inventory")).toEqual(["Inventory", "Bar Inventory", "Order", "Vendors", "Photos"]);
     // Payroll is Admin and Technical only (FLOW-270 AC2).
     expect(tabs(staff, "Staffing")).toEqual(["Schedule", "Staff directory", "SOPs", "Notes"]);
     expect(tabs(salesperson, "Staffing")).toEqual(["Schedule", "Staff directory", "SOPs", "Notes"]);
     expect(tabs(actor("technical"), "Staffing")).toEqual(["Schedule", "Staff directory", "SOPs", "Payroll", "Notes"]);
-    expect(headings(staff)).toHaveLength(9);
+    expect(headings(staff)).toHaveLength(10);
     // Signed out, only pages that need no permission remain.
     expect(visibleGroups(null).map((group) => group.name)).toEqual(["Dashboard", "Documents"]);
   });
@@ -86,9 +87,11 @@ describe("navigation groups", () => {
     expect(at("/sales/past-events")).toBe("Sales › Past Events");
     expect(at("/sales/network")).toBe("Sales › Network");
     expect(at("/sales/analytics")).toBe("Sales › Analytics");
-    for (const area of ["socials", "movies", "other-events", "seo", "website"])
+    for (const area of ["socials", "influencers", "partners", "events", "orders", "seo", "website"])
       expect(at(`/marketing/${area}`)).toMatch(/^Marketing › /);
-    expect(at("/marketing/other-events")).toBe("Marketing › Other Events");
+    // FLOW-779: Movies and Other Events are one Events tab; Photos is Content.
+    expect(at("/marketing/events")).toBe("Marketing › Events");
+    expect(at("/marketing")).toBe("Marketing › Content");
     expect(at("/proposals")).toBe("Leads › Proposals");
     expect(at("/sales/pricing")).toBe("Sales › Pricing");
     expect(at("/documents/templates")).toBe("Documents › Templates");
@@ -110,7 +113,7 @@ describe("navigation groups", () => {
     expect(at("/kitchen/menus")).toBe("Kitchen › Menus");
     expect(at("/inventory/photos")).toBe("Inventory › Photos");
     expect(at("/kitchen/photos")).toBe("Kitchen › Photos");
-    expect(at("/marketing")).toBe("Marketing › Photos");
+    expect(at("/marketing")).toBe("Marketing › Content");
     expect(at("/leads/contracts")).toBe("Leads › Contracts");
     expect(at("/leads/payment")).toBe("Leads › Payment");
     expect(at("/sales/time-tracking")).toBe("Sales › Time Tracking");
@@ -118,7 +121,7 @@ describe("navigation groups", () => {
     expect(at("/sales/overview")).toBe("Sales › Overview");
     expect(at("/sales/pipeline")).toBe("Sales › Pipeline");
     expect(at("/marketing/overview")).toBe("Marketing › Overview");
-    expect(at("/marketing")).toBe("Marketing › Photos");
+    expect(at("/marketing")).toBe("Marketing › Content");
     expect(at("/documents/overview")).toBe("Documents › Overview");
     expect(at("/documents")).toBe("Documents › Documents");
     expect(at("/settings")).toBeNull();
@@ -158,7 +161,7 @@ describe("breadcrumb trail", () => {
     expect(trail("/sales/pricing")).toEqual(["Workspace>/", "Sales>/sales/overview", "Pricing"]);
     expect(trail("/documents/templates")).toEqual(["Workspace>/", "Documents>/documents/overview", "Templates"]);
     expect(trail("/kitchen/ingredients")).toEqual(["Workspace>/", "Kitchen>/kitchen/overview", "Ingredients"]);
-    expect(trail("/marketing")).toEqual(["Workspace>/", "Marketing>/marketing/overview", "Photos"]);
+    expect(trail("/marketing")).toEqual(["Workspace>/", "Marketing>/marketing/overview", "Content"]);
     expect(trail("/sales/time-tracking")).toEqual(["Workspace>/", "Sales>/sales/overview", "Time Tracking"]);
     expect(trail("/events/overview")).toEqual(["Workspace>/", "Events>/events/overview", "Overview"]);
   });

@@ -74,7 +74,8 @@ export const areas: readonly AreaDef[] = [
   { key: "beos", label: "BEOs", own: true, read: ["beos.read"], write: ["beos.approve"] },
   { key: "production", label: "Production", read: ["production.read"], write: ["home.kitchen"] },
   { key: "tasks", label: "Tasks", own: true, read: ["tasks.read"], write: ["tasks.write", "tasks.delegate", "tasks.triage", "tasks.templates"] },
-  { key: "staff_directory", label: "Staff directory", read: ["staff.read"], write: [] },
+  // Write: add and remove people's skills (FLOW-805), Admin only by default.
+  { key: "staff_directory", label: "Staff directory", read: ["staff.read"], write: ["staff.skills.write"] },
   { key: "staff_pay", label: "Staff pay", read: ["staff.pay.read"], write: ["staff.pay.write"] },
   {
     key: "inventory_bar",

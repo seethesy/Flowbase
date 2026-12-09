@@ -60,3 +60,124 @@
 .not-found code {
   overflow-wrap: anywhere;
 }
+
+/* What's new (FLOW-798): the Help card, the changelog page and the
+   after-update note. */
+.whats-new {
+  display: grid;
+  gap: 12px;
+}
+.whats-new-version {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+.change-groups {
+  display: grid;
+  gap: 10px;
+}
+.change-kind {
+  margin: 0 0 4px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.change-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+.change-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+.change-text {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+.change-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+.change-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 12px;
+}
+.changelog {
+  display: grid;
+  gap: 12px;
+}
+.changelog-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.changelog-filters .search-input {
+  flex: 1 1 220px;
+  max-width: 320px;
+}
+.changelog-version {
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+}
+.changelog-version summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  margin-bottom: 8px;
+}
+.changelog-version-name {
+  font-weight: 600;
+}
+.help-version {
+  margin: 16px 0 0;
+  font-size: 12px;
+  text-align: center;
+}
+.update-note {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: var(--z-toast);
+  display: grid;
+  gap: 8px;
+  width: min(360px, calc(100vw - 40px));
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+  font-size: 13px;
+}
+.update-note-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.update-note-head h2 {
+  margin: 0;
+  font-size: 14px;
+}
+.update-note-list {
+  margin: 0;
+  padding-left: 18px;
+}
+.update-note-more {
+  margin: 0;
+}

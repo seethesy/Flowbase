@@ -6,7 +6,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { Upload } from "lucide-react";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
-import { Button, DataTable, DetailDrawer, FilterBar, LoadingSkeleton, PageHeader, SearchInput, UploadDropZone, type DeleteResult, ErrorText } from "../../components/shared";
+import { Button, DataTable, DetailDrawer, FilterBar, LoadingSkeleton, PageHeader, RecordBubble, SearchInput, UploadDropZone, type DeleteResult, ErrorText } from "../../components/shared";
 import { useResource } from "../../app/useResource";
 import { usePermissions } from "../../app/permissions";
 import { T, useCopy } from "../../app/copy";
@@ -169,7 +169,7 @@ export function DocumentsPage({ onlyType }: { onlyType?: DocumentType } = {}) {
     return { deleted, skipped };
   };
   const columns: ColumnDef<Document, unknown>[] = [
-    { accessorKey: "name", header: "Name", meta: { edit: "text", canEdit: (row) => can("attachments.write") && row.group !== "invoice", onEdit: (row, value) => edit(row.id, { name: value }) } },
+    { accessorKey: "name", header: "Name", cell: ({ row }) => <RecordBubble kind="document" id={row.original.id} to={documentPath(row.original)}>{row.original.name}</RecordBubble>, meta: { edit: "text", canEdit: (row) => can("attachments.write") && row.group !== "invoice", onEdit: (row, value) => edit(row.id, { name: value }) } },
     { accessorKey: "docType", header: "Type", meta: { edit: "select", canEdit: (row) => can("attachments.write") && row.group !== "invoice" && (!row.protected || actor?.role === "admin"),
       editOptions: documentTypes.map((entry) => ({ value: entry, label: documentTypeLabels[entry] })),
       onEdit: (row, value) => edit(row.id, { docType: value as DocumentType }) },
@@ -281,7 +281,7 @@ export function DocumentUpload({ onClose, onSaved, presetType = "other" }: { onC
     finally { setBusy(false); }
   };
   // FLOW-739: the shared footer; FLOW-741: the shared drop zone.
-  return <DetailDrawer open onClose={onClose} title={<T id="documents.upload.title">Upload document</T>}
+  return <DetailDrawer card="md" open onClose={onClose} title={<T id="documents.upload.title">Upload document</T>}
     description={<T id="documents.upload.description">PDF, Word, Excel, JPG, PNG or HEIC. Maximum 25 MB.</T>}
     footer={<>
       <Button variant="outline" onClick={onClose}><T id="documents.upload.cancel">Cancel</T></Button>

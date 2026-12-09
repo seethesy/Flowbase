@@ -1,4 +1,5 @@
 import postgres from "postgres";
+import { readFileSync } from "node:fs";
 import { drizzle } from "drizzle-orm/postgres-js";
 import type { Db } from "../../worker/db/client";
 import * as s from "../../worker/db/schema";
@@ -10,6 +11,7 @@ import type { InventoryItem, Section } from "../../shared/inventory";
 import type { Lead, LeadDuplicateReason } from "../../shared/leads";
 import { addLocalDays, businessTimeToUtc } from "../../shared/time";
 import { defaultListValues, listKeys } from "../../shared/settings";
+import { defaultSkills } from "../../shared/skills";
 import { insertItems } from "../fixtures/inventory-tables";
 
 export async function browserDb<T>(run: (db: Db) => Promise<T>) {
@@ -77,6 +79,14 @@ export async function resetBrowserDatabase(sections: Section[]) {
         })),
       ),
     );
+    // The truncate also clears the starter help guides migration 0171 seeds
+    // (FLOW-800): run that migration's insert again.
+    await client.unsafe(readFileSync("drizzle/0171_flow_800_starter_guides.sql", "utf8"));
+    // ...and the skills migration 0178 seeds (FLOW-805).
+    for (const [sortOrder, group] of defaultSkills.entries()) {
+      const [category] = await db.insert(s.skillCategories).values({ name: group.category, sortOrder }).returning();
+      await db.insert(s.skills).values(group.skills.map((name, index) => ({ categoryId: category.id, name, sortOrder: index })));
+    }
     await db
       .insert(s.inventoryLocations)
       .values(

@@ -16,7 +16,8 @@ export const glanceDefaults: Partial<Record<SourceKey, readonly string[]>> = {
   inventory: ["totalQuantity", "freeThisMonth", "outOnEvents", "rentalPrice", "replacementCost", "itemType"],
   recipes: ["category", "yield", "costPerServing"],
   sops: ["owner", "version", "updatedAt"],
-  staff: ["role", "positions", "mobile", "email", "drives", "status"],
+  // FLOW-805: Skills in place of Status, which the header already shows.
+  staff: ["role", "positions", "skills", "mobile", "email", "drives"],
   tasks: ["status", "dueAt", "assignees", "eventTitle", "overseer"],
   // FLOW-611, FLOW-634: the proposal page. FLOW-743: its Status shows once, as
   // the header's bubble.

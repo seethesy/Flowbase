@@ -1,4 +1,4 @@
-import { EmailText, PageHeader, RecordLoadError } from "../../components/shared";
+import { EmailText, PageHeader, RecordLoadError, RecordBubble } from "../../components/shared";
 import { TrailBackLink } from "../../app/navigation-trail";
 import { useDeletable } from "../../app/live-edit/deletable";
 import { formatPhone } from "../../../shared/phone";
@@ -9,7 +9,7 @@ import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { FieldCard, useShownFields } from "../../app/live-edit/field-card";
 import { recordFieldEditor, RecordEditing } from "../../app/live-edit/record-editing";
 import { useState, type ReactNode } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { Plus, Archive, RotateCcw, ExternalLink } from "lucide-react";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
@@ -792,7 +792,7 @@ export function VendorDetail() {
           <ul className="vendor-items">
             {v.items.map((item) => (
               <li key={item.id}>
-                <Link to={`/inventory/${item.id}`}>{item.name}</Link>
+                <RecordBubble kind="item" id={item.id}>{item.name}</RecordBubble>
                 <small>
                   {item.relation === "sub_rental"
                     ? <T id="vendors.vendor-detail.sub-rental">Sub-rental</T>

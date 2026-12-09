@@ -1,43 +1,51 @@
-import type { ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { T } from "../../app/copy";
 import { usePermissions } from "../../app/permissions";
-import type { Action } from "../../../shared/policy";
-import { Button, PageHeader, Section } from "../../components/shared";
+import { useResource } from "../../app/useResource";
+import { Button, ErrorText, LoadingSkeleton, PageHeader, Section } from "../../components/shared";
 import { useBusinessSettings } from "../../services/settings";
+import { helpGuidesApi } from "../../services/help-guides";
+import { WhatsNewCard } from "./whats-new";
+import { appVersion } from "./changelog-data";
 import "./help.css";
 
 // Help & resources (FLOW-710): where to do the common jobs, who to ask, and
 // the keyboard shortcuts. It replaced the prototype's "Room to grow" page.
-const howTo: { id: string; task: ReactNode; area: ReactNode; to: string; permission?: Action }[] = [
-  { id: "lead", task: <T id="help.how-to.lead">Add a lead and send a proposal</T>, area: <T id="help.how-to.lead.area">Leads</T>, to: "/leads", permission: "leads.read" },
-  { id: "beo", task: <T id="help.how-to.beo">Build a BEO from an event</T>, area: <T id="help.how-to.beo.area">Events</T>, to: "/events/overview", permission: "events.read" },
-  { id: "count", task: <T id="help.how-to.count">Count stock and make an order list</T>, area: <T id="help.how-to.count.area">Inventory</T>, to: "/inventory/order", permission: "inventory.read" },
-  { id: "menu", task: <T id="help.how-to.menu">Plan an event's kitchen menu</T>, area: <T id="help.how-to.menu.area">Kitchen</T>, to: "/kitchen/overview", permission: "recipes.read" },
-  { id: "availability", task: <T id="help.how-to.availability">Set my availability</T>, area: <T id="help.how-to.availability.area">Staff</T>, to: "/profile" },
-];
-
+// FLOW-800/801: How do I… lists the help guides the person may see, each
+// opening its guide page; Admins write them under Manage guides.
 export function HelpPage() {
   const permissions = usePermissions();
   const company = useBusinessSettings().company;
   const reach = [company.email, company.phone].filter(Boolean).join(" · ");
+  const guides = useResource(["help-guides"], () => helpGuidesApi.list());
   return (
     <>
-      <PageHeader pageKey="help.page" title={<T id="help.page.title">Help & resources</T>} />
+      <PageHeader pageKey="help.page" title={<T id="help.page.title">Help & resources</T>}>
+        {permissions.can("help.manage") && (
+          <Button variant="outline" asChild><Link to="/help/guides"><T id="help.page.manage-guides">Manage guides</T></Link></Button>
+        )}
+      </PageHeader>
       <PageGrid pageKey="help.page">
+        {/* FLOW-798: what changed in this version, at the top. */}
+        <Block id="whats-new" name="What's new" h={8}>
+          <WhatsNewCard />
+        </Block>
         <Block id="how-to" name="How do I…" h={8}>
           <Section title={<T id="help.how-to.title">How do I…</T>}>
-            <ul className="help-links">
-              {howTo.filter((item) => !item.permission || permissions.can(item.permission)).map((item) => (
-                <li key={item.id}>
-                  <Link to={item.to}>
-                    <span>{item.task}</span>
-                    <span className="muted">{item.area}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
+            <ErrorText message={guides.error} />
+            {!guides.data ? !guides.error && <LoadingSkeleton />
+              : !guides.data.length ? <p className="muted"><T id="help.how-to.empty">No guides yet.</T></p>
+              : <ul className="help-links">
+                {guides.data.map((guide) => (
+                  <li key={guide.id}>
+                    <Link to={`/help/guides/${guide.id}`}>
+                      <span>{guide.title}</span>
+                      <span className="muted">{guide.area}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>}
           </Section>
         </Block>
         <Block id="contact" name="Who to contact" h={5}>
@@ -60,6 +68,10 @@ export function HelpPage() {
           </Section>
         </Block>
       </PageGrid>
+      {/* FLOW-797: the version this site runs. */}
+      <p className="help-version muted">
+        <T id="help.page.version" values={{ version: appVersion }}>{"Flowbase version {version}"}</T>
+      </p>
     </>
   );
 }

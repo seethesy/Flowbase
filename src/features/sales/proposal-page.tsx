@@ -32,6 +32,7 @@ import {
   PageHeader,
   Section,
   UnsavedLeaveGuard,
+  RecordBubble,
 } from "../../components/shared";
 import { refreshCards } from "../../components/custom-card";
 import { StatusPill } from "../../components/ui/status-pill";
@@ -354,8 +355,8 @@ export function ProposalPage() {
             {/* FLOW-611: Event, Client, Total, Version; FLOW-634: BEO. FLOW-743:
                 Status only as the header's bubble (an Admin can still add it). */}
             <AtAGlance source="proposals" row={p as unknown as Record<string, unknown>} values={{
-              event: e ? <Link to={`/events/${e.id}`}>{e.title}</Link> : "—",
-              client: e?.client ? <Link to={`/clients/${e.client.id}`}>{e.client.name}</Link> : "—",
+              event: e ? <RecordBubble kind="event" id={e.id}>{e.title}</RecordBubble> : "—",
+              client: e?.client ? <RecordBubble kind="client" id={e.client.id}>{e.client.name}</RecordBubble> : "—",
               stage: <StatusPill status={p.stage} />,
               total: p.pricing ? formatCents(p.pricing.totalCents) : "—",
               currentVersion: p.currentVersion ? <T id="proposal-page.glance.version" values={{ number: p.currentVersion }}>{"v{number}"}</T> : <T id="event-proposals.proposal-drawer.none-yet">None yet</T>,

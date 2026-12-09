@@ -15,7 +15,8 @@ test("FLOW-710 AC1: Help & resources and Page not found, with no demo wording, a
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/#/help");
   await expect(page.getByRole("heading", { name: "Help & resources", level: 1 })).toBeVisible();
-  await expect(page.getByRole("link", { name: /Add a lead and send a proposal/ })).toHaveAttribute("href", "#/leads");
+  // FLOW-801: each How do I… line opens its help guide.
+  await expect(page.getByRole("link", { name: /Add a lead and send a proposal/ })).toHaveAttribute("href", /^#\/help\/guides\/[0-9a-f-]+$/);
   // Section cards have no landmark name: find them by their headings.
   await expect(page.getByRole("heading", { name: "Who to contact" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Shortcuts" })).toBeVisible();

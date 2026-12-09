@@ -5,7 +5,7 @@ import { formatBusinessWeekdayDate } from "../../../shared/time";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { T, useCopy } from "../../app/copy";
 import { useResource } from "../../app/useResource";
-import { DataTable, LoadingSkeleton, ErrorText, SearchInput } from "../../components/shared";
+import { DataTable, LoadingSkeleton, ErrorText, RecordBubble, SearchInput } from "../../components/shared";
 import { kitchenApi } from "../../services/kitchen";
 import { time } from "../events/event-format";
 import { KitchenHeading } from "./kitchen-screen";
@@ -25,7 +25,7 @@ export function KitchenOverviewPage() {
   const today = data?.today ?? "";
 
   const columns: ColumnDef<KitchenOverviewRow, unknown>[] = [
-    { id: "event", header: "Event", accessorFn: (row) => row.eventTitle },
+    { id: "event", header: "Event", accessorFn: (row) => row.eventTitle, cell: ({ row }) => <RecordBubble kind="event" id={row.original.eventId} to={kitchenEventPath(row.original.eventId)}>{row.original.eventTitle}</RecordBubble> },
     {
       id: "date",
       header: "Date",
@@ -65,7 +65,8 @@ export function KitchenOverviewPage() {
             <p className="muted"><T id="kitchen-overview.table.no-events">No events in the next 14 days.</T></p>
           )}
           {data && data.rows.length > 0 && (
-            <>
+            // FLOW-800: help guides point at the events list by data-guide.
+            <div data-guide="kitchen.events">
               <div className="kitchen-overview-search">
                 <SearchInput value={search} onChange={setSearch} placeholder={searchPlaceholder} copyId="kitchen-overview.search.placeholder" />
               </div>
@@ -78,7 +79,7 @@ export function KitchenOverviewPage() {
                 label={<T id="kitchen-overview.table.events">Upcoming events</T>}
                 exportName="kitchen-overview"
               />
-            </>
+            </div>
           )}
         </Block>
       </PageGrid>

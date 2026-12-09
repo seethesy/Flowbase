@@ -10,6 +10,7 @@ import { useCanEditPermissions } from "../../app/roles-permissions";
 import { EventsSettingsTab, ImportsTab, InventorySettingsTab, ListsTab } from "./tabs/records";
 import { HistoryTab } from "./tabs/history";
 import { TemplatesTab } from "./tabs/templates";
+import { emailTemplateAudiences } from "./tabs/email-templates";
 import { NavigationTab } from "./tabs/navigation";
 import { ConnectionsTab } from "./tabs/connections";
 import "./settings.css";
@@ -49,9 +50,10 @@ export function SettingsPage() {
       { view: "events", name: "Events", page: <EventsSettingsTab /> },
       { view: "inventory", name: "Inventory", page: <InventorySettingsTab /> },
       ...(permissions.can("imports.run") ? [{ view: "imports", name: "Imports", page: <ImportsTab /> }] : []),
-      // FLOW-515: structured proposal and BEO templates (Admin).
-      { view: "templates", name: "Templates", page: <TemplatesTab /> },
     ] : []),
+    // FLOW-515: structured proposal and BEO templates (Admin); FLOW-807: email
+    // templates, for whoever keeps them (Sales Managers, Marketing).
+    ...(manage || emailTemplateAudiences(permissions.can).length ? [{ view: "templates", name: "Templates", page: <TemplatesTab /> }] : []),
     // FLOW-627: outside services' status and setup steps (Admin).
     ...(permissions.can("connections.read") ? [{ view: "connections", name: "Connections", page: <ConnectionsTab /> }] : []),
     ...(manage ? [{ view: "history", name: "History", page: <HistoryTab /> }] : []),

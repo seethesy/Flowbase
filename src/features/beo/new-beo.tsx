@@ -15,7 +15,7 @@ export function NewBeoButton() {
   const [open, setOpen] = useState(false);
   return (
     <Allowed action="events.write">
-      <Button onClick={() => setOpen(true)}><T id="beo-list.new-beo.button">New BEO</T></Button>
+      <Button data-guide="beos.new-beo" onClick={() => setOpen(true)}><T id="beo-list.new-beo.button">New BEO</T></Button>
       {open && <NewBeoDrawer onClose={() => setOpen(false)} />}
     </Allowed>
   );

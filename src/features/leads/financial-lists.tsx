@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { T } from "../../app/copy";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { useResource } from "../../app/useResource";
-import { EmptyState, ErrorText, LoadingSkeleton, PageHeader, TableScroll } from "../../components/shared";
+import { EmptyState, ErrorText, LoadingSkeleton, PageHeader, TableScroll, RecordBubble } from "../../components/shared";
 import { attachmentsApi } from "../../services/attachments";
 import { leadsFinancialsApi } from "../../services/leads-financials";
 import { formatCents, scheduleKindLabels } from "../../../shared/payments";
@@ -34,8 +34,9 @@ export function ContractsPage() {
           <th><T id="leads.contracts.signed">Signed</T></th><th><T id="leads.contracts.file">Contract file</T></th>
           <th><T id="leads.contracts.addendums">Open addendums</T></th></tr></thead>
         <tbody>{contracts.data.map((row) => <tr key={row.id}>
-          <td><Link to={`/events/${row.eventId}`}>{row.eventTitle}</Link></td><td>{row.clientName ?? "—"}</td>
+          <td><RecordBubble kind="event" id={row.eventId}>{row.eventTitle}</RecordBubble></td><td>{row.clientName ?? "—"}</td>
           <td>{formatBusinessDate(row.signedAt)}</td><td>{row.attachmentId ? <button type="button" onClick={() => void openFile(row.eventId, row.attachmentId!)}><T id="leads.contracts.open-file">Open file</T></button> : "—"}</td>
+          {/* record-link-ok: a count, not a name */}
           <td><Link to={`/events/${row.eventId}`}>{row.openAddendums}</Link></td>
         </tr>)}</tbody>
       </table></TableScroll>{!contracts.data.length && fromProposals}</div>}
@@ -55,7 +56,7 @@ export function PaymentPage() {
             <th><T id="leads.payment.amount">Amount</T></th><th><T id="leads.payment.paid">Paid</T></th>
             <th><T id="leads.payment.balance">Balance</T></th></tr></thead>
           <tbody>{payments.data.map((row) => <tr key={`${row.type}:${row.id}`}>
-            <td><Link to={`/events/${row.eventId}?tab=payments`}>{row.eventTitle}</Link></td><td>{row.clientName ?? "—"}</td>
+            <td><RecordBubble kind="event" id={row.eventId} to={`/events/${row.eventId}?tab=payments`}>{row.eventTitle}</RecordBubble></td><td>{row.clientName ?? "—"}</td>
             <td>{row.kind ? scheduleKindLabels[row.kind] : <T id="leads.payment.received">Received</T>}</td>
             <td>{row.dueDate ? formatBusinessDate(row.dueDate) : "—"}</td><td>{formatCents(row.amountCents)}</td>
             <td>{formatCents(row.paidCents)}</td><td>{formatCents(row.balanceCents)}</td>

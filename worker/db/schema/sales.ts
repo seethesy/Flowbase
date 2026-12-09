@@ -5,6 +5,8 @@ import { paymentMethods, scheduleKinds } from "../../../shared/payments";
 import { proposalStages } from "../../../shared/proposals";
 import { type ProposalMapping } from "../../../shared/proposal-mapping";
 import { communicationKinds } from "../../../shared/communications";
+import { emailAudiences } from "../../../shared/email-templates";
+import type { JSONContent } from "@tiptap/core";
 import { priceBases, priceCategories } from "../../../shared/pricing";
 import { documentTypes, type TemplateContent } from "../../../shared/document-template";
 import type { StructuredDocument } from "../../../shared/structured-document";
@@ -384,6 +386,27 @@ export const communications = pgTable(
       "communications_one_record_check",
       sql`num_nonnulls(${table.leadId}, ${table.clientId}, ${table.eventId}) = 1`,
     ),
+  ],
+).enableRLS();
+// Email templates (FLOW-807): Settings › Templates › Email templates. `body`
+// is rich text with {{field}} tokens; `shared` false keeps one to its owner.
+// Seeded templates carry a seed_key, so a deleted one is never seeded again.
+export const emailTemplates = pgTable(
+  "email_templates",
+  {
+    ...baseColumns(),
+    name: text("name").notNull(),
+    audience: text("audience", { enum: emailAudiences }).notNull(),
+    subject: text("subject").notNull().default(""),
+    body: jsonb("body").$type<JSONContent>().notNull(),
+    ownerId: uuid("owner_id"),
+    shared: boolean("shared").notNull().default(true),
+    seedKey: text("seed_key"),
+  },
+  (table) => [
+    index("email_templates_audience_idx").on(table.audience),
+    uniqueIndex("email_templates_seed_key_idx").on(table.seedKey),
+    oneOf("email_templates_audience_check", table.audience, emailAudiences),
   ],
 ).enableRLS();
 // Saved sales tracker filters belong to the person who created them.
