@@ -29,7 +29,7 @@ export const withinEditWindow = (sentAt: Date | string, now = new Date()) =>
 // their own, and the Worker pings only a conversation's members there. The ping
 // names the conversation, never a message's text; the page then reads it
 // through the API, which applies the member rules. The policy on
-// realtime.messages lets a session join only its own topic (drizzle/0171).
+// realtime.messages lets a session join only its own topic (drizzle/0181).
 export const MESSAGES_TOPIC_PREFIX = "flowbase-messages:";
 export const MESSAGE_EVENT = "message";
 export const messagesTopic = (userId: string) => `${MESSAGES_TOPIC_PREFIX}${userId}`;

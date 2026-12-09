@@ -41,7 +41,7 @@ Settings link cards (FLOW-442) were retired with the cards they styled (FLOW-471
 
 ## Settings › Templates › Email templates (FLOW-807)
 
-Emails people write again and again, with fill-in fields (`shared/email-templates.ts`, table `email_templates` from migration 0170, `worker/records/settings/email-templates.ts`, routes `/api/email-templates`, UI `src/features/settings/tabs/email-templates.tsx`).
+Emails people write again and again, with fill-in fields (`shared/email-templates.ts`, table `email_templates` from migration 0179, `worker/records/settings/email-templates.ts`, routes `/api/email-templates`, UI `src/features/settings/tabs/email-templates.tsx`).
 
 - **Audiences:** Clients (fields: client first name, client name, event name, date, time, venue, guest count, salesperson name/email/phone, company name, proposal link) and Influencers (influencer name and handle, event name, date, venue, sender name, company name). A field is written `{{key}}` and inserted from the **Insert field** menu beside Subject and in the message toolbar.
 - **Who keeps them:** Clients templates by the Admin and Sales Managers (`email_templates.manage`, an action outside the Roles & permissions areas, so the matrix can't change it); Influencers templates by `marketing.write`. The Templates tab shows for them too; only `settings.manage` sees the document template list and builder. Each template has an owner and is **Shared with everyone who drafts emails** or personal (seen and edited by its owner only). Changes are audited (`email_template`).

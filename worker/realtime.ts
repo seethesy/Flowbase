@@ -123,7 +123,7 @@ export async function publishChanged(
 }
 
 // FLOW-802: tells each of `userIds` that a conversation changed, on their own
-// private topic (flowbase-messages:<user id>; drizzle/0171 lets a session join
+// private topic (flowbase-messages:<user id>; drizzle/0181 lets a session join
 // only its own). The ping names the conversation, never a message's text. One
 // request carries up to 100 people.
 export async function publishMessagePings(

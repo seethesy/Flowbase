@@ -13,7 +13,7 @@ export const navTabKey = (groupId: string, tabId: string) => `${groupId}.${tabId
 
 // FLOW-752: Marketing tabs that hold only notes (FLOW-341). Migration 0165
 // added them to every role's list, so they start hidden; an Admin shows them
-// in Settings › Navigation. FLOW-779 (migration 0170) took Movies and Other
+// in Settings › Navigation. FLOW-779 (migration 0173) took Movies and Other
 // Events off every list: they are the Events tab, which starts visible.
 // FLOW-780: saving the first Socials link shows Socials for every role.
 export const marketingTabsHiddenByDefault = ["socials", "seo", "website"]

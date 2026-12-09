@@ -5,7 +5,7 @@ import { text, timestamp } from "./schema-primitives";
 // Notes itself (FLOW-779) has one Notes card that everyone who sees the tab may
 // type in (marketing.read), not only the Admin in live edit. One text per tab;
 // the last save wins, and the card says who saved it. Movies and Other Events
-// became Events (FLOW-779): migration 0170 moved both texts into its note.
+// became Events (FLOW-779): migration 0173 moved both texts into its note.
 
 export const areaNoteKeys = [
   "marketing.overview",

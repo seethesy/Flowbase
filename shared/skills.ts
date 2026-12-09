@@ -108,7 +108,7 @@ export function groupSkills<S extends { categoryId: string; sortOrder?: number; 
     .filter((group) => group.skills.length > 0);
 }
 
-// The seeded list (migration 0171): categories in order, each with its skills.
+// The seeded list (migration 0178): categories in order, each with its skills.
 export const defaultSkills: readonly { category: string; skills: readonly string[] }[] = [
   { category: "Bar", skills: ["Bartending", "Barback", "Mixology"] },
   { category: "Kitchen", skills: ["Food handler certified", "Prep cook", "Grill"] },

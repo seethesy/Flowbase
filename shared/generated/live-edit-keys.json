@@ -24,6 +24,7 @@
     "app-update.notice.save-first": [],
     "app-update.route-error.loading-new-version": [],
     "app-update.route-error.unable-to-display": [],
+    "app.dev-site-banner": [],
     "approval-queue.approval-queue.approvals": [],
     "approval-queue.approval-queue.approve": [],
     "approval-queue.approval-queue.approve-edited": [],
@@ -1517,6 +1518,14 @@
     "heading-overview.reports.title": [],
     "heading-overview.sales.eyebrow": [],
     "heading-overview.sales.title": [],
+    "help-changelog.page.current": [],
+    "help-changelog.page.empty": [],
+    "help-changelog.page.search.placeholder": [],
+    "help-changelog.page.title": [],
+    "help-changelog.page.version": [
+      "version"
+    ],
+    "help-changelog.page.versions": [],
     "help.contact.ask-admin": [],
     "help.contact.title": [],
     "help.editor.add-step": [],
@@ -1586,6 +1595,9 @@
     "help.manage.title": [],
     "help.page.manage-guides": [],
     "help.page.title": [],
+    "help.page.version": [
+      "version"
+    ],
     "help.pick.cancel": [],
     "help.pick.hint": [],
     "help.shortcuts.close": [],
@@ -1599,6 +1611,19 @@
     "help.tour.step-of": [
       "n",
       "total"
+    ],
+    "help.whats-new.kind.fixed": [],
+    "help.whats-new.kind.improved": [],
+    "help.whats-new.kind.new": [],
+    "help.whats-new.none": [],
+    "help.whats-new.open": [],
+    "help.whats-new.see-all": [],
+    "help.whats-new.title": [],
+    "help.whats-new.updated": [
+      "date"
+    ],
+    "help.whats-new.version": [
+      "version"
     ],
     "imports.commit-summary.imported": [],
     "imports.commit-summary.imported-created-updated-unchanged-failed": [
@@ -2519,6 +2544,94 @@
     "marketing-socials.empty": [],
     "marketing-socials.link.placeholder": [],
     "marketing-socials.title": [],
+    "messages.composer.left": [],
+    "messages.composer.only-admins": [],
+    "messages.composer.pin": [],
+    "messages.composer.post": [],
+    "messages.composer.send": [],
+    "messages.conversation.everyone": [
+      "count"
+    ],
+    "messages.conversation.load-earlier": [],
+    "messages.conversation.members": [],
+    "messages.conversation.members-count": [
+      "count"
+    ],
+    "messages.conversation.no-announcements": [],
+    "messages.conversation.no-messages": [],
+    "messages.conversation.only-admins": [],
+    "messages.conversation.pick-description": [],
+    "messages.conversation.pick-title": [],
+    "messages.emoji.loading": [],
+    "messages.emoji.no-match": [],
+    "messages.emoji.no-recent": [],
+    "messages.emoji.recent": [],
+    "messages.emoji.search": [],
+    "messages.list.announcements": [],
+    "messages.list.deleted-preview": [],
+    "messages.list.direct": [],
+    "messages.list.groups": [],
+    "messages.list.no-messages": [],
+    "messages.list.none": [],
+    "messages.list.none-match": [],
+    "messages.list.search": [],
+    "messages.members.add": [],
+    "messages.members.add-note": [],
+    "messages.members.add-picked": [],
+    "messages.members.cancel": [],
+    "messages.members.description": [
+      "count"
+    ],
+    "messages.members.leave": [],
+    "messages.members.leave-body": [],
+    "messages.members.leave-group": [],
+    "messages.members.leave-title": [],
+    "messages.members.remove": [],
+    "messages.members.remove-body": [],
+    "messages.members.remove-title": [
+      "name"
+    ],
+    "messages.members.title": [],
+    "messages.message.cancel": [],
+    "messages.message.delete": [],
+    "messages.message.delete-body": [],
+    "messages.message.delete-title": [],
+    "messages.message.deleted": [],
+    "messages.message.edit": [],
+    "messages.message.edited": [],
+    "messages.message.pin": [],
+    "messages.message.pinned": [],
+    "messages.message.read-by": [
+      "of",
+      "read"
+    ],
+    "messages.message.save": [],
+    "messages.message.unpin": [],
+    "messages.message.you": [],
+    "messages.new.cancel": [],
+    "messages.new.create-group": [],
+    "messages.new.description": [],
+    "messages.new.group-name": [],
+    "messages.new.no-quick-picks": [],
+    "messages.new.open-chat": [],
+    "messages.new.people": [],
+    "messages.new.quick-note": [],
+    "messages.new.quick-picks": [],
+    "messages.new.title": [],
+    "messages.page.new-message": [],
+    "messages.page.title": [],
+    "messages.people.none": [],
+    "messages.people.search": [],
+    "messages.readers.close": [],
+    "messages.readers.everyone": [],
+    "messages.readers.nobody-yet": [],
+    "messages.readers.read": [
+      "count"
+    ],
+    "messages.readers.title": [],
+    "messages.readers.unread": [
+      "count"
+    ],
     "nav.all-tasks": [],
     "nav.analytics": [],
     "nav.approvals": [],
@@ -2554,6 +2667,7 @@
     "nav.manage-guides": [],
     "nav.marketing": [],
     "nav.menus": [],
+    "nav.messages": [],
     "nav.network": [],
     "nav.new-sop": [],
     "nav.not-available": [],
@@ -2595,6 +2709,7 @@
     "nav.vendors": [],
     "nav.venue": [],
     "nav.website": [],
+    "nav.whats-new": [],
     "nav.workspace": [],
     "not-found.page.back": [],
     "not-found.page.message": [
@@ -4088,6 +4203,7 @@
     "staff.add-staff-form.cancel": [],
     "staff.add-staff-form.no-invite-no-sign-in": [],
     "staff.availability.title": [],
+    "staff.detail.message": [],
     "staff.glance.has-a-car": [],
     "staff.glance.invite-accepted": [],
     "staff.glance.invite-pending": [],
@@ -4762,6 +4878,14 @@
     "tracking-notice.tracking-notice.less": [],
     "tracking-notice.tracking-notice.more": [],
     "tracking-notice.tracking-notice.summary": [],
+    "update-note.update-note.close": [],
+    "update-note.update-note.more": [
+      "count"
+    ],
+    "update-note.update-note.see": [],
+    "update-note.update-note.title": [
+      "version"
+    ],
     "usage.usage-page.current-usage": [],
     "usage.usage-page.free-tier-limits": [],
     "usage.usage-page.save-limits": [],
@@ -4975,6 +5099,7 @@
     "labels.weekday.",
     "lead-dashboard.lead-dashboard-page.",
     "leads.inbox.column.",
+    "messages.emoji.group.",
     "notifications.settings.",
     "page-header.",
     "page-header.custom.",
@@ -5227,6 +5352,12 @@
       ],
       "fieldCards": []
     },
+    "help-changelog.page": {
+      "blocks": [
+        "versions"
+      ],
+      "fieldCards": []
+    },
     "help.guide": {
       "blocks": [
         "steps"
@@ -5249,7 +5380,8 @@
       "blocks": [
         "contact",
         "how-to",
-        "shortcuts"
+        "shortcuts",
+        "whats-new"
       ],
       "fieldCards": []
     },
@@ -5479,6 +5611,12 @@
       "blocks": [
         "canva-designs",
         "notes"
+      ],
+      "fieldCards": []
+    },
+    "messages.page": {
+      "blocks": [
+        "conversations"
       ],
       "fieldCards": []
     },
@@ -5999,6 +6137,8 @@
     "marketing.seo",
     "marketing.socials",
     "marketing.website",
+    "messages",
+    "messages.messages",
     "sales",
     "sales.analytics",
     "sales.invoices",
