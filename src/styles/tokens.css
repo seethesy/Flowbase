@@ -22,6 +22,14 @@
   --record-bubble-border-hover: #327459;
   --record-bubble-fg: #1f5a40;
   --record-bubble-radius: 999px;
+  /* Staff skills (FLOW-805): a held skill is pale green, one to add is plain
+     and dashed, an archived one is greyed. */
+  --skill-chip-bg: #eef6f0;
+  --skill-chip-border: #b7d3c0;
+  --skill-chip-fg: #1f5a40;
+  --skill-chip-add-border: #c9d1cc;
+  --skill-chip-archived-bg: #f0f2f1;
+  --skill-chip-archived-fg: #8a918d;
   /* Lead source bubble (FLOW-701): a link back to the source site, or grey
      when the lead has none. Thumbtack and The Knot get their own tint. */
   --lead-source-bg: #e8f3fd;

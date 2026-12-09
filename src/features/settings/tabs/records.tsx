@@ -20,6 +20,7 @@ import { SettingsFieldBox, SettingsFields } from "../settings-fields";
 import { EventCardsSettingsCard } from "../event-cards-settings";
 import { DrinkPackagesCard } from "../drink-packages";
 import { settingsCardLink } from "../../../../shared/settings-tabs";
+import { PositionSkillsPicker, SkillsSettings } from "../skills-settings";
 import "../event-records-settings.css";
 
 // Settings › Records split into four tabs (FLOW-626): Lists, Events,
@@ -88,11 +89,12 @@ function PullListBufferCard() {
 function ListSettings() {
   const newValuePlaceholder = useCopy("settings.list-settings.new-value.placeholder", "New value");
   const settings = useBusinessSettings();
-  const [key, setKey] = useState<ListKey>("staff_position");
+  // FLOW-805: Skills is a choice of its own, with categories.
+  const [key, setKey] = useState<ListKey | "skills">("staff_position");
   const [label, setLabel] = useState("");
   const [renaming, setRenaming] = useState<{ id: string; label: string } | null>(null);
   const save = useSaveState();
-  const values = settings.lists[key] ?? [];
+  const values = key === "skills" ? [] : (settings.lists[key] ?? []);
   const active = values.filter((value) => !value.archived);
   const archived = values.filter((value) => value.archived);
   const move = (value: ListValue, by: -1 | 1) => {
@@ -101,6 +103,7 @@ function ListSettings() {
     const to = from + by;
     if (to < 0 || to >= ids.length) return;
     [ids[from], ids[to]] = [ids[to], ids[from]];
+    if (key === "skills") return;
     void save.run(
       () => settingsApi.order(key, [...ids, ...archived.map((item) => item.id)]),
       "Order saved.",
@@ -116,7 +119,7 @@ function ListSettings() {
         <Dropdown
           value={key}
           onChange={(e) => {
-            setKey(e.target.value as ListKey);
+            setKey(e.target.value as ListKey | "skills");
             setRenaming(null);
           }}
         >
@@ -125,8 +128,10 @@ function ListSettings() {
               {listLabels[option]}
             </option>
           ))}
+          <option value="skills"><T id="settings.list-settings.skills">Skills</T></option>
         </Dropdown>
       </FormField></LayoutRow>
+      {key === "skills" ? <SkillsSettings /> : <>
       <ul className="settings-list" aria-label={listLabels[key]}>
         {active.map((value, index) => (
           <li key={value.id}>
@@ -158,6 +163,7 @@ function ListSettings() {
               <>
                 <span>{value.label}</span>
                 <span className="settings-actions"><LayoutRow rowKey="lists.value-actions">
+                  {key === "staff_position" && <PositionSkillsPicker positionId={value.id} positionLabel={value.label} />}
                   <Button
                     variant="outline"
                     size="icon"
@@ -251,6 +257,7 @@ function ListSettings() {
           </ul>
         </details>
       )}
+      </>}
     </Section>
   );
 }

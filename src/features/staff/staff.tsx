@@ -52,6 +52,9 @@ import { useDeletable } from "../../app/live-edit/deletable";
 import "./staff.css";
 import { editsSchedule } from "../../../shared/schedule";
 import { AvailabilityCard } from "./availability";
+import { SkillChips, skillFilterOptions, skillOptions, StaffSkillsCard, useAnyLabel } from "./skills";
+import { refreshSkills, skillsApi, useSkillCatalog } from "../../services/skills";
+import { filterSkillIds, matchesSkillFilter } from "../../../shared/skills";
 import { InviteStaffDrawer } from "../settings/users";
 
 // Staff directory and profiles (FLOW-40): one list of staff with the positions they
@@ -102,9 +105,11 @@ export function StaffDirectory() {
   const [inactive, setInactive] = useState(false);
   const [drives, setDrives] = useState<string[]>([]);
   const [hasCar, setHasCar] = useState<string[]>([]);
+  const [skillFilter, setSkillFilter] = useState<string[]>([]);
   const filters = useFilterSet({
     search: [search, setSearch, ""], position: [position, setPosition, []], role: [role, setRole, []],
     drives: [drives, setDrives, []], hasCar: [hasCar, setHasCar, []], inactive: [inactive, setInactive, false],
+    skills: [skillFilter, setSkillFilter, []],
   });
   const [adding, setAdding] = useState(false);
   const [inviting, setInviting] = useState(false);
@@ -117,6 +122,11 @@ export function StaffDirectory() {
   const manage = can("users.manage");
   // Role column, Role filter and bulk Change role: Admin and Technical (A5).
   const roles = can("staff.roles");
+  // FLOW-805: bulk Add skill / Remove skill.
+  const writesSkills = can("staff.skills.write");
+  const catalog = useSkillCatalog();
+  const anyLabel = useAnyLabel();
+  const wantedSkills = filterSkillIds(skillFilter, catalog.data?.skills ?? []);
   const listed = useListLabels("staff_position");
   const positions = [
     ...new Set([
@@ -132,6 +142,7 @@ export function StaffDirectory() {
       (!roles || !role.length || role.some((each) => (each === "none" ? member.role === null : member.role === each))) &&
       yesNoMatchesAny(drives, member.drives) &&
       yesNoMatchesAny(hasCar, member.hasCar) &&
+      matchesSkillFilter(member.skills.map((skill) => skill.id), wantedSkills, skillFilter.length > 0) &&
       `${member.name} ${member.email}`.toLowerCase().includes(term),
   );
   const changeRoles = async (ids: string[], clear: () => void, next: Role) => {
@@ -146,6 +157,14 @@ export function StaffDirectory() {
     if (failed.length) setBulkError(failed.join(" "));
     clear();
     staff.reload();
+  };
+  const changeSkill = async (ids: string[], clear: () => void, action: "add" | "remove", skillId: string) => {
+    setBulkError("");
+    try {
+      await skillsApi.bulk({ action, skillId, userIds: ids });
+      clear();
+      await refreshSkills();
+    } catch (e) { setBulkError((e as Error).message); }
   };
   // FLOW-407: the directory is read-only; every change is made on the staff
   // page's Edit mode. A row (or its name) opens the page.
@@ -168,6 +187,14 @@ export function StaffDirectory() {
         ? <span className="staff-position-chips">{shownPositions(row.original).map((name) => <span key={name} className="badge neutral">{name}</span>)}</span>
         : "—",
       meta: { csv: (member) => shownPositions(member).join("; ") },
+    },
+    // FLOW-805: up to three skills, then "+N".
+    {
+      id: "skills",
+      header: "Skills",
+      accessorFn: (member) => member.skills.map((skill) => skill.name).join(", "),
+      cell: ({ row }) => <SkillChips skills={row.original.skills} />,
+      meta: { csv: (member) => member.skills.map((skill) => skill.name).join("; ") },
     },
     ...(roles ? [roleColumn] : []),
     {
@@ -219,6 +246,9 @@ export function StaffDirectory() {
           <MultiFilter label="Role" options={[...activeRoleKeys().map((option) => ({ value: option, label: roleLabel(option) })), { value: "none", label: "No account" }]} value={role} onChange={setRole} />
           </FilterItem>
         )}
+        <FilterItem id="skills" name="Skills">
+        <MultiFilter label="Skills" options={skillFilterOptions(catalog.data, anyLabel)} value={skillFilter} onChange={setSkillFilter} />
+        </FilterItem>
         <FilterItem id="drives" name="Drives">
         <MultiFilter label="Drives" options={yesNoFilterOptions} value={drives} onChange={setDrives} />
         </FilterItem>
@@ -247,12 +277,32 @@ export function StaffDirectory() {
           onRow={(member) => navigate(`/staff/${member.id}`)}
           label={<T id="staff.staff-directory.staff-3">staff</T>}
           exportName="staff"
-          selection={manage || roles ? {
+          selection={manage || roles || writesSkills ? {
             rowId: (row) => row.id,
             ...deletable,
-            actions: roles
-              ? (ids, clear) => (
-                  <Dropdown
+            actions: roles || writesSkills
+              ? (ids, clear) => (<>
+                  {writesSkills && <Dropdown
+                    variant="dark"
+                    searchable
+                    aria-label="Add skill"
+                    value=""
+                    placeholder={<T id="staff.staff-directory.add-skill">Add skill…</T>}
+                    summary={<T id="staff.staff-directory.add-skill">Add skill…</T>}
+                    options={skillOptions(catalog.data)}
+                    onValueChange={(skillId) => skillId && void changeSkill(ids, clear, "add", skillId)}
+                  />}
+                  {writesSkills && <Dropdown
+                    variant="dark"
+                    searchable
+                    aria-label="Remove skill"
+                    value=""
+                    placeholder={<T id="staff.staff-directory.remove-skill">Remove skill…</T>}
+                    summary={<T id="staff.staff-directory.remove-skill">Remove skill…</T>}
+                    options={skillOptions(catalog.data, (skill) => data.some((member) => ids.includes(member.id) && member.skills.some((held) => held.id === skill.id)))}
+                    onValueChange={(skillId) => skillId && void changeSkill(ids, clear, "remove", skillId)}
+                  />}
+                  {roles && <Dropdown
                     variant="dark"
                     aria-label="Change role"
                     value=""
@@ -261,8 +311,8 @@ export function StaffDirectory() {
                       ...assignableRoles(manage).map((value) => ({ value, label: <RoleText role={value} />, text: roleLabel(value) })),
                     ]}
                     onValueChange={(next) => next && void changeRoles(ids, clear, roleKeySchema.parse(next))}
-                  />
-                )
+                  />}
+                </>)
               : undefined,
           } : undefined}
         />
@@ -591,7 +641,7 @@ function StaffSummary({ member, manage, own, edit, onSave, onChanged }: {
     <RecordPageLayout pageKey="staff.detail">
     <RecordEditing source="staff" editor={null}>
     <PageGrid pageKey="staff.detail" record={{ source: "staff", id: member.id, row }}
-      columns={{ above: ["at-a-glance"], columns: [["staff-facts", "staff-positions", "staff-availability", "staff-proposal"], ["staff-details", "staff-notes"]], weights: [2, 1] }}>
+      columns={{ above: ["at-a-glance"], columns: [["staff-skills", "staff-facts", "staff-positions", "staff-availability", "staff-proposal"], ["staff-details", "staff-notes"]], weights: [2, 1] }}>
       <Block id="at-a-glance" name="At a glance" h={4}>
         <AtAGlance source="staff" row={row}
           labels={{ mobile: <T id="staff.glance.phone">Phone</T>, status: <T id="staff.glance.status">Status</T> }}
@@ -603,13 +653,20 @@ function StaffSummary({ member, manage, own, edit, onSave, onChanged }: {
             email: <EmailText email={member.email} />,
             drives: yesNoLabel(member.drives),
             status: <StaffStatusPill member={member} />,
+            // FLOW-805: how many, with their names under it.
+            skills: member.skills.length,
           }}
           sublines={{
             mobile: member.mobile !== null && (member.smsConsent ? <T id="staff.glance.texts-on">Work texts on</T> : <T id="staff.glance.texts-off">Work texts off</T>),
             email: member.email && <T id="staff.glance.primary">Primary</T>,
             drives: member.hasCar === null ? undefined : member.hasCar ? <T id="staff.glance.has-a-car">Has a car</T> : <T id="staff.glance.no-car">No car</T>,
+            skills: member.skills.length ? <span className="glance-skill-names" title={member.skills.map((skill) => skill.name).join(", ")}>{member.skills.map((skill) => skill.name).join(", ")}</span> : undefined,
             status: member.hasAccount && (member.status === "pending" ? <T id="staff.glance.invite-pending">Invite pending</T> : <T id="staff.glance.invite-accepted">Invite accepted</T>),
           }} />
+      </Block>
+      {/* FLOW-805: the person's skills by category; Admins add and remove them. */}
+      <Block id="staff-skills" name="Skills" w={6} h={10}>
+        <StaffSkillsCard member={member} hidden={edit.editing} onChanged={(skills) => onChanged({ ...member, skills })} />
       </Block>
       <Block id="staff-facts" name="Employee profile" w={6} h={12}>
       <RecordEditing source="staff" editor={profile ? editor : null}>

@@ -185,6 +185,7 @@ const member: StaffMember = {
   smsConsentAt: null,
   proposalTitle: "",
   proposalBio: "",
+  skills: [],
 };
 
 it("serves the staff directory to every role and passes profile edits to the record module", async () => {

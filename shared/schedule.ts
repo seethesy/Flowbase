@@ -74,7 +74,8 @@ export type SheetEvent = z.infer<typeof sheetEventSchema>;
 
 // positions: the staff_position labels they can work (the Availability view's
 // Role filter, FLOW-675).
-export const schedulePersonSchema = z.object({ id, name: z.string(), positions: z.array(z.string()).optional() });
+// skills: their skill ids, for the person picker's Skill filter (FLOW-806).
+export const schedulePersonSchema = z.object({ id, name: z.string(), positions: z.array(z.string()).optional(), skills: z.array(id).optional() });
 export type SchedulePerson = z.infer<typeof schedulePersonSchema>;
 
 export const staffingSheetSchema = z.object({

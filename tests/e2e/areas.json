@@ -212,10 +212,12 @@
         "worker/routes/staff/**",
         "src/services/staff-pay.ts",
         "src/services/staff.ts",
+        "src/services/skills.ts",
         "src/services/schedule.ts",
         "src/services/time-tracking.ts",
         "shared/staff-pay.ts",
         "shared/staff.ts",
+        "shared/skills.ts",
         "shared/schedule.ts",
         "shared/availability.ts",
         "shared/time-tracking.ts"

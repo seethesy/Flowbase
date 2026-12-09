@@ -117,6 +117,9 @@ export const actions = [
     // Changing a staff member's role from the staff directory, one by one or in
     // bulk (FLOW-270 A5): Admin and Technical. Only an Admin grants or removes Admin.
     "staff.roles",
+    // Adding and removing people's skills (FLOW-805): Admin; other roles only
+    // when an Admin gives them Write on Staff directory in Roles & permissions.
+    "staff.skills.write",
     "events.status",
     // Naming an event's Production Leads (FLOW-140 Q-40): Admin and Sales Manager.
     "events.production_leads",

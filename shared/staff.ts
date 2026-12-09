@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { staffSkillSchema } from "./skills";
 import { assignableRoleSchema, roleKeySchema } from "./access";
 import { id, text } from "./schema-primitives";
 import { userStatuses } from "./users";
@@ -63,6 +64,9 @@ export const staffMemberSchema = z.object({
   // response has no pay keys at all.
   payType: z.enum(["hourly", "per_event", "salary"]).nullable().optional(),
   payRate: z.string().optional(),
+  // FLOW-805: the person's skills, in the list's order (category, then skill);
+  // everyone who can see the directory reads them.
+  skills: z.array(staffSkillSchema).default([]),
 });
 export type StaffMember = z.infer<typeof staffMemberSchema>;
 

@@ -4,6 +4,7 @@ import { noteDocSchema, noteDocSummarySchema } from "../../shared/notes";
 import { documentTemplateSchema, templateSummarySchema } from "../../shared/document-template";
 import { structuredCatalogSchema, structuredContextSchema, structuredDocumentSchema, structuredDrinksSchema, structuredRentalsSchema } from "../../shared/structured-document";
 import { z } from "zod";
+import { skillCatalogSchema, skillCategorySchema, skillSchema, staffSkillSchema } from "../../shared/skills";
 import { placeDetailsSchema, placeSuggestionsSchema } from "../../shared/places";
 import { operationalReportSchema } from "../../shared/operational-reports";
 import { homeDashboardSchema } from "../../shared/home-dashboard";
@@ -429,8 +430,18 @@ export function responseSchema(
     if (action === "rows") return importBatchResultSchema;
     return !id && method === "GET" ? importLogSchema.array() : importLogSchema;
   }
+  // A person's whole set of skills (FLOW-805).
+  if (resource === "staff" && action === "skills") return staffSkillSchema.array();
   if (resource === "staff")
     return !id && method === "GET" ? staffMemberSchema.array() : staffMemberSchema;
+  // Skills and their categories (FLOW-805), and position suggestions (FLOW-806).
+  if (resource === "skills") {
+    if (id === "categories") return action === "order" ? skillCatalogSchema : skillCategorySchema;
+    if (id === "bulk") return z.object({ changed: z.number().int() });
+    if (!id && method === "POST") return skillSchema;
+    if (!id || id === "order" || id === "positions") return skillCatalogSchema;
+    return skillSchema.partial({ people: true });
+  }
   // Staff pay and the Payroll tab (FLOW-270).
   if (resource === "staff-pay") {
     if (id === "exceptions")

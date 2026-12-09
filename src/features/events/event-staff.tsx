@@ -192,7 +192,8 @@ function StaffAddRow({ date, onAdd }: { date: string; onAdd: (input: { position:
   const [adding, setAdding] = useState(false);
   const [problem, setProblem] = useState("");
   const positions = listOptions(settings.lists.staff_position).map((option) => ({ value: option.label, label: option.label, text: option.label }));
-  const people = (staff.data ?? []).filter((member) => member.active).map(({ id, name }) => ({ id, name }));
+  const people = (staff.data ?? []).filter((member) => member.active)
+    .map(({ id, name, skills }) => ({ id, name, skills: skills.map((skill) => skill.id) }));
   const add = async () => {
     if (!position) return setProblem("Choose a role.");
     setProblem("");
@@ -211,7 +212,7 @@ function StaffAddRow({ date, onAdd }: { date: string; onAdd: (input: { position:
       <Dropdown searchable variant="field" aria-label="Role" value={position} placeholder={rolePlaceholder}
         options={positions} onValueChange={setPosition} />
       <PersonPicker className="event-staffing-add-person" label="Person (optional)" value={person} placeholder={personPlaceholder}
-        placeholderId="event-staffing.add-row.person" people={people} date={date}
+        placeholderId="event-staffing.add-row.person" people={people} date={date} position={position}
         onPick={(choice) => setPerson("assigneeId" in choice ? choice.name : choice.person)} />
       <input aria-label="Role notes" value={notes} maxLength={500} placeholder={notesPlaceholder}
         data-copy-id="event-staffing.add-row.notes" onChange={(event) => setNotes(event.target.value)} />
@@ -247,7 +248,8 @@ function StaffDay({ eventId, shift, heading, editing, onChange, onEditDay, onRem
   const positions = listOptions(settings.lists.staff_position).map((option) => ({ value: option.label, label: option.label }));
   const roles = shift.slots.map((slot) => asRole(eventId, shift, slot));
   const roleChars = Math.max(0, ...roles.map((role) => role.position.length));
-  const people = (staff.data ?? []).filter((member) => member.active).map(({ id, name }) => ({ id, name }));
+  const people = (staff.data ?? []).filter((member) => member.active)
+    .map(({ id, name, skills }) => ({ id, name, skills: skills.map((skill) => skill.id) }));
   const dayLabel = formatBusinessWeekdayDate(shift.date);
   return (
     <div className="event-staffing-day" data-shift-id={shift.id} role="group" aria-label={heading ? `Staff on ${dayLabel}` : "Staff"}>
