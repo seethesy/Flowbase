@@ -46,6 +46,8 @@ export const trackingNoticeSchema = z.object({ seen: z.boolean() });
 export const authConfigSchema = z.object({
   url: z.url(),
   publishableKey: z.string().min(1),
+  // FLOW-797: true on the dev site, which shows a "Dev site, test data only" bar.
+  devSite: z.boolean().default(false),
 });
 
 export function nextUserStatus(

@@ -182,6 +182,7 @@ const HelpPage = lazy(() => import("../features/home/help").then((module) => ({ 
 const GuidePage = lazy(() => import("../features/help/guides").then((module) => ({ default: module.GuidePage })));
 const ManageGuidesPage = lazy(() => import("../features/help/guides").then((module) => ({ default: module.ManageGuidesPage })));
 const GuideEditorPage = lazy(() => import("../features/help/guides").then((module) => ({ default: module.GuideEditorPage })));
+const ChangelogPage = lazy(() => import("../features/home/whats-new").then((module) => ({ default: module.ChangelogPage })));
 const NotFoundPage = lazy(() => import("../features/home/help").then((module) => ({ default: module.NotFoundPage })));
 // An Admin's own tab (FLOW-405): a blank grid page they fill with cards, notes
 // and tables in live edit, like an Overview page (FLOW-295). Its layout is
@@ -347,6 +348,8 @@ export const getRouter = () =>
         { path: "/help/guides", element: <ManageGuidesPage /> },
         { path: "/help/guides/:id", element: <GuidePage /> },
         { path: "/help/guides/:id/edit", element: <GuideEditorPage /> },
+        // FLOW-798: every released version.
+        { path: "/help/changelog", element: <ChangelogPage /> },
         { path: "*", element: <NotFoundPage /> },
       ],
     },

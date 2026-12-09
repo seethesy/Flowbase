@@ -204,6 +204,22 @@ export async function trackingNoticeSeen(db: Db, actor: Actor): Promise<{ seen: 
   return { seen: Boolean(row?.seenAt) };
 }
 
+// The after-update note (FLOW-798): the version the signed-in person last saw
+// it for, on their user so closing it holds on every device and browser.
+export async function versionNoticeSeen(db: Db, actor: Actor): Promise<{ seenVersion: string | null }> {
+  const [row] = await db.select({ seenVersion: users.seenVersion }).from(users).where(eq(users.id, actor.userId));
+  return { seenVersion: row?.seenVersion ?? null };
+}
+
+// Their own record only; it leaves updated_at alone so no staff edit goes stale.
+export async function dismissVersionNotice(db: Db, actor: Actor, version: string): Promise<{ seenVersion: string }> {
+  await db
+    .update(users)
+    .set({ seenVersion: version, updatedAt: sql`${users.updatedAt}` })
+    .where(eq(users.id, actor.userId));
+  return { seenVersion: version };
+}
+
 export async function dismissTrackingNotice(db: Db, actor: Actor): Promise<{ seen: boolean }> {
   await db
     .update(users)

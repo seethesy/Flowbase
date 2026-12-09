@@ -7,9 +7,12 @@ import { AuthGate } from "./auth";
 import { CopyProvider } from "./copy";
 import { usePermissions } from "./permissions";
 import { ConfirmHost } from "../components/shared/dialog";
+import { DevSiteBanner } from "../components/DevSiteBanner";
 export function App() {
   return (
     <QueryClientProvider client={queryClient}>
+      {/* FLOW-797: only on the dev site. */}
+      <DevSiteBanner />
       <AuthGate>
         <Workspace />
       </AuthGate>

@@ -6,6 +6,8 @@ import { useResource } from "../../app/useResource";
 import { Button, ErrorText, LoadingSkeleton, PageHeader, Section } from "../../components/shared";
 import { useBusinessSettings } from "../../services/settings";
 import { helpGuidesApi } from "../../services/help-guides";
+import { WhatsNewCard } from "./whats-new";
+import { appVersion } from "./changelog-data";
 import "./help.css";
 
 // Help & resources (FLOW-710): where to do the common jobs, who to ask, and
@@ -25,6 +27,10 @@ export function HelpPage() {
         )}
       </PageHeader>
       <PageGrid pageKey="help.page">
+        {/* FLOW-798: what changed in this version, at the top. */}
+        <Block id="whats-new" name="What's new" h={8}>
+          <WhatsNewCard />
+        </Block>
         <Block id="how-to" name="How do I…" h={8}>
           <Section title={<T id="help.how-to.title">How do I…</T>}>
             <ErrorText message={guides.error} />
@@ -62,6 +68,10 @@ export function HelpPage() {
           </Section>
         </Block>
       </PageGrid>
+      {/* FLOW-797: the version this site runs. */}
+      <p className="help-version muted">
+        <T id="help.page.version" values={{ version: appVersion }}>{"Flowbase version {version}"}</T>
+      </p>
     </>
   );
 }

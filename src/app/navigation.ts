@@ -298,6 +298,8 @@ const subPages: Record<string, NavLabel> = {
   "/settings/imports/files/beos": { copyId: "import-beos", label: "Import BEOs" },
   // FLOW-801: Help › Manage guides.
   "/help/guides": { copyId: "manage-guides", label: "Manage guides" },
+  // FLOW-798: every released version, below Help & resources.
+  "/help/changelog": { copyId: "whats-new", label: "What's new" },
 };
 // Path segments with no page of their own that still get a crumb, linking where
 // their pages are listed: every import page sits under Settings › Imports

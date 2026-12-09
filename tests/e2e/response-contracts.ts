@@ -19,6 +19,7 @@ import { scheduleWeekSchema, sheetEventSchema, shiftRowSchema, staffingSheetSche
 import { personAvailabilitySchema, unavailableSchema } from "../../shared/availability";
 import { navVisibilitySchema } from "../../shared/nav-visibility-schema";
 import { authConfigSchema, trackingNoticeSchema, userSchema } from "../../shared/users";
+import { versionNoticeSchema } from "../../shared/changelog";
 import { recordSchemas } from "../../shared/records";
 import {
   clientSchema,
@@ -201,7 +202,7 @@ export function responseSchema(
   if (resource === "admin" && id === "jobs" && action) return z.object({ id: z.string(), status: z.string() });
   if (resource === "admin" && ["jobs", "ingest-receipts"].includes(id ?? "")) return z.array(z.unknown());
   if (resource === "auth")
-    return id === "config" ? authConfigSchema : id === "tracking-notice" ? trackingNoticeSchema : userSchema;
+    return id === "config" ? authConfigSchema : id === "tracking-notice" ? trackingNoticeSchema : id === "version-notice" ? versionNoticeSchema : userSchema;
   if (resource === "demo") {
     const schema = recordSchemas[id as keyof typeof recordSchemas];
     if (schema) return method === "GET" ? schema.array() : schema;

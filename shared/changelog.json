@@ -1,0 +1,19 @@
+{
+  "versions": [
+    {
+      "version": "0.1.0",
+      "date": "2026-12-09",
+      "entries": [
+        { "kind": "New", "text": "Leads come in from the website, Thumbtack and email, and move from first contact to a booked event.", "area": "Leads", "link": "/leads" },
+        { "kind": "New", "text": "Every event has one page with its details, timeline, staffing, BEOs and documents.", "area": "Events", "link": "/events/overview" },
+        { "kind": "New", "text": "Schedule staff for each event, see who is available and keep track of hours.", "area": "Staffing", "link": "/staffing/schedule" },
+        { "kind": "New", "text": "Count stock, make order lists and send them for approval.", "area": "Inventory", "link": "/inventory/order" },
+        { "kind": "New", "text": "Recipes, ingredients and kitchen menus for each event, ready to print.", "area": "Kitchen", "link": "/kitchen/overview" },
+        { "kind": "New", "text": "Marketing pages for socials, website, SEO and photos.", "area": "Marketing", "link": "/marketing/socials" },
+        { "kind": "New", "text": "Build proposals, BEOs and invoices from templates, then print or send them.", "area": "Documents", "link": "/documents" },
+        { "kind": "New", "text": "Admins set up the company, staff roles, page layouts and connections in Settings.", "area": "Settings", "link": "/settings" },
+        { "kind": "New", "text": "Help & resources lists how to do the common jobs and who to ask.", "area": "Help", "link": "/help" }
+      ]
+    }
+  ]
+}

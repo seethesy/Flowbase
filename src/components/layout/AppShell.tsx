@@ -30,6 +30,7 @@ import { DetailDrawer, LoadingIndicator, RoleText, TopLoadingBar, usePhone } fro
 import { FOLD_ALL_RANK, FoldAllProvider, FoldAllSlot } from "../shared/card-fold";
 import { collapseTrail, NavigationTrail, TrailBackLink, useNavigationTrail } from "../../app/navigation-trail";
 import { TrackingNotice } from "../TrackingNotice";
+import { UpdateNote } from "../UpdateNote";
 import { AppUpdateNotice } from "../AppUpdateNotice";
 import { GlobalSearch } from "../../features/home/search";
 import { NotificationBell } from "../../features/home/notifications";
@@ -552,6 +553,8 @@ export function AppShell() {
           </div>
           </FoldAllProvider>
         </main>
+        {/* FLOW-798: what changed, once per new version; not over the editor. */}
+        {!live.editing && <UpdateNote />}
         <footer className="app-footer">
           <span>
             <span className="footer-dot" /><T id="app-shell.app-shell.flowbase-workspace">{" Flowbase workspace."}</T>

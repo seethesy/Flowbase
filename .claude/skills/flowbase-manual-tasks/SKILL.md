@@ -53,7 +53,7 @@ Rules for every step (the developer's standing preference):
 - Secrets go through `Set-Secret` or the `wrangler secret put` prompt, never typed into a command line. Exact secret and variable names, copied from the code or docs (grep `worker/bindings.ts`, `ops-templates/*.yml`, `collector/README.md`, `docs/restore.md`), never invented.
 - Every step that can fail ends with "You should see …" and what to do on failure (paste the red lines into the project; never a secret).
 - Exact button and menu names. For app screens, read the screen's `<T id>` text in `src/` instead of guessing. For outside dashboards (Google Cloud, Cloudflare, Supabase, GitHub, Linear, Resend, Square), search the web for the current path when unsure: these move.
-- A pinned commit for the ops repo: the newest `main` commit whose `ci-ok` and `promote` checks both passed (checks.md), written out in full.
+- A pinned commit for the ops repo: the newest `main` commit whose `ci-ok` check passed (checks.md; since FLOW-797 there is no `promote` job), written out in full.
 - The last step: comment in Linear (names and pass/fail only) and set the status. The developer does this, not the agent.
 
 ## 5. Report

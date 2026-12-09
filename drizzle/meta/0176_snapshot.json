@@ -1,6 +1,6 @@
 {
-  "id": "de05ed95-2764-4f5b-9a92-60377c4693ab",
-  "prevId": "05f889b5-a5d4-47fd-845a-b00a97fb6718",
+  "id": "7fc166a0-4ad9-4baa-8358-7079099e0531",
+  "prevId": "24ea553e-e3f4-449e-aeae-e67b9fba5651",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -468,6 +468,12 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "seen_version": {
+          "name": "seen_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -595,7 +601,7 @@
       "checkConstraints": {
         "area_notes_key_check": {
           "name": "area_notes_key_check",
-          "value": "\"area_notes\".\"key\" in ('marketing.overview', 'marketing.socials', 'marketing.influencers', 'marketing.content', 'marketing.partners', 'marketing.events', 'marketing.orders', 'marketing.seo', 'marketing.website', 'marketing.analytics')"
+          "value": "\"area_notes\".\"key\" in ('marketing.overview', 'marketing.socials', 'marketing.movies', 'marketing.other-events', 'marketing.seo')"
         }
       },
       "isRLSEnabled": true
@@ -2410,7 +2416,7 @@
       "checkConstraints": {
         "settings_key_check": {
           "name": "settings_key_check",
-          "value": "\"settings\".\"key\" in ('company', 'defaults', 'socials')"
+          "value": "\"settings\".\"key\" in ('company', 'defaults')"
         }
       },
       "isRLSEnabled": true
@@ -7097,141 +7103,6 @@
         "calendar_views_role_check": {
           "name": "calendar_views_role_check",
           "value": "\"calendar_views\".\"role\" in ('admin', 'technical', 'sales_manager', 'salesperson', 'kitchen_lead', 'kitchen_staff', 'staff', 'part_time_staff', 'marketing')"
-        }
-      },
-      "isRLSEnabled": true
-    },
-    "public.canva_designs": {
-      "name": "canva_designs",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "updated_by": {
-          "name": "updated_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "archived_at": {
-          "name": "archived_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "title": {
-          "name": "title",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "url": {
-          "name": "url",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "tab": {
-          "name": "tab",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'overview'"
-        },
-        "event_id": {
-          "name": "event_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "preview": {
-          "name": "preview",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "canva_designs_tab_idx": {
-          "name": "canva_designs_tab_idx",
-          "columns": [
-            {
-              "expression": "tab",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"canva_designs\".\"archived_at\" is null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "canva_designs_event_idx": {
-          "name": "canva_designs_event_idx",
-          "columns": [
-            {
-              "expression": "event_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"canva_designs\".\"archived_at\" is null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "canva_designs_event_id_events_id_fk": {
-          "name": "canva_designs_event_id_events_id_fk",
-          "tableFrom": "canva_designs",
-          "tableTo": "events",
-          "columnsFrom": [
-            "event_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "canva_designs_tab_check": {
-          "name": "canva_designs_tab_check",
-          "value": "\"canva_designs\".\"tab\" in ('overview', 'socials', 'influencers', 'content', 'partners', 'events', 'orders', 'seo', 'website', 'analytics')"
         }
       },
       "isRLSEnabled": true
