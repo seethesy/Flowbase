@@ -176,6 +176,9 @@ export const eventStaffSlots = pgTable(
     // and a free-text time ("7AM–3PM"); empty uses the shift's times.
     personName: text("person_name").notNull().default(""),
     timeText: text("time_text").notNull().default(""),
+    // FLOW-773: a side note on the position ("lead server", "float"), shown
+    // under the role; empty: none.
+    note: text("note").notNull().default(""),
     // FLOW-665: what the person on the role was last told (null: nobody). The
     // schedule notice sweep compares it with the role now and tells each person
     // once their roles have been quiet for 10 minutes.

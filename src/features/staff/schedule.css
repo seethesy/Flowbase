@@ -91,7 +91,27 @@
   font-size: 12px;
 }
 .sheet-role-pick .fb-select { width: 100%; }
+/* FLOW-773: + Note and the note box sit under the role, starting under the
+   Person box (the role box is --role-chars wide at 12px, plus the gap). */
+.sheet-role > .sheet-role-note,
+.sheet-role > .sheet-role-note-add {
+  flex: 1 1 100%;
+  margin-left: calc(var(--role-chars, 8) * 7.44px + 54px);
+  margin-right: 26px;
+}
+.sheet-role > .sheet-role-note-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  justify-content: flex-start;
+  margin-top: -4px;
+  font-size: 0.8rem;
+}
+.sheet-role-note input { width: 100%; }
+/* FLOW-772: the person box never shrinks below room for "No one yet"; the
+   row wraps first. */
 .sheet-person { flex: 1 1 6rem; }
+.sheet-role > .sheet-person { min-width: 7rem; }
 .sheet-time { flex: 0 0 7rem; }
 /* FLOW-726: the Staff column's Role, Person and Time headings; the end
    leaves room for each role's remove button. */
@@ -137,16 +157,45 @@
   gap: 4px;
 }
 /* FLOW-726: fixed Role and Time widths, so the Role, Person and Time
-   headings sit over their parts on every row. */
+   headings sit over their parts on every row. FLOW-772: Person keeps room for
+   "No one yet" or a short name; Time is at most 9rem and gives way first.
+   Each part stays on one line and ends in "…" (the whole text is its title). */
 .sheet-view-role {
   display: grid;
-  grid-template-columns: 9rem minmax(0, 1fr) minmax(7.5rem, auto);
+  grid-template-columns: 9rem minmax(7rem, 1fr) minmax(0, 9rem);
   align-items: center;
-  gap: 8px;
+  gap: 2px 8px;
 }
-.sheet-view-time { color: var(--muted); white-space: nowrap; }
+.sheet-view-time { color: var(--muted); }
 .sheet-view-typed { color: var(--text); }
 .sheet-no-one { color: var(--warning); font-style: italic; }
+.sheet-view-role > .sheet-view-position,
+.sheet-view-role > .sheet-view-time,
+.sheet-person-role > strong,
+.sheet-person-role > .sheet-view-time,
+.sheet-view-typed,
+.sheet-no-one {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sheet-view-person {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.sheet-view-person > .unavailable-badge { flex: none; }
+/* FLOW-773: a position's note, a muted line under the role starting under the
+   Person column; it wraps, and never moves Role, Person or Time. */
+.sheet-view-note {
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.4;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.sheet-view-role > .sheet-view-note { grid-column: 2 / -1; }
 .sheet-view-notes { margin: 0; white-space: pre-wrap; }
 /* FLOW-668: the row an event page's Open in Schedule points at. */
 .sheet-table tr.is-focused td { background: var(--table-row-hover); }
@@ -156,6 +205,7 @@
 .sheet-person-role {
   display: flex;
   flex-direction: column;
+  min-width: 0;
 }
 /* The bar above the sheet while editing (FLOW-663). */
 .schedule-editing-bar {
@@ -188,6 +238,18 @@
   }
   .sheet-table td { border-bottom: 0; }
   .sheet-role { flex-wrap: wrap; }
+  /* FLOW-772: the card layout keeps wrapping instead of cutting text off. */
+  .sheet-view-role > .sheet-view-position,
+  .sheet-view-role > .sheet-view-time,
+  .sheet-person-role > strong,
+  .sheet-person-role > .sheet-view-time,
+  .sheet-view-typed,
+  .sheet-table .record-bubble--one-line,
+  .sheet-table .record-bubble--one-line .record-bubble__name {
+    overflow: visible;
+    white-space: normal;
+  }
+  .sheet-view-person { flex-wrap: wrap; }
 }
 
 /* The week Grid (FLOW-618). */

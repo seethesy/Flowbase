@@ -190,6 +190,7 @@ async function rosterOf(
           assignee: slot.assigneeId ? person(slot.assigneeId) : null,
           personName: slot.personName,
           time: slot.timeText,
+          note: slot.note,
           conflicts: conflicts.get(slot.id) ?? [],
         })),
       };

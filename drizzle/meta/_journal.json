@@ -1170,6 +1170,20 @@
       "when": 1796750697671,
       "tag": "0166_flow_745_748_settings_sub_tabs",
       "breakpoints": true
+    },
+    {
+      "idx": 167,
+      "version": "7",
+      "when": 1796833128860,
+      "tag": "0167_flow_773_position_note",
+      "breakpoints": true
+    },
+    {
+      "idx": 168,
+      "version": "7",
+      "when": 1796833144109,
+      "tag": "0168_flow_773_time_text_to_note",
+      "breakpoints": true
     }
   ]
 }

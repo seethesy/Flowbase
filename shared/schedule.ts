@@ -53,6 +53,8 @@ export const sheetRoleSchema = z.object({
   // Shown in the person field: the user's name, else the typed name.
   name: z.string(),
   time: z.string(),
+  // FLOW-773: the position's side note, shown under the role; empty: none.
+  note: z.string(),
   // The role's day (New York), from its shift.
   date: localDate,
 });
@@ -103,12 +105,14 @@ export const sheetEventUpdateSchema = z.object({
 export type SheetEventUpdate = z.input<typeof sheetEventUpdateSchema>;
 export const sheetRoleCreateSchema = z.object({ position: text(100).min(1, "Choose a role.") });
 // The event page's Staffing card adds a role to one of the event's days (FLOW-668).
-// FLOW-694: its add row can name the person and the role's free text (the
-// Notes box, the text the Schedule shows beside the role) in the same call.
+// FLOW-694: its add row can name the person and the role's note (FLOW-773:
+// its Notes box, shown under the role) in the same call.
 export const eventRoleCreateSchema = sheetRoleCreateSchema.extend({
   shiftId: id.optional(),
   person: text(200).optional(),
   time: text(100).optional(),
+  // FLOW-773: the add row's Notes box is the role's note.
+  note: text(500).optional(),
 }).strict();
 export type EventRoleCreate = z.input<typeof eventRoleCreateSchema>;
 export const eventStaffingNotesSchema = z.object({ notes: text(5000) }).strict();
@@ -120,6 +124,8 @@ export const sheetRoleUpdateSchema = z.object({
   // Assign a user directly (the Grid); null opens the role.
   assigneeId: id.nullable().optional(),
   time: text(100).optional(),
+  // FLOW-773: the position's note; empty removes it.
+  note: text(500).optional(),
 }).strict();
 export type SheetRoleUpdate = z.input<typeof sheetRoleUpdateSchema>;
 
@@ -274,6 +280,11 @@ export function defaultRoleTime(phases: string[]): string {
   if (lines.length === 1 && first.length === 1) return formatReadTime(start);
   return `${formatReadTime(start)}–${formatReadTime(end)}`;
 }
+
+// FLOW-773: whether a role's Time text holds a clock time ("4PM–8PM", "3:30
+// pm", "10a–2p"), or is a side note ("float", "lead server") that belongs in
+// the role's note. Migration 0168 moves notes with the same rule in SQL.
+export const hasClockTime = (text: string) => readTimes(text).length > 0;
 
 // The stretch of the day a role's typed time covers ("3PM–12AM" → 15:00 to
 // midnight; "7AM" → 7AM to midnight), for who can work it (FLOW-675). Null when

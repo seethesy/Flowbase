@@ -25,7 +25,8 @@ import { Dropdown } from "../../components/ui/Dropdown";
 import { eventStaffApi } from "../../services/event-staff";
 import { useBusinessSettings } from "../../services/settings";
 import { staffApi } from "../../services/staff";
-import { PeopleList, PersonOnRole, RoleLine, SaveOnBlur } from "../staff/staffing-sheet";
+import { PersonOnRole, RoleLine, RoleNoteLine, SaveOnBlur } from "../staff/staffing-sheet";
+import { PersonPicker } from "../staff/person-picker";
 import "../staff/schedule.css";
 import "./event-staff.css";
 
@@ -49,6 +50,7 @@ const asRole = (eventId: string, shift: EventShift, slot: StaffSlot): SheetRole 
   personName: slot.personName,
   name: slot.assignee?.name ?? slot.personName,
   time: slot.time,
+  note: slot.note,
   date: shift.date,
 });
 
@@ -144,7 +146,7 @@ export function EventStaffSection({ event, editing = false }: { event: FlowEvent
           shift yet gets its event-day shift from the first role, as on the
           Schedule; with several days the role goes on the event day. */}
       {data.canEdit && (
-        <StaffAddRow onAdd={(input) => change(() => eventStaffApi.addRole(event.id, {
+        <StaffAddRow date={event.date} onAdd={(input) => change(() => eventStaffApi.addRole(event.id, {
           ...input,
           shiftId: data.shifts.find((shift) => shift.kind === "event_day")?.id ?? data.shifts[0]?.id,
         }))} />
@@ -175,10 +177,10 @@ function NotesBox({ value, onSave }: { value: string; onSave: (notes: string) =>
 }
 
 // FLOW-694: the add row under the roles, like the pull list's: Role (from the
-// Staff positions list), Person (optional; a staff member's exact name links
-// them, anything else is kept as typed) and Notes (the role's text beside it,
-// as on the Schedule), then Add.
-function StaffAddRow({ onAdd }: { onAdd: (input: { position: string; person: string; time: string }) => Promise<boolean> }) {
+// Staff positions list), Person (optional; FLOW-774's picker: a staff member's
+// exact name links them, anything else is kept as typed) and Notes (FLOW-773:
+// the role's note, shown under it), then Add.
+function StaffAddRow({ date, onAdd }: { date: string; onAdd: (input: { position: string; person: string; note: string }) => Promise<boolean> }) {
   const settings = useBusinessSettings();
   const staff = useResource(["staff"], () => staffApi.list(), { reference: true });
   const rolePlaceholder = useCopy("event-staffing.add-row.role", "Role");
@@ -190,13 +192,13 @@ function StaffAddRow({ onAdd }: { onAdd: (input: { position: string; person: str
   const [adding, setAdding] = useState(false);
   const [problem, setProblem] = useState("");
   const positions = listOptions(settings.lists.staff_position).map((option) => ({ value: option.label, label: option.label, text: option.label }));
-  const listId = "event-staffing-add-people";
+  const people = (staff.data ?? []).filter((member) => member.active).map(({ id, name }) => ({ id, name }));
   const add = async () => {
     if (!position) return setProblem("Choose a role.");
     setProblem("");
     setAdding(true);
     try {
-      if (!(await onAdd({ position, person: person.trim(), time: notes.trim() }))) return;
+      if (!(await onAdd({ position, person: person.trim(), note: notes.trim() }))) return;
       setPosition("");
       setPerson("");
       setNotes("");
@@ -208,12 +210,10 @@ function StaffAddRow({ onAdd }: { onAdd: (input: { position: string; person: str
     <form className="event-staffing-add" aria-label="Add a role" onSubmit={(event) => { event.preventDefault(); void add(); }}>
       <Dropdown searchable variant="field" aria-label="Role" value={position} placeholder={rolePlaceholder}
         options={positions} onValueChange={setPosition} />
-      <input aria-label="Person (optional)" list={listId} value={person} placeholder={personPlaceholder}
-        data-copy-id="event-staffing.add-row.person" onChange={(event) => setPerson(event.target.value)} />
-      <datalist id={listId}>
-        {(staff.data ?? []).filter((member) => member.active).map((member) => <option key={member.id} value={member.name} />)}
-      </datalist>
-      <input aria-label="Role notes" value={notes} maxLength={100} placeholder={notesPlaceholder}
+      <PersonPicker className="event-staffing-add-person" label="Person (optional)" value={person} placeholder={personPlaceholder}
+        placeholderId="event-staffing.add-row.person" people={people} date={date}
+        onPick={(choice) => setPerson("assigneeId" in choice ? choice.name : choice.person)} />
+      <input aria-label="Role notes" value={notes} maxLength={500} placeholder={notesPlaceholder}
         data-copy-id="event-staffing.add-row.notes" onChange={(event) => setNotes(event.target.value)} />
       <Button type="submit" disabled={adding}><Plus size={14} /><T id="event-staffing.add-row.add">Add</T></Button>
       <ErrorText message={problem} />
@@ -247,7 +247,7 @@ function StaffDay({ eventId, shift, heading, editing, onChange, onEditDay, onRem
   const positions = listOptions(settings.lists.staff_position).map((option) => ({ value: option.label, label: option.label }));
   const roles = shift.slots.map((slot) => asRole(eventId, shift, slot));
   const roleChars = Math.max(0, ...roles.map((role) => role.position.length));
-  const listId = `event-staffing-people-${shift.id}`;
+  const people = (staff.data ?? []).filter((member) => member.active).map(({ id, name }) => ({ id, name }));
   const dayLabel = formatBusinessWeekdayDate(shift.date);
   return (
     <div className="event-staffing-day" data-shift-id={shift.id} role="group" aria-label={heading ? `Staff on ${dayLabel}` : "Staff"}>
@@ -264,11 +264,11 @@ function StaffDay({ eventId, shift, heading, editing, onChange, onEditDay, onRem
       )}
       {editing ? (
         <>
-          <PeopleList id={listId} staff={(staff.data ?? []).filter((member) => member.active).map(({ id, name }) => ({ id, name }))} date={shift.date} />
           <ErrorText message={staff.error} />
           <ul className="sheet-roles">
             {roles.map((role) => (
-              <RoleLine key={role.id} role={role} positions={positions} roleChars={roleChars} listId={listId} highlighted={false}
+              <RoleLine key={role.id} role={role} positions={positions} roleChars={roleChars} highlighted={false}
+                people={{ staff: people, date: shift.date }}
                 onSave={(input) => onChange(() => eventStaffApi.updateRole(eventId, role.id, input))}
                 onRemove={() => onChange(() => eventStaffApi.removeRole(eventId, role.id))} />
             ))}
@@ -280,9 +280,10 @@ function StaffDay({ eventId, shift, heading, editing, onChange, onEditDay, onRem
         <ul className="event-staffing-roles">
           {roles.map((role) => (
             <li key={role.id} className="event-staffing-role" data-role-id={role.id}>
-              <span className="event-staffing-position">{role.position}</span>
+              <span className="event-staffing-position" title={role.position}>{role.position}</span>
               <span className="event-staffing-person"><PersonOnRole role={role} /></span>
-              <span className="event-staffing-time">{role.time}</span>
+              <span className="event-staffing-time" title={role.time || undefined}>{role.time}</span>
+              <RoleNoteLine note={role.note} />
             </li>
           ))}
         </ul>
