@@ -10,7 +10,7 @@ import { clientRecord, filterSalesRows, salesCsv, salesFilterSchema, type SalesF
 import { DateFilter, SavedViewsMenu, TableActions, type FilterState } from "../../components/filter-row";
 import { Download } from "lucide-react";
 import { useResource } from "../../app/useResource";
-import { Button, DataTable, EditableCell, FilterBar, LoadingSkeleton, PageHeader, SearchInput, Section, ErrorText } from "../../components/shared";
+import { Button, DataTable, EditableCell, FilterBar, LoadingSkeleton, PageHeader, SearchInput, Section, ErrorText, RecordBubble } from "../../components/shared";
 import type { ColumnDef } from "@tanstack/react-table";
 import { salesApi } from "../../services/sales";
 import { proposalsApi } from "../../services/proposals";
@@ -33,6 +33,8 @@ const download = (name: string, content: string) => {
 };
 const sameFilter = (a: SalesFilter, b: SalesFilter) => JSON.stringify(salesFilterSchema.parse(a)) === JSON.stringify(salesFilterSchema.parse(b));
 const path = (row: SalesRow) => row.kind === "lead" ? `/events/${row.id}` : row.kind === "client" ? `/clients/${row.id}` : row.kind === "proposal" ? proposalPath(row.id) : `/events/${row.eventId}`;
+// FLOW-676: the record a row opens, as a bubble of its kind.
+const bubbleKind = (row: SalesRow) => row.kind === "lead" ? "lead" : row.kind === "client" ? "client" : row.kind === "proposal" ? "proposal" : "event";
 // FLOW-709: the Type values in sentence case.
 const salesKinds = ["all", "lead", "client", "event", "proposal"] as const;
 const salesKindLabels: Record<(typeof salesKinds)[number], string> = { all: "All", lead: "Lead", client: "Client", event: "Event", proposal: "Proposal" };
@@ -132,11 +134,11 @@ export function ClientSalesTracker({ clientId }: { clientId: string }) {
   return <Section title={<T id="sales.client-sales-tracker.client-proposal-tracker">Client proposal tracker</T>}>
     <p><T id="sales.client-sales-tracker.events-lifetime-booked-total" values={{ eventCount: data.data.eventCount, dollars: dollars(data.data.lifetimeBookedCents) }}>{"{eventCount} events · Lifetime booked total: {dollars}"}</T></p>
     {data.data.events.map((event) => <article className="sales-client-event" key={event.eventId}>
-      <h3><Link to={`/events/${event.eventId}`}>{event.title}</Link></h3>
+      <h3><RecordBubble kind="event" id={event.eventId}>{event.title}</RecordBubble></h3>
       <p>{day(event.eventDate)} · <StatusPill status={event.status} /> · <T id="sales.client-sales-tracker.booked" values={{ day: day(event.bookedAt) }}>{"Booked {day}"}</T></p>
       <p><T id="sales.client-sales-tracker.total-received-balance-due" values={{ dollars: dollars(event.totalCents), dollars2: dollars(event.receivedCents), dollars3: dollars(event.balanceCents) }}>{"Total {dollars} · Received {dollars2} · Balance due {dollars3}"}</T></p>
       {event.proposals.map((proposal) => <div key={proposal.id}>
-        <Link to={proposalPath(proposal.id)}>{proposal.title}</Link> · <StatusPill status={proposal.stage} />
+        <RecordBubble kind="proposal" id={proposal.id}>{proposal.title}</RecordBubble> · <StatusPill status={proposal.stage} />
         <span><T id="sales.client-sales-tracker.versions">{" · Versions: "}</T>{proposal.versions.map((version) => `v${version.number} ${dollars(version.totalCents)}`).join(", ") || <T id="sales.client-sales-tracker.none">None</T>}</span>
       </div>)}
     </article>)}
@@ -190,9 +192,9 @@ function salesColumns(edits: ReturnType<typeof useProposalEdits>): ColumnDef<Sal
     {
       id: "client", header: "Client / record", accessorFn: (row) => clientRecord(row),
       cell: ({ row: { original: row } }) => row.kind === "proposal" && edits.canEdit
-        ? <>{row.client.trim() && <><Link to={path(row)}>{row.client}</Link>{" · "}</>}<EditableCell label="Proposal title" row={row} edit="text" value={row.title}
+        ? <>{row.client.trim() && <><RecordBubble kind={bubbleKind(row)} to={path(row)}>{row.client}</RecordBubble>{" · "}</>}<EditableCell label="Proposal title" row={row} edit="text" value={row.title}
           save={(_row, value) => edits.save(row.id, { title: value })} /></>
-        : <Link to={path(row)}>{clientRecord(row)}</Link>,
+        : <RecordBubble kind={bubbleKind(row)} to={path(row)}>{clientRecord(row)}</RecordBubble>,
     },
     { id: "eventDate", header: "Event date", accessorFn: (row) => row.eventDate ?? "", cell: ({ row }) => day(row.original.eventDate) },
     { id: "eventType", header: "Event type", accessorFn: (row) => row.eventType || "—" },

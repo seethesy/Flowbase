@@ -16,6 +16,7 @@ import {
   PageHeader,
   Section,
   ErrorText,
+  RecordBubble,
 } from "../../components/shared";
 import { Dropdown } from "../../components/ui/Dropdown";
 import {
@@ -93,7 +94,7 @@ export function PayrollPage() {
       accessorKey: "staffFullName",
       header: "Name",
       cell: ({ row }) => row.original.staffId
-        ? <Link className="table-link" to={`/staff/${row.original.staffId}`}>{row.original.staffFullName}</Link>
+        ? <RecordBubble kind="person" id={row.original.staffId}>{row.original.staffFullName}</RecordBubble>
         : <span title="No staff member has this name">{row.original.staffFullName}</span>,
       meta: { opensRecord: true },
     },

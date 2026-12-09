@@ -5,7 +5,7 @@ import { formatBusinessWeekdayDate } from "../../../shared/time";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { T, useCopy } from "../../app/copy";
 import { useResource } from "../../app/useResource";
-import { DataTable, LoadingSkeleton, ErrorText, SearchInput } from "../../components/shared";
+import { DataTable, LoadingSkeleton, ErrorText, RecordBubble, SearchInput } from "../../components/shared";
 import { kitchenApi } from "../../services/kitchen";
 import { time } from "../events/event-format";
 import { KitchenHeading } from "./kitchen-screen";
@@ -25,7 +25,7 @@ export function KitchenOverviewPage() {
   const today = data?.today ?? "";
 
   const columns: ColumnDef<KitchenOverviewRow, unknown>[] = [
-    { id: "event", header: "Event", accessorFn: (row) => row.eventTitle },
+    { id: "event", header: "Event", accessorFn: (row) => row.eventTitle, cell: ({ row }) => <RecordBubble kind="event" id={row.original.eventId} to={kitchenEventPath(row.original.eventId)}>{row.original.eventTitle}</RecordBubble> },
     {
       id: "date",
       header: "Date",

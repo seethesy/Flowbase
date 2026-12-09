@@ -183,6 +183,7 @@ export function StructuredEditor({ proposalId, fresh, userId }: { proposalId: st
       <EditorToolbar
         crumbs={
           <nav aria-label="Proposal and version" className="muted structured-editor-crumbs">
+            {/* record-link-ok: the editor's breadcrumb back to its proposal */}
             <Link to={proposalPath(proposalId)}>{context.proposalTitle}</Link>{" › "}
             {context.versionNumber && !fresh
               ? <T id="structured-editor.head.version" values={{ number: context.versionNumber }}>{"Version {number}"}</T>

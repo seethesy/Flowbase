@@ -1,6 +1,5 @@
 import { forwardRef, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Link } from "react-router-dom";
 import { TriangleAlert } from "lucide-react";
 import {
   assignedElsewhereMessage,
@@ -13,7 +12,7 @@ import {
 import { FloatingPopover } from "../../app/live-edit/floating-popover";
 import { Allowed } from "../../app/permissions";
 import { T, LabelT, Plural } from "../../app/copy";
-import { Button, ErrorText } from "../../components/shared";
+import { Button, ErrorText, RecordBubble } from "../../components/shared";
 import { leadsApi } from "../../services/leads";
 import { businessDate } from "../leads/lead-shared";
 import "../leads/leads.css";
@@ -150,14 +149,14 @@ function Cause({ lead, warning, cause }: { lead: Lead; warning: LeadWarning; cau
   if (match?.lead)
     return (
       <T id="events.record-warnings.looks-like-the-lead-from" values={{
-        name: <Link to={`/events/${match.lead.id}`}>{match.lead.name || <T id="lead-detail.lead-detail.unnamed-lead">Unnamed lead</T>}</Link>,
+        name: <RecordBubble kind="lead" id={match.lead.id} to={`/events/${match.lead.id}`}>{match.lead.name || <T id="lead-detail.lead-detail.unnamed-lead">Unnamed lead</T>}</RecordBubble>,
         received: businessDate(match.lead.receivedAt),
       }}>{"Looks like the lead from {name} received {received}"}</T>
     );
   if (match?.client)
     return (
       <T id="events.record-warnings.looks-like-client" values={{
-        name: <Link to={`/clients/${match.client.id}`}>{match.client.name}</Link>,
+        name: <RecordBubble kind="client" id={match.client.id}>{match.client.name}</RecordBubble>,
       }}>{"Looks like the client {name}"}</T>
     );
   // A match on a record this person can't see.

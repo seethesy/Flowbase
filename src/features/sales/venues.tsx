@@ -1,5 +1,5 @@
 import { AddressInput } from "../events/address-input";
-import { EmailText, RecordLoadError } from "../../components/shared";
+import { EmailText, RecordLoadError, RecordBubble } from "../../components/shared";
 import { TrailBackLink } from "../../app/navigation-trail";
 import { formatPhone } from "../../../shared/phone";
 import { useDeletable } from "../../app/live-edit/deletable";
@@ -9,7 +9,7 @@ import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { FieldCard, useShownFields } from "../../app/live-edit/field-card";
 import { recordFieldEditor, RecordEditing } from "../../app/live-edit/record-editing";
 import { useState, type ReactNode } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { Plus, Archive, RotateCcw } from "lucide-react";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
@@ -617,7 +617,7 @@ export function VenueDetail() {
           <AtAGlance source="venues" row={row} values={{
             jurisdiction: v.jurisdiction ?? "—",
             eventsHeld: events.data ? dated.filter((event) => event.date < today).length : "—",
-            nextEvent: next ? <Link to={`/events/${next.id}`}>{next.title}</Link> : events.data ? <T id="venues.glance.none-booked">None booked</T> : "—",
+            nextEvent: next ? <RecordBubble kind="event" id={next.id}>{next.title}</RecordBubble> : events.data ? <T id="venues.glance.none-booked">None booked</T> : "—",
           }} sublines={{ nextEvent: next && formatBusinessDate(next.date) }} />
         </Block>
         <Block id="venue-facts" name="Venue facts" w={6} h={10}>

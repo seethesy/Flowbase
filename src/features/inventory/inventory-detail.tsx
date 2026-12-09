@@ -1,4 +1,4 @@
-import { PageHeader, RecordLoadError } from "../../components/shared";
+import { PageHeader, RecordLoadError, RecordBubble } from "../../components/shared";
 import { TrailBackLink } from "../../app/navigation-trail";
 import { formatBusinessDateTime } from "../../../shared/time";
 import { Allowed, usePermissions } from "../../app/permissions";
@@ -218,9 +218,9 @@ export function InventoryDetail() {
               {i.rental.vendorId && (
                 <>
                   <Fact label={<T id="inventory-detail.inventory-detail.sub-rented-from">Sub-rented from</T>}>
-                    <Link to={`/vendors/${i.rental.vendorId}`}>
+                    <RecordBubble kind="vendor" id={i.rental.vendorId}>
                       {i.rental.vendorName ?? <T id="inventory-detail.inventory-detail.vendor">Vendor</T>}
-                    </Link><T id="inventory-detail.inventory-detail.available-on-request">{" · available on request"}</T>
+                    </RecordBubble><T id="inventory-detail.inventory-detail.available-on-request">{" · available on request"}</T>
                   </Fact>
                   {actor && canSeeRentalCosts(actor) && (
                     <Fact label={<T id="inventory-detail.inventory-detail.vendor-cost">Vendor cost</T>}>{centsLabel(i.rental.vendorCostCents ?? null)}</Fact>
@@ -295,9 +295,9 @@ export function InventoryDetail() {
             <small>{i.bar ? <T id="inventory-detail.inventory-detail.distributor">Distributor</T> : <T id="inventory-detail.inventory-detail.preferred-vendor">Preferred vendor</T>}</small>
             <p>
               {c.preferredVendorId ? (
-                <Link to={`/vendors/${c.preferredVendorId}`}>
+                <RecordBubble kind="vendor" id={c.preferredVendorId}>
                   {c.preferredVendor}
-                </Link>
+                </RecordBubble>
               ) : (
                 c.preferredVendor || "—"
               )}
@@ -510,10 +510,10 @@ function IncludedItems({ item }: { item: InventoryItem }) {
         <ul>
           {lines.map((line) => (
             <li key={line.itemId}>
-              <Link to={`/inventory/${line.itemId}`}>
+              <RecordBubble kind="item" id={line.itemId}>
                 {items.data?.find((row) => row.id === line.itemId)?.name ??
                   line.itemId}
-              </Link>
+              </RecordBubble>
               : {line.quantity}
               {"basis" in line
                 ? <> <LabelT id="labels.ratio-basis" value={String(line.basis)}>{ratioBasisLabels[line.basis as "per_guest" | "per_event"]}</LabelT></>

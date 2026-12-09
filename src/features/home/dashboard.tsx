@@ -30,7 +30,7 @@ function TaskRows({ rows, toggle, href, eventHref, pickUp, showAssignee = true }
   if (!rows.length) return <Empty><T id="dashboard.home.no-tasks">No tasks here.</T></Empty>;
   return <ul className="dashboard-task-list">{rows.map((task) => <li key={task.id} className={task.status === "done" ? "completed" : ""}>
     <RoundCheck aria-label={`${task.status === "done" ? "Reopen" : "Complete"} ${task.title}`} checked={task.status === "done"} onChange={() => toggle(task)} />
-    <span><Link to={href(task.id)}>{task.title}</Link><small>{showAssignee && <>{task.assignees.map((person) => person.name).join(", ") || <T id="dashboard.home.unassigned">Unassigned</T>} · </>}{task.eventTitle && task.eventId ? <Link to={eventHref(task.eventId)}>{task.eventTitle}</Link> : task.eventTitle ?? <T id="dashboard.home.no-event">No event</T>}</small></span>
+    <span><RecordBubble kind="task" id={task.id} to={href(task.id)}>{task.title}</RecordBubble><small>{showAssignee && <>{task.assignees.map((person) => person.name).join(", ") || <T id="dashboard.home.unassigned">Unassigned</T>} · </>}{task.eventTitle && task.eventId ? <RecordBubble kind="event" id={task.eventId} to={eventHref(task.eventId)}>{task.eventTitle}</RecordBubble> : task.eventTitle ?? <T id="dashboard.home.no-event">No event</T>}</small></span>
     {pickUp && task.status !== "done" && task.assignees.length === 0 && <Button variant="outline" aria-label={`Pick up ${task.title}`} onClick={() => pickUp(task)}><T id="dashboard.home.pick-up">Pick up</T></Button>}
     {/* FLOW-750: an overdue task says so, in the warning colour. */}
     {taskRowState(task, now) === "overdue"
@@ -83,7 +83,7 @@ export function Dashboard() {
             <td className="lead-warning-cell">{!!lead.warnings?.length && <WarningTriangle warnings={lead.warnings}
               footer={<T id="dashboard.home.open-to-dismiss">Open the record to dismiss.</T>} />}</td>
             <td>{lead.clientId ? <RecordBubble kind="client" id={lead.clientId}>{lead.client}</RecordBubble>
-              : lead.client ? <Link to={to(`/events/${lead.id}`)}>{lead.client}</Link> : null}</td><td>{lead.event && lead.eventId ? <Link to={to(`/events/${lead.eventId}`)}>{lead.event}</Link> : lead.event || "—"}</td><td>{day(lead.date)}</td><td><StatusPill status={lead.status} /></td>
+              : lead.client ? <RecordBubble kind="lead" id={lead.id} to={to(`/events/${lead.id}`)}>{lead.client}</RecordBubble> : null}</td><td>{lead.event && lead.eventId ? <RecordBubble kind="event" id={lead.eventId} to={to(`/events/${lead.eventId}`)}>{lead.event}</RecordBubble> : lead.event || "—"}</td><td>{day(lead.date)}</td><td><StatusPill status={lead.status} /></td>
           </tr>)}</tbody></table>{!data.myLeads.length && <Empty><T id="dashboard.home.no-leads">No open leads assigned to you.</T></Empty>}</div></section></Block>}
         <Block id="my-tasks" name="My Tasks" w={6} h={12}><section className="dashboard-card dashboard-card--my-tasks"><LayoutHeader headerKey="my-tasks.title" name="My Tasks header"><header><h2><T id="dashboard.home.my-tasks">My Tasks</T> <span>{data.myTasks.filter((task) => task.status !== "done").length}</span></h2><Link to={to("/tasks?mine=true")}><T id="dashboard.home.view-all-tasks">View all</T></Link></header></LayoutHeader>
           <div className="dashboard-card__scroll"><TaskRows rows={data.myTasks} showAssignee={false} toggle={(task) => void toggle(task)} href={(id) => to(`/tasks/${id}`)} eventHref={(id) => to(`/events/${id}`)} /></div></section></Block>
@@ -93,11 +93,11 @@ export function Dashboard() {
         <Block id="upcoming-events" name="Upcoming Events" w={6} h={12}><section className="dashboard-card dashboard-card--events"><LayoutHeader headerKey="upcoming-events.title" name="Upcoming Events header"><header><h2><T id="dashboard.home.upcoming-events">Upcoming Events</T></h2><Link to={to("/events/overview")}><T id="dashboard.home.view-all-events">View all</T></Link></header></LayoutHeader>
 
           <div className="dashboard-card__scroll"><table><thead><tr><th><T id="dashboard.home.event-date">Date</T></th><th><T id="dashboard.home.event-name">Event</T></th><th><T id="dashboard.home.venue">Venue</T></th><th><T id="dashboard.home.guests">Guests</T></th></tr></thead><tbody>{data.upcomingEvents.map((event) => <tr key={event.id}>
-            <td>{day(event.date)}</td><td><Link to={to(`/events/${event.id}`)}>{event.event}</Link></td><td>{event.venue ?? "—"}</td><td>{event.guests ?? "—"}</td>
+            <td>{day(event.date)}</td><td><RecordBubble kind="event" id={event.id} to={to(`/events/${event.id}`)}>{event.event}</RecordBubble></td><td>{event.venue ?? "—"}</td><td>{event.guests ?? "—"}</td>
           </tr>)}</tbody></table>{!data.upcomingEvents.length && <Empty><T id="dashboard.home.no-upcoming-events">No upcoming events.</T></Empty>}</div></section></Block>
         <Block id="working-staff" name="Working Staff" w={6} h={12}><section className="dashboard-card dashboard-card--staff"><LayoutHeader headerKey="working-staff.title" name="Working Staff header"><header><h2><T id="dashboard.home.working-staff">Working Staff</T></h2><Link to={to("/staff")}><T id="dashboard.home.view-all-staff">View all</T></Link></header></LayoutHeader>
           <div className="dashboard-card__scroll"><table><thead><tr><th><T id="dashboard.home.staff-name">Name</T></th><th><T id="dashboard.home.position">Position</T></th><th><T id="dashboard.home.since">Since</T></th></tr></thead><tbody>{data.workingStaff.map((person, index) => <tr key={`${person.id}:${index}`}>
-            <td><Link to={to(`/staff/${person.id}`)}>{person.name}</Link></td><td>{person.position}</td><td>{time(person.since)}</td>
+            <td><RecordBubble kind="person" id={person.id} to={to(`/staff/${person.id}`)}>{person.name}</RecordBubble></td><td>{person.position}</td><td>{time(person.since)}</td>
           </tr>)}</tbody></table>{!data.workingStaff.length && <Empty><T id="dashboard.home.no-working-staff">No one is working right now.</T></Empty>}</div></section></Block>
         </PageGrid>
       </div>}

@@ -1,6 +1,6 @@
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useContext, type MouseEvent, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { Building2, CalendarDays, ClipboardList, FileText, Inbox, MapPin, Package, Receipt, SquareCheck, User, type LucideIcon } from "lucide-react";
+import { BookOpen, Building2, CalendarDays, ChefHat, ClipboardList, FileText, Inbox, MapPin, Package, Receipt, SquareCheck, Truck, User, type LucideIcon } from "lucide-react";
 import { proposalPath } from "../../../shared/proposals";
 import "./record-bubble.css";
 
@@ -10,7 +10,8 @@ import "./record-bubble.css";
 // never a link. Buttons, tabs, plain values and links that leave Flowbase stay
 // as they are.
 
-export const recordKinds = ["event", "client", "venue", "person", "proposal", "beo", "invoice", "document", "task", "lead", "item"] as const;
+// FLOW-676: recipes, vendors and SOPs bubble too.
+export const recordKinds = ["event", "client", "venue", "person", "proposal", "beo", "invoice", "document", "task", "lead", "item", "recipe", "vendor", "sop"] as const;
 export type RecordKind = (typeof recordKinds)[number];
 
 const icons: Record<RecordKind, LucideIcon> = {
@@ -25,6 +26,9 @@ const icons: Record<RecordKind, LucideIcon> = {
   task: SquareCheck,
   lead: Inbox,
   item: Package,
+  recipe: ChefHat,
+  vendor: Truck,
+  sop: BookOpen,
 };
 
 // The page a record of each kind opens. A BEO lives under its event, so it
@@ -43,6 +47,9 @@ export function recordHref(kind: Exclude<RecordKind, "beo">, id: string): string
     case "task": return `/tasks/${key}`;
     case "lead": return `/leads/${key}`;
     case "item": return `/inventory/${key}`;
+    case "recipe": return `/recipes/${key}`;
+    case "vendor": return `/vendors/${key}`;
+    case "sop": return `/sops/${key}`;
   }
 }
 
@@ -53,6 +60,7 @@ export function recordKindOf(href: string): RecordKind {
   const byArea: Record<string, RecordKind> = {
     events: "event", clients: "client", venues: "venue", staff: "person", proposals: "proposal",
     documents: "document", tasks: "task", leads: "lead", inventory: "item",
+    recipes: "recipe", vendors: "vendor", sops: "sop",
   };
   if (href.startsWith("/sales/invoices/")) return "invoice";
   return byArea[area] ?? "document";
@@ -69,7 +77,10 @@ type Target = { kind: Exclude<RecordKind, "beo">; id: string; to?: string } | { 
 
 // `oneLine` (FLOW-772): the name stays on one line and ends in "…" when it
 // doesn't fit, with the full name on hover.
-export function RecordBubble({ children, className, oneLine, ...target }: Target & { children: ReactNode; className?: string; oneLine?: boolean }) {
+// `draggable={false}` keeps a bubble inside a draggable row from dragging as a
+// link; `onClick` runs before it opens the page (closing a form, or keeping a
+// table row from opening too).
+export function RecordBubble({ children, className, oneLine, draggable, onClick, ...target }: Target & { children: ReactNode; className?: string; oneLine?: boolean; draggable?: boolean; onClick?: (event: MouseEvent<HTMLAnchorElement>) => void }) {
   const Icon = icons[target.kind];
   const nested = useContext(InsideLink);
   const to = target.to ?? recordHref(target.kind as Exclude<RecordKind, "beo">, target.id!);
@@ -83,7 +94,7 @@ export function RecordBubble({ children, className, oneLine, ...target }: Target
       </span>
     );
   return (
-    <Link to={to} className={classes} data-record-kind={target.kind} title={title}>
+    <Link to={to} className={classes} data-record-kind={target.kind} title={title} draggable={draggable} onClick={onClick}>
       <Icon aria-hidden="true" className="record-bubble__icon" />
       <span className="record-bubble__name">{children}</span>
     </Link>

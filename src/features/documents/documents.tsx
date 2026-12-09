@@ -6,7 +6,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { Upload } from "lucide-react";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
-import { Button, DataTable, DetailDrawer, FilterBar, LoadingSkeleton, PageHeader, SearchInput, UploadDropZone, type DeleteResult, ErrorText } from "../../components/shared";
+import { Button, DataTable, DetailDrawer, FilterBar, LoadingSkeleton, PageHeader, RecordBubble, SearchInput, UploadDropZone, type DeleteResult, ErrorText } from "../../components/shared";
 import { useResource } from "../../app/useResource";
 import { usePermissions } from "../../app/permissions";
 import { T, useCopy } from "../../app/copy";
@@ -169,7 +169,7 @@ export function DocumentsPage({ onlyType }: { onlyType?: DocumentType } = {}) {
     return { deleted, skipped };
   };
   const columns: ColumnDef<Document, unknown>[] = [
-    { accessorKey: "name", header: "Name", meta: { edit: "text", canEdit: (row) => can("attachments.write") && row.group !== "invoice", onEdit: (row, value) => edit(row.id, { name: value }) } },
+    { accessorKey: "name", header: "Name", cell: ({ row }) => <RecordBubble kind="document" id={row.original.id} to={documentPath(row.original)}>{row.original.name}</RecordBubble>, meta: { edit: "text", canEdit: (row) => can("attachments.write") && row.group !== "invoice", onEdit: (row, value) => edit(row.id, { name: value }) } },
     { accessorKey: "docType", header: "Type", meta: { edit: "select", canEdit: (row) => can("attachments.write") && row.group !== "invoice" && (!row.protected || actor?.role === "admin"),
       editOptions: documentTypes.map((entry) => ({ value: entry, label: documentTypeLabels[entry] })),
       onEdit: (row, value) => edit(row.id, { docType: value as DocumentType }) },

@@ -12,7 +12,7 @@ import { utcToBusinessTime } from "../../../shared/time";
 import { recipesApi } from "../../services/core";
 import { useResource } from "../../app/useResource";
 import { MultiFilter, useFilterSet } from "../../components/filter-row";
-import { Button, DataTable, FilterBar, LoadingSkeleton, SearchInput, ErrorText } from "../../components/shared";
+import { Button, DataTable, FilterBar, LoadingSkeleton, RecordBubble, SearchInput, ErrorText } from "../../components/shared";
 import { centsLabel, quantityLabel } from "../inventory/inventory-labels";
 import { useArchivedMarks, useListLabels } from "../common/list-fields";
 import { KitchenHeading } from "./kitchen-screen";
@@ -112,7 +112,7 @@ export function RecipeList() {
     recipes.reload();
   };
   const columns: ColumnDef<Recipe, unknown>[] = [
-    { accessorKey: "name", header: "Dish", meta: { edit: "text", canEdit: () => can("recipes.write"), onEdit: (row, value) => edit(row, { name: value }) } },
+    { accessorKey: "name", header: "Dish", cell: ({ row }) => <RecordBubble kind="recipe" id={row.original.id}>{row.original.name}</RecordBubble>, meta: { edit: "text", canEdit: () => can("recipes.write"), onEdit: (row, value) => edit(row, { name: value }) } },
     {
       id: "category",
       header: "Category",

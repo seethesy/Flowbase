@@ -6,7 +6,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { productionWindows, type ProductionItem, type ProductionWindow } from "../../../shared/production";
 import { formatBusinessDate, formatBusinessDateTime, utcToBusinessTime } from "../../../shared/time";
 import { useResource } from "../../app/useResource";
-import { Button, FilterBar, LoadingSkeleton, Section, ErrorText } from "../../components/shared";
+import { Button, FilterBar, LoadingSkeleton, Section, ErrorText, RecordBubble } from "../../components/shared";
 import { productionApi } from "../../services/production";
 import { LabelT, Plural, T } from "../../app/copy";
 import { usePermissions } from "../../app/permissions";
@@ -26,7 +26,7 @@ const dueDay = (instant: string) => utcToBusinessTime(new Date(instant)).date;
 function Item({ item }: { item: ProductionItem }) {
   return <li className="production-item">
     <span aria-label={item.complete ? "Complete" : "Open"}>{item.complete ? "✓" : "○"}</span>
-    <span><Link to={`/events/${item.eventId}`}>{item.eventTitle}</Link> · {item.title}</span>
+    <span><RecordBubble kind="event" id={item.eventId}>{item.eventTitle}</RecordBubble> · {item.title}</span>
     <small>{when(item.due)}</small>
   </li>;
 }
@@ -182,7 +182,7 @@ export function ProductionOverviewPage() {
             {item.type !== "readiness" && <LabelT id="labels.production-type" value={item.type}>{typeLabels[item.type]}</LabelT>}
           </span>
           <span className="production-title">{item.title}</span>
-          <span><Link className="production-event" to={`/events/${item.eventId}`}>{item.eventTitle}</Link> · <Link to={`/events/${item.eventId}/operations`}><T id="production.operations">Operations</T></Link></span>
+          <span><RecordBubble kind="event" id={item.eventId} className="production-event">{item.eventTitle}</RecordBubble> · <Link to={`/events/${item.eventId}/operations`}><T id="production.operations">Operations</T></Link></span>
           <span className="production-team">{teamLabel(item.team)}</span>
           {item.type === "shortage"
             ? <>

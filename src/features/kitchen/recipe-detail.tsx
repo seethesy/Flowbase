@@ -1,4 +1,4 @@
-import { PageHeader, RecordLoadError } from "../../components/shared";
+import { PageHeader, RecordLoadError, RecordBubble } from "../../components/shared";
 import { TrailBackLink } from "../../app/navigation-trail";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { Allowed } from "../../app/permissions";
@@ -77,9 +77,9 @@ function IngredientsSection({ recipe, action, form }: { recipe: Recipe; action?:
             {recipe.lines.map((line) => (
               <tr key={line.id}>
                 <td>
-                  <Link to={`/inventory/${line.itemId}`}>
+                  <RecordBubble kind="item" id={line.itemId}>
                     {line.ingredientName}
-                  </Link>
+                  </RecordBubble>
                   {line.ingredientArchived && <T id="recipes.ingredients-section.archived">{" (archived)"}</T>}
                 </td>
                 <td>{lineQuantity(line.quantity, line.unit)}</td>
@@ -281,7 +281,7 @@ export function RecipeDetail() {
           {r.duplicates.map((other, index) => (
             <span key={other.id}>
               {index > 0 && ", "}
-              <Link to={`/recipes/${other.id}`}>{other.name}</Link>
+              <RecordBubble kind="recipe" id={other.id}>{other.name}</RecordBubble>
             </span>
           ))}
         </p>

@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { type ColumnDef } from "@tanstack/react-table";
 import {
   claimButton,
@@ -19,7 +19,7 @@ import { businessTimeToUtc, formatBusinessDate, isBusinessTime, utcToBusinessTim
 import type { StaffMember } from "../../../shared/staff";
 import { usePermissions } from "../../app/permissions";
 import { LabelT, T } from "../../app/copy";
-import { Button, DataTable, DueCell, instantParts, isOverdue, useTableRemove, type TablePaging, type TableSearch } from "../../components/shared";
+import { Button, DataTable, DueCell, instantParts, isOverdue, useTableRemove, type TablePaging, type TableSearch, RecordBubble } from "../../components/shared";
 import { RoundCheck } from "../../components/ui/round-check";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { MoreHorizontal } from "lucide-react";
@@ -115,7 +115,7 @@ function DoneCheck({ task, save, onError }: {
 // (FLOW-441, narrowing FLOW-345/275); the row also opens the task.
 function TitleCell({ task }: { task: TaskSummary }) {
   return <span className="task-title-cell">
-    <Link className="task-title" to={`/tasks/${task.id}`}>{task.title}</Link>
+    <RecordBubble kind="task" id={task.id} className="task-title">{task.title}</RecordBubble>
   </span>;
 }
 
@@ -172,7 +172,7 @@ function TaskCard({ task, overdue, action }: { task: TaskSummary; overdue: boole
     <span className="phone-card-main">
       <TitleCell task={task} />
       <span className="phone-card-meta">
-        {task.eventId && task.eventTitle && <Link to={`/events/${task.eventId}`}>{task.eventTitle}</Link>}
+        {task.eventId && task.eventTitle && <RecordBubble kind="event" id={task.eventId}>{task.eventTitle}</RecordBubble>}
         <span className={overdue ? "task-card-due task-card-due--overdue" : "task-card-due"}>
           {overdue && <><T id="task-lists.phone-card.overdue">Overdue</T>{due && " · "}</>}
           {due ? <T id="task-lists.phone-card.due" values={{ date: formatBusinessDate(due.date) }}>{"Due {date}"}</T>
@@ -250,7 +250,7 @@ export function TaskTable({
       header: "Event",
       accessorFn: (task) => task.eventTitle ?? "",
       cell: ({ row }) => row.original.eventId && row.original.eventTitle
-        ? <Link to={`/events/${row.original.eventId}`}>{row.original.eventTitle}</Link>
+        ? <RecordBubble kind="event" id={row.original.eventId}>{row.original.eventTitle}</RecordBubble>
         : "—",
     },
     {

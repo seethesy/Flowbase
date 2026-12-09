@@ -3,7 +3,6 @@ import { formatPhone } from "../../../shared/phone";
 import { usePermissions } from "../../app/permissions";
 import { useId, useState } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Link } from "react-router-dom";
 import {
   inviteInputSchema,
   userDeliverySchema,
@@ -14,7 +13,7 @@ import {
 import { activeRoleKeys } from "../../../shared/access";
 import { useResource } from "../../app/useResource";
 import { request } from "../../services/core";
-import { Button, DataTable, DetailDrawer, DrawerFooter, ErrorText, FilterBar, FormField, LoadingIndicator, RoleText, Section } from "../../components/shared";
+import { Button, DataTable, DetailDrawer, DrawerFooter, ErrorText, FilterBar, FormField, LoadingIndicator, RoleText, Section, RecordBubble } from "../../components/shared";
 
 import { roleLabel } from "../../services/users";
 import { rolesApi } from "../../services/roles";
@@ -184,7 +183,7 @@ export function StaffAccessCard() {
     }
   };
   const columns: ColumnDef<User, unknown>[] = [
-    { accessorKey: "name", header: "Name", cell: ({ row }) => row.original.status === "revoked" ? row.original.name : <Link to={`/staff/${row.original.id}`}>{row.original.name}</Link> },
+    { accessorKey: "name", header: "Name", cell: ({ row }) => row.original.status === "revoked" ? row.original.name : <RecordBubble kind="person" id={row.original.id}>{row.original.name}</RecordBubble> },
     { accessorKey: "email", header: "Email" },
     // FLOW-746: the role is picked in its own column (not your own, not a revoked invite).
     { accessorKey: "role", header: "Role", meta: { csv: (user: User) => roleLabel(user.role) }, cell: ({ row }) => {

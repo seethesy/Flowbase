@@ -17,7 +17,7 @@ import { LabelT, Plural, T, useCopy } from "../../../app/copy";
 import { Block, PageGrid } from "../../../app/live-edit/page-grid";
 import { LayoutItem } from "../../../app/live-edit/layout-row";
 import { GlanceTiles, RecordPageLayout } from "../../../app/live-edit/record-page";
-import { Button, DataTable, ErrorText, FilterBar, FormField, LoadingSkeleton, PageHeader, SearchInput, Section } from "../../../components/shared";
+import { Button, DataTable, ErrorText, FilterBar, FormField, LoadingSkeleton, PageHeader, SearchInput, Section, RecordBubble } from "../../../components/shared";
 import { useFilterSet } from "../../../components/filter-row";
 import { UnsavedLeaveGuard } from "../../../components/shared/record-edit";
 import { initials } from "../../../components/record-display";
@@ -196,8 +196,8 @@ function InvoiceRecord({ invoice, replace, reload }: { invoice: Invoice; replace
       text: <T id="invoices.history.payment" values={{ amount: formatCents(payment.amountCents), method: paymentMethodLabels[payment.method] }}>{"Payment of {amount} recorded ({method})"}</T>,
     })),
   ].sort((a, b) => b.at.localeCompare(a.at));
-  const linkToClient = clientId ? <Link to={`/clients/${clientId}`}>{invoice.clientName}</Link> : invoice.clientName;
-  const linkToEvent = <Link to={`/events/${invoice.eventId}`}>{invoice.eventTitle}</Link>;
+  const linkToClient = clientId ? <RecordBubble kind="client" id={clientId}>{invoice.clientName}</RecordBubble> : invoice.clientName;
+  const linkToEvent = <RecordBubble kind="event" id={invoice.eventId}>{invoice.eventTitle}</RecordBubble>;
   return <>
     <PageHeader pageKey="sales.invoice" title={invoice.number}>
       <LayoutItem id="sales.invoice.status" name="Status"><InvoiceStatus status={invoice.status} /></LayoutItem>
@@ -373,10 +373,10 @@ function invoiceColumns(viewPdf: (invoice: Invoice) => Promise<void>, pay: (invo
   return [
     {
       id: "number", header: "Number", accessorFn: (invoice) => invoice.number,
-      cell: ({ row: { original: invoice } }) => <><Link to={`/sales/invoices/${invoice.id}`}>{invoice.number}</Link>{invoice.needsLines && <div><T id="invoices.needs-lines">Needs lines</T></div>}</>,
+      cell: ({ row: { original: invoice } }) => <><RecordBubble kind="invoice" id={invoice.id}>{invoice.number}</RecordBubble>{invoice.needsLines && <div><T id="invoices.needs-lines">Needs lines</T></div>}</>,
     },
     { id: "client", header: "Client", accessorFn: (invoice) => invoice.clientName },
-    { id: "event", header: "Event", accessorFn: (invoice) => invoice.eventTitle, cell: ({ row: { original: invoice } }) => <Link to={`/events/${invoice.eventId}`}>{invoice.eventTitle}</Link> },
+    { id: "event", header: "Event", accessorFn: (invoice) => invoice.eventTitle, cell: ({ row: { original: invoice } }) => <RecordBubble kind="event" id={invoice.eventId}>{invoice.eventTitle}</RecordBubble> },
     // FLOW-734: dates read "Dec 8, 2026"; each column still sorts on its stored value.
     { id: "eventDate", header: "Event date", accessorFn: (invoice) => invoice.eventDate, cell: ({ row }) => formatBusinessDate(row.original.eventDate) },
     { id: "method", header: "Method", accessorFn: (invoice) => (invoice.method ? paymentMethodLabels[invoice.method] : "—") },

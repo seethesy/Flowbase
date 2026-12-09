@@ -7,7 +7,7 @@ import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { Allowed, usePermissions } from "../../app/permissions";
 import { usePagedList, usePagedSearch } from "../../app/paging";
 import { T } from "../../app/copy";
-import { Button, DataTable, EmptyState, LoadingSkeleton, ErrorText } from "../../components/shared";
+import { Button, DataTable, EmptyState, LoadingSkeleton, ErrorText, RecordBubble } from "../../components/shared";
 import { inventoryApi } from "../../services/core";
 import { queryClient } from "../../app/queryClient";
 import { orderListsApi } from "../../services/order-lists";
@@ -62,7 +62,7 @@ export function ReorderTable({ list, into, onAdded }: { list: InventoryList; int
     {
       accessorKey: "name",
       header: "Item",
-      cell: ({ row }) => <Link to={`/inventory/${row.original.id}`}>{row.original.name}</Link>,
+      cell: ({ row }) => <RecordBubble kind="item" id={row.original.id}>{row.original.name}</RecordBubble>,
     },
     { id: "onHand", header: "On hand", accessorFn: (item) => quantityLabel(item.totalQuantity, item.unit) },
     { id: "par", header: "Par", accessorFn: (item) => quantityLabel(item.consumable?.parLevel ?? 0, item.unit) },

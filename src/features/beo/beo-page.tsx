@@ -11,7 +11,7 @@ import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { LayoutItem } from "../../app/live-edit/layout-row";
 import { usePageLayout } from "../../app/live-edit/layout-state";
 import { GlanceTiles, type GlanceTile } from "../../app/live-edit/glance";
-import { Button, ErrorText, InfoItem, LoadingSkeleton, PageHeader, Section } from "../../components/shared";
+import { Button, ErrorText, InfoItem, LoadingSkeleton, PageHeader, Section, RecordBubble } from "../../components/shared";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { cachedBeo, isNetworkError } from "../../offline/db";
 import { beoApi } from "../../services/beo";
@@ -128,12 +128,12 @@ export function BeoPage() {
     label: <T id="beo-page.glance.proposal">Proposal</T>,
     value: sourceProposal
       ? <span className="glance-other-document">
-          <T id="beo-page.glance.from-proposal" values={{ proposal: <Link to={`/proposals/${sourceProposal.id}`}>{sourceProposal.title}</Link> }}>{"From proposal: {proposal}"}</T>
+          <T id="beo-page.glance.from-proposal" values={{ proposal: <RecordBubble kind="proposal" id={sourceProposal.id}>{sourceProposal.title}</RecordBubble> }}>{"From proposal: {proposal}"}</T>
           {" "}<ProposalVersionNote version={builtFrom} active={sourceProposal.active} />
         </span>
       : activeProposal
       ? <span className="glance-other-document">
-          <T id="beo-page.glance.active-proposal" values={{ proposal: <Link to={`/proposals/${activeProposal.id}`}>{activeProposal.title}</Link> }}>{"Active proposal: {proposal}"}</T>
+          <T id="beo-page.glance.active-proposal" values={{ proposal: <RecordBubble kind="proposal" id={activeProposal.id}>{activeProposal.title}</RecordBubble> }}>{"Active proposal: {proposal}"}</T>
           {" "}<ProposalVersionNote version={activeProposal.currentVersion} active />
         </span>
       : <T id="beo-page.glance.no-proposal">No proposal</T>,
@@ -159,8 +159,8 @@ export function BeoPage() {
   };
 
   const tiles: GlanceTile[] = [
-    { key: "event", label: <T id="beo-page.glance.event">Event</T>, value: <Link to={`/events/${e.id}`}>{e.title}</Link>, subline: when(e) },
-    { key: "client", label: <T id="beo-page.glance.client">Client</T>, value: e.client ? <Link to={`/clients/${e.client.id}`}>{e.client.name}</Link> : "—",
+    { key: "event", label: <T id="beo-page.glance.event">Event</T>, value: <RecordBubble kind="event" id={e.id}>{e.title}</RecordBubble>, subline: when(e) },
+    { key: "client", label: <T id="beo-page.glance.client">Client</T>, value: e.client ? <RecordBubble kind="client" id={e.client.id}>{e.client.name}</RecordBubble> : "—",
       subline: client.client.data ? clientKindText(client.client.data.kind) : null },
     { key: "status", label: <T id="beo-page.glance.status">Status</T>, value: <BeoStatusPill status={status} />,
       subline: data.approvedAt ? <T id="beo-page.glance.changes-since-approval" values={{ count: marked.length }}>{"{count} changes since approval"}</T> : null },
