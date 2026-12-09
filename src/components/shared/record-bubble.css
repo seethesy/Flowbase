@@ -38,6 +38,16 @@
   margin-top: 3px;
 }
 .record-bubble__name { min-width: 0; }
+/* FLOW-772: one line, cut off with "…" (the full name is the bubble's title). */
+.record-bubble--one-line {
+  align-items: center;
+  white-space: nowrap;
+}
+.record-bubble--one-line .record-bubble__icon { margin-top: 0; }
+.record-bubble--one-line .record-bubble__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 /* Two or more bubbles in one cell (several assignees) sit on a wrapping row. */
 .record-bubbles {
   display: inline-flex;
