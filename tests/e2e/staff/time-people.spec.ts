@@ -7,7 +7,7 @@ import { expectNoCrowding } from "../no-crowding";
 import * as s from "../../../worker/db/schema";
 import { seedUsers } from "../../../worker/db/seed";
 import { addLocalDays, businessTimeToUtc, utcToBusinessTime } from "../../../shared/time";
-import type { ActivityType } from "../../../shared/time-tracking";
+import type { ActivityType, TimeReport } from "../../../shared/time-tracking";
 
 // FLOW-771: Sales › Time Tracking opens on People: one row per person with
 // their total; a row opens in place to show how the hours split.
@@ -48,8 +48,13 @@ const opener = (page: Page, name: string) => rowOf(page, name).locator("button.t
 test("People lists one row per person; a row opens on its splits (AC1, AC2, AC5)", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   const names = await seed();
+  const loaded = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/time/report");
   await page.goto("/#/sales/time-tracking");
   await expect(page.getByRole("group", { name: "View" }).getByRole("button", { name: "People" })).toHaveAttribute("aria-pressed", "true");
+  // The report carries the seeded people's time.
+  const report = await (await loaded).json() as TimeReport;
+  expect(report.workload.map((row) => row.userId), JSON.stringify(report).slice(0, 2000)).toEqual(expect.arrayContaining([a.id, b.id, c.id]));
+  await expect(people(page).getByRole("alert")).toHaveCount(0);
   // AC1: a row per person with time, each with their total and days active.
   // (The signed-in Admin's own time on this page may show as a row too.)
   for (const user of [a, b, c]) await expect(rowOf(page, names[user.id])).toHaveCount(1);
