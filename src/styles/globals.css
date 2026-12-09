@@ -1811,12 +1811,13 @@ tbody tr.table-row-openable {
 /* FLOW-808: every Add, New and Edit form is a centered card over the dimmed
    page (the drawer's head, body and pinned footer), at most 90% of the window
    high with the body scrolling, and the whole screen on a phone. */
+/* Centered with inset 0 and auto margins, not a transform: a transform would
+   make the card the containing block of the dropdown lists portaled into it
+   (position: fixed), putting them in the wrong place and clipping them. */
 .form-card {
-  top: 50%;
-  left: 50%;
-  right: auto;
-  bottom: auto;
-  transform: translate(-50%, -50%);
+  inset: 0;
+  margin: auto;
+  height: fit-content;
   width: min(var(--form-card-width, 560px), calc(100vw - 32px));
   max-height: 90vh;
   border-radius: var(--radius);
@@ -1830,9 +1831,7 @@ tbody tr.table-row-openable {
 .form-card .drawer-foot.form-actions { border-top: 1px solid var(--border); }
 @media (max-width: 640px) {
   .form-card {
-    top: 0;
-    left: 0;
-    transform: none;
+    margin: 0;
     width: 100%;
     height: 100%;
     max-height: none;

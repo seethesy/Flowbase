@@ -123,7 +123,7 @@ test("FLOW-753 AC2: Document templates and Settings › Templates link to each o
   const toFiles = page.getByRole("link", { name: "Uploaded template files" });
   await startEditing(page);
   await expect(toFiles).toBeVisible();
-  await expectNoCrowding(page.getByRole("region", { name: "Templates" }));
+  await expectNoCrowding(page.getByRole("region", { name: "Templates", exact: true }));
   await cancelEditing(page);
   await toFiles.click();
   await expect(page).toHaveURL(/#\/documents\/templates$/);

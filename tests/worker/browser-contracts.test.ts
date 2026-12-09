@@ -42,3 +42,14 @@ it("maps the shared Marketing notes to their contract (FLOW-341)", () => {
   expect(responseSchema("/api/area-notes/marketing.socials", "GET", 200)).toBe(areaNoteSchema);
   expect(responseSchema("/api/area-notes/marketing.socials", "PUT", 200)).toBe(areaNoteSchema);
 });
+
+it("maps the email template responses to their shared contracts (FLOW-807)", async () => {
+  const { emailFillSchema, emailTemplateSchema } = await import("../../shared/email-templates");
+  const { communicationSchema } = await import("../../shared/communications");
+  const templateId = "e8070000-0000-4000-8000-000000000001";
+  expect(responseSchema("/api/email-templates", "GET", 200)).toEqual(emailTemplateSchema.array());
+  expect(responseSchema("/api/email-templates", "POST", 201)).toBe(emailTemplateSchema);
+  expect(responseSchema(`/api/email-templates/${templateId}`, "PUT", 200)).toBe(emailTemplateSchema);
+  expect(responseSchema("/api/email-templates/fill", "GET", 200)).toBe(emailFillSchema);
+  expect(responseSchema(`/api/email-templates/${templateId}/used`, "POST", 201)).toBe(communicationSchema);
+});

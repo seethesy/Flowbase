@@ -27,7 +27,9 @@ describe("FLOW-808 forms as centered cards", () => {
     const { card } = form();
     expect(card.className).toContain("form-card form-card-md");
     const css = source("src/styles/globals.css");
-    expect(css).toMatch(/\.form-card \{[^}]*top: 50%;[^}]*left: 50%;[^}]*transform: translate\(-50%, -50%\);[^}]*max-height: 90vh;/);
+    expect(css).toMatch(/\.form-card \{[^}]*inset: 0;[^}]*margin: auto;[^}]*max-height: 90vh;/);
+    // No transform: it would trap the dropdown lists portaled into the card.
+    expect(css).not.toMatch(/\.form-card \{[^}]*transform/);
     expect(css).toMatch(/\.form-card-md \{ --form-card-width: 560px; \}/);
     expect(css).toMatch(/\.form-card-lg \{ --form-card-width: 760px; \}/);
     expect(css).toMatch(/\.form-card-xl \{ --form-card-width: 960px; \}/);

@@ -50,7 +50,8 @@ test("AC1: Tasks show the task and its event as bubbles", async ({ page }) => {
   })));
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/#/tasks");
-  const task = page.locator('a.task-title.record-bubble[data-record-kind="task"]', { hasText: "Synthetic load truck" });
+  // The task is assigned to the viewer, so it shows in My Tasks and All Tasks: check the first.
+  const task = page.locator('a.task-title.record-bubble[data-record-kind="task"]', { hasText: "Synthetic load truck" }).first();
   await expect(task).toBeVisible();
   await expect(page.locator('.record-bubble[data-record-kind="event"]', { hasText: fallGala().title }).first()).toBeVisible();
   await startEditing(page);
