@@ -1,0 +1,117 @@
+import { readFileSync } from "node:fs";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { DetailDrawer, FormDrawer } from "../../src/components/shared";
+import { ConfirmHost } from "../../src/components/shared/dialog";
+
+// FLOW-808: every Add, New and Edit form is a centered card; record previews
+// stay side drawers. A card that was typed in asks before Esc, ✕ or the dimmed
+// page close it.
+
+const source = (file: string) => readFileSync(file, "utf8");
+
+function form(props: Partial<Parameters<typeof FormDrawer>[0]> = {}) {
+  const onClose = vi.fn();
+  const onSubmit = vi.fn();
+  render(<>
+    <ConfirmHost />
+    <FormDrawer onClose={onClose} title="New lead" onSubmit={onSubmit} saveLabel="Save lead" cancelLabel="Cancel" {...props}>
+      <input aria-label="Name" />
+    </FormDrawer>
+  </>);
+  return { onClose, onSubmit, card: screen.getByRole("dialog", { name: "New lead" }) };
+}
+
+describe("FLOW-808 forms as centered cards", () => {
+  it("draws a form as a centered card, 560px by default, 760px wide, 960px for imports", () => {
+    const { card } = form();
+    expect(card.className).toContain("form-card form-card-md");
+    const css = source("src/styles/globals.css");
+    expect(css).toMatch(/\.form-card \{[^}]*top: 50%;[^}]*left: 50%;[^}]*transform: translate\(-50%, -50%\);[^}]*max-height: 90vh;/);
+    expect(css).toMatch(/\.form-card-md \{ --form-card-width: 560px; \}/);
+    expect(css).toMatch(/\.form-card-lg \{ --form-card-width: 760px; \}/);
+    expect(css).toMatch(/\.form-card-xl \{ --form-card-width: 960px; \}/);
+    // AC5: the whole screen at phone width, footer still pinned at the bottom.
+    expect(css).toMatch(/@media \(max-width: 640px\) \{\s*\.form-card \{[^}]*width: 100%;\s*height: 100%;/);
+  });
+
+  it("sizes wide forms lg and import forms xl", () => {
+    render(<FormDrawer wide onClose={() => {}} title="Wide" onSubmit={() => {}} saveLabel="Save" cancelLabel="Cancel"><span /></FormDrawer>);
+    expect(screen.getByRole("dialog", { name: "Wide" }).className).toContain("form-card-lg");
+    expect(source("src/features/beo/import-beo.tsx")).not.toMatch(/\bwide\b/);
+    expect(source("src/features/settings/file-imports.tsx")).toMatch(/<FormDrawer size="xl"/);
+  });
+
+  it("AC4: keeps a record preview a side drawer", () => {
+    render(<DetailDrawer open onClose={() => {}} title="Lead preview"><p>Details</p></DetailDrawer>);
+    const drawer = screen.getByRole("dialog", { name: "Lead preview" });
+    expect(drawer.className).not.toContain("form-card");
+    expect(drawer.className).toContain("drawer");
+  });
+
+  it("AC2: closes at once on Esc when nothing was typed", () => {
+    const { card, onClose } = form();
+    fireEvent.keyDown(card, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("AC2: asks before Esc closes a card that was typed in; Keep editing keeps it", async () => {
+    const { card, onClose } = form();
+    fireEvent.input(within(card).getByLabelText("Name"), { target: { value: "Gala" } });
+    fireEvent.keyDown(card, { key: "Escape" });
+    const ask = await screen.findByRole("alertdialog", { name: "Discard your unsaved changes?" });
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.click(within(ask).getByRole("button", { name: "Keep editing" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("asks before ✕ closes a typed card; Discard closes it", async () => {
+    const { card, onClose } = form();
+    fireEvent.change(within(card).getByLabelText("Name"), { target: { value: "Gala" } });
+    fireEvent.click(within(card).getByRole("button", { name: "Close dialog" }));
+    const ask = await screen.findByRole("alertdialog", { name: "Discard your unsaved changes?" });
+    await act(async () => { fireEvent.click(within(ask).getByRole("button", { name: "Discard" })); });
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+  });
+
+  it("closes at once on Cancel, and after a Save without asking", () => {
+    const { card, onClose, onSubmit } = form();
+    fireEvent.input(within(card).getByLabelText("Name"), { target: { value: "Gala" } });
+    fireEvent.click(within(card).getByRole("button", { name: "Save lead" }));
+    expect(onSubmit).toHaveBeenCalled();
+    fireEvent.keyDown(card, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+
+  it("asks again when the Save failed", async () => {
+    const onClose = vi.fn();
+    const view = (error?: string) => <>
+      <ConfirmHost />
+      <FormDrawer onClose={onClose} title="New lead" onSubmit={() => {}} error={error} saveLabel="Save lead" cancelLabel="Cancel">
+        <input aria-label="Name" />
+      </FormDrawer>
+    </>;
+    const { rerender } = render(view());
+    const card = screen.getByRole("dialog", { name: "New lead" });
+    fireEvent.input(within(card).getByLabelText("Name"), { target: { value: "Gala" } });
+    fireEvent.click(within(card).getByRole("button", { name: "Save lead" }));
+    rerender(view("Enter the lead's email."));
+    fireEvent.keyDown(card, { key: "Escape" });
+    await screen.findByRole("alertdialog", { name: "Discard your unsaved changes?" });
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("makes every form that isn't a FormDrawer a card too", () => {
+    for (const file of [
+      "src/features/tasks/task-form.tsx",
+      "src/features/settings/users.tsx",
+      "src/features/staff/staff.tsx",
+      "src/features/inventory/order-lists.tsx",
+      "src/features/documents/documents.tsx",
+      "src/features/documents/photos.tsx",
+      "src/app/role-manager.tsx",
+    ]) expect(source(file), file).toMatch(/<DetailDrawer\s+card="(md|lg|xl)"/);
+  });
+});

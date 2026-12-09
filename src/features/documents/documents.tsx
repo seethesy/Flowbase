@@ -281,7 +281,7 @@ export function DocumentUpload({ onClose, onSaved, presetType = "other" }: { onC
     finally { setBusy(false); }
   };
   // FLOW-739: the shared footer; FLOW-741: the shared drop zone.
-  return <DetailDrawer open onClose={onClose} title={<T id="documents.upload.title">Upload document</T>}
+  return <DetailDrawer card="md" open onClose={onClose} title={<T id="documents.upload.title">Upload document</T>}
     description={<T id="documents.upload.description">PDF, Word, Excel, JPG, PNG or HEIC. Maximum 25 MB.</T>}
     footer={<>
       <Button variant="outline" onClick={onClose}><T id="documents.upload.cancel">Cancel</T></Button>

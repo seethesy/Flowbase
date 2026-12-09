@@ -292,7 +292,7 @@ function AddStaffForm({ onClose, onSaved }: { onClose: () => void; onSaved: (mem
     finally { setSaving(false); }
   };
   return (
-    <DetailDrawer open onClose={onClose}
+    <DetailDrawer card="md" open onClose={onClose}
       title={<T id="staff.add-staff-form.add-staff-without-account">Add staff without an account</T>}
       description={<T id="staff.add-staff-form.no-invite-no-sign-in">No invite is sent and they can't sign in. They can be scheduled on shifts and never get notifications.</T>}
       footer={<DrawerFooter form={formId} onCancel={onClose} cancelLabel={<T id="staff.add-staff-form.cancel">Cancel</T>}

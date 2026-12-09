@@ -562,6 +562,7 @@ function PhotoUpload({ area, onClose, onSaved }: { area: PhotoArea; onClose: () 
   };
   return (
     <DetailDrawer
+      card="md"
       open
       onClose={onClose}
       title={<T id="photos.upload.title">Upload photos</T>}

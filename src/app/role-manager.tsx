@@ -93,7 +93,7 @@ export function RoleManager({ onChanged }: { onChanged: () => void }) {
         </div>}</td>
       </tr>)}</tbody>
     </table></div>}
-    {dialog && <DetailDrawer open onClose={() => setDialog(null)}
+    {dialog && <DetailDrawer card="md" failed={error} open onClose={() => setDialog(null)}
       title={dialog.action === "add" ? <T id="roles.manager.add-title">Add role</T>
         : dialog.action === "rename" ? <T id="roles.manager.rename-title">Rename role</T>
           : <T id="roles.manager.remove-title">Remove role</T>}

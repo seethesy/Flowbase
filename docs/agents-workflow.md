@@ -99,7 +99,7 @@ Start only when the developer prompts you with a ticket key (or several keys, se
 - Make routine technical decisions yourself. Ask only about product decisions (behavior, scope, security, cost, architecture).
 - Reuse the shared building blocks (FLOW-313) instead of writing local copies:
   - Routes (`worker/hono.ts`): `idParam(c, what, name = "id")` for a uuid path parameter (404 for `what` otherwise), `queryParam(c, key)` for an optional query value, `archiveRoutes(routes, record, { path, what, guard, set, check? })` for POST `<path>/archive` and `/restore`, and `historyRoute(routes, record, { path, what, guard, read })` for GET `<path>/history`. Each takes the router's policy middleware as `guard`; audit logging stays in the record function.
-  - Screens (`src/components/shared`): `ErrorText` for an error line (`<p role="alert" className="error-message">`, nothing when empty), and `FormDrawer` for a create/edit drawer (title, fields, `error`, `saving`, Save/Cancel labels; `before` for a stale-save conflict above the error).
+  - Screens (`src/components/shared`): `ErrorText` for an error line (`<p role="alert" className="error-message">`, nothing when empty), and `FormDrawer` for a create/edit form (a centered card, FLOW-808) (title, fields, `error`, `saving`, Save/Cancel labels; `before` for a stale-save conflict above the error).
 - **Shared UI building blocks** (FLOW-546). Use these instead of writing a one-off; extend one when it lacks something, in the same PR:
 
   | Building block | Import from | Use for |

@@ -75,7 +75,7 @@ export function InviteStaffDrawer({ onClose, onSent }: { onClose: () => void; on
   const [busy, setBusy] = useState(false);
   const formId = useId();
   return (
-    <DetailDrawer open onClose={onClose} title={<T id="users.invite-drawer.title">Invite staff</T>}
+    <DetailDrawer card="md" failed={error} open onClose={onClose} title={<T id="users.invite-drawer.title">Invite staff</T>}
       description={<T id="users.invite-drawer.description">They get an email to sign in with Google. The account activates on first sign-in.</T>}
       footer={<DrawerFooter form={formId} onCancel={onClose} cancelLabel={<T id="users.invite-drawer.close">Close</T>}
         saveLabel={<T id="users.user-list.send-invite">Send invite</T>} saveDisabled={busy} />}>

@@ -115,6 +115,8 @@ export function NewTaskDrawer({
   };
   return (
     <DetailDrawer
+      card="md"
+      failed={error}
       open={open}
       onClose={onClose}
       title={<T id="task-lists.new-task-drawer.new-task">New task</T>}
