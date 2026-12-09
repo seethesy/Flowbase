@@ -78,6 +78,7 @@ import { drinkPackageRoutes } from "./routes/inventory/drink-packages";
 import { operationalReportRoutes } from "./routes/home/operational-reports";
 import { homeRoutes } from "./routes/home/home";
 import { areaNoteRoutes } from "./routes/home/area-notes";
+import { marketingRoutes } from "./routes/home/marketing";
 import { vendorRoutes } from "./routes/inventory/vendors";
 import { deletionRoutes } from "./routes/settings/deletions";
 import { orderListRoutes } from "./routes/inventory/order-lists";
@@ -421,6 +422,7 @@ export function createApp(options: Options = {}) {
   app.route("/api/operational-reports", operationalReportRoutes(options));
   app.route("/api/home", homeRoutes(options));
   app.route("/api/area-notes", areaNoteRoutes(options));
+  app.route("/api/marketing", marketingRoutes(options));
   app.route("/api/vendors", vendorRoutes(options));
   app.route("/api/deletions", deletionRoutes(options));
   app.route("/api", planningRoutes(options));

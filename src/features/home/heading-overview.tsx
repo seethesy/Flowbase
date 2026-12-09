@@ -12,6 +12,7 @@ import { documentPath, documentTypeLabels } from "../../../shared/documents";
 import { formatBusinessDate } from "../../../shared/time";
 import { dateTimeLabel } from "../inventory/inventory-labels";
 import { PinnedNoteBlock } from "../notes/notes-pages";
+import { CanvaDesignsCard, SocialButtons } from "./marketing-cards";
 import "./heading-overview.css";
 
 // The Overview tab that opens the Marketing, Documents and Reports headings
@@ -92,9 +93,13 @@ export function MarketingOverview() {
     <>
       <PageHeader pageKey="marketing.overview" title={<T id="heading-overview.marketing.title">Marketing overview</T>} eyebrow={<T id="heading-overview.marketing.eyebrow">Marketing</T>} />
       <PageGrid pageKey="marketing.overview">
+        {/* FLOW-780: the social channel buttons as a small row. */}
+        <Block id="social-buttons" name="Social channels" h={2}><SocialButtons compact /></Block>
         <Block id="notes" name="Notes" h={12}><AreaNotesCard noteKey="marketing.overview" /></Block>
         {/* FLOW-355: the pinned notes doc. */}
         <Block id="pinned-note" name="Pinned note" h={12}><PinnedNoteBlock /></Block>
+        {/* FLOW-781: the tab's Canva designs. */}
+        <Block id="canva-designs" name="Canva designs" h={8}><CanvaDesignsCard tab="overview" /></Block>
       </PageGrid>
     </>
   );
@@ -167,7 +172,10 @@ export function MarketingSocials() {
     <>
       <PageHeader pageKey="marketing.socials" title={<T id="marketing-area.socials.title">Socials</T>} eyebrow={marketingEyebrow} />
       <PageGrid pageKey="marketing.socials">
+        {/* FLOW-780: one button per channel; the Notes card stays under them. */}
+        <Block id="social-buttons" name="Social channels" h={6}><SocialButtons /></Block>
         <Block id="notes" name="Notes" h={12}><AreaNotesCard noteKey="marketing.socials" /></Block>
+        <Block id="canva-designs" name="Canva designs" h={8}><CanvaDesignsCard tab="socials" /></Block>
       </PageGrid>
     </>
   );
@@ -180,6 +188,7 @@ export function MarketingInfluencers() {
       <PageGrid pageKey="marketing.influencers">
         <Block id="notes" name="Notes" h={12}><AreaNotesCard noteKey="marketing.influencers" /></Block>
         <ComingHere><T id="marketing-area.influencers.empty">Influencers and social leads will be listed here.</T></ComingHere>
+        <Block id="canva-designs" name="Canva designs" h={8}><CanvaDesignsCard tab="influencers" /></Block>
       </PageGrid>
     </>
   );
@@ -192,6 +201,7 @@ export function MarketingPartners() {
       <PageGrid pageKey="marketing.partners">
         <Block id="notes" name="Notes" h={12}><AreaNotesCard noteKey="marketing.partners" /></Block>
         <ComingHere><T id="marketing-area.partners.empty">Photographers, videographers and event partners will be listed here.</T></ComingHere>
+        <Block id="canva-designs" name="Canva designs" h={8}><CanvaDesignsCard tab="partners" /></Block>
       </PageGrid>
     </>
   );
@@ -204,6 +214,7 @@ export function MarketingEvents() {
       <PageGrid pageKey="marketing.events">
         <Block id="notes" name="Notes" h={12}><AreaNotesCard noteKey="marketing.events" /></Block>
         <ComingHere><T id="marketing-area.events.empty">Movie nights and other marketing events will be listed here.</T></ComingHere>
+        <Block id="canva-designs" name="Canva designs" h={8}><CanvaDesignsCard tab="events" /></Block>
       </PageGrid>
     </>
   );
@@ -216,6 +227,7 @@ export function MarketingOrders() {
       <PageGrid pageKey="marketing.orders">
         <Block id="notes" name="Notes" h={12}><AreaNotesCard noteKey="marketing.orders" /></Block>
         <ComingHere><T id="marketing-area.orders.empty">Marketing orders and their pickups will be listed here.</T></ComingHere>
+        <Block id="canva-designs" name="Canva designs" h={8}><CanvaDesignsCard tab="orders" /></Block>
       </PageGrid>
     </>
   );
@@ -227,6 +239,7 @@ export function MarketingSeo() {
       <PageHeader pageKey="marketing.seo" title={<T id="marketing-area.seo.title">SEO</T>} eyebrow={marketingEyebrow} />
       <PageGrid pageKey="marketing.seo">
         <Block id="notes" name="Notes" h={12}><AreaNotesCard noteKey="marketing.seo" /></Block>
+        <Block id="canva-designs" name="Canva designs" h={8}><CanvaDesignsCard tab="seo" /></Block>
       </PageGrid>
     </>
   );
@@ -238,6 +251,7 @@ export function MarketingWebsite() {
       <PageHeader pageKey="marketing.website" title={<T id="marketing-area.website.title">Website</T>} eyebrow={marketingEyebrow} />
       <PageGrid pageKey="marketing.website">
         <Block id="notes" name="Notes" h={12}><AreaNotesCard noteKey="marketing.website" /></Block>
+        <Block id="canva-designs" name="Canva designs" h={8}><CanvaDesignsCard tab="website" /></Block>
       </PageGrid>
     </>
   );
@@ -253,6 +267,7 @@ export function MarketingAnalytics() {
       <PageGrid pageKey="marketing.analytics">
         {/* FLOW-779: the shared Notes card, on Sales › Analytics' view too. */}
         <Block id="notes" name="Notes" h={12}><AreaNotesCard noteKey="marketing.analytics" /></Block>
+        <Block id="canva-designs" name="Canva designs" h={8}><CanvaDesignsCard tab="analytics" /></Block>
       </PageGrid>
     </>
   );

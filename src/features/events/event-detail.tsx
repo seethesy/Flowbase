@@ -54,6 +54,7 @@ import { EventNotesBody } from "./event-notes";
 import { QuickClient } from "./quick-client";
 import { confirmArchive, confirmInternalSwitch } from "./record-confirm";
 import { usePermissions } from "../../app/permissions";
+import { CanvaDesignsCard, useCanvaDesigns } from "../home/marketing-cards";
 import { can as roleCan, eventScope } from "../../../shared/policy";
 import { staffApi } from "../../services/staff";
 import { eventStaffApi } from "../../services/event-staff";
@@ -189,6 +190,9 @@ export function EventDetail() {
   const warnings = useResource(["leads", id, "warnings"], () => leadsApi.get(id), {
     enabled: Boolean(hub.data) && !internalEvent && can("leads.read"),
   });
+  // FLOW-781: Canva designs tagged with this event (a movie poster), for
+  // anyone with marketing.read; the card shows only when there are some.
+  const designs = useCanvaDesigns({ eventId: id }, can("marketing.read"));
   const [saving, setSaving] = useState(false);
   const [editError, setEditError] = useState("");
   const [statusError, setStatusError] = useState("");
@@ -714,10 +718,10 @@ export function EventDetail() {
       <RecordPageLayout pageKey="events.detail">
       <PageGrid
         pageKey="events.detail"
-        columns={{ columns: [["event-details", "proposal", "kitchen-menu", "drinks", "production", "payments"], ["client", "event-notes", "venue", "staff", "rental-pull-list", "bar-pull-list", "misc-pull-list"]], above: ["at-a-glance"], weights: [2, 1] }}
+        columns={{ columns: [["event-details", "proposal", "kitchen-menu", "drinks", "production", "payments"], ["client", "event-notes", "venue", "canva-designs", "staff", "rental-pull-list", "bar-pull-list", "misc-pull-list"]], above: ["at-a-glance"], weights: [2, 1] }}
         record={{ source: "events", id: e.id, row: e as unknown as Record<string, unknown> }}
         // The hub's sections, as block ids (FLOW-277 key manifest).
-        blockIds={["at-a-glance", "venue", "event-details", "event-notes", "client", "proposal", "payments", "rental-pull-list", "bar-pull-list", "misc-pull-list", "kitchen-menu", "drinks", "production", "staff"]}
+        blockIds={["at-a-glance", "venue", "event-details", "event-notes", "client", "proposal", "payments", "rental-pull-list", "bar-pull-list", "misc-pull-list", "kitchen-menu", "drinks", "production", "staff", "canva-designs"]}
         hiddenHere={hiddenHere}
         onVisibleIds={setVisibleIds}
       >
@@ -726,6 +730,7 @@ export function EventDetail() {
           {e.venue ? <RecordBubble kind="venue" id={e.venue.id}>{e.venue.name}</RecordBubble> : <T id="events.event-detail.no-venue">No venue</T>}
           <p>{e.address || notSet}</p>
         </Section></FoldableSections></Block>}
+        {Boolean(designs.data?.length) && <Block id="canva-designs" name="Canva designs" h={4}><CanvaDesignsCard eventId={e.id} /></Block>}
         {sections.filter((section) => ["details", "client", "proposal", "payments", "pull_list", "kitchen_menu", "production", "staff"].includes(section)).flatMap((section) => section === "details"
           ? detailBlocks.map((block) => (
             <Block key={block.id} id={block.id} name={block.name} h={block.h}>

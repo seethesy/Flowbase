@@ -1,0 +1,349 @@
+import { useState, type ReactNode } from "react";
+import { Facebook, Flame, Globe, Instagram, Linkedin, Music2, Palette, PartyPopper, Pencil, Plus, Ticket, type LucideIcon } from "lucide-react";
+import { T, useCopy } from "../../app/copy";
+import { usePermissions } from "../../app/permissions";
+import { useResource } from "../../app/useResource";
+import { Button, EmptyState, ErrorText, FormField, LoadingSkeleton, Section } from "../../components/shared";
+import { Dialog, confirmDialog } from "../../components/shared/dialog";
+import { Dropdown } from "../../components/ui/Dropdown";
+import { marketingApi } from "../../services/marketing";
+import { eventsApi } from "../../services/core";
+import { EventPicker } from "../events/event-picker";
+import { setNavHidden, type NavHidden } from "../../../shared/nav-visibility";
+import type { FlowEvent } from "../../../shared/core-records";
+import {
+  MAX_CUSTOM_CHANNELS,
+  MAX_PREVIEW_LENGTH,
+  PREVIEW_SIZE,
+  canvaDesignInputSchema,
+  designTabNames,
+  designTabs,
+  isCanvaLink,
+  isHttpsLink,
+  savedLinkCount,
+  socialChannels,
+  type CanvaDesign,
+  type CustomChannel,
+  type DesignTab,
+  type SocialChannelKey,
+  type SocialLinks,
+  type SocialLinksInput,
+} from "../../../shared/marketing";
+import "./marketing-cards.css";
+
+// ---- Socials (FLOW-780) -------------------------------------------------------
+
+const channelIcons: Record<SocialChannelKey, LucideIcon> = {
+  instagram: Instagram,
+  facebook: Facebook,
+  tiktok: Music2,
+  linkedin: Linkedin,
+  partiful: PartyPopper,
+  eventbrite: Ticket,
+  fever: Flame,
+};
+
+const errorText = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause));
+
+// One button per channel that opens its page in a new tab: the seven built-in
+// channels in order, then the ones people added (generic icon). A channel
+// with no link shows greyed with "Add link" to marketing.write and is left out
+// for everyone else. `compact` is the small row on Marketing › Overview.
+export function SocialButtons({ compact = false }: { compact?: boolean }) {
+  const { can } = usePermissions();
+  const writer = can("marketing.write");
+  const socials = useResource(["marketing", "socials"], marketingApi.socials);
+  const [editing, setEditing] = useState(false);
+  if (socials.error) return <ErrorText message={socials.error} />;
+  if (!socials.data) return <LoadingSkeleton />;
+  const links = socials.data;
+  const buttons: ReactNode[] = [
+    ...socialChannels.map(({ key, name }) => {
+      const Icon = channelIcons[key];
+      const url = links.links[key];
+      if (url) return <ChannelLink key={key} name={name} url={url} icon={<Icon aria-hidden size={18} />} />;
+      if (!writer || compact) return null;
+      return (
+        <button key={key} type="button" className="social-button social-button--empty" onClick={() => setEditing(true)}
+          aria-label={`${name}: Add link`}>
+          <Icon aria-hidden size={18} />
+          <span>{name}</span>
+          <small><T id="marketing-socials.add-link">Add link</T></small>
+        </button>
+      );
+    }),
+    ...links.custom.map((channel) => (
+      <ChannelLink key={channel.id} name={channel.name} url={channel.url} icon={<Globe aria-hidden size={18} />} />
+    )),
+  ].filter(Boolean);
+  const list = (
+    <div className={compact ? "social-buttons social-buttons--compact" : "social-buttons"} role="list" aria-label="Social channels">
+      {buttons.map((button, index) => <div role="listitem" key={index}>{button}</div>)}
+    </div>
+  );
+  const editButton = writer && (
+    <Button variant="outline" onClick={() => setEditing(true)}>
+      <Pencil aria-hidden size={16} /> <T id="marketing-socials.edit-links">Edit links</T>
+    </Button>
+  );
+  const dialog = editing && (
+    <EditSocialLinks links={links} onClose={() => setEditing(false)}
+      onSaved={(saved) => {
+        if (saved.navHidden) setNavHidden(saved.navHidden as NavHidden);
+        socials.replace(saved);
+        setEditing(false);
+      }} />
+  );
+  if (compact)
+    return savedLinkCount(links) ? <div className="social-row">{list}{dialog}</div> : null;
+  return (
+    <Section title={<T id="marketing-socials.title">Social channels</T>} action={editButton}>
+      {buttons.length ? list : (
+        <EmptyState title={<T id="marketing-socials.empty">No social links yet</T>} description={null} />
+      )}
+      {dialog}
+    </Section>
+  );
+}
+
+function ChannelLink({ name, url, icon }: { name: string; url: string; icon: ReactNode }) {
+  return (
+    <a className="social-button" href={url} target="_blank" rel="noopener noreferrer">
+      {icon}
+      <span>{name}</span>
+    </a>
+  );
+}
+
+// Edit links: a centered card with one box per channel, then the channels
+// people added (name and link, with Remove) and Add channel.
+function EditSocialLinks({ links, onClose, onSaved }: { links: SocialLinks; onClose: () => void; onSaved: (saved: SocialLinks) => void }) {
+  const [draft, setDraft] = useState<SocialLinksInput>({ links: { ...links.links }, custom: links.custom.map((channel) => ({ ...channel })) });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const linkPlaceholder = useCopy("marketing-socials.link.placeholder", "https://…");
+  const namePlaceholder = useCopy("marketing-socials.custom-name.placeholder", "Channel name");
+  const bad = [
+    ...socialChannels.filter(({ key }) => draft.links[key] && !isHttpsLink(draft.links[key].trim())).map(({ name }) => name),
+    ...draft.custom.filter((channel) => !isHttpsLink(channel.url.trim())).map((channel) => channel.name || "Added channel"),
+  ];
+  const setCustom = (id: string, patch: Partial<CustomChannel>) =>
+    setDraft((current) => ({ ...current, custom: current.custom.map((channel) => (channel.id === id ? { ...channel, ...patch } : channel)) }));
+  const save = async () => {
+    if (bad.length) return setError(`Links must start with https://. Check: ${bad.join(", ")}.`);
+    setBusy(true);
+    setError("");
+    try {
+      onSaved(await marketingApi.saveSocials(draft));
+    } catch (cause) {
+      setError(errorText(cause));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Dialog open onClose={onClose} size="md" title={<T id="marketing-socials.edit.title">Edit social links</T>}
+      description={<T id="marketing-socials.edit.description">Paste each channel's page address. Links must start with https://.</T>}
+      actions={<>
+        <Button variant="outline" onClick={onClose}><T id="marketing-socials.edit.cancel">Cancel</T></Button>
+        <Button onClick={() => void save()} disabled={busy}><T id="marketing-socials.edit.save">Save links</T></Button>
+      </>}>
+      <div className="social-links-form">
+        {socialChannels.map(({ key, name }) => (
+          <FormField key={key} label={name}>
+            <input type="url" inputMode="url" aria-label={`${name} link`} placeholder={linkPlaceholder} maxLength={1000}
+              value={draft.links[key]} onChange={(event) => setDraft((current) => ({ ...current, links: { ...current.links, [key]: event.target.value } }))} />
+          </FormField>
+        ))}
+        {draft.custom.map((channel, index) => (
+          <div className="social-links-form__custom" key={channel.id}>
+            <input aria-label={`Added channel ${index + 1} name`} placeholder={namePlaceholder} maxLength={60} value={channel.name}
+              onChange={(event) => setCustom(channel.id, { name: event.target.value })} />
+            <input type="url" inputMode="url" aria-label={`Added channel ${index + 1} link`} placeholder={linkPlaceholder} maxLength={1000}
+              value={channel.url} onChange={(event) => setCustom(channel.id, { url: event.target.value })} />
+            <Button variant="destructive-outline" onClick={() => setDraft((current) => ({ ...current, custom: current.custom.filter((each) => each.id !== channel.id) }))}>
+              <T id="marketing-socials.custom.remove">Remove</T>
+            </Button>
+          </div>
+        ))}
+        {draft.custom.length < MAX_CUSTOM_CHANNELS && (
+          <Button variant="ghost" onClick={() => setDraft((current) => ({ ...current, custom: [...current.custom, { id: crypto.randomUUID(), name: "", url: "" }] }))}>
+            <Plus aria-hidden size={16} /> <T id="marketing-socials.custom.add">Add channel</T>
+          </Button>
+        )}
+        <ErrorText message={error} />
+      </div>
+    </Dialog>
+  );
+}
+
+// ---- Canva designs (FLOW-781) -------------------------------------------------
+
+// Scales the picked picture to fit PREVIEW_SIZE and re-encodes it, so only a
+// small JPEG (or PNG, when that's smaller) is stored with the design.
+async function resizePreview(file: File): Promise<string> {
+  const url = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    const scale = Math.min(1, PREVIEW_SIZE / image.width, PREVIEW_SIZE / image.height);
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(image.width * scale));
+    canvas.height = Math.max(1, Math.round(image.height * scale));
+    canvas.getContext("2d")!.drawImage(image, 0, 0, canvas.width, canvas.height);
+    for (const encoded of [canvas.toDataURL("image/jpeg", 0.82), canvas.toDataURL("image/png"), canvas.toDataURL("image/jpeg", 0.6)])
+      if (encoded.length <= MAX_PREVIEW_LENGTH) return encoded;
+    throw new Error("This preview is too detailed to store. Try a smaller picture.");
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+// One tab's or one event's designs; the event page asks only when the viewer
+// has marketing.read (`enabled`).
+export function useCanvaDesigns(filter: { tab: DesignTab } | { eventId: string }, enabled = true) {
+  const key = "eventId" in filter ? filter.eventId : filter.tab;
+  return useResource(["marketing", "designs", key], () => marketingApi.designs(filter), { enabled });
+}
+
+// The designs of one Marketing tab (`tab`) or one event (`eventId`), as
+// preview tiles with the title under each; a tile opens its Canva link in a
+// new tab. marketing.write adds, edits and removes them.
+export function CanvaDesignsCard({ tab, eventId }: { tab?: DesignTab; eventId?: string }) {
+  const { can } = usePermissions();
+  const writer = can("marketing.write");
+  const filter = eventId ? { eventId } : { tab: tab ?? "overview" };
+  const designs = useCanvaDesigns(filter);
+  const [open, setOpen] = useState<CanvaDesign | "new" | null>(null);
+  // Nothing to show and nothing to add: the card stays out of the way.
+  if (!writer && designs.data && !designs.data.length) return null;
+  return (
+    <Section title={<T id="canva-designs.title">Canva designs</T>}
+      action={writer && <Button variant="outline" onClick={() => setOpen("new")}><Plus aria-hidden size={16} /> <T id="canva-designs.add">Add design</T></Button>}>
+      {designs.error ? <ErrorText message={designs.error} />
+        : !designs.data ? <LoadingSkeleton />
+        : !designs.data.length ? <EmptyState title={<T id="canva-designs.empty">No Canva designs yet</T>} description={null} />
+        : (
+          <ul className="canva-designs" aria-label="Canva designs">
+            {designs.data.map((design) => (
+              <li key={design.id} className="canva-design">
+                <a href={design.url} target="_blank" rel="noopener noreferrer" className="canva-design__link">
+                  {design.preview
+                    ? <img src={design.preview} alt="" className="canva-design__preview" />
+                    : <span className="canva-design__placeholder" aria-hidden><Palette size={32} /></span>}
+                  <span className="canva-design__title">{design.title}</span>
+                </a>
+                {!eventId && design.eventTitle && <small className="canva-design__event">{design.eventTitle}</small>}
+                {writer && (
+                  <Button variant="ghost" size="icon" aria-label={`Edit ${design.title}`} onClick={() => setOpen(design)}>
+                    <Pencil aria-hidden size={14} />
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      {open && (
+        <DesignDialog design={open === "new" ? null : open} tab={tab ?? "events"} eventId={eventId ?? null}
+          onClose={() => setOpen(null)} onSaved={() => { setOpen(null); designs.reload(); }} />
+      )}
+    </Section>
+  );
+}
+
+// Add design / Edit design: title, Canva link, tab, event and preview, in a
+// centered card. Edit also removes the design.
+function DesignDialog({ design, tab, eventId, onClose, onSaved }: {
+  design: CanvaDesign | null;
+  tab: DesignTab;
+  eventId: string | null;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const [title, setTitle] = useState(design?.title ?? "");
+  const [url, setUrl] = useState(design?.url ?? "");
+  const [designTab, setDesignTab] = useState<DesignTab>(design?.tab ?? tab);
+  const startEvent = design?.eventId ?? eventId;
+  const loaded = useResource(["events", "one", startEvent ?? "none"], () => eventsApi.get(startEvent!), { enabled: Boolean(startEvent) });
+  const [event, setEvent] = useState<FlowEvent | null | undefined>(undefined);
+  const chosenEvent = event === undefined ? (loaded.data ?? null) : event;
+  const [preview, setPreview] = useState<string | null>(design?.preview ?? null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const titlePlaceholder = useCopy("canva-designs.form.title.placeholder", "For example, Movie night poster");
+  const save = async () => {
+    if (!title.trim()) return setError("Give the design a title.");
+    if (!isCanvaLink(url.trim())) return setError("Use a Canva link: https://www.canva.com/… or https://canva.link/….");
+    const input = canvaDesignInputSchema.safeParse({ title, url, tab: designTab, eventId: chosenEvent?.id ?? null, preview });
+    if (!input.success) return setError(input.error.issues[0]?.message ?? "Check the design.");
+    setBusy(true);
+    setError("");
+    try {
+      if (design) await marketingApi.updateDesign(design.id, input.data);
+      else await marketingApi.createDesign(input.data);
+      onSaved();
+    } catch (cause) {
+      setError(errorText(cause));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const remove = async () => {
+    if (!design) return;
+    const sure = await confirmDialog({
+      title: <T id="canva-designs.remove.title">Remove this design?</T>,
+      body: <T id="canva-designs.remove.body">It leaves Flowbase only; the design stays in Canva.</T>,
+      confirmLabel: <T id="canva-designs.remove.confirm">Remove</T>,
+      tone: "danger",
+    });
+    if (!sure) return;
+    setBusy(true);
+    try {
+      await marketingApi.removeDesign(design.id);
+      onSaved();
+    } catch (cause) {
+      setError(errorText(cause));
+      setBusy(false);
+    }
+  };
+  return (
+    <Dialog open onClose={onClose} size="md"
+      title={design ? <T id="canva-designs.form.edit-title">Edit design</T> : <T id="canva-designs.form.add-title">Add design</T>}
+      actions={<>
+        {design && <Button variant="destructive-outline" onClick={() => void remove()} disabled={busy}><T id="canva-designs.form.remove">Remove</T></Button>}
+        <Button variant="outline" onClick={onClose}><T id="canva-designs.form.cancel">Cancel</T></Button>
+        <Button onClick={() => void save()} disabled={busy}><T id="canva-designs.form.save">Save design</T></Button>
+      </>}>
+      <div className="canva-design-form">
+        <FormField label={<T id="canva-designs.form.title">Title *</T>}>
+          <input aria-label="Title" placeholder={titlePlaceholder} maxLength={200} value={title} onChange={(change) => setTitle(change.target.value)} />
+        </FormField>
+        <FormField label={<T id="canva-designs.form.link">Canva link *</T>}
+          hint={<T id="canva-designs.form.link-hint">Copy it from Share in Canva: https://www.canva.com/… or https://canva.link/…</T>}>
+          <input type="url" inputMode="url" aria-label="Canva link" maxLength={1000} value={url} onChange={(change) => setUrl(change.target.value)} />
+        </FormField>
+        <FormField label={<T id="canva-designs.form.tab">Tab</T>}>
+          <Dropdown aria-label="Tab" value={designTab} onValueChange={(value) => setDesignTab(value as DesignTab)}
+            options={designTabs.map((key) => ({ value: key, label: designTabNames[key], text: designTabNames[key] }))} />
+        </FormField>
+        {startEvent && loaded.loading ? <LoadingSkeleton /> : <EventPicker optional value={chosenEvent} onChange={setEvent} />}
+        <FormField label={<T id="canva-designs.form.preview">Preview picture</T>}
+          hint={<T id="canva-designs.form.preview-hint">Optional. Without one, the tile shows the Canva icon.</T>}>
+          <input type="file" accept="image/png,image/jpeg,image/webp" aria-label="Preview picture"
+            onChange={(change) => {
+              const file = change.target.files?.[0];
+              if (file) resizePreview(file).then(setPreview, (cause) => setError(errorText(cause)));
+            }} />
+        </FormField>
+        {preview && (
+          <div className="canva-design-form__preview">
+            <img src={preview} alt="" />
+            <Button variant="ghost" onClick={() => setPreview(null)}><T id="canva-designs.form.remove-preview">Remove preview</T></Button>
+          </div>
+        )}
+        <ErrorText message={error} />
+      </div>
+    </Dialog>
+  );
+}

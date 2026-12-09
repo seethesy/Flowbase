@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { areaNoteSchema } from "../../shared/area-notes";
+import { canvaDesignListSchema, canvaDesignSchema, socialLinksSchema } from "../../shared/marketing";
 import { responseSchema } from "../e2e/response-contracts";
 import { juniper } from "../e2e/fixtures";
 import { productionListSchema, productionOverviewSchema } from "../../shared/production";
@@ -41,4 +42,14 @@ it("maps the Google Calendar responses to their shared contracts (FLOW-268)", ()
 it("maps the shared Marketing notes to their contract (FLOW-341)", () => {
   expect(responseSchema("/api/area-notes/marketing.socials", "GET", 200)).toBe(areaNoteSchema);
   expect(responseSchema("/api/area-notes/marketing.socials", "PUT", 200)).toBe(areaNoteSchema);
+});
+
+it("maps Marketing's social links and Canva designs to their contracts (FLOW-780/781)", () => {
+  const id = "d0000000-0000-4000-8000-000000000001";
+  expect(responseSchema("/api/marketing/socials", "GET", 200)).toBe(socialLinksSchema);
+  expect(responseSchema("/api/marketing/socials", "PUT", 200)).toBe(socialLinksSchema);
+  expect(responseSchema("/api/marketing/designs", "GET", 200)).toBe(canvaDesignListSchema);
+  expect(responseSchema("/api/marketing/designs", "POST", 201)).toBe(canvaDesignSchema);
+  expect(responseSchema(`/api/marketing/designs/${id}`, "PATCH", 200)).toBe(canvaDesignSchema);
+  expect(responseSchema(`/api/marketing/designs/${id}/archive`, "POST", 200).parse({ id })).toEqual({ id });
 });

@@ -363,7 +363,9 @@ export async function settingsHistory(
       entry.entityType === "setting"
         ? settingKey === "company"
           ? "Company profile"
-          : "Defaults"
+          : settingKey === "socials"
+            ? "Marketing social links"
+            : "Defaults"
         : listKey
           ? `${listLabels[listKey]}: ${label}`
           : "List value",

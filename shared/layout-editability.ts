@@ -149,7 +149,7 @@ export const partBlocks: Record<string, PartKind> = {
   ...parts("events.closeout", "no-source", ["sub-rentals"]),
   ...parts("events.detail", "record", ["client", "event-notes", "venue", "at-a-glance"]),
   ...parts("events.detail", "planning", ["drinks", "production", "rental-pull-list", "bar-pull-list", "misc-pull-list", "staff"]),
-  ...parts("events.detail", "no-source", ["kitchen-menu", "payments"]),
+  ...parts("events.detail", "no-source", ["kitchen-menu", "payments", "canva-designs"]),
   ...parts("events.operations", "beo", ["beo"]),
   ...parts("events.operations", "record", ["event-notes", "closeout", "lead-contact", "lead-source", "lead-payload"]),
   // FLOW-718: the Staffing tile counts the event's slots; the folded Lead card
@@ -199,6 +199,11 @@ export const partBlocks: Record<string, PartKind> = {
   // FLOW-708: Sales › Overview's tiles and Needs action.
   ...parts("sales.overview", "report", ["sales-tiles", "needs-action"]),
   ...parts("leads.payment", "no-source", ["list"]),
+  // FLOW-780/781: the social channel buttons and each tab's Canva designs.
+  ...parts("marketing.overview", "no-source", ["social-buttons", "canva-designs"]),
+  ...parts("marketing.socials", "no-source", ["social-buttons"]),
+  ...Object.fromEntries(["socials", "influencers", "photos", "partners", "events", "orders", "seo", "website", "analytics"]
+    .map((page) => [`marketing.${page}/canva-designs`, "no-source" as PartKind])),
   // FLOW-779: every Marketing tab's shared Notes card.
   ...parts("marketing.influencers", "notes", ["notes"]),
   ...parts("marketing.partners", "notes", ["notes"]),

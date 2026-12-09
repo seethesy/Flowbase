@@ -95,7 +95,9 @@ export type AuditEntity =
   | "kitchen_menu_line"
   | "event_planning"
   | "truck"
-  | "truck_assignment";
+  | "truck_assignment"
+  // Marketing's Canva design links (FLOW-781).
+  | "canva_design";
 export type HistoryEntry = {
   id: string;
   action: "create" | "update" | "archive" | "restore";

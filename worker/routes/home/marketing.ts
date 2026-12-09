@@ -1,0 +1,52 @@
+import { Hono } from "hono";
+import { canvaDesignInputSchema, canvaDesignPatchSchema, designTabSchema, socialLinksInputSchema } from "../../../shared/marketing";
+import { requireActor, requirePermission, type ResolveActor } from "../../auth";
+import { id as uuid } from "../../../shared/schema-primitives";
+import { ApiError, archiveRoutes, idParam, notFound, parseBody, queryParam, recordRunner, type AppEnv, type RunWithDb } from "../../hono";
+import { createCanvaDesign, listCanvaDesigns, setCanvaDesignArchived, updateCanvaDesign } from "../../records/home/canva-designs";
+import { getSocialLinks, saveSocialLinks } from "../../records/home/marketing-socials";
+
+// Marketing's own records (E19): the social channel links (FLOW-780) and the
+// Canva design links (FLOW-781). marketing.read reads them; marketing.write
+// changes them.
+export function marketingRoutes(options: { withDb?: RunWithDb; resolveActor?: ResolveActor }) {
+  const routes = new Hono<AppEnv>();
+  const record = recordRunner(options.withDb);
+  routes.use("*", requireActor(options.resolveActor));
+
+  routes.get("/socials", requirePermission("marketing.read"), async (c) =>
+    c.json(await record(c, (db) => getSocialLinks(db))));
+  routes.put("/socials", requirePermission("marketing.write"), async (c) => {
+    const input = await parseBody(c, socialLinksInputSchema);
+    return c.json(await record(c, (db, actor) => saveSocialLinks(db, actor, input)));
+  });
+
+  // ?tab=<Marketing tab> or ?eventId=<event>: one of the two.
+  routes.get("/designs", requirePermission("marketing.read"), async (c) => {
+    const eventId = queryParam(c, "eventId");
+    if (eventId) {
+      const id = uuid.safeParse(eventId);
+      if (!id.success) throw notFound("Event");
+      return c.json(await record(c, (db, actor) => listCanvaDesigns(db, actor, { eventId: id.data })));
+    }
+    const tab = designTabSchema.safeParse(queryParam(c, "tab") ?? "overview");
+    if (!tab.success) throw new ApiError(400, "INVALID_REQUEST", "Pick a Marketing tab.");
+    return c.json(await record(c, (db, actor) => listCanvaDesigns(db, actor, { tab: tab.data })));
+  });
+  routes.post("/designs", requirePermission("marketing.write"), async (c) => {
+    const input = await parseBody(c, canvaDesignInputSchema);
+    return c.json(await record(c, (db, actor) => createCanvaDesign(db, actor, input)), 201);
+  });
+  routes.patch("/designs/:id", requirePermission("marketing.write"), async (c) => {
+    const id = idParam(c, "Design");
+    const patch = await parseBody(c, canvaDesignPatchSchema);
+    return c.json(await record(c, (db, actor) => updateCanvaDesign(db, actor, id, patch)));
+  });
+  archiveRoutes(routes, record, {
+    path: "/designs/:id",
+    what: "Design",
+    guard: requirePermission("marketing.write"),
+    set: setCanvaDesignArchived,
+  });
+  return routes;
+}

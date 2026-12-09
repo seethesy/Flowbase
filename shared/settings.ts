@@ -246,6 +246,10 @@ export type BusinessDefaults = z.infer<typeof businessDefaultsSchema>;
 
 export const settingKeys = ["company", "defaults"] as const;
 export type SettingKey = (typeof settingKeys)[number];
+// Every key the settings table stores: the groups above, which GET /api/settings
+// returns, and Marketing's social links (FLOW-780), which have their own route
+// (worker/records/home/marketing-socials.ts) because marketing.write saves them.
+export const storedSettingKeys = [...settingKeys, "socials"] as const;
 export const settingSchemas = {
   company: companyProfileSchema,
   defaults: businessDefaultsSchema,
