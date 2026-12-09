@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { ArrowDown, ArrowUp } from "lucide-react";
+import { ArrowDown, ArrowUp, Plus } from "lucide-react";
 import { groupSkills, type Skill, type SkillCategory } from "../../../shared/skills";
 import { T, useCopy } from "../../app/copy";
 import { Button } from "../../components/shared";
@@ -134,7 +134,7 @@ export function SkillsSettings() {
           value={skillName} maxLength={100} onChange={(event) => setSkillName(event.target.value)} />
         <Dropdown variant="field" aria-label="New skill's category" value={pickedCategory}
           options={active.map((each) => ({ value: each.id, label: each.name }))} onValueChange={setSkillCategory} />
-        <Button type="submit" disabled={save.busy}><T id="settings.skills.add-skill">+ Skill</T></Button>
+        <Button type="submit" disabled={save.busy}><Plus size={14} aria-hidden="true" /><T id="settings.skills.add-skill">Add skill</T></Button>
       </form>
       <form className="settings-inline" noValidate onSubmit={(event) => {
         event.preventDefault();
@@ -144,7 +144,7 @@ export function SkillsSettings() {
       }}>
         <input aria-label="New category" placeholder={categoryPlaceholder} data-copy-id="settings.skills.new-category.placeholder"
           value={categoryName} maxLength={100} onChange={(event) => setCategoryName(event.target.value)} />
-        <Button type="submit" variant="outline" disabled={save.busy}><T id="settings.skills.add-category">+ Category</T></Button>
+        <Button type="submit" variant="outline" disabled={save.busy}><Plus size={14} aria-hidden="true" /><T id="settings.skills.add-category">Add category</T></Button>
       </form>
       {(archivedSkills.length > 0 || archivedCategories.length > 0) && (
         <details className="settings-archived">

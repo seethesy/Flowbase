@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { X } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import {
   categoryFilterValue,
   groupSkills,
@@ -212,7 +212,7 @@ export function StaffSkillsCard({ member, hidden, onChanged }: {
         <Dropdown variant="field" aria-label="Category" value={newCategory}
           options={activeCategories.map((category) => ({ value: category.id, label: category.name }))}
           onValueChange={setNewCategory} />
-        <Button type="submit" variant="outline" disabled={saving}><T id="staff.skills.add-new">+ Add skill</T></Button>
+        <Button type="submit" variant="outline" disabled={saving}><Plus size={14} aria-hidden="true" /><T id="staff.skills.add-new">Add skill</T></Button>
       </form>
     </Section>
   );

@@ -72,7 +72,7 @@ export function PersonPicker({ value, people, availability, date, time = "", lab
   const [trigger, setTrigger] = useState<HTMLButtonElement | null>(null);
   const listId = useId();
   const searchLabel = useCopy("person-picker.search", "Search people");
-  const addSkillLabel = useCopy("person-picker.skills.add", "+ Skill");
+  const addSkillLabel = useCopy("person-picker.skills.add", "Skill");
   const groupLabels: Record<(typeof groupOrder)[number], string> = {
     available: useCopy("staffing-sheet.people.available", "Available"),
     part: useCopy("staffing-sheet.people.part", "Part of the day"),

@@ -290,6 +290,8 @@ export const partBlocks: Record<string, PartKind> = {
   ...parts("staff.detail", "form", ["staff-proposal"]),
   // FLOW-674: the person's usual week and Unavailable entries.
   ...parts("staff.detail", "form", ["staff-availability"]),
+  // FLOW-805: the person's skills, edited with the card's own Edit.
+  ...parts("staff.detail", "form", ["staff-skills"]),
   ...parts("tasks.detail", "record", ["assignments", "details"]),
   ...parts("tasks.detail", "files", ["attachments"]),
   ...parts("tasks.detail", "notes", ["comments", "notes"]),

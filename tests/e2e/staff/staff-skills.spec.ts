@@ -41,7 +41,7 @@ test("an Admin adds Bartending and a new skill on the staff page; the directory 
   // A new skill, typed with its category, joins the list and the person (AC5).
   await card.getByLabel("New skill", { exact: true }).fill("Ice carving");
   await choose(card.getByRole("combobox", { name: "Category", exact: true }), "Kitchen");
-  await card.getByRole("button", { name: "+ Add skill" }).click();
+  await card.getByRole("button", { name: "Add skill", exact: true }).click();
   await expect(card.getByRole("button", { name: "Remove Ice carving" })).toBeVisible();
   const saved = page.waitForResponse((response) => response.url().endsWith(`/api/staff/${staffUser.id}/skills`) && response.request().method() === "PUT");
   await card.getByRole("button", { name: "Save", exact: true }).click();
