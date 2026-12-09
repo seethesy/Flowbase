@@ -969,6 +969,10 @@ export const liveEditRenames: LiveEditRenames = {
       "operations.operations-page.failed-jobs",
       "operations.operations-page.failed",
       "operations.operations-page.you-do-not-have-access",
+      // FLOW-771: Time tracking's Summary view is By event, and People replaces
+      // the Workload table.
+      "time-tracking.time-reports.summary-view",
+      "time-tracking.time-reports.workload",
     ],
     blocks: [
       // FLOW-708: the pipeline table is its own tab, Sales › Pipeline (block
@@ -1132,6 +1136,8 @@ export const liveEditRenames: LiveEditRenames = {
       "settings.collector/sms",
       "settings.operations/jobs",
       "settings.connections/system-status",
+      // FLOW-771: the People view (reports.time/people) replaces Workload.
+      "reports.time/workload",
     ],
   },
 };

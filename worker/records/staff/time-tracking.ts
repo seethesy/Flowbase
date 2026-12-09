@@ -6,6 +6,7 @@ import {
   activityLabels,
   type activitySessionInputSchema,
   type DateRow,
+  type RecordRow,
   type TimeReport,
 } from "../../../shared/time-tracking";
 import { addLocalDays, businessTimeToUtc, utcToBusinessTime } from "../../../shared/time";
@@ -135,7 +136,7 @@ export async function timeReport(
   // A session with no record groups by its kind of work; one on a record groups
   // by the record whatever the kind of work.
   const context = sql<string | null>`case when ${activitySessions.recordId} is null then ${activitySessions.activity} end`;
-  const [effort, proposalEffort, workload, dates] = await Promise.all([
+  const [effort, proposalEffort, workload, dates, records, days] = await Promise.all([
     db
       .select({
         eventId: events.id,
@@ -218,6 +219,26 @@ export async function timeReport(
         activitySessions.recordId, context)
       .orderBy(desc(day), desc(seconds))
       .limit(2000),
+    // FLOW-771: the People view's By record and By day splits, whole for the
+    // range (no row limit), so they add up to the person's total.
+    db
+      .select({
+        userId: activitySessions.userId,
+        recordType: activitySessions.recordType,
+        recordId: activitySessions.recordId,
+        activity: sql<RecordRow["activity"]>`min(${activitySessions.activity})`,
+        seconds,
+      })
+      .from(activitySessions)
+      .where(where)
+      .groupBy(activitySessions.userId, activitySessions.recordType, activitySessions.recordId, context)
+      .orderBy(activitySessions.userId, desc(seconds)),
+    db
+      .select({ userId: activitySessions.userId, date: day, seconds })
+      .from(activitySessions)
+      .where(where)
+      .groupBy(activitySessions.userId, day)
+      .orderBy(activitySessions.userId, desc(day)),
   ]);
   // The booked total is the event's payment schedule total (FLOW-131), shown only
   // where the viewer may see the event's money (the payments visibility rule).
@@ -252,17 +273,19 @@ export async function timeReport(
     proposals: proposalEffort,
     workload: workload as TimeReport["workload"],
     byDate: await withWhat(db, actor, dates),
+    byRecord: await withWhat(db, actor, records),
+    byDay: days,
   };
 }
 
 // The title of each row's record, looked up with the viewer's own visibility
 // rules; a record they can't see (or one since deleted) reads as the kind of work.
-async function withWhat(
+async function withWhat<R extends Omit<RecordRow, "what">>(
   db: Db,
   actor: Actor,
-  rows: Omit<DateRow, "what">[],
-): Promise<DateRow[]> {
-  const ids = (type: DateRow["recordType"]) =>
+  rows: R[],
+): Promise<(R & { what: string })[]> {
+  const ids = (type: RecordRow["recordType"]) =>
     [...new Set(rows.filter((row) => row.recordType === type && row.recordId).map((row) => row.recordId!))];
   const lookups = {
     event: async (list: string[]) => db.select({ id: events.id, title: events.title }).from(events)
@@ -284,7 +307,7 @@ async function withWhat(
   } as const;
   const titles = new Map<string, string>();
   await Promise.all(Object.entries(lookups).map(async ([type, lookup]) => {
-    const list = ids(type as DateRow["recordType"]);
+    const list = ids(type as RecordRow["recordType"]);
     if (!list.length) return;
     for (const row of await lookup(list)) titles.set(`${type}:${row.id}`, row.title);
   }));

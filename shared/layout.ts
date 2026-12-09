@@ -742,7 +742,8 @@ export const layoutTables: Record<string, LayoutTable> = {
   "lead-dashboard.by-status": { title: "By status", source: null, locked: [], code: [] },
   "time-tracking.by-event": { title: "By event", source: null, locked: [], code: [] },
   "time-tracking.by-proposal": { title: "By proposal", source: null, locked: [], code: [] },
-  "time-tracking.workload": { title: "Workload", source: null, locked: [], code: [] },
+  // FLOW-771: the People view (Workload is gone; People replaces it).
+  "time-tracking.people": { title: "Time by person", source: null, locked: [], code: [] },
   "time-tracking.by-date": { title: "By date", source: null, locked: [], code: [] },
   // FLOW-744: Version, Guests, Last edited by and Saved PDF are added in Columns.
   "beo-list.table": { title: "BEOs", source: null, locked: [], code: [], codePicker: true },

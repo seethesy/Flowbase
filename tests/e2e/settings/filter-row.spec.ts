@@ -129,8 +129,8 @@ test("AC4: a saved view on one table doesn't appear on another table of the page
   await page.getByRole("textbox", { name: "Name this view" }).fill("Last month");
   await page.getByRole("textbox", { name: "Name this view" }).press("Enter");
   await expect(byDate.getByRole("combobox", { name: "Saved views" })).toHaveText("Last month");
-  // Summary shows Effort per booking, another table with its own views.
-  await page.getByRole("group", { name: "View" }).getByRole("button", { name: "Summary" }).click();
+  // By event (FLOW-771) shows Effort per booking, another table with its own views.
+  await page.getByRole("group", { name: "View" }).getByRole("button", { name: "By event" }).click();
   const effort = page.locator('.filter-row[data-block="effort"]');
   await effort.getByRole("combobox", { name: "Saved views" }).click();
   await expect(page.getByRole("listbox").last().getByRole("option", { name: "Last month" })).toHaveCount(0);

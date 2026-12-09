@@ -65,7 +65,8 @@ export const blockParts: Record<string, { tables?: string[]; fieldCards?: string
   "recipes.list/list": { tables: ["recipes.recipe-list"] },
   "reports.time/effort": { tables: ["time-tracking.by-event"] },
   "reports.time/proposals": { tables: ["time-tracking.by-proposal"] },
-  "reports.time/workload": { tables: ["time-tracking.workload"] },
+  // FLOW-771: the People view.
+  "reports.time/people": { tables: ["time-tracking.people"] },
   // FLOW-444: the By date view.
   "reports.time/by-date": { tables: ["time-tracking.by-date"] },
   "sales.pipeline/lead-table": { tables: ["leads.inbox.table"] },

@@ -366,6 +366,8 @@ describe("time tracking", () => {
       proposals: [],
       workload: [],
       byDate: [],
+      byRecord: [],
+      byDay: [],
     });
   });
 
@@ -402,6 +404,34 @@ describe("time tracking", () => {
     const own = await sue.get<TimeReport>(`/api/time/report${range}&userIds=${people.sam}`);
     expect(own.scope).toBe("own");
     expect(own.byDate.map((row) => [row.userId, row.what])).toEqual([[people.sue, "Board brunch"]]);
+  });
+
+  // FLOW-771: the People view's splits: per user and record (or kind of work)
+  // and per user and day, each adding up to the person's workload total.
+  it("totals each person's time per record and per day for the People view", async () => {
+    const { gala, brunch } = await seed();
+    const first = onEvent(gala.id, 30, 25);
+    const general = { id: sessionId(), startedAt: ago(19), endedAt: ago(18), recordType: null, recordId: null, activity: "general" };
+    await sam.post("/api/time/sessions", { sessions: [first, onEvent(gala.id, 24, 20), general] }, 200);
+    await sue.post("/api/time/sessions", { sessions: [onEvent(brunch.id, 30, 28)] }, 200);
+    const total = (rows: { userId: string; seconds: number }[], userId: string) =>
+      rows.filter((row) => row.userId === userId).reduce((sum, row) => sum + row.seconds, 0);
+
+    const all = await manager.get<TimeReport>(`/api/time/report${range}`);
+    expect(all.byRecord.filter((row) => row.userId === people.sam)).toEqual([
+      { userId: people.sam, recordType: "event", recordId: gala.id, activity: "event_planning", what: "Fall gala", seconds: 9 * 60 },
+      { userId: people.sam, recordType: null, recordId: null, activity: "general", what: "General", seconds: 60 },
+    ]);
+    for (const userId of [people.sam, people.sue]) {
+      expect(total(all.byRecord, userId)).toBe(total(all.workload, userId));
+      expect(total(all.byDay, userId)).toBe(total(all.workload, userId));
+    }
+    expect(total(all.byDay, people.sam)).toBe(10 * 60);
+
+    // Someone without report rights gets only their own rows.
+    const own = await sue.get<TimeReport>(`/api/time/report${range}&userIds=${people.sam}`);
+    expect(own.byRecord.map((row) => [row.userId, row.what])).toEqual([[people.sue, "Board brunch"]]);
+    expect(new Set(own.byDay.map((row) => row.userId))).toEqual(new Set([people.sue]));
   });
 
   // FLOW-167 AC1 (server side) and AC2 (time per proposal).

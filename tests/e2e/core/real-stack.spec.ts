@@ -117,7 +117,8 @@ for (const role of ["admin", "salesperson"] as const) {
     await page.clock.runFor(61_000);
     expect((await recorded).status()).toBe(200);
     await page.clock.resume();
-    await page.goto("/#/sales/time-tracking");
+    // FLOW-771: the event's time is in By event (People opens first).
+    await page.goto("/#/sales/time-tracking?view=by-event");
     await expect(
       page.getByRole("link", {
         name: "Autumn leadership retreat",
