@@ -88,5 +88,8 @@ test("BEO templates say the header prints on the first page only; proposals keep
   // Editor open at 1280×800 (agents workflow §4.3): the block settings stay uncrowded.
   await startEditing(page);
   await expect(settings).toBeVisible();
+  // Opening the editor re-renders the builder and drops the block selection,
+  // so pick a Locked text block again.
+  await choose(page.getByRole("combobox", { name: "Add block" }), { label: "Locked text" });
   await expectNoteClear(settings);
 });
