@@ -65,10 +65,12 @@
   padding: 2px 4px;
   text-align: center;
 }
-/* One heading or tab per row at 22px, so Staff › Navigation stays under
-   2,000px with every tab listed. */
+/* One heading or tab per row at 20px (the 16px box keeps 2px around it), so
+   Staff › Navigation stays under 2,000px with every tab listed (FLOW-779 added
+   Marketing tabs). */
 .perm-nav-grid tbody th,
 .perm-nav-grid tbody td {
+  padding-block: 1px;
   line-height: 18px;
 }
 .perm-nav-grid tbody th {
