@@ -4,7 +4,7 @@ import { CardParts, FilterRow, LayoutRow, splitHeadingActions, useInPartsCard } 
 import { isValidElement } from "react";
 import { Dropdown } from "../ui/Dropdown";
 import { LoadingIndicator, TableRefreshBar } from "./loading";
-import { createContext, lazy, Suspense, useContext, useId, useState, useRef, useEffect, useLayoutEffect, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { createContext, Fragment, lazy, Suspense, useContext, useId, useState, useRef, useEffect, useLayoutEffect, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 
 import * as Dialog from "@radix-ui/react-dialog";
 import { screenScale } from "./screen-scale";
@@ -491,6 +491,11 @@ type DataTableProps<Row> = {
   selection?: TableSelection<Row>;
   // Extra classes for a row, e.g. the task tables' overdue and done colors (FLOW-345).
   rowClassName?: (row: Row) => string | undefined;
+  // FLOW-771: a row that opens in place. Given, each row's first cell says
+  // whether it's open (aria-expanded), and an open row (one this returns
+  // something for) has its content in a full-width row right below it. The
+  // page toggles it from onRow.
+  rowDetail?: (row: Row) => ReactNode;
   // A list paged from the API (usePagedList, FLOW-424): the pager fetches the
   // next API page when a page needs rows not loaded yet, in place of Load more.
   paging?: TablePaging;
@@ -685,6 +690,7 @@ function DataTableView<Row>({
   editor = null,
   onResize,
   rowClassName,
+  rowDetail,
   tableKey = copyKey,
   paging,
   refreshing = paging?.refreshing ?? false,
@@ -865,7 +871,10 @@ function DataTableView<Row>({
               className={["table-phone-card", onRow ? "table-row-openable" : "", rowClassName?.(row.original) ?? ""].filter(Boolean).join(" ")}>
               {cards(row.original)}
             </li>
-          ))}
+          )).flatMap((card, index) => {
+            const detail = rowDetail?.(pageRows[index].original);
+            return detail == null ? [card] : [card, <li key={`${pageRows[index].id}-detail`} className="table-phone-card-detail">{detail}</li>];
+          })}
         </ul>
       ) : <TableScroll>
         <table className={[onResize && "table-with-resize", stickyFirstColumn && "table-sticky-first"].filter(Boolean).join(" ") || undefined}>
@@ -909,9 +918,10 @@ function DataTableView<Row>({
             </tr>
           </thead>
           <tbody {...selecting.bodyProps}>
-            {pageRows.map((row, index) => (
+            {pageRows.map((row, index) => {
+              const detail = rowDetail?.(row.original);
+              return <Fragment key={row.id}>
               <tr
-                key={row.id}
                 {...selecting.rowProps(index)}
                 /* FLOW-296: a click anywhere on the row opens it, except on a
                    control in a cell (or in a dropdown menu it opened). */
@@ -951,6 +961,7 @@ function DataTableView<Row>({
                          inline editor opens the record (so does a plain cell). */
                       <button
                         className="table-link"
+                        aria-expanded={rowDetail ? detail != null : undefined}
                         onClick={(event) => { if (!fromRowControl(event)) onRow(row.original); }}
                       >
                         <InsideRecordLink><CellBody render={cell.column.columnDef.cell} context={cell.getContext()} /></InsideRecordLink>
@@ -962,7 +973,13 @@ function DataTableView<Row>({
                   </td>
                 ))}
               </tr>
-            ))}
+              {detail != null && (
+                <tr className="table-row-detail">
+                  <td colSpan={row.getVisibleCells().length}>{detail}</td>
+                </tr>
+              )}
+              </Fragment>;
+            })}
           </tbody>
         </table>
       </TableScroll>}

@@ -132,6 +132,17 @@ export const dateRowSchema = z.object({
   seconds: z.number().int(),
 });
 export type DateRow = z.infer<typeof dateRowSchema>;
+// FLOW-771: time per user and context (the record, or the kind of work when
+// there was none) over the whole range, for the People view's By record split.
+export const recordRowSchema = dateRowSchema.omit({ date: true, userName: true });
+export type RecordRow = z.infer<typeof recordRowSchema>;
+// FLOW-771: time per user and New York day, for Days active and By day.
+export const dayRowSchema = z.object({
+  userId: id,
+  date: z.string(),
+  seconds: z.number().int(),
+});
+export type DayRow = z.infer<typeof dayRowSchema>;
 export const timeReportSchema = z.object({
   // "all" for Admin and Sales Manager; everyone else sees only their own time.
   scope: z.enum(["all", "own"]),
@@ -140,8 +151,58 @@ export const timeReportSchema = z.object({
   workload: z.array(workloadRowSchema),
   // Newest day first (FLOW-444).
   byDate: z.array(dateRowSchema),
+  // FLOW-771: the People view's splits, each person's rows largest or newest first.
+  byRecord: z.array(recordRowSchema),
+  byDay: z.array(dayRowSchema),
 });
-// The report page's views (FLOW-444), kept in the URL as ?view=.
-export const timeReportViews = ["summary", "by-date"] as const;
+// The report page's views (FLOW-444, FLOW-771), kept in the URL as ?view=.
+// People is the default; an old ?view=summary link opens By event.
+export const timeReportViews = ["people", "by-event", "by-date"] as const;
 export type TimeReportView = (typeof timeReportViews)[number];
+export const timeReportView = (value: string | null): TimeReportView =>
+  value === "summary" ? "by-event" : timeReportViews.find((view) => view === value) ?? "people";
 export type TimeReport = z.infer<typeof timeReportSchema>;
+
+// FLOW-771: one row of the People view: a person's total for the range and how
+// it splits by kind of work, by record and by New York day. Every split adds up
+// to the total (all come from the same sessions).
+export type PersonSplit = { seconds: number; share: number };
+export type PersonRow = {
+  userId: string;
+  name: string;
+  seconds: number;
+  kinds: (PersonSplit & { activity: ActivityType })[];
+  records: (PersonSplit & Omit<RecordRow, "userId" | "seconds">)[];
+  days: (PersonSplit & { date: string })[];
+};
+
+const share = (part: number, whole: number) => (whole > 0 ? part / whole : 0);
+
+export function peopleRows(report: Pick<TimeReport, "workload" | "byRecord" | "byDay">): PersonRow[] {
+  const people = new Map<string, PersonRow>();
+  for (const row of report.workload) {
+    const person = people.get(row.userId)
+      ?? { userId: row.userId, name: row.userName ?? row.userId, seconds: 0, kinds: [], records: [], days: [] };
+    person.seconds += row.seconds;
+    person.kinds.push({ activity: row.activity, seconds: row.seconds, share: 0 });
+    people.set(row.userId, person);
+  }
+  for (const { userId, seconds, ...record } of report.byRecord)
+    people.get(userId)?.records.push({ ...record, seconds, share: 0 });
+  for (const { userId, date, seconds } of report.byDay)
+    people.get(userId)?.days.push({ date, seconds, share: 0 });
+  const bySize = (a: { seconds: number }, b: { seconds: number }) => b.seconds - a.seconds;
+  return [...people.values()].map((person) => ({
+    ...person,
+    kinds: person.kinds.sort(bySize).map((kind) => ({ ...kind, share: share(kind.seconds, person.seconds) })),
+    records: person.records.sort(bySize).map((record) => ({ ...record, share: share(record.seconds, person.seconds) })),
+    // Newest day first.
+    days: person.days.sort((a, b) => b.date.localeCompare(a.date)).map((day) => ({ ...day, share: share(day.seconds, person.seconds) })),
+  })).sort((a, b) => bySize(a, b) || a.name.localeCompare(b.name));
+}
+
+// FLOW-771: the People view's CSV: one row per person and kind of work.
+export function peopleCsvRows(rows: PersonRow[]): [string, string, number][] {
+  return rows.flatMap((person) => person.kinds.map((kind): [string, string, number] =>
+    [person.name, activityLabels[kind.activity], kind.seconds]));
+}

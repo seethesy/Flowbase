@@ -1255,6 +1255,9 @@ td[data-actions] > * {
   overflow-wrap: anywhere;
 }
 .table-phone-card.table-row-openable { cursor: pointer; }
+/* FLOW-771: a row opened in place (DataTable rowDetail), full width below it. */
+.table-row-detail > td { background: var(--background); padding: 0 12px 14px 40px; }
+.table-phone-card-detail { padding: 0 8px 8px; list-style: none; }
 .table-phone-card:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 /* A card's name on the first line, then its facts in a dotted line (M17). */
 .phone-card-main { display: grid; gap: 4px; flex: 1 1 auto; min-width: 0; }
