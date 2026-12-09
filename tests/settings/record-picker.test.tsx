@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -15,6 +15,10 @@ import {
   recordPickerOffered,
   recordPickerSearchPath,
   recordPickerShown,
+  recordExamplePath,
+  recordFixed,
+  recordModeOf,
+  recordOwnPage,
 } from "../../shared/record-picker";
 import { fieldRoute } from "../../worker/fields";
 import { TestAuth } from "../auth-provider";
@@ -51,10 +55,37 @@ describe("where the picker is offered", () => {
       expect(pickerSource(fields({ type: "list", list: source }))).toBeNull();
   });
 
-  it("shows it only when saved on and still offered", () => {
+  // FLOW-769: Which record. People pick one is the default, so an organizer
+  // saved before it, with or without FLOW-585's picker switch, shows the
+  // picker (AC1, AC4), not the list's first row.
+  it("defaults to People pick one, old organizers included (FLOW-769 AC1, AC4)", () => {
+    expect(recordModeOf(fields(events))).toBe("pick");
+    expect(recordPickerShown(fields(events), null)).toBe("events");
     expect(recordPickerShown(fields(events, true), null)).toBe("events");
-    expect(recordPickerShown(fields(events), null)).toBeNull();
-    expect(recordPickerShown(fields(events, true), "events")).toBeNull();
+    expect(recordPickerShown(fields(events, false), null)).toBe("events");
+    // An old saved document still parses with the retired switch.
+    expect(cardConfigSchema.safeParse({ ...fields(events), picker: false }).success).toBe(true);
+    expect(recordPickerShown(fields(events), "events")).toBeNull();
+    expect(recordFixed(fields(events), null)).toBeNull();
+  });
+
+  it("shows the Admin's record with Always the same one, off its record page (FLOW-769 AC2)", () => {
+    const fixed = cardConfigSchema.parse({ ...fields(events), record: id });
+    expect(recordModeOf(fixed)).toBe("fixed");
+    expect(recordFixed(fixed, null)).toEqual({ source: "events", id });
+    expect(recordPickerShown(fixed, null)).toBeNull();
+    // On the Event page it shows that page's event instead.
+    expect(recordFixed(fixed, "events")).toBeNull();
+    expect(recordOwnPage(fixed, "events")).toBe(true);
+    expect(recordOwnPage(fixed, null)).toBe(false);
+    expect(cardConfigSchema.safeParse({ ...fields(events), record: "../settings" }).success).toBe(false);
+  });
+
+  it("asks for one example record, by name, while editing (FLOW-769 AC3)", () => {
+    const url = new URL(recordExamplePath("events", ["guestCount"]), "https://flowbase.test");
+    expect(url.pathname).toBe(fieldRegistry.events.listPath);
+    expect(url.searchParams.get("take")).toBe("1");
+    expect(url.searchParams.get("fields")).toBe(`guestCount,${fieldRegistry.events.titleField}`);
   });
 });
 
@@ -101,14 +132,36 @@ describe("the Content tab's option", () => {
     return onChange;
   };
 
-  it("turns the picker on off a record page", () => {
-    const onChange = mount(fields(events), null);
-    screen.getByRole("checkbox", { name: "Show a record picker" }).click();
-    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ picker: true }));
+  it("offers Which record instead of Which rows off a record page (FLOW-769)", () => {
+    mount(fields(events), null);
+    const which = screen.getByRole("group", { name: "Which record" });
+    expect((screen.getByRole("radio", { name: "People pick one" }) as HTMLInputElement).checked).toBe(true);
+    expect(which.textContent).toContain("Always the same one");
+    expect(screen.queryByRole("group", { name: "Which rows" })).toBeNull();
+    expect(screen.queryByRole("combobox", { name: "Sort by" })).toBeNull();
+    expect(screen.queryByRole("checkbox", { name: "Show a record picker" })).toBeNull();
   });
 
-  it("isn't offered on the source's own record page (AC3)", () => {
+  it("asks for the record once Always the same one is chosen, and back to People pick one drops it", () => {
+    const onChange = mount(cardConfigSchema.parse({ ...fields(events), record: id }), null);
+    expect((screen.getByRole("radio", { name: "Always the same one" }) as HTMLInputElement).checked).toBe(true);
+    expect(screen.getByRole("combobox", { name: "Pick an event" })).toBeTruthy();
+    screen.getByRole("radio", { name: "People pick one" }).click();
+    expect(onChange).toHaveBeenLastCalledWith(expect.not.objectContaining({ record: expect.anything() }));
+  });
+
+  it("isn't offered on the source's own record page (AC3), which shows its record", () => {
     mount(fields(events), "events");
-    expect(screen.queryByRole("checkbox", { name: "Show a record picker" })).toBeNull();
+    expect(screen.queryByRole("group", { name: "Which record" })).toBeNull();
+    expect(screen.queryByRole("group", { name: "Which rows" })).toBeNull();
+    expect(screen.getByText("Shows this page's record.")).toBeTruthy();
+  });
+
+  it("drops the retired picker switch on the next change", () => {
+    const onChange = mount(fields(events, true), null);
+    screen.getByRole("textbox", { name: "Title" }).focus();
+    const title = screen.getByRole("textbox", { name: "Title" }) as HTMLInputElement;
+    fireEvent.change(title, { target: { value: "Next event" } });
+    expect(onChange).toHaveBeenLastCalledWith(expect.not.objectContaining({ picker: expect.anything() }));
   });
 });

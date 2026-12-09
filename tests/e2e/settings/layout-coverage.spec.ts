@@ -6,7 +6,14 @@ import { fallGala, juniper, lead } from "../fixtures";
 import { seedLeads, seedRecords } from "../database";
 import { dragPoint, gridRow } from "./page-grid-helpers";
 import { cancelEvent, editEvent } from "../event-page";
-import { editPage, editorBar, saveAndExit, tool, tableSettings, blockTab, addCard, addTile, cardContent, inspector, setCardHeading, styleSection } from "../live-edit";
+import { editPage, editorBar, saveAndExit, tool, tableSettings, blockTab, addCard, addTile, cardContent, inspector, inspectorTab, select, setCardHeading, styleSection } from "../live-edit";
+
+// FLOW-770: a record page's field card lists and adds its fields in its
+// block's Content tab.
+async function fieldCardContent(page: Page, pageKey: string, blockId: string, name: string) {
+  await select(page, page.locator(`[data-grid-key="page:${pageKey}"][data-block-id="${blockId}"]`), name);
+  return inspectorTab(page, "Content");
+}
 
 // FLOW-274: the layout features FLOW-273 left without Playwright coverage, on the
 // real Worker and database: drag and resize, colors, restricted roles, the event
@@ -144,10 +151,9 @@ test("event page: hide a field with Edit mode matching, required fields can go t
   await expect(page.getByRole("toolbar", { name: "Client tools" }).getByRole("button", { name: "Delete Client", exact: true })).toHaveCount(1);
   await (await tool(page, "Dress code", "Hide Dress code")).click();
   // A heading inside the card, and a note on the page.
-  const card = page.locator('[data-field-card="event-facts"]');
-  await choose(card.locator("xpath=ancestor::section[1]").getByRole("combobox", { name: "Add text" }), "heading");
-  // The card's grid asks where it goes (FLOW-390): a new row at the bottom.
-  await card.getByRole("button", { name: "New row at bottom" }).click();
+  // FLOW-770: from the card's Content tab, into its first empty cell at once.
+  await (await fieldCardContent(page, "events.detail", "event-details", "Event details")).getByRole("button", { name: "+ Add text" }).click();
+  await inspector(page).getByRole("menu", { name: "Text to add" }).getByRole("menuitem", { name: "Heading", exact: true }).click();
   // FLOW-525: a canvas text opens for typing on a double click.
   await page.getByRole("textbox", { name: "Heading text" }).first().dblclick();
   await page.getByRole("textbox", { name: "Heading text" }).first().fill("Gala facts");
@@ -188,11 +194,10 @@ test("a restricted role never sees a field box it can't read (AC4)", async ({ pa
   const member = seedUsers.find((user) => user.role === "staff")!;
   await page.goto(`/#/staff/${member.id}`);
   await edit(page);
-  await choose(page.getByRole("combobox", { name: "Add field" }), { label: "Notes" });
-  // Into an empty cell or a new row at the bottom (FLOW-390); straight to the
-  // bottom when the card has no empty cell.
-  const bottom = page.locator('[data-field-card="staff-facts"]').getByRole("button", { name: "New row at bottom" });
-  if (await bottom.isVisible()) await bottom.click();
+  // FLOW-770: from the card's Content tab, into its first empty cell (or a
+  // new row at the bottom) at once.
+  await (await fieldCardContent(page, "staff.detail", "staff-facts", "Employee profile")).getByRole("button", { name: "+ Add a field" }).click();
+  await inspector(page).getByRole("menu", { name: "Fields to add" }).getByRole("menuitem", { name: "Notes", exact: true }).click();
   await save(page);
   await expect(page.locator('[data-field-card="staff-facts"]').getByText("Notes", { exact: true })).toBeVisible();
 

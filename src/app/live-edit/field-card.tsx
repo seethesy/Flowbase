@@ -18,8 +18,8 @@ const FieldCardEditor = lazy(() => import("./field-card-editor"));
 // box (label + value) on the card's own grid (FLOW-390), plus free-text boxes.
 // With no saved boxes and outside edit mode the card renders the page's own
 // markup (its children) exactly as before. In edit mode an Admin edits the
-// card's grid: hides a box, adds fields and text into a cell, merges cells and
-// moves boxes. Every box can be hidden or deleted, required fields too
+// card's grid: hides a box, merges cells and moves boxes; its block's Content
+// tab lists its fields and adds fields and text (FLOW-770). Every box can be hidden or deleted, required fields too
 // (FLOW-431). Edit chrome wording isn't wrapped in <T>.
 
 // The code's default boxes (FLOW-390): two equal columns, the fields two to a row.
@@ -94,7 +94,7 @@ export function FieldCard({
       row={row}
       title={title}
       container={saved ?? defaultFieldBoxes(fields)}
-      custom={saved !== undefined}
+      fields={fields}
     /></Suspense>
   );
 }

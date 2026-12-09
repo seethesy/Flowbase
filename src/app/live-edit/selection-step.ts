@@ -12,10 +12,15 @@
 // cell's stack. The keyboard steps the same way: Enter on a selected organizer
 // selects its first element, Tab and Shift+Tab move between its elements, and
 // Esc steps back out (editor-shell.tsx).
+//
+// FLOW-770: the boxes of a record page's field card (Event details) take a
+// press at once: one press on a field box selects that box; a press on the
+// card's frame or header selects the card.
 
 // An element in a grid's cell (a page block or an organizer's box), not an empty cell.
 export const ORGANIZER = "[data-grid-key][data-slot-key]:not([data-empty-cell])";
 export const ELEMENT = "[data-selectable]";
+export const DIRECT = "[data-select-direct='true']";
 const MARKS = ["[data-selected='true']", "[data-grouped='true']"];
 const SELECTED = MARKS.join(", ");
 // The selection, or one of a multi-selection, inside an element.
@@ -42,7 +47,10 @@ export function pressTarget(target: Element): HTMLElement | null {
   chain.forEach((element, index) => {
     if (element.matches(SELECTED) || element.querySelector(SELECTED_INSIDE)) deepest = index;
   });
-  return chain[Math.min(deepest + 1, chain.length - 1)];
+  let at = Math.min(deepest + 1, chain.length - 1);
+  // A direct element takes the press from the organizer around it.
+  if (at + 1 < chain.length && chain[at + 1].matches(DIRECT)) at += 1;
+  return chain[at];
 }
 
 // The elements one level inside an organizer, in reading order: its own boxes

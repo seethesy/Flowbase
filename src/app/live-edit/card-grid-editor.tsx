@@ -63,7 +63,14 @@ export default function CardGridEditor({
   allowedFields,
   adds = true,
   title,
+  note,
+  directSelect = false,
 }: {
+  // FLOW-769: a line under the title ("Showing while you edit: …").
+  note?: ReactNode;
+  // FLOW-770: a record page's field card: one press on a box selects that
+  // box, not the card first (selection-step.ts, DIRECT).
+  directSelect?: boolean;
   // FLOW-533: false on an organizer drawn on the page canvas, whose Content
   // tab has the one "+ Add" (empty cells keep their own "+").
   adds?: boolean;
@@ -287,6 +294,7 @@ export default function CardGridEditor({
           {message.text}
         </p>
       </div>
+      {note}
       <div className="layout-card-grid-area">
         <GridCanvas<LayoutBox>
           gridKey={gridKey}
@@ -324,6 +332,7 @@ export default function CardGridEditor({
                 className={`layout-card-box-frame${item.carried ? " is-carried" : ""}`}
                 style={item.style}
                 data-box-id={box.id}
+                data-select-direct={directSelect ? "true" : undefined}
                 data-locked={box.locked ? "true" : undefined}
                 data-fill={box.fill === false ? "false" : undefined}
               >
