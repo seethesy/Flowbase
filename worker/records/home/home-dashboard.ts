@@ -4,10 +4,12 @@ import { activeRoleKeys } from "../../../shared/access";
 import { businessDefaultsSchema } from "../../../shared/settings";
 import { addLocalDays, businessTimeToUtc, utcToBusinessTime } from "../../../shared/time";
 import type { DbLike } from "../../db/client";
-import { approvalRequests, eventShifts, eventStaffSlots, events, settings, taskAssignees, tasks, users, venues } from "../../db/schema";
+import { approvalRequests, clients, eventShifts, eventStaffSlots, events, settings, taskAssignees, tasks, users, venues } from "../../db/schema";
 import { approvalScope, can, leadScope } from "../../policy";
 import { inEventsHeading, visibleEvents } from "../events/events";
-import { visibleLeads } from "../leads/leads";
+import { notInternal, visibleLeads } from "../leads/leads";
+import { leadColumns } from "../leads/lead-columns";
+import { leadWarnings } from "../leads/lead-warnings";
 import { leadsHeadingStatuses } from "../../../shared/leads";
 import { getTaskSummaries, visibleTasks } from "../tasks/tasks";
 
@@ -40,14 +42,25 @@ export async function homeDashboard(db: DbLike, actor: Actor, now = new Date()) 
 
   // FLOW-375: a lead is an Events record; its event name opens the record's page
   // (FLOW-364), and its date is the record's date unless none was given yet.
+  // FLOW-777: the Client cell is the client, else the contact, else empty, and
+  // each row carries its warnings for the table's triangle. FLOW-775: internal
+  // events are never leads.
   const myLeadRows = leadScope(actor) === "none" ? null : (await db.select({
-    id: events.id, client: events.contactName, event: events.title, date: events.startsAt, dateTbd: events.dateTbd, status: events.status,
-  }).from(events).where(and(visibleLeads(actor), eq(events.assignedSalespersonId, actor.userId),
-    isNull(events.archivedAt), inArray(events.status, [...leadsHeadingStatuses, "p_creation", "p_sent"])))
+    ...leadColumns, clientName: clients.name,
+  }).from(events).leftJoin(clients, eq(clients.id, events.clientId)).where(and(visibleLeads(actor), eq(events.assignedSalespersonId, actor.userId),
+    isNull(events.archivedAt), notInternal, inArray(events.status, [...leadsHeadingStatuses, "p_creation", "p_sent"])))
     .orderBy(desc(events.createdAt), desc(events.id)));
-  const myLeads = myLeadRows?.map(({ dateTbd, ...lead }) => ({ ...lead,
+  const warnings = myLeadRows ? await leadWarnings(db, myLeadRows) : null;
+  const myLeads = myLeadRows?.map((lead) => ({
+    id: lead.id,
+    client: lead.clientName?.trim() || lead.name.trim(),
+    clientId: lead.clientName ? lead.clientId : null,
+    event: lead.eventName,
     eventId: lead.id,
-    date: dateTbd ? null : lead.date.toISOString() })) ?? null;
+    date: lead.dateTbd ? null : lead.startsAt.toISOString(),
+    status: lead.status,
+    warnings: warnings?.get(lead.id) ?? [],
+  })) ?? null;
 
   const today = utcToBusinessTime(now).date;
   const from = businessTimeToUtc(today, "00:00");

@@ -39,6 +39,8 @@ export const leadColumns = {
   startsAt: events.startsAt,
   endsAt: events.endsAt,
   dateTbd: events.dateTbd,
+  // FLOW-775: internal events are never leads (no warnings, not listed).
+  internal: events.internal,
   mergedIntoLeadId: events.mergedIntoEventId,
   mergedAt: events.mergedAt,
   mergedBy: events.mergedBy,

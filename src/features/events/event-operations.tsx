@@ -27,7 +27,8 @@ import { LayoutItem } from "../../app/live-edit/layout-row";
 import { legacyProposalRedirect } from "../../../shared/proposals";
 import { StatusPill, StatusSelect } from "../../components/ui/status-pill";
 import { EventNotesBody } from "./event-notes";
-import { confirmLost } from "./record-confirm";
+import { askStatusReason, InternalTag, statusOptionsFor } from "./internal-event";
+import type { PaymentMethod } from "../../../shared/payments";
 import { useEventLeadCards } from "./event-lead";
 import { useUnsentCheck } from "./unsent-check";
 import "./event-detail.css";
@@ -143,35 +144,37 @@ export function EventOperationsPage() {
             label="Event status"
             value={e.status}
             includeEventStages
-            options={eventStatusSchema.options}
+            internal={Boolean(e.internal)}
+            options={statusOptionsFor(e)}
             onChange={async (value) => {
               setStatusError("");
               const status = eventStatusSchema.parse(value);
               // A record marked Lost keeps why (FLOW-375: the lead's lost reason).
               // FLOW-667: it asks to confirm; the reason is optional.
-              let reason = "";
-              if (status === "lost") {
-                const answer = await confirmLost({ name: e.title });
-                if (answer === null) return;
-                reason = answer;
-              }
-              // FLOW-395: P Sent or Closed before the proposal is sent or
-              // the contract signed asks first.
-              // FLOW-418: Closing asks for an optional payment method.
-              await unsent.check(e.id, status, async ({ paymentMethod }) => {
+              // FLOW-776: an internal event's Canceled asks with no reason box.
+              const reason = await askStatusReason(e, status);
+              if (reason === null) return;
+              const save = async ({ paymentMethod }: { paymentMethod?: PaymentMethod | null }) => {
                 try {
                   setEvent(await eventsApi.setStatus(e.id, { status, reason, paymentMethod }));
                 } catch (cause) {
                   setStatusError((cause as Error).message);
                 }
-              });
+              };
+              // FLOW-395: P Sent or Closed before the proposal is sent or
+              // the contract signed asks first (never for an internal event).
+              // FLOW-418: Closing asks for an optional payment method.
+              if (e.internal) await save({});
+              else await unsent.check(e.id, status, save);
             }}
           />
         ) : (
-          <StatusPill status={e.status} />
+          <StatusPill status={e.status} internal={Boolean(e.internal)} />
         )}
+        {/* FLOW-778: the record's warnings, a triangle right of the status. */}
+        {!e.internal && lead?.warnings}
+        {e.internal && <InternalTag />}
         {e.archivedAt && <span className="badge error"><T id="events.event-detail.archived">Archived</T></span>}
-        {lead?.warnings}
       </div>
       <ErrorText message={statusError} />
       {unsent.alert}
@@ -207,7 +210,7 @@ export function EventOperationsPage() {
     // Its clients.read gate stays: without it the block isn't rendered.
     has("details") && permissions.can("clients.read") && { id: "communication-log", name: "Communication log", section: "communication_log", open: false, body: <CommunicationLog target={{ eventId: e.id }} /> },
     // A status change reloads the status history too (FLOW-350).
-    has("history") && { id: "history", name: "History", section: "history", open: false, body: <EventHistorySection key={`history:${e.id}`} eventId={e.id} version={`${e.updatedAt}:${e.status}`} /> },
+    has("history") && { id: "history", name: "History", section: "history", open: false, body: <EventHistorySection key={`history:${e.id}`} eventId={e.id} version={`${e.updatedAt}:${e.status}`} internal={e.internal} /> },
   ]);
   const inventory = has("inventory") ? inventoryBlocks : [];
   return (

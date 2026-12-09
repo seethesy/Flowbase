@@ -7,7 +7,8 @@ import type { Role } from "../../../shared/access";
 import { taskRowState, type TaskSummary } from "../../../shared/tasks";
 import { useAuth } from "../../app/auth";
 import { useResource } from "../../app/useResource";
-import { Button, PageHeader, LoadingSkeleton, RoleText, ErrorText } from "../../components/shared";
+import { Button, PageHeader, LoadingSkeleton, RoleText, ErrorText, RecordBubble } from "../../components/shared";
+import { WarningTriangle } from "../events/record-warnings";
 import { RoundCheck } from "../../components/ui/round-check";
 import { StatusPill } from "../../components/ui/status-pill";
 import { roleLabel } from "../../services/users";
@@ -76,8 +77,13 @@ export function Dashboard() {
         {!!data.approvalsWaiting && <Block id="approvals" name="Waiting for your approval" w={12} h={4}><section className="dashboard-card dashboard-card--approvals" aria-label="Waiting for your approval"><LayoutHeader headerKey="approvals.title" name="Waiting for your approval header"><header><h2><T id="dashboard.home.waiting-for-your-approval">Waiting for your approval</T> <span data-testid="approvals-waiting">{data.approvalsWaiting}</span></h2><Link to={to("/inventory/order/approvals")}><T id="dashboard.home.review-approvals">Review</T></Link></header></LayoutHeader>
           <p className="muted"><T id="dashboard.home.approvals-hint">Order lists, proposals and profile changes that need your decision.</T></p></section></Block>}
         {data.myLeads !== null && <Block id="my-leads" name="My Leads" w={6} h={12}><section className="dashboard-card dashboard-card--leads"><LayoutHeader headerKey="my-leads.title" name="My Leads header"><header><h2><T id="dashboard.home.my-leads">My Leads</T> <span>{data.myLeads.length}</span></h2><Link to={to("/leads")}><T id="dashboard.home.view-all-leads">View all</T></Link></header></LayoutHeader>
-          <div className="dashboard-card__scroll"><table><thead><tr><th><T id="dashboard.home.client">Client</T></th><th><T id="dashboard.home.event">Event</T></th><th><T id="dashboard.home.date">Date</T></th><th><T id="dashboard.home.status">Status</T></th></tr></thead><tbody>{data.myLeads.map((lead) => <tr key={lead.id}>
-            <td><Link to={to(`/events/${lead.id}`)}>{lead.client || <T id="dashboard.home.unnamed-lead">Unnamed lead</T>}</Link></td><td>{lead.event && lead.eventId ? <Link to={to(`/events/${lead.eventId}`)}>{lead.event}</Link> : lead.event || "—"}</td><td>{day(lead.date)}</td><td><StatusPill status={lead.status} /></td>
+          <div className="dashboard-card__scroll"><table className="dashboard-leads"><thead><tr><th className="lead-warning-cell"><span className="sr-only"><T id="dashboard.home.warnings">Warnings</T></span></th><th><T id="dashboard.home.client">Client</T></th><th><T id="dashboard.home.event">Event</T></th><th><T id="dashboard.home.date">Date</T></th><th><T id="dashboard.home.status">Status</T></th></tr></thead><tbody>{data.myLeads.map((lead) => <tr key={lead.id} className={lead.warnings?.length ? "lead-needs-review" : undefined}>
+            {/* FLOW-777: the Leads table's rules: a triangle and a yellow row for a
+                warning, the client as a bubble, else the person as a link, else nothing. */}
+            <td className="lead-warning-cell">{!!lead.warnings?.length && <WarningTriangle warnings={lead.warnings}
+              footer={<T id="dashboard.home.open-to-dismiss">Open the record to dismiss.</T>} />}</td>
+            <td>{lead.clientId ? <RecordBubble kind="client" id={lead.clientId}>{lead.client}</RecordBubble>
+              : lead.client ? <Link to={to(`/events/${lead.id}`)}>{lead.client}</Link> : null}</td><td>{lead.event && lead.eventId ? <Link to={to(`/events/${lead.eventId}`)}>{lead.event}</Link> : lead.event || "—"}</td><td>{day(lead.date)}</td><td><StatusPill status={lead.status} /></td>
           </tr>)}</tbody></table>{!data.myLeads.length && <Empty><T id="dashboard.home.no-leads">No open leads assigned to you.</T></Empty>}</div></section></Block>}
         <Block id="my-tasks" name="My Tasks" w={6} h={12}><section className="dashboard-card dashboard-card--my-tasks"><LayoutHeader headerKey="my-tasks.title" name="My Tasks header"><header><h2><T id="dashboard.home.my-tasks">My Tasks</T> <span>{data.myTasks.filter((task) => task.status !== "done").length}</span></h2><Link to={to("/tasks?mine=true")}><T id="dashboard.home.view-all-tasks">View all</T></Link></header></LayoutHeader>
           <div className="dashboard-card__scroll"><TaskRows rows={data.myTasks} showAssignee={false} toggle={(task) => void toggle(task)} href={(id) => to(`/tasks/${id}`)} eventHref={(id) => to(`/events/${id}`)} /></div></section></Block>

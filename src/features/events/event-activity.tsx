@@ -1,6 +1,6 @@
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import type { HistoryEntry } from "../../../shared/audit";
-import { eventStatusDetailLabels, type EventStatus } from "../../../shared/core-records";
+import { eventStatusDetailLabels, internalStatusLabels, isInternalStatus, type EventStatus } from "../../../shared/core-records";
 import { formatBusinessDateTime } from "../../../shared/time";
 import { LoadMore, usePagedList } from "../../app/paging";
 import { Button, LoadingSkeleton, Section, ErrorText } from "../../components/shared";
@@ -54,6 +54,9 @@ const fieldLabels: Record<string, string> = {
   archivedAt: "Archived",
   // FLOW-436: a warning someone dismissed on the record.
   warningDismissed: "Warning dismissed",
+  // FLOW-775: turning Internal on, and the sales records that archived.
+  internal: "Internal event",
+  salesRecordsArchived: "Sales records archived",
 };
 const actionLabels: Record<HistoryEntry["action"], string> = {
   create: "Created",
@@ -115,11 +118,20 @@ function FailedPreparationSteps({ eventId }: { eventId: string }) {
   );
 }
 
+// FLOW-775: an internal event's statuses read Scheduled, Done and Canceled.
+function StatusName({ status, internal }: { status: EventStatus; internal?: boolean }) {
+  return internal && isInternalStatus(status)
+    ? <LabelT id="labels.internal-status" value={status}>{internalStatusLabels[status]}</LabelT>
+    : <LabelT id="labels.pipeline-status" value={status}>{eventStatusDetailLabels[status]}</LabelT>;
+}
+
 export function EventHistorySection({
   eventId,
   version,
+  internal,
 }: {
   eventId: string;
+  internal?: boolean;
   // The event's updatedAt: an edit on the page loads the history again.
   version: string;
 }) {
@@ -151,8 +163,8 @@ export function EventHistorySection({
             <li key={entry.id}>
               <strong>
                 {entry.from
-                  ? <><LabelT id="labels.pipeline-status" value={entry.from}>{eventStatusDetailLabels[entry.from]}</LabelT> → <LabelT id="labels.pipeline-status" value={entry.to}>{eventStatusDetailLabels[entry.to]}</LabelT></>
-                  : <T id="events.event-status-panel.created-as" values={{ eventStatusDetailLabels: <LabelT id="labels.pipeline-status" value={entry.to}>{eventStatusDetailLabels[entry.to]}</LabelT> }}>{"Created as {eventStatusDetailLabels}"}</T>}
+                  ? <><StatusName status={entry.from} internal={internal} /> → <StatusName status={entry.to} internal={internal} /></>
+                  : <T id="events.event-status-panel.created-as" values={{ eventStatusDetailLabels: <StatusName status={entry.to} internal={internal} /> }}>{"Created as {eventStatusDetailLabels}"}</T>}
               </strong>{" "}
               <small>
                 {stamp(entry.at)}

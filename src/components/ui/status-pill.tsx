@@ -1,15 +1,21 @@
 import type { HTMLAttributes } from "react";
 import { Dropdown } from "./Dropdown";
 import { pipelineLabels, pipelineOptions, type PipelineStatus } from "../../../shared/pipeline";
-import type { EventStatus } from "../../../shared/core-records";
+import { internalStatusLabels, isInternalStatus, type EventStatus } from "../../../shared/core-records";
 import { LabelT } from "../../app/copy";
 
 type DisplayStatus = PipelineStatus | Extract<EventStatus, "finished">;
 const extraLabels = { finished: "Finished" } as const;
 
-export function StatusPill({ status, ...props }: HTMLAttributes<HTMLSpanElement> & { status: DisplayStatus }) {
-  const label = statusLabel(status);
-  return <span {...props} className={["status-pill", `status-pill--${status}`, props.className].filter(Boolean).join(" ")}><LabelT id="labels.pipeline-status" value={status}>{label}</LabelT></span>;
+export function StatusPill({ status, internal = false, ...props }: HTMLAttributes<HTMLSpanElement> & { status: DisplayStatus; internal?: boolean }) {
+  return <span {...props} className={["status-pill", `status-pill--${status}`, props.className].filter(Boolean).join(" ")}><StatusText status={status} internal={internal} /></span>;
+}
+
+// FLOW-775: an internal event's statuses read Scheduled, Done and Canceled.
+function StatusText({ status, internal }: { status: DisplayStatus; internal: boolean }) {
+  return internal && isInternalStatus(status)
+    ? <LabelT id="labels.internal-status" value={status}>{internalStatusLabels[status]}</LabelT>
+    : <LabelT id="labels.pipeline-status" value={status}>{statusLabel(status)}</LabelT>;
 }
 
 // The status pill dropdown (FLOW-251 colors) on the shared Dropdown (FLOW-259).
@@ -17,8 +23,10 @@ export const statusPillClass = (status: string) => `status-pill status-pill--${s
 export function statusLabel(status: DisplayStatus): string {
   return status in extraLabels ? extraLabels[status as keyof typeof extraLabels] : pipelineLabels[status as PipelineStatus];
 }
-export function StatusSelect({ value, onChange, includeEventStages = false, options, disabled = false, label = "Status" }: {
+export function StatusSelect({ value, onChange, includeEventStages = false, options, disabled = false, label = "Status", internal = false }: {
   value: DisplayStatus;
+  // FLOW-775: an internal event's own status words.
+  internal?: boolean;
   onChange: (value: DisplayStatus) => void;
   includeEventStages?: boolean;
   options?: readonly DisplayStatus[];
@@ -36,7 +44,8 @@ export function StatusSelect({ value, onChange, includeEventStages = false, opti
     disabled={disabled}
     value={value}
     pill={statusPillClass}
-    options={all.map((status) => ({ value: status, label: <LabelT id="labels.pipeline-status" value={status}>{statusLabel(status)}</LabelT>, text: statusLabel(status), disabled: status === value && !choices.includes(value) }))}
+    options={all.map((status) => ({ value: status, label: <StatusText status={status} internal={internal} />,
+      text: internal && isInternalStatus(status) ? internalStatusLabels[status] : statusLabel(status), disabled: status === value && !choices.includes(value) }))}
     onValueChange={(next) => onChange(next as DisplayStatus)}
   />;
 }

@@ -10,7 +10,7 @@ import { forbidden } from "../../hono";
 import { can, leadScope } from "../../policy";
 import { inEventsHeading, visibleEvents } from "../events/events";
 import { leadDashboard, proposalTotalCents } from "../leads/lead-dashboard";
-import { visibleLeads } from "../leads/leads";
+import { notInternal, visibleLeads } from "../leads/leads";
 import { listInvoices } from "./invoices";
 
 // Sales › Overview (FLOW-708): the four tiles and the Needs action list. Each
@@ -25,7 +25,8 @@ export async function salesOverview(db: DbLike, actor: Actor, now = new Date()):
   const today = utcToBusinessTime(now).date;
   const monthStart = `${today.slice(0, 8)}01`;
   const nextMonth = addLocalDays(`${today.slice(0, 8)}28`, 4).slice(0, 8) + "01";
-  const leads = and(visibleLeads(actor), isNull(events.archivedAt));
+  // FLOW-775: internal events aren't sales records.
+  const leads = and(visibleLeads(actor), isNull(events.archivedAt), notInternal);
   const proposalsRead = can(actor, "proposals.read");
 
   // Booked this month: records whose status first became Closed this month.
@@ -65,6 +66,7 @@ export async function salesOverview(db: DbLike, actor: Actor, now = new Date()):
         visibleEvents(actor),
         isNull(events.archivedAt),
         inEventsHeading(),
+        notInternal,
         sql`${events.status} <> 'lost'`,
         gte(events.startsAt, now),
         lt(events.startsAt, new Date(now.getTime() + 7 * 86_400_000)),

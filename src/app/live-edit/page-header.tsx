@@ -19,6 +19,8 @@ export type PageHeaderProps = {
   // FLOW-694: after the eyebrow's page name ("Event · Editing"), and a line
   // under the title (the event's date, time, venue, guests and salesperson).
   eyebrowAside?: ReactNode;
+  // FLOW-776: the record's own kind in place of the page name ("Internal event").
+  recordName?: ReactNode;
   belowTitle?: ReactNode;
   children?: ReactNode;
   pageKey?: string;
@@ -51,7 +53,7 @@ function KeyedHeader(props: PageHeaderProps & { pageKey: string }) {
   const layout = usePageLayout(props.pageKey, [], null);
   return <HeaderView {...props} layout={layout} />;
 }
-function HeaderView({ title, titleAside, subtitle, eyebrow, eyebrowAside, belowTitle, children, layout }: PageHeaderProps & { layout: PageLayout | null }) {
+function HeaderView({ title, titleAside, subtitle, eyebrow, eyebrowAside, recordName, belowTitle, children, layout }: PageHeaderProps & { layout: PageLayout | null }) {
   const permissions = usePermissions();
   const state = layout?.doc?.pageHeader;
   const recordNames: Record<string, string> = {
@@ -61,7 +63,7 @@ function HeaderView({ title, titleAside, subtitle, eyebrow, eyebrowAside, belowT
     "inventory.order-detail": "Order list", "notes.doc": "Note", "inventory.detail": "Inventory item",
   };
   const nameDefault = (layout && recordNames[layout.pageKey]) ?? headerText(title);
-  const pageName = layout ? <T id={`page-header.${layout.pageKey}.name`}>{nameDefault}</T> : eyebrow ?? title;
+  const pageName = recordName ?? (layout ? <T id={`page-header.${layout.pageKey}.name`}>{nameDefault}</T> : eyebrow ?? title);
   // FLOW-731: the page name starts hidden when it only repeats the title; the
   // Admin can show it. Tables on the page read the title to do the same.
   const live = useLiveEdit();

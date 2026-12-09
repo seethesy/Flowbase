@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { forwardRef, useId, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { TriangleAlert } from "lucide-react";
 import {
@@ -11,20 +12,22 @@ import {
 } from "../../../shared/leads";
 import { FloatingPopover } from "../../app/live-edit/floating-popover";
 import { Allowed } from "../../app/permissions";
-import { T, LabelT } from "../../app/copy";
+import { T, LabelT, Plural } from "../../app/copy";
 import { Button, ErrorText } from "../../components/shared";
 import { leadsApi } from "../../services/leads";
 import { businessDate } from "../leads/lead-shared";
 import "../leads/leads.css";
 
-// A record's warnings (FLOW-436): one badge to the right of the page title
-// ("Needs review", or "2 warnings"), never inside a card. Clicking it lists why
-// each warning shows, with a Dismiss button for whoever may edit the lead. A
-// dismissal is for everyone and goes in the record's history.
+// A record's warnings (FLOW-436). FLOW-778: a small amber triangle right of
+// the Status dropdown (or pill) on the event and Operations pages. Hovering or
+// focusing it lists each warning and its causes; clicking it opens the list
+// with links and a Dismiss button for whoever may edit the lead. A dismissal is
+// for everyone and goes in the record's history.
 export function RecordWarnings({ lead, onChanged }: { lead: Lead; onChanged: (lead: Lead) => void }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const anchor = useRef<HTMLButtonElement>(null);
   const warnings = lead.warnings ?? [];
   if (!warnings.length) return null;
   const dismiss = async (warning: LeadWarning) => {
@@ -42,13 +45,8 @@ export function RecordWarnings({ lead, onChanged }: { lead: Lead; onChanged: (le
   };
   return (
     <span className="record-warnings">
-      <button type="button" className="badge warning record-warnings-badge" aria-haspopup="dialog" aria-expanded={open}
-        onClick={() => setOpen((current) => !current)}>
-        <TriangleAlert size={13} aria-hidden />{" "}
-        {warnings.length === 1
-          ? <LabelT id="labels.lead-warning" value={warnings[0].kind}>{leadWarningLabels[warnings[0].kind]}</LabelT>
-          : <T id="events.record-warnings.warnings" values={{ count: warnings.length }}>{"{count} warnings"}</T>}
-      </button>
+      <WarningTriangle ref={anchor} warnings={warnings} lead={lead} expanded={open} onClick={() => setOpen((current) => !current)}
+        footer={<T id="events.record-warnings.click-for-details">Click for details or to dismiss.</T>} />
       {open && (
         <FloatingPopover className="record-warnings-popover" label="Warnings" onClose={() => setOpen(false)}>
           <ul className="record-warnings-list">
@@ -71,6 +69,77 @@ export function RecordWarnings({ lead, onChanged }: { lead: Lead; onChanged: (le
       )}
     </span>
   );
+}
+
+// The warning triangle's accessible name: the one warning's label, or "2 warnings".
+export const warningsName = (warnings: readonly LeadWarning[]) =>
+  warnings.length === 1 ? leadWarningLabels[warnings[0].kind] : `${warnings.length} warnings`;
+
+// FLOW-777/778: the warning triangle, the same in the Leads, Pipeline and
+// Dashboard rows and beside a record's status. Hover or keyboard focus shows
+// each warning and its causes in plain words; the tip is drawn on the page's
+// top layer so a table's scroll box never cuts it. With onClick it is a button
+// (the record page opens the list); in a table it only shows the tip, and a
+// click opens the record as the rest of the row does.
+type TriangleProps = {
+  warnings: readonly LeadWarning[];
+  // The record's detail (duplicates by name); a table row has only the warnings.
+  lead?: Lead;
+  footer?: ReactNode;
+  onClick?: () => void;
+  expanded?: boolean;
+};
+export const WarningTriangle = forwardRef<HTMLButtonElement, TriangleProps>(function WarningTriangle(
+  { warnings, lead, footer, onClick, expanded },
+  ref,
+) {
+  const id = useId();
+  const [tip, setTip] = useState<{ top: number; left: number } | null>(null);
+  if (!warnings.length) return null;
+  const show = (event: { currentTarget: HTMLElement }) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    setTip({ top: rect.bottom + 6, left: Math.max(8, Math.min(rect.left, window.innerWidth - 300)) });
+  };
+  const hide = () => setTip(null);
+  const name = warningsName(warnings);
+  const handlers = { onMouseEnter: show, onMouseLeave: hide, onFocus: show, onBlur: hide, "aria-describedby": tip ? id : undefined };
+  const glyph = <TriangleAlert size={14} aria-hidden />;
+  return (
+    <>
+      {onClick ? (
+        <button ref={ref} type="button" className="warning-triangle" aria-label={name} aria-haspopup="dialog" aria-expanded={expanded}
+          onClick={() => { hide(); onClick(); }} {...handlers}>{glyph}</button>
+      ) : (
+        <span className="warning-triangle" tabIndex={0} role="img" aria-label={name} {...handlers}>{glyph}</span>
+      )}
+      {tip && !expanded && createPortal(
+        <div id={id} role="tooltip" className="warning-triangle-tip" style={{ top: tip.top, left: tip.left }}>
+          {warnings.map((warning) => (
+            <div key={warning.kind} className="warning-triangle-tip__warning">
+              <strong><LabelT id="labels.lead-warning" value={warning.kind}>{leadWarningLabels[warning.kind]}</LabelT></strong>
+              <ul>{warningCauses(warning, lead).map((cause, index) => <li key={index}>{cause}</li>)}</ul>
+            </div>
+          ))}
+          {footer && <p className="warning-triangle-tip__footer">{footer}</p>}
+        </div>,
+        document.body,
+      )}
+    </>
+  );
+});
+
+// Each cause in plain words. A duplicate names the other record when the
+// record's detail is loaded; a table row counts them ("1 other record").
+function warningCauses(warning: LeadWarning, lead?: Lead): ReactNode[] {
+  if (warning.kind === "needs_review")
+    return warning.causes.map((cause) => <LabelT id="labels.needs-review-cause" value={cause}>{needsReviewCauseLabels[cause as NeedsReviewCause] ?? cause}</LabelT>);
+  if (lead?.duplicates) {
+    const named = warning.causes.map((cause) => lead.duplicates?.find((duplicate) => duplicate.duplicateId === cause))
+      .flatMap((match) => match?.lead ? [match.lead.name ? `${match.lead.name} (${businessDate(match.lead.receivedAt)})` : ""] : match?.client ? [match.client.name] : [])
+      .filter(Boolean);
+    if (named.length === warning.causes.length) return named;
+  }
+  return [<Plural id="events.record-warnings.other-records" count={warning.causes.length} one="{count} other record" other="{count} other records" />];
 }
 
 // What prompted one cause, in plain words.

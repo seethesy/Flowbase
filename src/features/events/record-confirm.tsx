@@ -1,5 +1,7 @@
 import { T } from "../../app/copy";
 import { confirmDialog, promptDialog } from "../../components/shared/dialog";
+import { internalArchiveText, internalArchiveTotal } from "../../../shared/core-records";
+import { eventsApi } from "../../services/core";
 
 // FLOW-667: the questions Archive and Lost ask, the same on every screen that
 // offers them (event page, Operations page, Events tables, lead inbox).
@@ -25,3 +27,30 @@ export const confirmLost = (target: { name: string } | { count: number }) =>
     confirmLabel: <T id="events.confirm-lost.mark-lost">Mark lost</T>,
     cancelLabel: <T id="events.confirm-lost.cancel">Cancel</T>,
   });
+
+// FLOW-776: an internal event's Canceled asks to confirm, like Lost, with no
+// reason box. True to go ahead.
+export const confirmCanceled = (name: string) =>
+  confirmDialog({
+    title: <T id="events.confirm-canceled.title" values={{ name }}>{"Cancel {name}?"}</T>,
+    body: <p><T id="events.confirm-canceled.body">It stays on the calendar and in Events as Canceled.</T></p>,
+    confirmLabel: <T id="events.confirm-canceled.confirm">Mark canceled</T>,
+    cancelLabel: <T id="events.confirm-canceled.keep">Keep it</T>,
+  });
+
+// FLOW-776: turning Internal on for an event with proposals, an invoice or
+// payments names what will be archived first (FLOW-775 archives them).
+export const confirmMakeInternal = (archived: string) =>
+  confirmDialog({
+    title: <T id="events.confirm-internal.title">Make this an internal event?</T>,
+    body: <p><T id="events.confirm-internal.body" values={{ archived }}>{"{archived} will be archived. An internal event has no client, proposal or invoice, and stays off Leads, Pipeline and Sales."}</T></p>,
+    confirmLabel: <T id="events.confirm-internal.confirm">Archive and make internal</T>,
+    cancelLabel: <T id="events.confirm-internal.cancel">Cancel</T>,
+  });
+
+// True when turning Internal on may go ahead: nothing to archive, or the
+// person confirmed what will be.
+export async function confirmInternalSwitch(eventId: string) {
+  const counts = await eventsApi.internalArchive(eventId);
+  return internalArchiveTotal(counts) === 0 || confirmMakeInternal(internalArchiveText(counts));
+}

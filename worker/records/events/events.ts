@@ -23,7 +23,12 @@ import { canSeePayments } from "../../../shared/visibility";
 import {
   eventStatusDetailLabels,
   eventStatusLabels,
+  internalArchiveText,
+  internalStatusFor,
+  internalStatusLabels,
+  isInternalStatus,
   pastEventStatuses,
+  type InternalArchive,
   type EventPeriod,
   type EventStatus,
   type EventStatusChange,
@@ -74,6 +79,7 @@ import {
 import { findVisibleClient, getClient } from "../sales/clients";
 import { findVenue, venueAreaNames } from "../sales/venues";
 import { notDeleted } from "../settings/deleted";
+import { archiveSalesRecords } from "./internal-events";
 
 // Events (FLOW-55), the record everything else attaches to. A salesperson sees the
 // events assigned to them; other staff see events they lead or assist (F-01-03) and
@@ -193,6 +199,7 @@ async function toEvents(db: DbLike, rows: EventRow[]): Promise<FlowEvent[]> {
       eventNotes: row.eventNotes ?? null,
       paymentMethod: row.paymentMethod,
       status: row.status,
+      internal: row.internal,
       bookedAt: row.bookedAt?.toISOString() ?? null,
       planningStaleAt: row.planningStaleAt?.toISOString() ?? null,
       // FLOW-375: the record's lead details (contact details stay on the lead
@@ -243,6 +250,8 @@ export async function listEvents(
   );
   const search = filter.search?.trim();
   const statusesFound = search ? labelMatches(eventStatusLabels, search) : [];
+  // FLOW-775: an internal event's own words (Scheduled, Done, Canceled).
+  const internalFound = search ? labelMatches(internalStatusLabels, search) : [];
   const rows = await db
     .select()
     .from(events)
@@ -262,6 +271,8 @@ export async function listEvents(
         filter.to
           ? lt(events.startsAt, businessTimeToUtc(addLocalDays(filter.to, 1), "00:00"))
           : undefined,
+        // FLOW-775: Sales › Past and Lost events leave internal events out.
+        filter.period ? eq(events.internal, false) : undefined,
         filter.period
           ? and(lt(events.startsAt, businessTimeToUtc(utcToBusinessTime(new Date()).date, "00:00")),
             filter.period === "past"
@@ -275,7 +286,8 @@ export async function listEvents(
               sql`exists (select 1 from ${clients} where ${clients.id} = ${events.clientId} and ${contains(clients.name, search)})`,
               sql`exists (select 1 from ${venues} where ${venues.id} = ${events.venueId} and ${contains(venues.name, search)})`,
               sql`exists (select 1 from ${users} where ${users.id} = ${events.assignedSalespersonId} and ${contains(users.name, search)})`,
-              statusesFound.length ? inArray(events.status, statusesFound) : undefined,
+              statusesFound.length ? and(eq(events.internal, false), inArray(events.status, statusesFound)) : undefined,
+              internalFound.length ? and(eq(events.internal, true), inArray(events.status, internalFound)) : undefined,
             )
           : undefined,
         paging.where,
@@ -362,7 +374,7 @@ export async function getEventHub(
 ): Promise<EventHub> {
   const event = await getEvent(db, actor, id);
   const client =
-    clientScope(actor) === "none" || !event.client
+    clientScope(actor) === "none" || !event.client || event.internal
       ? null
       : await getClient(db, actor, event.client.id).catch((error: unknown) => {
           if (error instanceof ApiError && error.status === 404) return null;
@@ -373,6 +385,8 @@ export async function getEventHub(
     client,
     sections: builtSections.filter(
       (section) =>
+        // FLOW-775: an internal event has no client, proposals or payments.
+        !(event.internal && (section === "client" || section === "proposal" || section === "payments")) &&
         (section !== "client" || client !== null) &&
         (section !== "proposal" || can(actor, "proposals.read")) &&
         (section !== "payments" ||
@@ -445,6 +459,13 @@ async function resolveReferences(
   };
 }
 
+// FLOW-775: an internal event is Scheduled, Done or Canceled and has no client.
+const internalStatusMessage = "An internal event can only be Scheduled, Done or Canceled.";
+function refuseInternalInput(input: Pick<EventInput, "clientId" | "pocContactId">) {
+  if (input.clientId || input.pocContactId)
+    throw new ApiError(400, "INVALID_REQUEST", "An internal event has no client.");
+}
+
 const eventValues = (input: EventInput, actor: Actor) => ({
   title: input.title,
   ...instants(input),
@@ -488,12 +509,18 @@ export async function insertEvent(
   actor: Actor,
   input: EventInput,
 ): Promise<string> {
+  const internal = input.internal ?? false;
+  if (internal) refuseInternalInput(input);
+  // FLOW-775: an internal event starts at Scheduled (stored as Closed) unless it
+  // is made Done or Canceled; the default Inquiry is not one of its statuses.
+  const status = internal ? internalStatusFor(input.status) : input.status;
   const resolved = await resolveReferences(tx, actor, input);
   const [row] = await tx
     .insert(events)
     .values({
       ...eventValues(input, actor),
-      status: input.status,
+      status,
+      internal,
       address: resolved.address,
       assignedSalespersonId: resolved.salesperson,
       createdBy: actor.userId,
@@ -503,7 +530,7 @@ export async function insertEvent(
   await tx.insert(eventStatusHistory).values({
     eventId: row.id,
     fromStatus: null,
-    toStatus: input.status,
+    toStatus: status,
     createdBy: actor.userId,
     updatedBy: actor.userId,
   });
@@ -516,11 +543,12 @@ export async function insertEvent(
   });
   await emitDomainEvent(tx, { name: "event.created", entityId: row.id });
   // FLOW-398: created at P Creation, it starts with its proposal.
-  if (input.status === "p_creation") {
+  if (status === "p_creation") {
     const { startProposalAtPCreation } = await import("../sales/proposals");
     await startProposalAtPCreation(tx, actor, row.id);
   }
-  if (input.status === "finished") {
+  // FLOW-775: an internal event reaching Done makes no client or invoice.
+  if (status === "finished" && !internal) {
     const { ensureFinishedClient } = await import("../leads/client-link");
     await ensureFinishedClient(tx, actor, row.id);
     const { ensureEventInvoice } = await import("../sales/invoices");
@@ -556,11 +584,17 @@ export async function updateEvent(
   input: EventInput & Partial<Version>,
 ): Promise<FlowEvent> {
   // input.status is ignored here: status changes go through overrideEventStatus.
+  let archived: InternalArchive | undefined;
   await db.transaction(async (tx) => {
     // Authorized and version-checked against the current row, locked until this
     // save commits (FLOW-199, FLOW-186).
     const current = await lockVisibleEvent(tx, actor, id);
     requireVersion(current.updatedAt, input.updatedAt, "event");
+    // FLOW-775: an internal event has no client. The save that turns Internal
+    // on clears it; once internal, naming one is refused.
+    const internal = input.internal ?? current.internal;
+    if (internal && current.internal) refuseInternalInput(input);
+    if (internal) input = { ...input, clientId: null, pocContactId: null };
     const resolved = await resolveReferences(tx, actor, input, current);
     const before = await eventSnapshot(tx, id);
     const values = eventValues(input, actor);
@@ -568,6 +602,7 @@ export async function updateEvent(
       .update(events)
       .set({
         ...values,
+        internal,
         address: resolved.address,
         assignedSalespersonId: resolved.salesperson,
         // FLOW-375: a record with no date yet keeps that until its date or start
@@ -576,15 +611,18 @@ export async function updateEvent(
       })
       .where(eq(events.id, id));
     if (resolved.areas) await replaceAreas(tx, id, resolved.areas);
+    const made = internal && !current.internal ? await makeInternal(tx, actor, id) : null;
+    archived = made?.archived;
     const after = await eventSnapshot(tx, id);
     await writeAudit(tx, actor, {
       entityType: "event",
       entityId: id,
       action: "update",
-      before,
-      after,
+      before: made?.text ? { ...before, salesRecordsArchived: null } : before,
+      after: made?.text ? { ...after, salesRecordsArchived: made.text } : after,
     });
     await emitDomainEvent(tx, { name: "event.updated", entityId: id });
+    if (made) await moveToInternalStatus(tx, actor, id);
     const causes = [
       current.guestCount !== input.guestCount && "Guest count changed",
       current.servingsCount !== input.servingsCount && "Servings count changed",
@@ -604,7 +642,28 @@ export async function updateEvent(
     }
     await requestEventRecompute(tx, id);
   });
-  return getEvent(db, actor, id);
+  const event = await getEvent(db, actor, id);
+  return archived ? { ...event, internalArchived: archived } : event;
+}
+
+// FLOW-775: turning Internal on (Art's choice: allowed, after the app's
+// confirm). Inside the caller's transaction, with the event locked and its
+// internal flag already set: its proposals, invoice, payment schedule and
+// payments are archived (each with an audit row) and the event's History says
+// what was. Turning Internal off restores nothing.
+export async function makeInternal(tx: DbLike, actor: Actor, id: string) {
+  await tx.update(events).set({ clientId: null, pocContactId: null, updatedBy: actor.userId }).where(eq(events.id, id));
+  const archived = await archiveSalesRecords(tx, actor, id);
+  return { archived, text: internalArchiveText(archived) };
+}
+
+// FLOW-775: after Internal is turned on, the status moves to the nearest
+// internal one (anything before Closed is Scheduled, Finished Done, Lost Canceled).
+export async function moveToInternalStatus(tx: DbLike, actor: Actor, id: string) {
+  const current = await lockEvent(tx, id);
+  const to = internalStatusFor(current.status);
+  if (to !== current.status)
+    await changeStatus(tx, current, { to, reason: "Made an internal event.", manual: true, actor });
 }
 
 export async function setEventArchived(
@@ -644,6 +703,9 @@ async function changeStatus(
 ) {
   const from = current.status;
   const { to, reason, manual, actor } = change;
+  // FLOW-775: an internal event moves only among its three statuses.
+  if (current.internal && !isInternalStatus(to))
+    throw new ApiError(400, "INVALID_REQUEST", internalStatusMessage);
   const before = await eventSnapshot(tx, current.id);
   await tx
     .update(events)
@@ -697,6 +759,8 @@ async function changeStatus(
   // never syncs back, so nothing loops. Before P Creation starts a proposal, so
   // a record moved back to P Creation moves its open proposal rather than
   // starting a second one.
+  // FLOW-775: an internal event has no proposals, client or invoice.
+  if (current.internal) return;
   if (manual && actor) {
     const { syncProposalsFromEvent } = await import("../sales/proposals");
     await syncProposalsFromEvent(tx, actor, current.id, { to, reason });

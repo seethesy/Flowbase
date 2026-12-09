@@ -11,6 +11,8 @@ import {
   calendarFilterToParams,
   calendarListStatuses,
   calendarGroupStatuses,
+  calendarInternalChoices,
+  calendarInternalLabels,
   calendarLayerLabels,
   calendarLayers,
   calendarStatusGroup,
@@ -43,6 +45,7 @@ import { useMonthCells } from "./calendar-month";
 import { useEntryTooltip } from "./calendar-tooltip";
 import { weekRange, type WeekRange } from "./calendar-week";
 import { EventTable } from "./event-list";
+import { InternalTag } from "./internal-event";
 import { EventsHeading } from "./events-heading";
 import { NewEventButton } from "./new-event";
 import { LayoutItem, LayoutRow } from "../../app/live-edit/layout-row";
@@ -164,6 +167,7 @@ function renderEntry(arg: EventContentArg) {
       {arg.event.extendedProps.pending && <span className="calendar-dot" aria-hidden="true" />}
       {arg.timeText && <span className="fc-event-time">{arg.timeText}</span>}
       <span className="fc-event-title">{arg.event.title}</span>
+      {arg.event.extendedProps.internal && <InternalTag />}
     </div>
   );
 }
@@ -225,12 +229,14 @@ export function CalendarPage() {
   // FLOW-586: Clear empties the filters (layers stay), written to the address
   // so the role's default view doesn't come back.
   const filterKeys = ["status", "type", "owner", "staff", "venue"] as const;
+  // FLOW-776: Internal events (shown by default) clears back to shown.
   const filters: FilterState = {
-    value: Object.fromEntries(filterKeys.map((key) => [key, filter[key]])),
-    empty: Object.fromEntries(filterKeys.map((key) => [key, []])),
+    value: { ...Object.fromEntries(filterKeys.map((key) => [key, filter[key]])), internal: filter.internal ?? "shown" },
+    empty: { ...Object.fromEntries(filterKeys.map((key) => [key, []])), internal: "shown" },
     apply: (value) => set(calendarFilterToParams({
       ...current,
       ...Object.fromEntries(filterKeys.map((key) => [key, Array.isArray(value[key]) ? (value[key] as string[]) : []])),
+      internal: value.internal === "hidden" ? "hidden" : "shown",
     } as CalendarFilter)),
   };
   // The layers dropdown (FLOW-332): the calendar layers, and My Google Calendar
@@ -466,6 +472,20 @@ export function CalendarPage() {
           placeholder={<T id="calendar.calendar-page.all-venues">All venues</T>}
           options={venueOptions}
           onValueChange={(next) => setFilter("venue", next)}
+        />
+        {/* FLOW-776: internal events (FLOW-775) show unless hidden here. */}
+        <Dropdown
+          variant="filter"
+          aria-label="Internal events"
+          data-testid="calendar-internal"
+          value={filter.internal ?? "shown"}
+          className={filter.internal === "hidden" ? "is-filtering" : undefined}
+          options={calendarInternalChoices.map((value) => ({
+            value,
+            label: <LabelT id="labels.calendar-internal" value={value}>{calendarInternalLabels[value]}</LabelT>,
+            text: calendarInternalLabels[value],
+          }))}
+          onValueChange={(next) => set({ ...calendarFilterToParams(current), internal: next === "hidden" ? "hidden" : "" })}
         />
         <Dropdown
           multiple
@@ -707,6 +727,7 @@ function CalendarList({
         salespersonId: event.assignedSalespersonId,
         venueId: event.venue?.id ?? null,
         staffIds: staffIds.get(event.id) ?? [],
+        internal: event.internal,
       },
       filter,
       userId,

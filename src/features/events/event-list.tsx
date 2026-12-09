@@ -3,7 +3,8 @@ import { useUnsentCheck } from "./unsent-check";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { type ColumnDef } from "@tanstack/react-table";
-import { eventStatusLabels, eventStatusSchema, type EventInput, type FlowEvent } from "../../../shared/core-records";
+import { eventStatusLabelFor, eventStatusLabels, eventStatusSchema, internalStatusLabels, isInternalStatus, type EventInput, type FlowEvent } from "../../../shared/core-records";
+import type { PaymentMethod } from "../../../shared/payments";
 import { allPages, clientsApi, eventsApi, venuesApi } from "../../services/core";
 import { useResource } from "../../app/useResource";
 import { DataTable, DateTimeCell, dateTimeSortKey, RecordBubble, type TablePaging, type TableSearch, type TableSelection, ErrorText } from "../../components/shared";
@@ -14,7 +15,8 @@ import { calendarStatusGroup, calendarStatusGroupLabels } from "../../../shared/
 import { StatusPill, StatusSelect } from "../../components/ui/status-pill";
 import { mayOverrideStatus } from "../../../shared/policy";
 import { formatBusinessDate } from "../../../shared/time";
-import { confirmArchive, confirmLost } from "./record-confirm";
+import { confirmArchive } from "./record-confirm";
+import { askStatusReason, InternalTag, statusOptionsFor } from "./internal-event";
 import { Button } from "../../components/ui/button";
 import { Archive } from "lucide-react";
 
@@ -49,7 +51,11 @@ export async function saveEventFields(eventId: string, change: EventFieldChange)
   });
 }
 
-const eventBubble = (event: FlowEvent) => <RecordBubble kind="event" id={event.id}>{event.title}</RecordBubble>;
+// FLOW-776: an internal event has a small Internal tag beside its name.
+const eventBubble = (event: FlowEvent) => <>
+  <RecordBubble kind="event" id={event.id}>{event.title}</RecordBubble>
+  {event.internal && <>{" "}<InternalTag /></>}
+</>;
 const clientBubble = (event: FlowEvent) => event.client ? <RecordBubble kind="client" id={event.client.id}>{event.client.name}</RecordBubble> : "—";
 const venueBubble = (event: FlowEvent) => event.venue ? <RecordBubble kind="venue" id={event.venue.id}>{event.venue.name}</RecordBubble> : "—";
 
@@ -164,25 +170,29 @@ export function EventTable({
     {
       id: "status",
       header: "Status",
-      accessorFn: (event) => statusLabels[event.status],
+      accessorFn: (event) => eventStatusLabelFor(event),
       // FLOW-275: the status pill dropdown, for whoever may change it by hand
       // (Admin or the event's salesperson, as on the event page).
       cell: ({ row }) => actor && mayOverrideStatus(actor, row.original)
         ? <StatusSelect label={`Status for ${row.original.title}`} value={row.original.status} includeEventStages
-          options={eventStatusSchema.options}
+          internal={Boolean(row.original.internal)}
+          options={statusOptionsFor(row.original)}
           onChange={async (value) => {
             const status = eventStatusSchema.parse(value);
-            // FLOW-667: Lost asks to confirm, with an optional reason.
-            const reason = status === "lost" ? await confirmLost({ name: row.original.title }) : "";
+            // FLOW-667: Lost asks to confirm, with an optional reason; an
+            // internal event's Canceled asks with none (FLOW-776).
+            const reason = await askStatusReason(row.original, status);
             if (reason === null) return;
-            // FLOW-395: asks first when the proposal isn't sent or signed.
-            // FLOW-418: Closing asks for an optional payment method.
-            await unsent.check(row.original.id, status, async ({ paymentMethod }) => {
+            const save = async ({ paymentMethod }: { paymentMethod?: PaymentMethod | null }) => {
               try { await eventsApi.setStatus(row.original.id, { status, reason, paymentMethod }); onSaved?.(); }
               catch (cause) { setStatusError((cause as Error).message); }
-            });
+            };
+            // FLOW-395: asks first when the proposal isn't sent or signed.
+            // FLOW-418: Closing asks for an optional payment method.
+            if (row.original.internal) await save({});
+            else await unsent.check(row.original.id, status, save);
           }} />
-        : <StatusPill status={row.original.status} />,
+        : <StatusPill status={row.original.status} internal={Boolean(row.original.internal)} />,
     },
     archiveColumn,
   ];
@@ -201,9 +211,18 @@ export function EventTable({
     {
       id: "status",
       header: "Status",
-      accessorFn: (event) => { const group = calendarStatus(event); return group ? calendarStatusGroupLabels[group] : ""; },
+      accessorFn: (event) => {
+        if (event.internal && isInternalStatus(event.status)) return internalStatusLabels[event.status];
+        const group = calendarStatus(event);
+        return group ? calendarStatusGroupLabels[group] : "";
+      },
       cell: ({ row }) => {
         const group = calendarStatus(row.original);
+        // FLOW-776: an internal event reads Scheduled, Done or Canceled.
+        if (row.original.internal && isInternalStatus(row.original.status) && group)
+          return <span className={`status-pill status-pill--calendar-${group}`}>
+            <LabelT id="labels.internal-status" value={row.original.status}>{internalStatusLabels[row.original.status]}</LabelT>
+          </span>;
         return group ? <span className={`status-pill status-pill--calendar-${group}`}>
           <LabelT id="labels.calendar-status" value={group}>{calendarStatusGroupLabels[group]}</LabelT>
         </span> : null;
