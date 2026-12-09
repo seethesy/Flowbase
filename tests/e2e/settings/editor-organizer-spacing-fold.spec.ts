@@ -40,7 +40,11 @@ test("FLOW-533, FLOW-589 AC4: a Fields organizer's grid is set in its Grid tab a
   const tracks = await canvas.locator(".layout-card-grid-frame > .grid-row").first().evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(" ").length);
   expect(tracks).toBe(3);
   await saveAndExit(page);
-  // It saved, and view mode draws it.
+  // It saved, and view mode draws it once an event is picked (FLOW-769: People
+  // pick one is the default off the Event page).
+  const picker = page.locator('.page-grid[data-page-layout="venues.list"] [data-card-id]').getByRole("combobox", { name: "Pick an event" });
+  await picker.click();
+  await page.getByRole("option", { name: "Fall gala", exact: true }).click();
   const view = page.locator('.page-grid[data-page-layout="venues.list"] [data-card-id] .layout-boxes').first();
   await expect(view.locator(":scope > .grid-row")).toHaveCount(2);
 });

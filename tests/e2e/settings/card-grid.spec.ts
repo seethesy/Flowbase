@@ -293,8 +293,8 @@ test("Event details: one press selects a field box, the Content tab adds Guests 
   const card = page.locator('[data-field-card="event-facts"]');
   // AC4: the saved boxes show as saved, in their cells.
   const order = () => card.locator("[data-box-id]").evaluateAll((elements) => elements.map((element) => element.getAttribute("data-box-id")));
+  await expect(card.locator("[data-box-id]")).toHaveCount(3);
   const saved = await order();
-  expect(saved).toHaveLength(3);
 
   await edit(page);
   const editor = page.getByRole("group", { name: "Fields of event-facts", exact: true });
@@ -328,6 +328,7 @@ test("Event details: one press selects a field box, the Content tab adds Guests 
   await save(page);
 
   await expect(card.locator("[data-box-id]").filter({ hasText: "Guests" })).toBeVisible();
+  await expect(card.locator("[data-box-id]")).toHaveCount(4);
   // The three saved boxes keep their ids and order; Guests joined after them.
   expect((await order()).slice(0, 3)).toEqual(saved);
 });
