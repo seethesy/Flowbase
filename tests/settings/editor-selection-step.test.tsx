@@ -66,6 +66,24 @@ describe("FLOW-578: a press selects the organizer first, then the element inside
     expect(pressTarget($("b"))).toBe($("fields"));
   });
 
+  // FLOW-770: a record page's field card (Event details): one press on a field box selects it.
+  it("selects a field card's box in one press; its frame or header selects the card (FLOW-770 AC3)", () => {
+    document.body.innerHTML = `
+      <div id="details" data-grid-key="page:p" data-slot-key="0.0">
+        <h2 id="header">Event details</h2>
+        <div id="guests" data-grid-key="card:f" data-slot-key="0.0" data-select-direct="true"><b id="guests-text">120</b></div>
+        <div id="venue" data-grid-key="card:f" data-slot-key="0.1" data-select-direct="true">Maple Hall</div>
+      </div>`;
+    const $ = (id: string) => document.getElementById(id)!;
+    expect(pressTarget($("guests-text"))).toBe($("guests"));
+    expect(pressTarget($("header"))).toBe($("details"));
+    select($("guests"));
+    expect(pressTarget($("venue"))).toBe($("venue"));
+    expect(pressTarget($("header"))).toBe($("details"));
+    select($("details"));
+    expect(pressTarget($("guests-text"))).toBe($("guests"));
+  });
+
   it("one of a multi-selection counts as selected", () => {
     const $ = page();
     $("fields").setAttribute("data-grouped", "true");

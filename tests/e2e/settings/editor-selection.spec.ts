@@ -8,7 +8,7 @@ import { inspector, startEditing } from "../live-edit";
 
 // On the real Worker and database, at 1280×800 with the editor open:
 // FLOW-578: the first click selects the organizer, a second the element inside
-// it; a click on empty space or Esc clears the selection; Enter, Tab and Esc
+// it (FLOW-770: a record page's field card's boxes take the first click); a click on empty space or Esc clears the selection; Enter, Tab and Esc
 // step in and out from the keyboard.
 // FLOW-579: the row bar sits flush on the row's top edge and shares its hover
 // area, and the bar's text is 13 px (size labels 11 px). FLOW-760: the mini
@@ -54,11 +54,11 @@ async function seedBar(page: Page) {
   await startEditing(page);
 }
 
-test("FLOW-578 AC1, AC2: one click on a field selects its organizer, a second the field; then another field in one click", async ({ page }) => {
+// FLOW-770 changed FLOW-578 AC1 for a record page's field card: one click on
+// a field selects the field (an organizer's elements still take two clicks,
+// tests/settings/editor-selection-step.test.tsx).
+test("FLOW-578 AC2, FLOW-770 AC3: one click on a field of Event details selects the field; then another field in one click", async ({ page }) => {
   await seed(page);
-  await clickField(page, 1);
-  await isSelected(details(page));
-  await notSelected(fields(page).nth(1));
   await clickField(page, 1);
   await isSelected(fields(page).nth(1));
   await notSelected(details(page));

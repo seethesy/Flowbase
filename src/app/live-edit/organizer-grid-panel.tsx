@@ -9,6 +9,7 @@ const GridTab = lazy(() => import("./grid-map").then((module) => ({ default: mod
 import { variantNames } from "./text-variants";
 import { useEditor } from "./editor-context";
 import { cardSourceKey } from "../../../shared/card-source";
+import { EditingExample, useCardRows } from "../../components/custom-card";
 
 const CardGridEditor = lazy(() => import("./card-grid-editor"));
 
@@ -77,11 +78,18 @@ export function OrganizerGridTab({ gridKey, container, source, onChange }: { gri
 // selected: the card grid editor's guides, rows and cells, without its own
 // add menus (the Content tab's "+ Add" and each empty cell's "+" add).
 export const organizerGridLabel = (name: string) => `Inside ${name}`;
-export function OrganizerCanvas({ name, title, container, source, onChange }: { name: string; title: string; container: BoxGrid; source: SourceKey; onChange: (next: BoxGrid) => void }) {
+export function OrganizerCanvas({ name, title, container, source, onChange, card, cardId, pageKey, record }: {
+  name: string; title: string; container: BoxGrid; source: SourceKey; onChange: (next: BoxGrid) => void;
+  // FLOW-769: the organizer's card, so its boxes show real values (the record
+  // it shows, or an example one) instead of "—".
+  card: CardConfig; cardId: string; pageKey: string; record: { source: SourceKey; id: string } | null;
+}) {
+  const { rows, editingName } = useCardRows(card, cardId, pageKey, record, true);
   return (
     <div className="layout-organizer-canvas">
       <Suspense fallback={null}>
-        <CardGridEditor label={organizerGridLabel(name)} title={title || undefined} source={source} container={container} onChange={onChange} addFields={false} adds={false} />
+        <CardGridEditor label={organizerGridLabel(name)} title={title || undefined} source={source} container={container} onChange={onChange} addFields={false} adds={false}
+          row={rows.data?.[0] ?? null} note={editingName ? <EditingExample name={editingName} /> : undefined} />
       </Suspense>
     </div>
   );

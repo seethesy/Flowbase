@@ -492,9 +492,13 @@ function schemasFor<G extends z.ZodType>(grid: G) {
       sort: z.object({ field: z.string().max(60), dir: z.enum(["asc", "desc"]) }).strict().optional(),
       limit: z.number().int().min(1).max(MAX_CARD_ROWS).default(10),
       display,
-      // FLOW-585: a Fields organizer over a main list lets each viewer pick the
-      // record it shows (shared/record-picker.ts). Absent: off.
+      // FLOW-585's "Show a record picker", retired by FLOW-769: read and
+      // ignored (a Fields organizer over a main list always offers the picker
+      // unless it shows one record, `record`; shared/record-picker.ts).
       picker: z.boolean().optional(),
+      // FLOW-769: Which record is Always the same one: the record shown. Absent:
+      // People pick one.
+      record: z.string().uuid().optional(),
       // FLOW-580: a Card or Note organizer (content, no rows); absent: Fields
       // (a boxes display) or Table (a table display).
       organizer: z.enum(["card", "note"]).optional(),

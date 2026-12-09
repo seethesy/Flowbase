@@ -351,21 +351,37 @@ in cards.
   editor (no longer a Deleted panel entry). A card with no heading shows no
   Title. A built-in card's block heading (`BlockHeading`, key
   `layout.block-heading.<page>.<block>`) shows only where the Admin renamed it.
-- **Record picker** (FLOW-585, `shared/record-picker.ts`): a Fields organizer
-  over a main list (`source.type: "list"`, boxes) has no record to show off
-  its source's record page. Its Content tab then offers **Show a record
-  picker** (`card.picker`; never on a Card or Note organizer); it isn't offered on that source's own record page
-  (an Events Fields organizer on an Event page) nor for sources without a
-  record list (Working Staff and the Settings sources; `recordPickerNouns`
-  lists the rest). Viewers see "Showing [record ⌄]" at the top of the
-  organizer (`RecordPicker`, `src/components/record-picker.tsx`): a searchable
-  list from the source's own list API as the viewer (`contains` on its
-  `titleField`, 20 at a time), so it lists only records the viewer may see.
-  The pick loads the record's detail with the organizer's fields. It is kept
-  per person, page and organizer in `localStorage`
-  (`flowbase.record-pick.<user>.<page>.<card>`). With no pick, or a pick that
-  is gone or no longer theirs to see (404/403), the organizer shows "Pick an
-  event" (`layout.record-picker.empty`).
+- **Which record** (FLOW-585, FLOW-769, `shared/record-picker.ts`): a Fields
+  organizer over a main list of records (`source.type: "list"`, boxes; not
+  Working Staff or the Settings sources, `recordPickerNouns` lists the rest;
+  never a Card or Note organizer) shows one record, so its Content tab has no
+  Which rows, Sort or Rows and no Preview. On its source's own record page (an
+  Events Fields organizer on an Event page) it shows that page's record and
+  says so ("Shows this page's record."). Elsewhere its Content tab's **Which
+  record** chooses:
+  - **People pick one** (the default, `card.record` absent): viewers see
+    "Showing [record ⌄]" at the top of the organizer (`RecordPicker`,
+    `src/components/record-picker.tsx`): a searchable list from the source's
+    own list API as the viewer (`contains` on its `titleField`, 20 at a time),
+    so it lists only records the viewer may see. The pick loads the record's
+    detail with the organizer's fields. It is kept per person, page and
+    organizer in `localStorage` (`flowbase.record-pick.<user>.<page>.<card>`).
+    With no pick, or a pick that is gone or no longer theirs to see (404/403),
+    the organizer shows "Pick an event" (`layout.record-picker.empty`).
+    FLOW-585's **Show a record picker** switch (`card.picker`) is retired: it is
+    still read and ignored, so an organizer saved without it shows the picker
+    too, never the list's first row; the next change drops it.
+  - **Always the same one** (`card.record`): the Admin picks the record in the
+    Content tab; every viewer sees it, loaded as the viewer, and one who may
+    not see it gets "The record this card shows is gone, or isn't yours to
+    see." (`layout.custom-card.record-unavailable`).
+  While editing, the organizer's boxes show real values (`useCardRows` in
+  `custom-card.tsx`, shared by `CustomCard` and `OrganizerCanvas`): the chosen
+  record or, when people pick, the editor's own pick else the source's first
+  record by name (`recordExamplePath`), under a "Showing while you edit:
+  <record>" line (`layout.custom-card.editing-example`). Other Fields
+  organizers show their first row there. Each field in the Fields list has
+  **Show label** (`labelHidden`).
 - **Built-in cards** that list records (`builtinCards`, FLOW-279/281/392) edit in
   place: their Content tab saves `data` (filters, sort, rows, columns or boxes)
   on the builtin block, the card then renders through the custom-card path with
@@ -431,7 +447,15 @@ in cards.
   never changes. Every field box has Hide and Delete, `required` fields
   included (FLOW-431): the card's edit form then doesn't show it and saving
   keeps its value, while New forms still ask for it. A box's label hides with
-  "Show the field's label" (`labelHidden`).
+  "Show the field's label" (`labelHidden`). In live edit a field card works
+  like a Fields organizer (FLOW-770): its block's Content tab lists its fields
+  (each with **Show label**), and **+ Add a field** and **+ Add text** put the
+  new box into the card's first empty cell at once, else a new row at its
+  bottom (`field-card-content.tsx`; the card tells the page grid editor its
+  default fields through `FieldCardRegistry`); **Reset fields** is there too.
+  The card's canvas has no Add menus. One press on a field box selects that
+  box (`data-select-direct`, below); a press on the card's frame or header
+  selects the card.
 - **Card edit** (FLOW-607 to 610 on the client, venue, vendor, inventory
   item, recipe, SOP, staff, task and invoice pages; the event page had it
   from FLOW-601 until FLOW-694 gave it one page-wide **Edit** left of
@@ -798,7 +822,8 @@ the element's wrapper; the look reaches the card inside (`globals.css`).
   selects the **element** under the pointer; while the organizer (or anything
   in it) is selected, a click selects another of its elements directly. The
   same holds in a cell's stack and for an organizer in another organizer's
-  grid. A click on empty page space (between rows, including a row's lower
+  grid. The exception is a record page's field card (FLOW-770): one click on
+  one of its field boxes selects that box at once (`DIRECT`). A click on empty page space (between rows, including a row's lower
   edge when it isn't dragged, or beside the grid) clears the selection: the inspector shows "Nothing selected" and the mini toolbar and
   the row's quick actions close. Keyboard: focus selects an organizer; **Enter**
   steps into the selected organizer (its first element), **Tab** / Shift+Tab

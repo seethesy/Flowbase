@@ -5,7 +5,7 @@ import { seedUsers } from "../../../worker/db/seed";
 import type { LayoutBlock } from "../../../shared/layout";
 import { recordPickerSearchPath } from "../../../shared/record-picker";
 import { editBlock, putLayout, row, rowsDoc, save, viewBlock } from "./page-grid-helpers";
-import { inspectorTab, select, startEditing } from "../live-edit";
+import { addCard, inspectorTab, select, startEditing } from "../live-edit";
 import { expectNoCrowding } from "../no-crowding";
 
 // FLOW-585 on the real Worker and database: a Fields organizer off its
@@ -49,15 +49,11 @@ test.beforeEach(async ({ page }) => {
   await page.goto("/#/");
 });
 
-test("AC1, AC2: an Admin turns the picker on; typing part of a name and choosing it fills the fields, and a reload keeps it", async ({ page }) => {
+// FLOW-769 AC1, AC4: People pick one is the default, so an organizer saved
+// before it without FLOW-585's switch shows the picker, not the first row.
+test("AC1, AC2 (FLOW-769 AC1, AC4): an organizer saved with no picker shows it; typing part of a name and choosing it fills the fields, and a reload keeps it", async ({ page }) => {
   await seed(page, DASHBOARD);
   await page.reload();
-  await startEditing(page);
-  await select(page, editBlock(page, DASHBOARD, "event-pick"), "Event details");
-  const content = await inspectorTab(page, "Content");
-  await content.getByRole("checkbox", { name: "Show a record picker" }).check();
-  await save(page);
-
   const card = viewBlock(page, DASHBOARD, "event-pick");
   await expect(card.getByRole("paragraph").filter({ hasText: "Pick an event" })).toBeVisible();
   await expect(card.locator(".layout-box--field")).toHaveCount(0);
@@ -73,14 +69,77 @@ test("AC1, AC2: an Admin turns the picker on; typing part of a name and choosing
   await expect(card.locator(".layout-box--field").filter({ hasText: "Guests" })).toContainText("120");
 });
 
-test("AC3: an Events Fields organizer on an Event page isn't offered the picker", async ({ page }) => {
+test("FLOW-769 AC1: a new Fields organizer on the dashboard defaults to People pick one and shows the picker on the page", async ({ page }) => {
+  await startEditing(page);
+  const content = await addCard(page, "Fields");
+  await expect(content.getByRole("radio", { name: "People pick one" })).toBeChecked();
+  await expectNoCrowding(content.getByRole("group", { name: "Which record" }));
+  await save(page);
+  await expect(page.getByRole("combobox", { name: "Pick an event" })).toHaveCount(1);
+  await expect(page.getByRole("paragraph").filter({ hasText: "Pick an event" })).toBeVisible();
+});
+
+test("FLOW-769 AC1, AC3, AC5: a new Fields organizer defaults to People pick one; selected, its boxes show an example event's values", async ({ page }) => {
+  await seed(page, DASHBOARD);
+  await page.reload();
+  await startEditing(page);
+  await select(page, editBlock(page, DASHBOARD, "event-pick"), "Event details");
+  const content = await inspectorTab(page, "Content");
+  const which = content.getByRole("group", { name: "Which record" });
+  await expect(which.getByRole("radio", { name: "People pick one" })).toBeChecked();
+  await expect(which.getByRole("radio", { name: "Always the same one" })).not.toBeChecked();
+  await expect(content.getByRole("group", { name: "Which rows" })).toHaveCount(0);
+  await expect(content.getByRole("combobox", { name: "Sort by" })).toHaveCount(0);
+  // AC5: each field row reads "Show label".
+  await expect(content.getByRole("list", { name: "Shown fields, in order" }).getByText("Show label", { exact: true })).toHaveCount(2);
+  // AC3: real values (the first event by name) and the line naming it, no "—".
+  const inner = editBlock(page, DASHBOARD, "event-pick");
+  await expect(inner.getByRole("note")).toHaveText("Showing while you edit: Fall gala");
+  await expect(inner.locator(".layout-box--field").filter({ hasText: "Guests" })).toContainText("120");
+  await expect(inner.locator(".layout-box--field").filter({ hasText: "—" })).toHaveCount(0);
+  await expectNoCrowding(inner.locator(".layout-card-grid"));
+  await expectNoCrowding(which);
+});
+
+test("FLOW-769 AC2: Always the same one shows the Admin's event to every viewer", async ({ page, browser }) => {
+  await seed(page, DASHBOARD);
+  await page.reload();
+  await startEditing(page);
+  await select(page, editBlock(page, DASHBOARD, "event-pick"), "Event details");
+  const content = await inspectorTab(page, "Content");
+  await content.getByRole("radio", { name: "Always the same one" }).check();
+  const pick = content.getByRole("combobox", { name: "Pick an event" });
+  await pick.click();
+  await page.getByRole("searchbox", { name: "Search options" }).fill("brunch");
+  await page.getByRole("option", { name: "Spring brunch", exact: true }).click();
+  await expect(pick).toHaveText("Spring brunch");
+  await expect(editBlock(page, DASHBOARD, "event-pick").getByRole("note")).toHaveText("Showing while you edit: Spring brunch");
+  await save(page);
+
+  const card = viewBlock(page, DASHBOARD, "event-pick");
+  await expect(card.getByRole("combobox", { name: "Pick an event" })).toHaveCount(0);
+  await expect(card.locator(".layout-box--field").filter({ hasText: "Guests" })).toContainText("45");
+
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const viewer = await context.newPage();
+  await mockBrowserAuth(viewer, { userId: salesperson.id });
+  await viewer.goto("/#/");
+  const theirs = viewBlock(viewer, DASHBOARD, "event-pick");
+  await expect(theirs.locator(".layout-box--field").filter({ hasText: "Guests" })).toContainText("45");
+  await expect(theirs.getByRole("combobox", { name: "Pick an event" })).toHaveCount(0);
+  await context.close();
+});
+
+test("AC3: an Events Fields organizer on an Event page has no Which record and shows that page's event", async ({ page }) => {
   await seed(page, "events.detail");
-  await page.goto(`/#/events/${fallGala().id}`);
+  await page.goto(`/#/events/${springBrunch().id}`);
+  await expect(viewBlock(page, "events.detail", "event-pick").locator(".layout-box--field").filter({ hasText: "Guests" })).toContainText("45");
   await startEditing(page);
   await select(page, editBlock(page, "events.detail", "event-pick"), "Event details");
   const content = await inspectorTab(page, "Content");
   await expect(content.getByRole("combobox", { name: "Shows" })).toBeVisible();
-  await expect(content.getByRole("checkbox", { name: "Show a record picker" })).toHaveCount(0);
+  await expect(content.getByRole("group", { name: "Which record" })).toHaveCount(0);
+  await expect(content.getByText("Shows this page's record.")).toBeVisible();
 });
 
 test("AC4: a salesperson's picker lists only their own events", async ({ page, browser }) => {
