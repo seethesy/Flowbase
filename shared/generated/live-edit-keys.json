@@ -468,6 +468,7 @@
     "dashboard.home.no-tasks": [],
     "dashboard.home.no-upcoming-events": [],
     "dashboard.home.no-working-staff": [],
+    "dashboard.home.open-to-dismiss": [],
     "dashboard.home.overdue": [],
     "dashboard.home.pick-up": [],
     "dashboard.home.position": [],
@@ -477,7 +478,6 @@
     "dashboard.home.status": [],
     "dashboard.home.title": [],
     "dashboard.home.unassigned": [],
-    "dashboard.home.unnamed-lead": [],
     "dashboard.home.upcoming-events": [],
     "dashboard.home.venue": [],
     "dashboard.home.view-all-events": [],
@@ -485,6 +485,7 @@
     "dashboard.home.view-all-staff": [],
     "dashboard.home.view-all-tasks": [],
     "dashboard.home.waiting-for-your-approval": [],
+    "dashboard.home.warnings": [],
     "dashboard.home.working-staff": [],
     "document-page.change-log.empty": [],
     "document-page.change-log.someone": [],
@@ -1221,6 +1222,18 @@
     "events.confirm-archive.title": [
       "name"
     ],
+    "events.confirm-canceled.body": [],
+    "events.confirm-canceled.confirm": [],
+    "events.confirm-canceled.keep": [],
+    "events.confirm-canceled.title": [
+      "name"
+    ],
+    "events.confirm-internal.body": [
+      "archived"
+    ],
+    "events.confirm-internal.cancel": [],
+    "events.confirm-internal.confirm": [],
+    "events.confirm-internal.title": [],
     "events.confirm-lost.cancel": [],
     "events.confirm-lost.mark-lost": [],
     "events.confirm-lost.reason": [],
@@ -1269,6 +1282,7 @@
     "events.event-detail.guests-count.other": [
       "count"
     ],
+    "events.event-detail.internal-event": [],
     "events.event-detail.more": [],
     "events.event-detail.no-access": [],
     "events.event-detail.no-client": [],
@@ -1317,6 +1331,9 @@
       "filled",
       "total"
     ],
+    "events.internal-switch.hint": [],
+    "events.internal-switch.label": [],
+    "events.internal-tag": [],
     "events.navigation.operations": [],
     "events.new-event.address-hint": [],
     "events.new-event.all-filled": [],
@@ -1342,6 +1359,7 @@
       "count"
     ],
     "events.new-event.later": [],
+    "events.new-event.later-internal": [],
     "events.new-event.no-client": [],
     "events.new-event.no-venue": [],
     "events.new-event.optional-heading": [],
@@ -1375,6 +1393,7 @@
     "events.quick-client.phone.placeholder": [],
     "events.quick-client.possible-duplicate": [],
     "events.record-warnings.a-record-you-cant-see": [],
+    "events.record-warnings.click-for-details": [],
     "events.record-warnings.dismiss": [],
     "events.record-warnings.looks-like-client": [
       "name"
@@ -1383,7 +1402,10 @@
       "name",
       "received"
     ],
-    "events.record-warnings.warnings": [
+    "events.record-warnings.other-records.one": [
+      "count"
+    ],
+    "events.record-warnings.other-records.other": [
       "count"
     ],
     "events.salesperson.choose": [],
@@ -2307,6 +2329,7 @@
     "leads.inbox.beo-version": [
       "version"
     ],
+    "leads.inbox.column.warnings": [],
     "leads.inbox.deselect-all": [],
     "leads.inbox.eyebrow": [],
     "leads.inbox.inquiry": [],
@@ -2314,13 +2337,12 @@
       "count"
     ],
     "leads.inbox.lead-dashboard": [],
-    "leads.inbox.needs-review": [],
     "leads.inbox.new-lead": [],
+    "leads.inbox.open-to-dismiss": [],
     "leads.inbox.owner-count": [
       "count"
     ],
     "leads.inbox.owner.unassigned": [],
-    "leads.inbox.possible-duplicate": [],
     "leads.inbox.search-placeholder": [],
     "leads.inbox.select-all": [],
     "leads.inbox.source-count": [
@@ -4712,6 +4734,7 @@
     "labels.beo-list-when.",
     "labels.beo-part.",
     "labels.beo-status.",
+    "labels.calendar-internal.",
     "labels.calendar-layer.",
     "labels.calendar-status.",
     "labels.client-kind.",
@@ -4724,6 +4747,7 @@
     "labels.hold-status.",
     "labels.import-new-lead.",
     "labels.import-outcome.",
+    "labels.internal-status.",
     "labels.item-kind.",
     "labels.jurisdiction.",
     "labels.kitchen-display.",

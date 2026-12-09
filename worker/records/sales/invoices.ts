@@ -70,6 +70,8 @@ export async function ensureEventInvoice(db: DbLike, actor: Actor | null, eventI
   if (existing) return existing;
   const [event] = await db.select().from(events).where(eq(events.id, eventId));
   if (!event) throw notFound("Event");
+  // FLOW-775: an internal event has no invoice.
+  if (event.internal) throw new ApiError(400, "INTERNAL_EVENT", "An internal event has no invoice.");
   const [active] = await db.select({ version: proposalVersions }).from(proposals)
     .leftJoin(proposalVersions, eq(proposalVersions.id, proposals.currentVersionId))
     .where(and(eq(proposals.eventId, eventId), eq(proposals.active, true), isNull(proposals.archivedAt)));

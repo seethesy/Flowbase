@@ -23,6 +23,7 @@ import { scheduleApi } from "../../services/schedule";
 import { useBusinessSettings } from "../../services/settings";
 import { queryClient } from "../../app/queryClient";
 import { optimistic } from "../../app/optimistic";
+import { confirmInternalSwitch } from "../events/record-confirm";
 import { PersonPicker } from "./person-picker";
 
 // Staffing › Schedule's List view (FLOW-617): one row per event with Date, Event
@@ -198,7 +199,11 @@ function SheetRow({ event, index, selected, focus, staff, availability, person, 
         <SaveOnBlur grow aria-label="Event name" className="sheet-title" value={event.title} autoFocus={focus}
           onSave={(title) => title && edit({ title })} />
         <label className="sheet-internal">
-          <RoundCheck checked={event.internal} onChange={(change) => edit({ internal: change.target.checked })} />
+          <RoundCheck checked={event.internal} onChange={async (change) => {
+            const on = change.target.checked;
+            if (on && !(await confirmInternalSwitch(event.id))) return;
+            edit({ internal: on });
+          }} />
           <T id="staffing-sheet.event.internal">Internal</T>
         </label>
         <ul className="sheet-phases">

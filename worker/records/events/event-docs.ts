@@ -48,6 +48,9 @@ const proposalUrl = (id: string, hasVersion: boolean) => (hasVersion ? proposalP
 
 export async function getEventDocs(db: Db, actor: Actor, eventId: string): Promise<EventDocs> {
   const event = await getEvent(db, actor, eventId);
+  // FLOW-775: an internal event's Documents menu has its BEO only.
+  if (event.internal)
+    return { proposal: none(false), contract: none(false), payment: none(false), beo: await beoLink(db, actor, event), invoice: none(false) };
   const proposalAllowed = can(actor, "proposals.read");
   let proposal = none(proposalAllowed, mayCreate.proposal(actor, event));
   let contract = none(proposalAllowed);
@@ -100,15 +103,7 @@ export async function getEventDocs(db: Db, actor: Actor, eventId: string): Promi
     if (scheduled || received) payment = { allowed: true, url: `/events/${eventId}?tab=payments`, external: false };
   }
 
-  const beoAllowed = can(actor, "beos.read");
-  let beo = none(beoAllowed, mayCreate.beo(actor, event));
-  if (beoAllowed) {
-    const [row] = await db.select({ id: beos.id, updatedAt: beos.updatedAt }).from(beos)
-      .where(and(eq(beos.eventId, eventId), isNull(beos.archivedAt)))
-      .orderBy(desc(beos.createdAt)).limit(1);
-    // A BEO has no versions: its state is when it last changed (FLOW-695).
-    if (row) beo = { allowed: true, url: beoUrl(eventId, row.id), external: false, version: null, at: row.updatedAt.toISOString() };
-  }
+  const beo = await beoLink(db, actor, event);
 
   // FLOW-681: the event's invoice (one per event), for those who see invoices.
   const invoiceVisible = invoiceAllowed(actor, event);
@@ -123,6 +118,17 @@ export async function getEventDocs(db: Db, actor: Actor, eventId: string): Promi
   return { proposal, contract, payment, beo, invoice };
 }
 
+async function beoLink(db: Db, actor: Actor, event: EventForDocs & { id: string }): Promise<EventDocLink> {
+  const beoAllowed = can(actor, "beos.read");
+  if (!beoAllowed) return none(false, mayCreate.beo(actor, event));
+  const [row] = await db.select({ id: beos.id, updatedAt: beos.updatedAt }).from(beos)
+    .where(and(eq(beos.eventId, event.id), isNull(beos.archivedAt)))
+    .orderBy(desc(beos.createdAt)).limit(1);
+  // A BEO has no versions: its state is when it last changed (FLOW-695).
+  return row ? { allowed: true, url: beoUrl(event.id, row.id), external: false, version: null, at: row.updatedAt.toISOString() }
+    : none(true, mayCreate.beo(actor, event));
+}
+
 // FLOW-681: the Documents menu's "Not created yet" row. Makes the event's
 // Proposal, BEO or Invoice from its default template and the record's current
 // fields, unless one is there already, and answers the link to open. The event
@@ -132,6 +138,9 @@ export async function getEventDocs(db: Db, actor: Actor, eventId: string): Promi
 export async function ensureEventDoc(db: Db, actor: Actor, eventId: string, type: CreatableEventDocType): Promise<EventDocLink> {
   return db.transaction(async (tx) => {
     const event = await lockVisibleEvent(tx, actor, eventId);
+    // FLOW-775: an internal event has no proposal or invoice.
+    if (event.internal && type !== "beo")
+      throw new ApiError(400, "INTERNAL_EVENT", `An internal event has no ${type}.`);
     if (!mayCreate[type](actor, event)) throw forbidden();
     const { url, created } = await ensureOne(tx, actor, eventId, type);
     if (created)

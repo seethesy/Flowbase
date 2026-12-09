@@ -127,6 +127,13 @@ export const liveEditRenames: LiveEditRenames = {
     // links and search box the Inventory screen's tabs, shortcut cards and
     // filters replace.
     copy: [
+      // FLOW-777/778: the Leads tables' and My Leads' badge words and "Unnamed
+      // lead" give way to an empty cell and a warning triangle; the record
+      // page's "n warnings" text is the triangle's accessible name.
+      "dashboard.home.unnamed-lead",
+      "events.record-warnings.warnings",
+      "leads.inbox.needs-review",
+      "leads.inbox.possible-duplicate",
       // FLOW-742: a proposal with no version opens the editor from the default
       // template; the Proposals list's notice follows the structured template.
       "proposal-editor.page.no-version",

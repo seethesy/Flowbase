@@ -64,6 +64,10 @@ import { leadDateValues, leadTitle, selectLeads, type LeadRow } from "./lead-col
 // leads assigned to them, and anything else answers 404 (Q-41).
 export type { LeadRow };
 
+// FLOW-775: internal events stay out of Leads, Pipeline, Sales and the lead
+// dashboards. They are still events: GET /api/leads/<id> opens one.
+export const notInternal: SQL = eq(events.internal, false);
+
 export function visibleLeads(actor: Actor): SQL | undefined {
   const scope = leadScope(actor);
   if (scope === "all") return undefined;
@@ -111,7 +115,7 @@ function toLead(row: LeadRow, actor: Actor, withRawPayload = false): Lead {
     assignedSalespersonId: row.assignedSalespersonId,
     convertedClientId: row.clientId,
     convertedEventId: row.id,
-    needsReview: leadNeedsReview(row),
+    needsReview: !row.internal && leadNeedsReview(row),
     // The record itself (FLOW-375): its start, for the time shown with the date.
     latestEvent: { id: row.id, title: row.eventName, startsAt: row.startsAt.toISOString() },
     // Never in a list; on the detail only for FT+ users (F-09-01).
@@ -409,6 +413,7 @@ export async function listLeads(
       and(
         visibleLeads(actor),
         isNull(events.archivedAt),
+        notInternal,
         statuses ? inArray(events.status, statuses as Lead["status"][]) : undefined,
         sources?.length ? inArray(events.source, sources) : undefined,
         channel?.success ? eq(events.channel, channel.data) : undefined,
@@ -456,13 +461,15 @@ export async function listLeads(
       : []
     ).map((client) => [client.id, client.name]),
   );
-  // FLOW-436: the row's warning icon follows dismissals.
+  // FLOW-436: the row's warning icon follows dismissals. FLOW-777: each row
+  // carries its warnings (kind and causes) for the table's triangle tooltip.
   const warnings = await leadWarnings(db, rows);
   return paging.page(rows, (kept) => kept.map((row) => ({ ...toLead(row, actor),
     clientName: (row.clientId && clientNames.get(row.clientId)) || null,
     latestProposal: latestProposal.get(row.id) ?? null,
     latestBeo: latestBeo.get(row.id) ?? null,
-    ...warningFlags(warnings.get(row.id)) })));
+    ...warningFlags(warnings.get(row.id)),
+    warnings: warnings.get(row.id) ?? [] })));
 }
 
 // A lead the actor may see; otherwise 404, never 403. An old lead id (from

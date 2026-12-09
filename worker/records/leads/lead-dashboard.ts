@@ -7,7 +7,7 @@ import type { DbLike } from "../../db/client";
 import { events, proposals, proposalVersions, users } from "../../db/schema";
 import { ApiError, forbidden } from "../../hono";
 import { leadScope } from "../../policy";
-import { visibleLeads } from "./leads";
+import { notInternal, visibleLeads } from "./leads";
 
 // Lead dashboard (FLOW-113): leads by source, channel, status and salesperson over a
 // range of received dates, with conversion, closed value, median first
@@ -85,6 +85,8 @@ export async function leadDashboard(
   const where = and(
     visibleLeads(actor),
     isNull(events.archivedAt),
+    // FLOW-775: internal events aren't leads.
+    notInternal,
     gte(events.receivedAt, businessTimeToUtc(from, "00:00")),
     lt(events.receivedAt, businessTimeToUtc(addLocalDays(to, 1), "00:00")),
   );

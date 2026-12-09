@@ -170,6 +170,8 @@ describe("calendar (FLOW-63)", () => {
         eventType: "",
         venueId: null,
         staffIds: [],
+        // FLOW-776: the calendar tags internal events.
+        internal: false,
       },
       expect.objectContaining({ id: brunch.id, start: "2026-09-20T10:00", end: null }),
       // Past midnight: it ends on the next day.
@@ -380,6 +382,7 @@ describe("calendar overview mode (FLOW-64)", () => {
         "eventType",
         "venueId",
         "staffIds",
+        "internal",
       ].sort(),
     );
   });

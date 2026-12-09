@@ -22,14 +22,16 @@ import type { LeadRow } from "./lead-columns";
 // true, so the cause shows again when it returns; a new duplicate is a new
 // cause and shows.
 
-type WarningSource = Pick<LeadRow, "id" | "eventDate" | "email" | "phone">;
+// FLOW-775: an internal event never has a warning.
+type WarningSource = Pick<LeadRow, "id" | "eventDate" | "email" | "phone"> & { internal?: boolean };
 
 // Every current cause of each record's warnings, dismissed or not.
 async function currentCauses(db: DbLike, rows: WarningSource[]) {
   const ids = rows.map((row) => row.id);
   const causes = new Map<string, Record<LeadWarningKind, string[]>>(
-    rows.map((row) => [row.id, { needs_review: needsReviewCausesOf(row), possible_duplicate: [] }]),
+    rows.map((row) => [row.id, { needs_review: row.internal ? [] : needsReviewCausesOf(row), possible_duplicate: [] }]),
   );
+  const internal = new Set(rows.filter((row) => row.internal).map((row) => row.id));
   if (!ids.length) return causes;
   const duplicates = await db
     .select({ id: leadDuplicates.id, leadId: leadDuplicates.leadId, matchedLeadId: leadDuplicates.matchedLeadId })
@@ -39,12 +41,14 @@ async function currentCauses(db: DbLike, rows: WarningSource[]) {
       or(inArray(leadDuplicates.leadId, ids), inArray(leadDuplicates.matchedLeadId, ids)),
     ));
   const others = [...new Set(duplicates.flatMap((row) => [row.leadId, row.matchedLeadId]).filter((id): id is string => Boolean(id)))];
+  // A match with an archived or internal record doesn't count (FLOW-775).
   const archived = new Set(others.length
-    ? (await db.select({ id: events.id }).from(events).where(and(inArray(events.id, others), isNotNull(events.archivedAt)))).map((row) => row.id)
+    ? (await db.select({ id: events.id }).from(events)
+      .where(and(inArray(events.id, others), or(isNotNull(events.archivedAt), eq(events.internal, true))))).map((row) => row.id)
     : []);
   for (const row of duplicates)
     for (const [self, other] of [[row.leadId, row.matchedLeadId], [row.matchedLeadId, row.leadId]] as const) {
-      if (!self || !causes.has(self) || (other && archived.has(other))) continue;
+      if (!self || !causes.has(self) || internal.has(self) || (other && archived.has(other))) continue;
       causes.get(self)!.possible_duplicate.push(row.id);
     }
   return causes;
@@ -86,9 +90,12 @@ export async function leadWarnings(db: DbLike, rows: WarningSource[]): Promise<M
 const notDismissed = (cause: NeedsReviewCause) => sql`not exists (select 1 from ${leadWarningDismissals}
   where ${leadWarningDismissals.eventId} = ${events.id} and ${leadWarningDismissals.archivedAt} is null
   and ${leadWarningDismissals.warning} = 'needs_review' and ${leadWarningDismissals.cause} = ${cause})`;
-export const needsReviewFilter: SQL = or(
-  and(eq(events.dateTbd, true), notDismissed("no_date")),
-  and(sql`btrim(${events.contactEmail}) = ''`, sql`btrim(${events.contactPhone}) = ''`, notDismissed("no_contact")),
+export const needsReviewFilter: SQL = and(
+  eq(events.internal, false),
+  or(
+    and(eq(events.dateTbd, true), notDismissed("no_date")),
+    and(sql`btrim(${events.contactEmail}) = ''`, sql`btrim(${events.contactPhone}) = ''`, notDismissed("no_contact")),
+  ),
 )!;
 
 // The record's history line for its dismissed warnings (event history, where

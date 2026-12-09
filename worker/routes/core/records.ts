@@ -1,3 +1,4 @@
+import { internalArchiveCounts } from "../../records/events/internal-events";
 import { Hono } from "hono";
 import { eventCardChoiceInputSchema } from "../../../shared/event-cards";
 import { getEventCards, setEventCards } from "../../records/events/event-cards";
@@ -240,6 +241,14 @@ export function recordRoutes(options: {
         return event;
       }),
     );
+  });
+  // FLOW-775: what turning Internal on would archive, for the app's confirm.
+  routes.get("/events/:id/internal-archive", requirePermission("events.write"), async (c) => {
+    const id = idParam(c, "Event");
+    return c.json(await record(c, async (db, actor) => {
+      await getEvent(db, actor, id);
+      return internalArchiveCounts(db, id);
+    }));
   });
   // Manual status changes (FLOW-56): Admin or the event's salesperson, checked per
   // event in shared/event-lifecycle.ts. Automatic moves have no route.

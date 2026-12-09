@@ -70,6 +70,8 @@ export const calendarEventSchema = z.object({
   id,
   title: z.string(),
   status: eventStatusSchema,
+  // FLOW-776: an internal event shows an Internal tag.
+  internal: z.boolean().optional(),
   start: wallClock,
   // Null when the event has no end time.
   end: wallClock.nullable(),
@@ -168,9 +170,15 @@ export type Calendar = z.infer<typeof calendarSchema>;
 // across filters; an empty list means all. "me" in Owner or Staff is the viewer,
 // so a role default can say "my events".
 export const CALENDAR_ME = "me";
-export const calendarFilterKeys = ["status", "type", "owner", "staff", "venue", "layers"] as const;
+export const calendarFilterKeys = ["status", "type", "owner", "staff", "venue", "layers", "internal"] as const;
 export type CalendarFilterKey = (typeof calendarFilterKeys)[number];
 const filterList = z.array(z.string().max(200)).max(100).default([]);
+export const calendarInternalChoices = ["shown", "hidden"] as const;
+export type CalendarInternalChoice = (typeof calendarInternalChoices)[number];
+export const calendarInternalLabels: Record<CalendarInternalChoice, string> = {
+  shown: "Internal events shown",
+  hidden: "Internal events hidden",
+};
 export const calendarFilterSchema = z.object({
   // FLOW-692: a filter saved with the old Prep group reads as Confirmed.
   status: z.preprocess(
@@ -182,9 +190,11 @@ export const calendarFilterSchema = z.object({
   staff: filterList,
   venue: filterList,
   layers: z.array(z.enum(calendarLayers)).max(20).default([]),
+  // FLOW-776: internal events show unless this says to hide them.
+  internal: z.enum(calendarInternalChoices).optional(),
 });
 export type CalendarFilter = z.infer<typeof calendarFilterSchema>;
-export const emptyCalendarFilter = (): CalendarFilter => ({ status: [], type: [], owner: [], staff: [], venue: [], layers: [] });
+export const emptyCalendarFilter = (): CalendarFilter => ({ status: [], type: [], owner: [], staff: [], venue: [], layers: [], internal: "shown" });
 
 // "me" becomes the viewer's id.
 const resolveMe = (values: readonly string[], userId: string) =>
@@ -193,13 +203,14 @@ const anyOf = (chosen: readonly string[], value: string | null) => chosen.length
 
 // Whether an event passes the filters (layers aside).
 export function matchesCalendarFilter(
-  event: { status: string; eventType: string; salespersonId: string | null; venueId: string | null; staffIds?: readonly string[] },
+  event: { status: string; eventType: string; salespersonId: string | null; venueId: string | null; staffIds?: readonly string[]; internal?: boolean },
   filter: Omit<CalendarFilter, "layers">,
   userId: string,
 ) {
   const owners = resolveMe(filter.owner, userId);
   const staff = resolveMe(filter.staff, userId);
   return (
+    !(filter.internal === "hidden" && event.internal) &&
     anyOf(filter.status, calendarStatusGroup(event.status)) &&
     anyOf(filter.type, event.eventType) &&
     anyOf(owners, event.salespersonId) &&
@@ -220,6 +231,7 @@ export function calendarFilterToParams(filter: CalendarFilter): Record<CalendarF
     staff: filter.staff.join(","),
     venue: filter.venue.join(","),
     layers: filter.layers.length ? filter.layers.join(",") : "none",
+    internal: filter.internal === "hidden" ? "hidden" : "",
   };
 }
 export function calendarFilterFromParams(params: { get(key: string): string | null }): CalendarFilter {
@@ -235,6 +247,7 @@ export function calendarFilterFromParams(params: { get(key: string): string | nu
     staff: list("staff"),
     venue: list("venue"),
     layers: list("layers").filter((layer): layer is CalendarLayer => calendarLayers.includes(layer as CalendarLayer)),
+    internal: params.get("internal") === "hidden" ? "hidden" : "shown",
   };
 }
 // Whether the address names any filter; when it doesn't, the saved view applies.
