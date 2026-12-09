@@ -20,6 +20,7 @@ import { activeRoleKeys, roleKeySchema } from "../../../shared/access";
 type Role = string;
 import type { StaffMember, StaffUpdate } from "../../../shared/staff";
 import { staffApi } from "../../services/staff";
+import { messagesApi } from "../../services/messages";
 import { approvalsApi } from "../../services/approvals";
 import {
   Button,
@@ -356,6 +357,11 @@ export function StaffProfile({
       {heading && (
         <PageHeader pageKey="staff.detail" title={data.name}
           titleAside={<StaffStatus member={data} manage={manage && !own} onChanged={reload} onError={edit.setError} />}>
+          {!own && data.hasAccount && data.status === "active" && (
+            <LayoutItem id="staff.detail.message" name="Message">
+              <MessageButton userId={data.id} onError={edit.setError} />
+            </LayoutItem>
+          )}
           {manage && !own && data.hasAccount && (data.status === "active" || data.status === "pending") && (
             <LayoutItem id="staff.detail.more" name="More">
               <StaffMoreMenu member={data} onDone={async (message) => { setNotice(message); edit.setError(""); await reload(); }} onError={edit.setError} />
@@ -369,6 +375,24 @@ export function StaffProfile({
         onSave={() => void edit.submit((draft) => staffDraftProblem(data, draft, manage))} onChanged={member.replace} />
     </>
   );
+}
+
+// FLOW-803: opens (or starts) the direct chat with this person.
+function MessageButton({ userId, onError }: { userId: string; onError: (message: string) => void }) {
+  const navigate = useNavigate();
+  const [opening, setOpening] = useState(false);
+  const open = async () => {
+    setOpening(true);
+    try {
+      const conversation = await messagesApi.openDirect(userId);
+      navigate(`/messages/${conversation.id}`);
+    } catch (e) {
+      onError((e as Error).message);
+    } finally {
+      setOpening(false);
+    }
+  };
+  return <Button variant="outline" disabled={opening} onClick={() => void open()}><T id="staff.detail.message">Message</T></Button>;
 }
 
 const staffStatusOf = (member: StaffMember): "pending" | "active" | "deactivated" =>

@@ -179,6 +179,13 @@ export const navigationGroups: NavGroup[] = [
       { copyId: "notes", name: "Notes", to: "/marketing/notes", visible: "marketing.read" },
     ]),
   },
+  // Messages (FLOW-803): one page, so the heading opens it; the sidebar shows
+  // its unread count (AppShell). Everyone who signs in may use it.
+  {
+    copyId: "messages",
+    name: "Messages",
+    tabs: [{ copyId: "messages", name: "Messages", to: "/messages", visible: "messages.use" }],
+  },
   {
     copyId: "documents",
     name: "Documents",

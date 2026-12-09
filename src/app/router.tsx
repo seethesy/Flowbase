@@ -176,6 +176,7 @@ const SopDetail = lazy(() => import("../features/tasks/sops").then((module) => (
 const VendorList = lazy(() => import("../features/inventory/vendors").then((module) => ({ default: module.VendorList })));
 const VendorDetail = lazy(() => import("../features/inventory/vendors").then((module) => ({ default: module.VendorDetail })));
 const HelpPage = lazy(() => import("../features/home/help").then((module) => ({ default: module.HelpPage })));
+const MessagesPage = lazy(() => import("../features/home/messages").then((module) => ({ default: module.MessagesPage })));
 const NotFoundPage = lazy(() => import("../features/home/help").then((module) => ({ default: module.NotFoundPage })));
 // An Admin's own tab (FLOW-405): a blank grid page they fill with cards, notes
 // and tables in live edit, like an Overview page (FLOW-295). Its layout is
@@ -333,6 +334,9 @@ export const getRouter = () =>
         // FLOW-710: Help & resources. FLOW-616: no old address forwards any
         // more; an unknown one, old or new, shows Page not found.
         { path: "/help", element: <HelpPage /> },
+        // Messages (FLOW-803): the list, and one conversation open.
+        { path: "/messages", element: <MessagesPage /> },
+        { path: "/messages/:id", element: <MessagesPage /> },
         { path: "*", element: <NotFoundPage /> },
       ],
     },

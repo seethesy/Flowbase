@@ -3,9 +3,10 @@ import { Hono } from "hono";
 import { expect, it, vi } from "vitest";
 import { createApp } from "../../worker/app";
 import { ApiError, type AppEnv } from "../../worker/hono";
-import { announceChanges, publishChanged, routeAreas, touches, unchanged } from "../../worker/realtime";
+import { announceChanges, publishChanged, publishMessagePings, routeAreas, touches, unchanged } from "../../worker/realtime";
 import type { Bindings } from "../../worker/bindings";
 import { CHANGED_AREAS_HEADER, CHANGED_EVENT, CHANGES_CHANNEL, CLIENT_HEADER, type ChangeArea } from "../../shared/realtime";
+import { MESSAGE_EVENT, messagesTopic } from "../../shared/messages";
 
 // FLOW-206 (ADR-11): a committed write sends one data-free "changed" ping;
 // reads, failed and rolled-back writes send none.
@@ -225,4 +226,46 @@ it("pings a pull line's check and edit with the pull list area only", () => {
   // Adding, removing and regenerating still change the event's planning.
   expect(routeAreas(`${event}/pull-list/lines`)).toEqual(expect.arrayContaining(["events", "inventory", "tasks", "production"]));
   expect(routeAreas(`${event}/pull-list/lines/0b6f5c2e-1d2a-4c3b-9e8f-7a6b5c4d3e20/archive`)).toEqual(expect.arrayContaining(["inventory"]));
+});
+
+// FLOW-802: a message write pings each member of the conversation on a private
+// topic of their own, with the conversation id and nothing else; the shared
+// changes ping stays out of /api/messages.
+it("pings each member's own topic with the conversation id only", async () => {
+  const send = vi.fn(async () => new Response(null, { status: 202 }));
+  const members = Array.from({ length: 120 }, (_, i) => `user-${i}`);
+  await publishMessagePings(env, "conv-1", [...members, "user-3"], send as typeof fetch);
+  // 121 ids, one repeated: 120 people in chunks of 100.
+  expect(send).toHaveBeenCalledTimes(2);
+  const sent = send.mock.calls.flatMap((call) => {
+    const [url, init] = call as unknown as [string, RequestInit];
+    expect(url).toBe("https://project.supabase.co/realtime/v1/api/broadcast");
+    return JSON.parse(String(init.body)).messages as { topic: string; event: string; payload: Record<string, unknown>; private: boolean }[];
+  });
+  expect(sent).toHaveLength(120);
+  expect(new Set(sent.map((message) => message.topic)).size).toBe(120);
+  expect(sent[3].topic).toBe(messagesTopic("user-3"));
+  for (const message of sent) {
+    expect(message.event).toBe(MESSAGE_EVENT);
+    expect(message.private).toBe(true);
+    expect(Object.keys(message.payload).sort()).toEqual(["at", "conversationId"]);
+    expect(message.payload.conversationId).toBe("conv-1");
+  }
+});
+
+it("sends no message pings without Supabase or members, and reports a refused broadcast", async () => {
+  const send = vi.fn(async () => new Response(null, { status: 401 }));
+  await publishMessagePings(undefined, "conv-1", ["user-1"], send as typeof fetch);
+  await publishMessagePings(env, "conv-1", [], send as typeof fetch);
+  expect(send).not.toHaveBeenCalled();
+  await expect(publishMessagePings(env, "conv-1", ["user-1"], send as typeof fetch)).rejects.toThrow("401");
+});
+
+it("keeps message writes off the shared changes ping", async () => {
+  const publish = vi.fn(async () => {});
+  const app = new Hono<AppEnv>();
+  app.use("/api/*", announceChanges(publish));
+  app.post("/api/messages/:id/messages", (c) => c.json({ id: "m1" }, 201));
+  expect((await app.request("/api/messages/c1/messages", { method: "POST" })).status).toBe(201);
+  expect(publish).not.toHaveBeenCalled();
 });

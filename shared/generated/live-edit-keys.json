@@ -2371,6 +2371,94 @@
     "marketing-area.seo.title": [],
     "marketing-area.socials.title": [],
     "marketing-area.website.title": [],
+    "messages.composer.left": [],
+    "messages.composer.only-admins": [],
+    "messages.composer.pin": [],
+    "messages.composer.post": [],
+    "messages.composer.send": [],
+    "messages.conversation.everyone": [
+      "count"
+    ],
+    "messages.conversation.load-earlier": [],
+    "messages.conversation.members": [],
+    "messages.conversation.members-count": [
+      "count"
+    ],
+    "messages.conversation.no-announcements": [],
+    "messages.conversation.no-messages": [],
+    "messages.conversation.only-admins": [],
+    "messages.conversation.pick-description": [],
+    "messages.conversation.pick-title": [],
+    "messages.emoji.loading": [],
+    "messages.emoji.no-match": [],
+    "messages.emoji.no-recent": [],
+    "messages.emoji.recent": [],
+    "messages.emoji.search": [],
+    "messages.list.announcements": [],
+    "messages.list.deleted-preview": [],
+    "messages.list.direct": [],
+    "messages.list.groups": [],
+    "messages.list.no-messages": [],
+    "messages.list.none": [],
+    "messages.list.none-match": [],
+    "messages.list.search": [],
+    "messages.members.add": [],
+    "messages.members.add-note": [],
+    "messages.members.add-picked": [],
+    "messages.members.cancel": [],
+    "messages.members.description": [
+      "count"
+    ],
+    "messages.members.leave": [],
+    "messages.members.leave-body": [],
+    "messages.members.leave-group": [],
+    "messages.members.leave-title": [],
+    "messages.members.remove": [],
+    "messages.members.remove-body": [],
+    "messages.members.remove-title": [
+      "name"
+    ],
+    "messages.members.title": [],
+    "messages.message.cancel": [],
+    "messages.message.delete": [],
+    "messages.message.delete-body": [],
+    "messages.message.delete-title": [],
+    "messages.message.deleted": [],
+    "messages.message.edit": [],
+    "messages.message.edited": [],
+    "messages.message.pin": [],
+    "messages.message.pinned": [],
+    "messages.message.read-by": [
+      "of",
+      "read"
+    ],
+    "messages.message.save": [],
+    "messages.message.unpin": [],
+    "messages.message.you": [],
+    "messages.new.cancel": [],
+    "messages.new.create-group": [],
+    "messages.new.description": [],
+    "messages.new.group-name": [],
+    "messages.new.no-quick-picks": [],
+    "messages.new.open-chat": [],
+    "messages.new.people": [],
+    "messages.new.quick-note": [],
+    "messages.new.quick-picks": [],
+    "messages.new.title": [],
+    "messages.page.new-message": [],
+    "messages.page.title": [],
+    "messages.people.none": [],
+    "messages.people.search": [],
+    "messages.readers.close": [],
+    "messages.readers.everyone": [],
+    "messages.readers.nobody-yet": [],
+    "messages.readers.read": [
+      "count"
+    ],
+    "messages.readers.title": [],
+    "messages.readers.unread": [
+      "count"
+    ],
     "nav.all-tasks": [],
     "nav.analytics": [],
     "nav.approvals": [],
@@ -2402,6 +2490,7 @@
     "nav.leads": [],
     "nav.marketing": [],
     "nav.menus": [],
+    "nav.messages": [],
     "nav.movies": [],
     "nav.network": [],
     "nav.new-sop": [],
@@ -3908,6 +3997,7 @@
     "staff.add-staff-form.cancel": [],
     "staff.add-staff-form.no-invite-no-sign-in": [],
     "staff.availability.title": [],
+    "staff.detail.message": [],
     "staff.glance.has-a-car": [],
     "staff.glance.invite-accepted": [],
     "staff.glance.invite-pending": [],
@@ -4785,6 +4875,7 @@
     "labels.weekday.",
     "lead-dashboard.lead-dashboard-page.",
     "leads.inbox.column.",
+    "messages.emoji.group.",
     "notifications.settings.",
     "page-header.",
     "page-header.custom.",
@@ -5233,6 +5324,12 @@
     "marketing.socials": {
       "blocks": [
         "notes"
+      ],
+      "fieldCards": []
+    },
+    "messages.page": {
+      "blocks": [
+        "conversations"
       ],
       "fieldCards": []
     },
@@ -5749,6 +5846,8 @@
     "marketing.seo",
     "marketing.socials",
     "marketing.website",
+    "messages",
+    "messages.messages",
     "sales",
     "sales.analytics",
     "sales.invoices",

@@ -111,6 +111,15 @@ import {
   notificationSchema,
 } from "../../shared/notifications";
 import {
+  conversationDetailSchema,
+  conversationListSchema,
+  messagePageSchema,
+  messagePeopleSchema,
+  messageReadersSchema,
+  messageSchema,
+  quickPickListSchema,
+} from "../../shared/messages";
+import {
   applyTemplateResultSchema,
   taskDashboardSchema,
   taskAssignmentSchema,
@@ -433,6 +442,22 @@ export function responseSchema(
     if (id === "exceptions")
       return method === "DELETE" ? z.object({ archived: z.string() }) : payExceptionSchema;
     return method === "GET" ? payrollSchema : staffPaySchema;
+  }
+  // Messages (FLOW-802..804).
+  if (resource === "messages") {
+    const [, , , , , messageId, sub] = path.split("/");
+    if (!id) return conversationListSchema;
+    if (id === "people") return messagePeopleSchema;
+    if (id === "quick-picks") return quickPickListSchema;
+    if (id === "direct" || id === "groups") return conversationDetailSchema;
+    if (action === "read") return z.object({ ok: z.literal(true) });
+    if (action === "members") return method === "DELETE" ? z.object({ ok: z.literal(true) }) : conversationDetailSchema;
+    if (action === "messages") {
+      if (!messageId) return method === "GET" ? messagePageSchema : messageSchema;
+      if (sub === "readers") return messageReadersSchema;
+      return messageSchema;
+    }
+    return conversationDetailSchema;
   }
   // Notification center and email settings (FLOW-43).
   if (resource === "notifications") {

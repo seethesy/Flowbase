@@ -56,6 +56,7 @@ const expected: Record<Action, string> = {
   "operations.read": "11000000",
   "reports.operations.read": "11100000",
   "notifications.read": "11111111",
+  "messages.use": "11111111",
   "approvals.read": "11111111",
   "approvals.write": "11111111",
   "settings.manage": "10000000",

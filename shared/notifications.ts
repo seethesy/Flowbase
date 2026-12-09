@@ -30,6 +30,7 @@ export const notificationTypes = [
   "system_health",
   "beo_changed",
   "availability_conflict",
+  "announcement",
 ] as const;
 export const notificationTypeSchema = z.enum(notificationTypes);
 export type NotificationType = z.infer<typeof notificationTypeSchema>;
@@ -151,6 +152,11 @@ export const notificationCatalog: Record<NotificationType, NotificationTypeInfo>
     label: "Staff unavailable for a shift",
     description: "Someone became unavailable during a shift they already hold.",
     event: "staff.unavailable_for_shift",
+  },
+  announcement: {
+    label: "Announcement",
+    description: "An Admin posts an announcement to everyone in Messages.",
+    event: "messages.announcement_posted",
   },
 };
 

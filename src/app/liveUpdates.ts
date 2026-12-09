@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import type { QueryClient } from "@tanstack/react-query";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
@@ -9,6 +9,7 @@ import {
   POLL_FALLBACK_MS,
   type ChangeArea,
 } from "../../shared/realtime";
+import { MESSAGE_EVENT, messagesTopic } from "../../shared/messages";
 import { queryClient } from "./queryClient";
 import { affectedBy, markStale } from "./queryAreas";
 import { CLIENT_ID } from "../services/auth";
@@ -238,4 +239,66 @@ export function useLiveUpdates(client: SupabaseClient | null) {
     () => (client ? startLiveUpdates(supabaseTransport(client)) : undefined),
     [client],
   );
+}
+
+// ---- Messages (FLOW-802) ----------------------------------------------------
+// Each person listens on a private topic of their own (shared/messages.ts);
+// the Worker pings it when a conversation they are in changes. The Messages
+// page and the sidebar badge listen here; while the topic isn't connected they
+// poll instead (MESSAGES_POLL_MS).
+export const MESSAGES_POLL_MS = 5_000;
+type MessageListener = (conversationId: string) => void;
+const messageListeners = new Set<MessageListener>();
+let messagesConnected = false;
+const connectionListeners = new Set<() => void>();
+export function onMessagePing(listener: MessageListener) {
+  messageListeners.add(listener);
+  return () => {
+    messageListeners.delete(listener);
+  };
+}
+// Whether message pings can currently arrive (otherwise poll).
+export function useMessagesConnected() {
+  return useSyncExternalStore(
+    (listener) => {
+      connectionListeners.add(listener);
+      return () => connectionListeners.delete(listener);
+    },
+    () => messagesConnected,
+    () => false,
+  );
+}
+const setMessagesConnected = (now: boolean) => {
+  if (messagesConnected === now) return;
+  messagesConnected = now;
+  for (const listener of connectionListeners) listener();
+};
+// Hands a ping to the listeners (tests, and the transport below).
+export function receiveMessagePing(conversationId: string) {
+  for (const listener of messageListeners) listener(conversationId);
+}
+export function useMessagePings(client: SupabaseClient | null, userId: string | undefined) {
+  useEffect(() => {
+    if (!client || !userId) return;
+    let stopped = false;
+    let channel: ReturnType<SupabaseClient["channel"]> | undefined;
+    void client.realtime
+      .setAuth()
+      .catch(() => undefined)
+      .then(() => {
+        if (stopped) return;
+        channel = client
+          .channel(messagesTopic(userId), { config: { private: true } })
+          .on("broadcast", { event: MESSAGE_EVENT }, (message) => {
+            const id = (message as { payload?: { conversationId?: unknown } }).payload?.conversationId;
+            if (typeof id === "string") receiveMessagePing(id);
+          })
+          .subscribe((status) => setMessagesConnected(status === "SUBSCRIBED"));
+      });
+    return () => {
+      stopped = true;
+      setMessagesConnected(false);
+      if (channel) void client.removeChannel(channel);
+    };
+  }, [client, userId]);
 }

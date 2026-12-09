@@ -29,9 +29,9 @@ const trail = (path: string, who: Actor | null = admin, from?: string) =>
 describe("navigation groups", () => {
   it("lists the headings and moved tabs in order (FLOW-339/342)", () => {
     expect(navigationGroups.map((group) => group.name)).toEqual([
-      "Dashboard", "Leads", "Sales", "Events", "Staffing", "Inventory", "Kitchen", "Marketing", "Documents",
+      "Dashboard", "Leads", "Sales", "Events", "Staffing", "Inventory", "Kitchen", "Marketing", "Messages", "Documents",
     ]);
-    expect(headings(admin)).toHaveLength(9);
+    expect(headings(admin)).toHaveLength(10);
     // FLOW-365: no Approvals tab.
     expect(tabs(admin, "Dashboard")).toEqual(["Overview", "Tasks"]);
     // FLOW-328: Leads (early stages) and Sales (late stages); FLOW-329: Pricing.
@@ -64,7 +64,7 @@ describe("navigation groups", () => {
     expect(tabs(staff, "Staffing")).toEqual(["Schedule", "Staff directory", "SOPs", "Notes"]);
     expect(tabs(salesperson, "Staffing")).toEqual(["Schedule", "Staff directory", "SOPs", "Notes"]);
     expect(tabs(actor("technical"), "Staffing")).toEqual(["Schedule", "Staff directory", "SOPs", "Payroll", "Notes"]);
-    expect(headings(staff)).toHaveLength(9);
+    expect(headings(staff)).toHaveLength(10);
     // Signed out, only pages that need no permission remain.
     expect(visibleGroups(null).map((group) => group.name)).toEqual(["Dashboard", "Documents"]);
   });

@@ -10,11 +10,14 @@ import {
   type ChangeArea,
   type ChangedPing,
 } from "../shared/realtime";
+import { MESSAGE_EVENT, messagesTopic, type MessagePing } from "../shared/messages";
 
 const READS = ["GET", "HEAD", "OPTIONS"];
-// Writes that change no shared record: demo echoes, the dev check, sign-in, and
-// a person's own notification read state and email preferences (FLOW-43).
-const UNSHARED = /^\/api\/(demo|dev|auth|notifications)\//;
+// Writes that change no shared record: demo echoes, the dev check, sign-in,
+// a person's own notification read state and email preferences (FLOW-43), and
+// messages (FLOW-802), whose pings go only to each conversation's members on
+// their own topics (publishMessagePings), never to everyone.
+const UNSHARED = /^\/api\/(demo|dev|auth|notifications|messages)\//;
 // Writes that change nothing anyone else sees (FLOW-304): the activity
 // tracker's minute-by-minute session posts (FLOW-119) and the read-only
 // regeneration previews, which only compute what a regeneration would do.
@@ -117,6 +120,43 @@ export async function publishChanged(
   );
   if (!response.ok)
     throw new Error(`Realtime broadcast failed (${response.status}).`);
+}
+
+// FLOW-802: tells each of `userIds` that a conversation changed, on their own
+// private topic (flowbase-messages:<user id>; drizzle/0171 lets a session join
+// only its own). The ping names the conversation, never a message's text. One
+// request carries up to 100 people.
+export async function publishMessagePings(
+  env: Bindings | undefined,
+  conversationId: string,
+  userIds: readonly string[],
+  send: typeof fetch = fetch,
+) {
+  if (!env?.SUPABASE_URL || !env.SUPABASE_SECRET_KEY || !userIds.length) return;
+  const payload: MessagePing = { at: new Date().toISOString(), conversationId };
+  const people = [...new Set(userIds)];
+  for (let start = 0; start < people.length; start += 100) {
+    const response = await send(
+      `${env.SUPABASE_URL.replace(/\/$/, "")}/realtime/v1/api/broadcast`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          apikey: env.SUPABASE_SECRET_KEY,
+          ...(!env.SUPABASE_SECRET_KEY.startsWith("sb_") && {
+            Authorization: `Bearer ${env.SUPABASE_SECRET_KEY}`,
+          }),
+        },
+        body: JSON.stringify({
+          messages: people.slice(start, start + 100).map((userId) => ({
+            topic: messagesTopic(userId), event: MESSAGE_EVENT, payload, private: true,
+          })),
+        }),
+      },
+    );
+    if (!response.ok)
+      throw new Error(`Realtime broadcast failed (${response.status}).`);
+  }
 }
 
 const setAreasHeader = (c: Context<AppEnv>, areas: ChangeArea[]) => {

@@ -117,6 +117,8 @@ const parts = (page: string, kind: PartKind, blocks: string[]) =>
 // pages; FLOW-532 event planning, BEO, closeout and payments).
 export const partBlocks: Record<string, PartKind> = {
   ...parts("approvals.queue", "no-source", ["queue"]),
+  // FLOW-803: the Messages page's chat list and open conversation, with their own search and composer.
+  ...parts("messages.page", "mixed", ["conversations"]),
   // FLOW-724: the Dashboard's Waiting for your approval count.
   ...parts("dashboard.home", "report", ["approvals"]),
   // FLOW-521: the structured BEO editor. (The BEOs tab on Events and Documents

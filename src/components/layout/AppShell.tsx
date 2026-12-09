@@ -33,6 +33,7 @@ import { TrackingNotice } from "../TrackingNotice";
 import { AppUpdateNotice } from "../AppUpdateNotice";
 import { GlobalSearch } from "../../features/home/search";
 import { NotificationBell } from "../../features/home/notifications";
+import { useUnreadMessages } from "../../features/home/messages-badge";
 import { useActivityTracking } from "../../app/useActivityTracking";
 import { LiveEditControls, LiveEditLayer } from "../../app/live-edit/live-edit";
 import { EditorProvider } from "../../app/live-edit/editor-context";
@@ -300,11 +301,18 @@ function SidebarHeading({ shown, active, close }: { shown: NavGroup; active: boo
         <span className="sidebar-text">
           <NavName item={shown} />
         </span>
+        {shown.copyId === "messages" && <MessagesBadge />}
         {hidden && <NavEdit kind="hidden" group={group} />}
       </Link>
       {/* Which roles see a heading is set in Settings › Navigation (FLOW-539). */}
     </>
   );
+}
+// FLOW-803 AC1: unread messages across every conversation, on the Messages heading.
+function MessagesBadge() {
+  const unread = useUnreadMessages();
+  if (!unread) return null;
+  return <span className="sidebar-badge" aria-label={`${unread} unread messages`}>{unread > 99 ? "99+" : unread}</span>;
 }
 function SectionTab({ group, tab, active }: { group: NavGroup; tab: NavTab; active: boolean }) {
   const hidden = useHiddenClass(group, tab);

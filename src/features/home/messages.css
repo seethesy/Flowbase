@@ -1,0 +1,621 @@
+/* Messages (FLOW-803/804): the conversation list on the left, the open
+   conversation on the right, the composer with its emoji picker, and the
+   New message card. Shared tokens stay in src/styles/tokens.css. */
+.messages-layout {
+  display: grid;
+  grid-template-columns: minmax(240px, 320px) minmax(0, 1fr);
+  min-height: 560px;
+  height: calc(100vh - 220px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow: hidden;
+}
+.messages-list {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-right: 1px solid var(--border);
+  overflow-y: auto;
+  padding: 12px;
+}
+.messages-search {
+  margin-bottom: 10px;
+}
+.messages-section + .messages-section {
+  margin-top: 14px;
+}
+.messages-section-title {
+  margin: 0 0 4px;
+  padding: 0 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.messages-section ul,
+.messages-people,
+.messages-people-options,
+.messages-thread {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.messages-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 6px;
+  border-radius: 8px;
+  color: inherit;
+  text-decoration: none;
+  min-height: 52px;
+}
+.messages-row:hover {
+  background: var(--soft);
+}
+.messages-row.is-open {
+  background: var(--record-bubble-bg);
+}
+.messages-row-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+.messages-row-name {
+  font-weight: 600;
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.messages-row-preview {
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.messages-row.has-unread .messages-row-preview {
+  color: var(--text);
+}
+.messages-row-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.messages-row-time {
+  font-size: 11px;
+  color: var(--muted);
+}
+.messages-unread,
+.sidebar-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--primary);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+}
+.sidebar-badge {
+  margin-left: auto;
+}
+.collapsed .sidebar-badge {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  margin: 0;
+}
+.primary-nav a {
+  position: relative;
+}
+.messages-list-empty {
+  padding: 12px 6px;
+  font-size: 13px;
+}
+.messages-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--soft);
+  color: var(--primary);
+  font-size: 12px;
+  font-weight: 700;
+}
+.messages-avatar--group {
+  border-radius: 9px;
+  background: #e3ebf5;
+  color: #345a6a;
+}
+.messages-avatar--announcement {
+  border-radius: 9px;
+  background: #fbe4a7;
+  color: #92400e;
+}
+.messages-avatar--lg {
+  width: 42px;
+  height: 42px;
+  font-size: 14px;
+}
+
+/* The open conversation. */
+.messages-conversation {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.messages-conversation--none {
+  justify-content: center;
+}
+.messages-conversation-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.messages-conversation-title {
+  min-width: 0;
+  flex: 1;
+}
+.messages-conversation-title h2 {
+  margin: 0;
+  font-size: 16px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.messages-conversation-title p {
+  margin: 0;
+  font-size: 12px;
+}
+.messages-conversation-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+.messages-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #fbe4a7;
+  color: #92400e;
+  font-size: 12px;
+  font-weight: 600;
+}
+.messages-back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  color: inherit;
+}
+.messages-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px 16px;
+}
+.messages-pinned {
+  margin-bottom: 12px;
+  padding: 8px 10px;
+  border: 1px solid #f3dc9c;
+  border-radius: var(--radius);
+  background: #fffaec;
+}
+.messages-pinned .messages-item {
+  margin: 0;
+}
+.messages-load-more,
+.messages-empty {
+  text-align: center;
+  padding: 8px 0;
+  font-size: 13px;
+}
+.messages-day {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 14px 0 8px;
+  color: var(--muted);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.messages-day::before,
+.messages-day::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid var(--border);
+}
+.messages-item {
+  display: flex;
+  gap: 10px;
+  margin: 10px 0 0;
+  max-width: 80%;
+}
+.messages-item.is-grouped {
+  margin-top: 3px;
+  padding-left: 44px;
+}
+.messages-item.is-mine {
+  margin-left: auto;
+  flex-direction: row-reverse;
+}
+.messages-item.is-mine.is-grouped {
+  padding-left: 0;
+}
+.messages-item-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.messages-item.is-mine .messages-item-body {
+  align-items: flex-end;
+}
+.messages-item-head {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  font-size: 12px;
+}
+.messages-item-name {
+  font-weight: 600;
+}
+.messages-bubble {
+  display: inline-block;
+  padding: 8px 12px;
+  border-radius: 14px;
+  background: var(--soft);
+  font-size: 14px;
+  line-height: 1.4;
+}
+.messages-item.is-mine .messages-bubble {
+  background: var(--primary);
+  color: #fff;
+}
+.messages-bubble.is-announcement {
+  background: #fff7dd;
+  border: 1px solid #f3dc9c;
+  color: var(--text);
+}
+.messages-bubble.is-deleted {
+  background: transparent;
+  border: 1px dashed var(--border-dark);
+  color: var(--muted);
+}
+.messages-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.messages-edited {
+  margin-left: 6px;
+  font-size: 11px;
+}
+.messages-item.is-mine .messages-edited {
+  color: #e6f0ea;
+}
+.messages-pin-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-right: 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #92400e;
+}
+.messages-item-meta {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-size: 11px;
+  min-height: 18px;
+}
+.messages-item-actions {
+  display: inline-flex;
+  gap: 10px;
+}
+.messages-item-actions button,
+.messages-read-by {
+  background: none;
+  border: 0;
+  padding: 0 2px;
+  color: var(--muted);
+  font-size: 11px;
+  cursor: pointer;
+  min-height: 18px;
+}
+.messages-item-actions button.messages-item-delete {
+  height: auto;
+  min-height: 18px;
+  padding: 0 2px;
+  font-size: 11px;
+  font-weight: inherit;
+  color: var(--error);
+  border-radius: 0;
+}
+.messages-item-actions button.messages-item-delete:hover:not(:disabled) {
+  background: none;
+  text-decoration: underline;
+}
+.messages-item-actions button:hover,
+.messages-read-by:hover {
+  color: var(--primary);
+  text-decoration: underline;
+}
+.messages-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 260px;
+}
+.messages-edit-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+/* The composer. */
+.messages-composer {
+  position: relative;
+  border-top: 1px solid var(--border);
+  padding: 12px 16px;
+}
+.messages-composer-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+.messages-composer-row textarea {
+  flex: 1;
+  min-width: 0;
+  max-height: 160px;
+  overflow-y: auto;
+}
+.messages-pin-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  min-height: 36px;
+}
+.messages-locked {
+  margin: 0;
+  padding: 14px 16px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+}
+.messages-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.messages-suggestions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 13px;
+  cursor: pointer;
+}
+.messages-suggestions button[aria-selected="true"] {
+  border-color: var(--primary);
+  background: var(--record-bubble-bg);
+}
+
+/* The emoji picker. */
+.emoji-picker {
+  position: relative;
+}
+.emoji-button {
+  min-width: 36px;
+}
+.emoji-panel {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  right: 0;
+  width: 320px;
+  max-width: calc(100vw - 32px);
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: 0 12px 30px rgb(0 0 0 / 0.14);
+  z-index: var(--z-popover);
+}
+.emoji-search {
+  margin-bottom: 8px;
+}
+.emoji-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+.emoji-tabs button {
+  padding: 4px 8px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: none;
+  font-size: 12px;
+  cursor: pointer;
+  color: var(--muted);
+}
+.emoji-tabs button.is-active {
+  border-color: var(--primary);
+  background: var(--record-bubble-bg);
+  color: var(--primary);
+}
+.emoji-grid {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 2px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+.emoji-grid button {
+  height: 34px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+.emoji-grid button:hover,
+.emoji-grid button:focus-visible {
+  background: var(--soft);
+}
+.emoji-empty {
+  margin: 8px 0;
+  font-size: 13px;
+}
+
+/* New message, members and readers. */
+.messages-new h3,
+.messages-readers h3 {
+  margin: 14px 0 6px;
+  font-size: 13px;
+}
+.messages-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.messages-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border: 1px solid var(--record-bubble-border);
+  border-radius: 999px;
+  background: var(--record-bubble-bg);
+  color: var(--record-bubble-fg);
+  font-size: 12px;
+  cursor: pointer;
+  min-height: 28px;
+}
+.messages-chip--pick {
+  background: var(--surface);
+  color: var(--text);
+  border-color: var(--border-dark);
+}
+.messages-chip--pick.is-on {
+  background: var(--record-bubble-bg);
+  border-color: var(--primary);
+  color: var(--record-bubble-fg);
+}
+.messages-chip-count {
+  padding: 0 6px;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 0.08);
+  font-size: 11px;
+}
+.messages-quick-note {
+  margin: 8px 0 0;
+  font-size: 12px;
+}
+.messages-people-picker {
+  margin-top: 6px;
+}
+.messages-people-options {
+  max-height: 220px;
+  overflow-y: auto;
+  margin-top: 6px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.messages-people-options li label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.messages-people-options li + li label {
+  border-top: 1px solid var(--border);
+}
+.messages-people-options li.muted {
+  padding: 8px 10px;
+  font-size: 13px;
+}
+.messages-group-name {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 14px;
+  font-size: 13px;
+}
+.messages-people li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  font-size: 13px;
+}
+.messages-members li + li {
+  border-top: 1px solid var(--border);
+}
+.messages-members li .btn {
+  margin-left: auto;
+}
+.messages-add-people,
+.messages-leave {
+  margin-top: 14px;
+}
+.messages-readers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+/* A phone shows the list and the conversation as two screens (FLOW-803). */
+@media (max-width: 640px) {
+  .messages-layout {
+    grid-template-columns: 1fr;
+    height: calc(100vh - 160px);
+    min-height: 420px;
+  }
+  .messages-layout.is-conversation .messages-list,
+  .messages-layout.is-list .messages-conversation {
+    display: none;
+  }
+  .messages-list {
+    border-right: 0;
+  }
+  .messages-item {
+    max-width: 92%;
+  }
+  .messages-readers {
+    grid-template-columns: 1fr;
+  }
+  .emoji-panel {
+    right: auto;
+    left: 0;
+  }
+}

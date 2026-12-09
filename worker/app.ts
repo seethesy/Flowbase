@@ -60,6 +60,7 @@ import { beoListRoutes, beoRoutes, offlineBeoRoutes } from "./routes/beo/beo";
 import { beoSync } from "./beo-sync";
 import { paymentRoutes } from "./routes/sales/payments";
 import { planningRoutes } from "./routes/events/planning";
+import { messageRoutes } from "./routes/home/messages";
 import { notificationRoutes } from "./routes/home/notifications";
 import { taskRoutes } from "./routes/tasks/tasks";
 import { sopRoutes } from "./routes/tasks/sops";
@@ -413,6 +414,7 @@ export function createApp(options: Options = {}) {
   // Kitchen › Overview (FLOW-293).
   app.route("/api/kitchen", kitchenRoutes(options));
   app.route("/api/notifications", notificationRoutes(options));
+  app.route("/api/messages", messageRoutes(options));
   app.route("/api/proposals", proposalRoutes(options));
   app.route("/api/sales", salesRoutes(options));
   app.route("/api/pricing", pricingRoutes(options));
