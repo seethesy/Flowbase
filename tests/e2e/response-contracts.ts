@@ -25,6 +25,7 @@ import {
   venueSchema,
   eventSchema,
   eventStatusChangeSchema,
+  internalArchiveSchema,
 } from "../../shared/core-records";
 import { eventDocLinkSchema, eventDocsSchema, eventHubSchema } from "../../shared/event-hub";
 import { itemAllocationSchema, requirementSchema } from "../../shared/allocation";
@@ -312,6 +313,8 @@ export function responseSchema(
     if (action === "history") return historyEntrySchema.array();
     if (action === "status-history") return eventStatusChangeSchema.array();
     if (action === "hub") return eventHubSchema;
+    // FLOW-775: what turning Internal on would archive, for the confirm.
+    if (resource === "events" && action === "internal-archive") return internalArchiveSchema;
     // The Event Details "Docs" card (FLOW-379).
     if (resource === "events" && action === "docs") {
       // The Documents menu's "Not created yet" (FLOW-681) answers with the one document's link.
