@@ -369,7 +369,9 @@ function NavigationSection({ hidden, onChange }: { hidden: NavHidden | null; onC
                   <td key={role}>{cell(hidden, group, undefined, role)}</td>
                 ))}
               </tr>,
-              ...group.tabs.map((tab) => (
+              // A heading with one tab of the same name (Messages, FLOW-803) is
+              // one row: hiding the heading hides its tab.
+              ...(group.tabs.length === 1 && group.tabs[0].name === group.name ? [] : group.tabs).map((tab) => (
                 <tr key={keyOf(group, tab)}>
                   <th scope="row" className="perm-nav-tab">
                     {tab.name}

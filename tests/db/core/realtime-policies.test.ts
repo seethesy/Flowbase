@@ -132,3 +132,21 @@ it("installs the policy again without error", async () => {
     expect(await readable(sql, "authenticated", authOf.active)).toBe(1);
   });
 });
+
+// FLOW-802: each person's private message-ping topic. A session joins only its
+// own topic; a stranger, a deactivated or archived person, or the publishable
+// key alone joins none; nobody can send there.
+it("lets an active staff session listen on its own message topic and no one else's", async () => {
+  await withRealtime(async (sql) => {
+    const own = `flowbase-messages:${ids.active}`;
+    await sql.unsafe(`INSERT INTO realtime.messages (topic, extension) VALUES ('${own}', 'broadcast'), ('flowbase-messages:${ids.deactivated}', 'broadcast')`);
+    expect(await readable(sql, "authenticated", authOf.active, own)).toBeGreaterThan(0);
+    expect(await readable(sql, "authenticated", authOf.active, `flowbase-messages:${ids.deactivated}`)).toBe(0);
+    expect(await readable(sql, "authenticated", authOf.stranger, own)).toBe(0);
+    expect(await readable(sql, "anon", null, own)).toBe(0);
+    expect(await readable(sql, "authenticated", authOf.deactivated, `flowbase-messages:${ids.deactivated}`)).toBe(0);
+    expect(await readable(sql, "authenticated", authOf.archived, `flowbase-messages:${ids.archived}`)).toBe(0);
+    expect(await allowed(sql, "authenticated", authOf.active, `INSERT INTO realtime.messages (topic, extension) VALUES ('${own}', 'broadcast')`)).toBe(false);
+    expect(await allowed(sql, "anon", null, `SELECT flowbase_private.own_messages_topic('${authOf.active}')`)).toBe(false);
+  });
+});

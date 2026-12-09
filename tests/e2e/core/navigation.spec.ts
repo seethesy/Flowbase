@@ -7,7 +7,7 @@ import { seedUsers } from "../../../worker/db/seed";
 const salesperson = seedUsers.find((u) => u.role === "salesperson")!;
 const partTimeStaff = seedUsers.find((u) => u.role === "part_time_staff")!;
 
-const allHeadings = ["Dashboard", "Leads", "Sales", "Events", "Staffing", "Inventory", "Kitchen", "Marketing", "Documents"];
+const allHeadings = ["Dashboard", "Leads", "Sales", "Events", "Staffing", "Inventory", "Kitchen", "Marketing", "Messages", "Documents"];
 async function headings(page: Page, isMobile: boolean) {
   if (isMobile) await page.getByRole("button", { name: "Open navigation" }).click();
   return page.getByRole("navigation", { name: "Main" }).getByRole("link").allTextContents();

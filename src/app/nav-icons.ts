@@ -26,6 +26,7 @@ import {
   Mail,
   MapPin,
   Megaphone,
+  MessageCircle,
   NotebookPen,
   Package,
   PartyPopper,
@@ -97,6 +98,7 @@ export const navIcons: Record<NavIconName, { icon: LucideIcon; label: string }> 
   wrench: { icon: Wrench, label: "Wrench" },
   settings: { icon: Settings, label: "Settings" },
   help: { icon: CircleHelp, label: "Help" },
+  "message-circle": { icon: MessageCircle, label: "Message" },
 };
 export const navIconList = navIconNames.map((name) => ({ name, ...navIcons[name] }));
 
@@ -111,6 +113,7 @@ const defaultGroupIcons: Record<string, NavIconName> = {
   inventory: "package",
   kitchen: "chef-hat",
   marketing: "image",
+  messages: "message-circle",
   documents: "file-text",
   reports: "chart",
 };

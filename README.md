@@ -63,6 +63,7 @@ Screens and CSS live in `src/features/<area>/`, with shared screen pieces in `sr
 - [Roles and permissions](docs/features/roles-and-permissions.md)
 - [Approvals](docs/features/approvals.md)
 - [Notifications](docs/features/notifications.md)
+- [Messages](docs/features/messages.md)
 - [Background jobs](docs/features/background-jobs.md)
 - [Machine ingestion](docs/features/machine-ingestion.md)
 - [Closeout and returns](docs/features/closeout.md)

@@ -11,3 +11,4 @@ export * from "./kitchen";
 export * from "./associated-items";
 export * from "./tasks";
 export * from "./staff";
+export * from "./messages";

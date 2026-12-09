@@ -25,6 +25,9 @@ const common = [
   "tasks.write",
   // Their own notifications and email preferences (FLOW-43).
   "notifications.read",
+  // Messages (FLOW-802): every signed-in user messages any other; who is in
+  // each conversation decides what they read. Admins post announcements.
+  "messages.use",
   "sops.read",
   // Approval requests (FLOW-44): anyone may have made one or be its approver;
   // the engine checks who may see, decide or withdraw each request.
