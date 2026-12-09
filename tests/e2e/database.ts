@@ -1,4 +1,5 @@
 import postgres from "postgres";
+import { readFileSync } from "node:fs";
 import { drizzle } from "drizzle-orm/postgres-js";
 import type { Db } from "../../worker/db/client";
 import * as s from "../../worker/db/schema";
@@ -77,6 +78,9 @@ export async function resetBrowserDatabase(sections: Section[]) {
         })),
       ),
     );
+    // The truncate also clears the starter help guides migration 0171 seeds
+    // (FLOW-800): run that migration's insert again.
+    await client.unsafe(readFileSync("drizzle/0171_flow_800_starter_guides.sql", "utf8"));
     await db
       .insert(s.inventoryLocations)
       .values(

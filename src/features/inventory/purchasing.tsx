@@ -156,7 +156,7 @@ export function NewOrderListButton() {
   const [creating, setCreating] = useState(false);
   return (
     <>
-      <Button onClick={() => setCreating(true)}><Plus size={16} aria-hidden="true" /><T id="purchasing.page.new-order-list">New order list</T></Button>
+      <Button data-guide="inventory.new-order-list" onClick={() => setCreating(true)}><Plus size={16} aria-hidden="true" /><T id="purchasing.page.new-order-list">New order list</T></Button>
       {creating && <NewOrderList onClose={() => setCreating(false)} onCreated={(list) => { setCreating(false); navigate(`/inventory/orders/${list.id}`); }} />}
     </>
   );

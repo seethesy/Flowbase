@@ -1455,21 +1455,87 @@
     "heading-overview.sales.title": [],
     "help.contact.ask-admin": [],
     "help.contact.title": [],
-    "help.how-to.availability": [],
-    "help.how-to.availability.area": [],
-    "help.how-to.beo": [],
-    "help.how-to.beo.area": [],
-    "help.how-to.count": [],
-    "help.how-to.count.area": [],
-    "help.how-to.lead": [],
-    "help.how-to.lead.area": [],
-    "help.how-to.menu": [],
-    "help.how-to.menu.area": [],
+    "help.editor.add-step": [],
+    "help.editor.area": [],
+    "help.editor.back": [],
+    "help.editor.cancel": [],
+    "help.editor.edit-title": [],
+    "help.editor.guide": [],
+    "help.editor.new-title": [],
+    "help.editor.no-access": [],
+    "help.editor.page": [],
+    "help.editor.page.profile": [],
+    "help.editor.pick": [],
+    "help.editor.points-at": [
+      "target"
+    ],
+    "help.editor.points-at-none": [],
+    "help.editor.preview": [],
+    "help.editor.published": [],
+    "help.editor.remove-screenshot": [],
+    "help.editor.roles": [],
+    "help.editor.roles.everyone": [],
+    "help.editor.save": [],
+    "help.editor.save-first": [],
+    "help.editor.saving": [],
+    "help.editor.screenshot": [],
+    "help.editor.steps": [],
+    "help.editor.title": [],
+    "help.guide.back": [],
+    "help.guide.draft": [],
+    "help.guide.edit": [],
+    "help.guide.go-to": [
+      "page"
+    ],
+    "help.guide.not-found": [],
+    "help.guide.show-me": [],
+    "help.guide.steps-title": [],
+    "help.guide.steps.one": [
+      "count"
+    ],
+    "help.guide.steps.other": [
+      "count"
+    ],
+    "help.guide.title": [],
+    "help.guide.try-it": [],
+    "help.guide.updated": [
+      "date"
+    ],
+    "help.guide.updated-by": [
+      "name"
+    ],
+    "help.how-to.empty": [],
     "help.how-to.title": [],
+    "help.manage.back": [],
+    "help.manage.delete-body": [],
+    "help.manage.delete-confirm": [],
+    "help.manage.delete-title": [
+      "title"
+    ],
+    "help.manage.draft": [],
+    "help.manage.empty": [],
+    "help.manage.guides": [],
+    "help.manage.new": [],
+    "help.manage.no-access": [],
+    "help.manage.published": [],
+    "help.manage.subtitle": [],
+    "help.manage.title": [],
+    "help.page.manage-guides": [],
     "help.page.title": [],
+    "help.pick.cancel": [],
+    "help.pick.hint": [],
     "help.shortcuts.close": [],
     "help.shortcuts.search": [],
     "help.shortcuts.title": [],
+    "help.tour.back": [],
+    "help.tour.done": [],
+    "help.tour.end": [],
+    "help.tour.missing": [],
+    "help.tour.next": [],
+    "help.tour.step-of": [
+      "n",
+      "total"
+    ],
     "imports.commit-summary.imported": [],
     "imports.commit-summary.imported-created-updated-unchanged-failed": [
       "created",
@@ -2386,6 +2452,7 @@
     "nav.employee-profile": [],
     "nav.event": [],
     "nav.events": [],
+    "nav.guide": [],
     "nav.help-resources": [],
     "nav.import": [],
     "nav.import-beos": [],
@@ -2400,6 +2467,7 @@
     "nav.lead": [],
     "nav.lead-dashboard": [],
     "nav.leads": [],
+    "nav.manage-guides": [],
     "nav.marketing": [],
     "nav.menus": [],
     "nav.movies": [],
@@ -5033,6 +5101,24 @@
         "add-truck",
         "assignments",
         "pull-lines"
+      ],
+      "fieldCards": []
+    },
+    "help.guide": {
+      "blocks": [
+        "steps"
+      ],
+      "fieldCards": []
+    },
+    "help.guide-editor": {
+      "blocks": [
+        "guide"
+      ],
+      "fieldCards": []
+    },
+    "help.guides": {
+      "blocks": [
+        "guides"
       ],
       "fieldCards": []
     },

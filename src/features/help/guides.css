@@ -1,0 +1,290 @@
+/* Help guides (FLOW-801): the guide page, Manage guides, the guide editor,
+   the walkthrough's ring and card, and Pick on page. */
+
+.guide-meta {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.guide-draft {
+  margin-left: 6px;
+  background: #ede9fe;
+  color: #4338ca;
+}
+.guide-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-control);
+  margin-bottom: var(--space-4);
+}
+.guide-steps,
+.guide-editor-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-4);
+}
+.guide-step {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+}
+.guide-step-number {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--primary);
+  color: #fff;
+  font-weight: 600;
+  font-size: 13px;
+}
+.guide-step-body {
+  min-width: 0;
+  flex: 1;
+  display: grid;
+  gap: 6px;
+}
+.guide-step-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-3);
+}
+.guide-show-me {
+  font-size: 13px;
+}
+.guide-step-shot,
+.guide-editor-shot img {
+  max-width: min(520px, 100%);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.guide-manage-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.guide-manage-list li {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-items);
+  padding: 8px 0;
+}
+.guide-manage-list li + li {
+  border-top: 1px solid var(--border);
+}
+.guide-manage-list li.dragging {
+  opacity: 0.5;
+}
+.guide-grip {
+  color: var(--muted);
+  cursor: grab;
+  display: inline-flex;
+}
+.guide-manage-title {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.guide-manage-moves {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.guide-editor {
+  display: grid;
+  gap: var(--space-3);
+}
+.guide-editor-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--space-3);
+}
+.guide-editor-steps-title {
+  margin: var(--space-2) 0 0;
+  font-size: 14px;
+}
+.guide-editor-step {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.guide-editor-step-head {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-control);
+}
+.guide-editor-step-title {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+}
+.guide-points-at {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gap-control);
+}
+.guide-target-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--record-bubble-border);
+  border-radius: 999px;
+  background: var(--record-bubble-bg);
+  color: var(--record-bubble-fg);
+  font-size: 13px;
+  font-weight: 600;
+}
+.guide-target-clear {
+  display: inline-flex;
+  border: 0;
+  background: none;
+  padding: 0;
+  color: inherit;
+  cursor: pointer;
+}
+.guide-editor-shot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--gap-control);
+}
+
+/* The walkthrough (option B): a ring around the step's button and a small
+   card beside it; centered when the button isn't on the screen. */
+.guide-ring {
+  position: fixed;
+  z-index: var(--z-popover);
+  border: 3px solid #f59e0b;
+  border-radius: 12px;
+  box-shadow: 0 0 0 4px rgb(245 158 11 / 0.25);
+  pointer-events: none;
+  transition: top 0.15s, left 0.15s, width 0.15s, height 0.15s;
+}
+.guide-card {
+  position: fixed;
+  z-index: var(--z-popover);
+  width: 300px;
+  max-width: calc(100vw - 24px);
+  display: grid;
+  gap: 6px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: 0 12px 32px rgb(32 44 39 / 0.18);
+}
+.guide-card--center {
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+.guide-card--phone {
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  width: auto;
+  max-width: none;
+}
+.guide-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap-control);
+}
+.guide-card-count {
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #ede9fe;
+  color: #4338ca;
+  font-size: 12px;
+  font-weight: 600;
+}
+.guide-card-end {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.guide-card-title {
+  font-size: 14px;
+}
+.guide-card-text,
+.guide-card-missing {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.guide-card-missing {
+  color: var(--warning);
+  font-weight: 600;
+}
+.guide-card-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--gap-control);
+  margin-top: 4px;
+}
+
+/* Pick on page: every keyed element is outlined; the hovered one is ringed
+   and named. */
+body.guide-picking [data-guide] {
+  outline: 2px dashed #f59e0b;
+  outline-offset: 3px;
+  cursor: crosshair;
+}
+.guide-ring--pick {
+  border-style: solid;
+}
+.guide-ring-label {
+  position: absolute;
+  top: -26px;
+  left: -3px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: #f59e0b;
+  color: #1f1300;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.guide-pick-bar {
+  position: fixed;
+  z-index: var(--z-popover);
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  max-width: calc(100vw - 24px);
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  background: var(--sidebar);
+  color: #fff;
+  box-shadow: 0 12px 32px rgb(32 44 39 / 0.25);
+}
+
+@media (max-width: 640px) {
+  .guide-step {
+    flex-direction: column;
+  }
+  .guide-actions > * {
+    flex: 1;
+  }
+}

@@ -33,6 +33,9 @@ export const recordTypeSchema = z.enum([
   "sop",
   // A setup or layout area of a BEO (FLOW-146, 147): its photos and plans.
   "beo_area",
+  // A help guide's step screenshots (FLOW-800): Admins upload them; whoever
+  // reads the guide sees them. Kept out of the Documents library.
+  "help_guide",
   // A file without a linked record follows the Documents area permission.
   "document",
 ]);

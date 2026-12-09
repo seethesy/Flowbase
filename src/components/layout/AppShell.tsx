@@ -38,6 +38,9 @@ import { LiveEditControls, LiveEditLayer } from "../../app/live-edit/live-edit";
 import { EditorProvider } from "../../app/live-edit/editor-context";
 // The Workspace Builder's shell (FLOW-455) loads only when an Admin edits.
 const EditorShell = lazy(() => import("../../app/live-edit/editor-shell"));
+// FLOW-801: a help guide's walkthrough or Pick on page, loaded only while one runs.
+const GuideOverlay = lazy(() => import("../../features/help/guide-tour").then((module) => ({ default: module.GuideOverlay })));
+import { useGuideOverlay } from "../../features/help/guide-state";
 import { T, useCopy, useLiveEdit } from "../../app/copy";
 import { useAuth } from "../../app/auth";
 import {
@@ -505,6 +508,7 @@ export function AppShell() {
   const [collapsed, setCollapsedState] = useState(storedCollapsed);
   const [mobile, setMobile] = useState(false);
   useActivityTracking();
+  const guideOverlay = useGuideOverlay();
   // FLOW-614: Back returns to a list at the scroll position it was left at.
   useBackScroll();
   const live = useLiveEdit();
@@ -555,6 +559,7 @@ export function AppShell() {
         </footer>
       </div>
       <LiveEditLayer />
+      {guideOverlay && <Suspense fallback={null}><GuideOverlay /></Suspense>}
       {mobile && (
         <button
           className="drawer-mobile-close"

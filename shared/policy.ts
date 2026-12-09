@@ -94,6 +94,9 @@ const adminOnly = [
   // Settings › Connections (FLOW-627): outside services' status. Outside the
   // Roles & permissions areas too: Admin only.
   "connections.read",
+  // Help guides (FLOW-800, Q15): write, reorder, publish and delete the
+  // "How do I…" guides. Outside the Roles & permissions areas: Admin only.
+  "help.manage",
 ] as const;
 // Contact details and staff notes, and item and recipe costs (FLOW-688): every
 // built-in role but Part Time Staff by default, through the "Contact details"
@@ -378,6 +381,8 @@ export const attachmentWriteActions = {
   task: "tasks.write",
   sop: "sops.write",
   beo_area: "events.write",
+  // A help guide's step screenshots (FLOW-800).
+  help_guide: "help.manage",
 } as const satisfies Record<string, Action>;
 
 export const canChangeProtectedDocumentType = (actor: Actor) => actor.role === "admin";

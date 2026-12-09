@@ -294,6 +294,8 @@ const subPages: Record<string, NavLabel> = {
   // FLOW-741: the bulk file imports, below Settings › Imports.
   "/settings/imports/files/proposals": { copyId: "import-proposals", label: "Import proposals" },
   "/settings/imports/files/beos": { copyId: "import-beos", label: "Import BEOs" },
+  // FLOW-801: Help › Manage guides.
+  "/help/guides": { copyId: "manage-guides", label: "Manage guides" },
 };
 // Path segments with no page of their own that still get a crumb, linking where
 // their pages are listed: every import page sits under Settings › Imports
@@ -342,6 +344,8 @@ const recordBases: Record<string, RecordKind | NavLabel> = {
   "/settings/imports": { copyId: "import", label: "Import" },
   // FLOW-614: one import's own page.
   "/settings/imports/log": { copyId: "import-record", label: "Import record" },
+  // FLOW-801: a help guide's page.
+  "/help/guides": { copyId: "guide", label: "Guide" },
 };
 // Path segments with no page of their own: count mode (/inventory/counts/:id)
 // sits under Inventory now the Counts list is gone (FLOW-291); an importer's

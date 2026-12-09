@@ -176,6 +176,10 @@ const SopDetail = lazy(() => import("../features/tasks/sops").then((module) => (
 const VendorList = lazy(() => import("../features/inventory/vendors").then((module) => ({ default: module.VendorList })));
 const VendorDetail = lazy(() => import("../features/inventory/vendors").then((module) => ({ default: module.VendorDetail })));
 const HelpPage = lazy(() => import("../features/home/help").then((module) => ({ default: module.HelpPage })));
+// FLOW-801: a help guide's page, Manage guides and the guide editor.
+const GuidePage = lazy(() => import("../features/help/guides").then((module) => ({ default: module.GuidePage })));
+const ManageGuidesPage = lazy(() => import("../features/help/guides").then((module) => ({ default: module.ManageGuidesPage })));
+const GuideEditorPage = lazy(() => import("../features/help/guides").then((module) => ({ default: module.GuideEditorPage })));
 const NotFoundPage = lazy(() => import("../features/home/help").then((module) => ({ default: module.NotFoundPage })));
 // An Admin's own tab (FLOW-405): a blank grid page they fill with cards, notes
 // and tables in live edit, like an Overview page (FLOW-295). Its layout is
@@ -333,6 +337,9 @@ export const getRouter = () =>
         // FLOW-710: Help & resources. FLOW-616: no old address forwards any
         // more; an unknown one, old or new, shows Page not found.
         { path: "/help", element: <HelpPage /> },
+        { path: "/help/guides", element: <ManageGuidesPage /> },
+        { path: "/help/guides/:id", element: <GuidePage /> },
+        { path: "/help/guides/:id/edit", element: <GuideEditorPage /> },
         { path: "*", element: <NotFoundPage /> },
       ],
     },
