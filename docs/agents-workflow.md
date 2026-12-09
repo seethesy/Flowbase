@@ -1,17 +1,19 @@
 # Flowbase Agent Workflow
 
-Single source of truth for Claude Code and Codex when implementing Jira tickets and when creating or updating Jira items. Follow it exactly. Only a direct instruction from the developer in the current session overrides it.
+Single source of truth for Claude Code and Codex when implementing FLOW tickets and when creating or updating them in Linear. Follow it exactly. Only a direct instruction from the developer in the current session overrides it.
 
 ## 1. Reference
 
 | Item | Value |
 |---|---|
 | Repo | `github.com/seethesy/Flowbase`, default branch `main` |
-| Jira site | `sybertechlabs.atlassian.net` (cloudId `2e465ee7-f0e8-493c-8e68-9e7a7649088b`) |
-| Jira project | `FLOW` |
-| Developer's Jira accountId | `712020:7101d867-639d-4ae5-a53d-d1e08e4bd946` |
-| Statuses | To Do, In Progress, Done |
-| Issue types | Epic, Story, Task, Bug (never Subtask) |
+| Linear workspace | `linear.app/sybertechlabs` |
+| Linear team | Flowbase, key `FLOW` (issue `FLOW-123` is `https://linear.app/sybertechlabs/issue/FLOW-123`) |
+| Developer's Linear user | Sean (user id `6143f8f6-96c2-454d-8f71-2cbcdd415a2d`) |
+| Statuses | Triage, Backlog, Todo, In Progress, In Review, Done, Canceled, Duplicate |
+| Issue types | Labels: Story, Task, Bug (one per issue; never a sub-issue) |
+| Feature areas | Linear projects (the former Epics, e.g. "E00 Platform Foundation") |
+| Linear access | Linear MCP server `https://mcp.linear.app/mcp`. Claude Code reads it from the repo's `.mcp.json` (server `linear`; no token: each person signs in once with OAuth through `/mcp`). Codex registers the same server in its own config. Cloud sessions use the Claude project's Linear connector. |
 | Repo visibility | **Public** (ADR-27). Everything you commit or write in a PR is public. |
 | Real business data | Private data repo `seethesy/Flowbase-Data`, cloned as `Flowbase-Data` beside the checkouts. Read-only for agents (ADR-27). |
 
@@ -19,6 +21,8 @@ Single source of truth for Claude Code and Codex when implementing Jira tickets 
 |---|---|---|---|
 | Claude Code | `Flowbase-Claude` | `Flowbase-Claude` | `claude/` |
 | Codex | `Flowbase-Codex` | `Flowbase-Codex` | `codex/` |
+
+**History**: FLOW tickets were tracked in Jira until FLOW-754 imported every one of them into Linear with the same key (FLOW-1 onwards) on 2026-12-08. Imported issues carry the `Migrated` label. The old Jira project is a read-only archive; never write to it.
 
 Worktrees sit beside the main checkout (`Flowbase`) in the same parent folder, on Windows and macOS (`../Flowbase-Claude`). Claude and Codex may run at the same time: work only in your own worktree and branches, never in the other agent's or the main checkout. Read `Flowbase-Data` only when a ticket needs a real source file; never write to it.
 
@@ -31,7 +35,7 @@ Worktrees sit beside the main checkout (`Flowbase`) in the same parent folder, o
 ## 2. Definitions
 
 - **Done** = the ticket's PR has merged into `main`. A blocker in Done is satisfied: its code is in `main`.
-- **Automation** (GitHub–Jira) performs every status transition: to In Progress when linked development starts, to Done when the PR merges into `main`. If a status looks wrong, report it to the developer. Do not fix it.
+- **Automation** (the Linear GitHub app) performs every status transition: to In Progress when a branch or draft PR with the key appears, to In Review when the PR is opened for review, to Done when it merges into `main`. If a status looks wrong, report it to the developer. Do not fix it.
 - **Issue key linking**: automation matches work to tickets by key, so every branch name, PR title, and commit message contains the key (`FLOW-123`).
 - **CI** (`.github/workflows/ci.yml`) is the only test authority. Read a failure from the job `ci-ok` names. Jobs, shards and tiers: `docs/development.md`, "CI and testing". Never hand-edit `tests/e2e/timings.json`; only `node scripts/e2e-timings.mjs refresh` writes it (FLOW-497).
 - **How much CI runs** (FLOW-548): a PR push runs the tests its changes affect (Markdown and `docs/` run none); a push that only merges `main` runs the essentials; a merge to `main` runs the full suite, and production deploys only after it passes. A red `main` opens the issue "CI: the full suite is failing on main": fix it first. For a risky cross-cutting change, run the full suite on the PR (Actions → Platform quality → Run workflow).
@@ -57,7 +61,7 @@ When blocked, stop and tell the developer the exact obstacle and what you need. 
 Start only when the developer prompts you with a ticket key (or several keys, see §5).
 
 ### 4.1 Read
-1. Fetch the ticket with description, comments, labels, status, and issue links. Read every AC, Q, and A.
+1. Fetch the issue with its description, labels, status, project and relations, then read its comments separately (Linear returns comments apart from the issue). Read every AC, Q, and A.
 2. **Blockers:** every `is blocked by` ticket must be Done, unless it is in the same batch (§5.1). Otherwise stop and report which blocker is not Done.
 3. **Questions:** if any Q has no A:
    - Ask the developer each unanswered Q in chat, by number.
@@ -136,7 +140,8 @@ gh pr create --base main --title "FLOW-123: <summary>" --body-file <file>
 ```
 Body (omit empty sections):
 ```markdown
-Jira: [FLOW-123](https://sybertechlabs.atlassian.net/browse/FLOW-123)
+Linear: [FLOW-123](https://linear.app/sybertechlabs/issue/FLOW-123)
+Closes FLOW-123
 
 ## Summary
 - <what changed and why>
@@ -155,6 +160,8 @@ Jira: [FLOW-123](https://sybertechlabs.atlassian.net/browse/FLOW-123)
 - FLOW-130
 ```
 
+One `Closes FLOW-<n>` line per delivered ticket, right under the `Linear:` line, so the merge closes it. Name follow-ups and partly delivered tickets without a closing word (`closes`, `fixes`, `resolves`, `completes`, `implements`) anywhere in the PR, so the merge leaves them open.
+
 ### 4.6 CI and hand-off
 1. `gh pr checks <pr> --watch`
 2. On failure: Claude Code asks the **`ci-triage`** subagent (PR number or run id), including for CI auto-fix events, and works from the list it returns; never read `--log-failed` or job logs in the main conversation. Codex runs `node scripts/ci-failures.mjs --pr <number>` (or `--run <run id>`), which prints the same list. Fix, commit, run the pre-push check (§4.5), push once. After 5 failed fix attempts, stop and report. When the developer has turned on CI auto-fix for the PR, the same limit applies to fixes you push on its events.
@@ -171,20 +178,20 @@ Jira: [FLOW-123](https://sybertechlabs.atlassian.net/browse/FLOW-123)
 When asked to implement several tickets, or a batch (`batch-<slug>` label, §8), always use one Batch PR.
 
 ### 5.1 Batch PR
-- A batch: fetch it with `project = FLOW AND labels = batch-<slug> ORDER BY key`, then implement in the order of each ticket's `Batch:` line.
+- A batch: fetch the FLOW team's issues with the label `batch-<slug>`, ordered by key, then implement in the order of each ticket's `Batch:` line.
 - **Plan first** (FLOW-557): before coding, write the AC-to-test map: for each AC, the test file that proves it, and the existing tests the change will break. Keep it as the PR body's Tests section.
 - Branch: lowest key, e.g. `claude/FLOW-12-short-slug`.
-- PR title: every key, e.g. `FLOW-12, FLOW-13: <summary>`. Body: one AC checklist per ticket.
+- PR title: every key, e.g. `FLOW-12, FLOW-13: <summary>`. Body: one `Closes` line per delivered ticket (§4.5) and one AC checklist per ticket.
 - Commits: the key(s) each commit serves.
 - Apply §4.4 to every ticket in the batch.
 
 ## 6. Partial delivery
 
 Allowed. Before opening the PR:
-1. Create one follow-up ticket holding all undelivered ACs (several only if they are separate deliverables). Write it with the authoring rules (§8): the description template, the original's issue type and Epic, summary `<summary> (follow-up to FLOW-123)`, and a `Relates` link to FLOW-123. Copy the context it needs; do not just point back.
+1. Create one follow-up ticket holding all undelivered ACs (several only if they are separate deliverables). Write it with the authoring rules (§8): the description template, the original's type label and project, summary `<summary> (follow-up to FLOW-123)`, and a "related" relation to FLOW-123. Copy the context it needs; do not just point back.
 2. In FLOW-123's description, append ` → moved to FLOW-130` to each moved AC. Never delete or reword the original AC.
-3. For each ticket FLOW-123 blocks that needs moved functionality, add `FLOW-130 blocks <ticket>`. Keep the existing FLOW-123 link.
-4. List the follow-ups in the PR (§4.5).
+3. For each ticket FLOW-123 blocks that needs moved functionality, add the relation FLOW-130 "blocks" `<ticket>`. Keep the existing FLOW-123 relation.
+4. List the follow-ups in the PR (§4.5), without a closing word.
 
 ## 7. Working efficiently
 
@@ -194,6 +201,6 @@ Allowed. Before opening the PR:
 - Read CI logs only through the `ci-triage` subagent (Codex: `node scripts/ci-failures.mjs`), or filtered to the error lines; never a whole job log.
 - Run `npm run verify` instead of separate typecheck, lint, link and test commands.
 
-## 8. Creating and updating Jira items
+## 8. Creating and updating Linear issues
 
-Before you create or update any Jira item, including a §6 follow-up, read the authoring rules in `.claude/skills/flow-tickets/authoring.md` (the `flow-tickets` skill).
+Before you create or update any FLOW issue in Linear, including a §6 follow-up, read the authoring rules in `.claude/skills/flow-tickets/authoring.md` (the `flow-tickets` skill).

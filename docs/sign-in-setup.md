@@ -7,7 +7,7 @@ verifies issuer, audience, expiry, signature and Google OAuth authentication,
 then reads the current role, employment type and status from Postgres on every
 request. Role claims supplied by the browser are never used for authorization.
 
-Live configuration and completion checks are tracked in [FLOW-210](https://sybertechlabs.atlassian.net/browse/FLOW-210).
+Live configuration and completion checks are tracked in [FLOW-210](https://linear.app/sybertechlabs/issue/FLOW-210).
 
 Only `GET /api/health`, public Auth configuration, and machine ingestion are
 outside staff authentication. Ingestion retains its service-token/webhook
