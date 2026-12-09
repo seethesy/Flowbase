@@ -2695,6 +2695,9 @@
     "person-picker.none": [],
     "person-picker.people": [],
     "person-picker.search": [],
+    "person-picker.skills.add": [],
+    "person-picker.skills.clear": [],
+    "person-picker.skills.none": [],
     "person-picker.use-typed": [
       "text"
     ],
@@ -3658,6 +3661,7 @@
     "settings.list-settings.rename": [],
     "settings.list-settings.restore": [],
     "settings.list-settings.save": [],
+    "settings.list-settings.skills": [],
     "settings.list-settings.the-choices-offered-in-forms": [],
     "settings.lists.title": [],
     "settings.my-settings.title": [],
@@ -3676,6 +3680,30 @@
     "settings.settings-page.how-flowbase-works-for-the": [],
     "settings.settings-page.how-flowbase-works-for-you": [],
     "settings.settings-page.settings": [],
+    "settings.skills.add-category": [],
+    "settings.skills.add-skill": [],
+    "settings.skills.archive": [],
+    "settings.skills.archived": [
+      "archivedCount"
+    ],
+    "settings.skills.archived-category": [
+      "name"
+    ],
+    "settings.skills.cancel": [],
+    "settings.skills.hint": [],
+    "settings.skills.new-category.placeholder": [],
+    "settings.skills.new-skill.placeholder": [],
+    "settings.skills.no-skills": [],
+    "settings.skills.people": [
+      "count"
+    ],
+    "settings.skills.rename": [],
+    "settings.skills.restore": [],
+    "settings.skills.save": [],
+    "settings.skills.suggested-count": [
+      "count"
+    ],
+    "settings.skills.suggested-none": [],
     "settings.sms-settings.save": [],
     "settings.sms-settings.sms-settings": [],
     "settings.staff.title": [],
@@ -3935,11 +3963,21 @@
     "staff.proposal-bio.title.placeholder": [],
     "staff.proposal-bio.waiting": [],
     "staff.proposal-bio.withdraw": [],
+    "staff.skills.add-new": [],
+    "staff.skills.category-any": [],
+    "staff.skills.find.placeholder": [],
+    "staff.skills.new.placeholder": [],
+    "staff.skills.none": [],
+    "staff.skills.note.placeholder": [],
+    "staff.skills.notes": [],
+    "staff.skills.title": [],
     "staff.staff-detail.all-staff": [],
+    "staff.staff-directory.add-skill": [],
     "staff.staff-directory.add-without-account": [],
     "staff.staff-directory.change-role": [],
     "staff.staff-directory.invite-staff": [],
     "staff.staff-directory.more": [],
+    "staff.staff-directory.remove-skill": [],
     "staff.staff-directory.search-name-or-email.placeholder": [],
     "staff.staff-directory.show-inactive": [],
     "staff.staff-directory.staff": [],
@@ -5565,7 +5603,8 @@
         "staff-facts",
         "staff-notes",
         "staff-positions",
-        "staff-proposal"
+        "staff-proposal",
+        "staff-skills"
       ],
       "fieldCards": [
         "staff-facts"

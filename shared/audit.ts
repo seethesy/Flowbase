@@ -25,6 +25,12 @@ export type AuditEntity =
   // Staff availability (FLOW-619, FLOW-673): Unavailable entries and the usual week.
   | "staff_time_off"
   | "staff_usual_week"
+  // Staff skills (FLOW-805): categories, skills, a person's skills, and a
+  // position's suggested skills (FLOW-806).
+  | "skill_category"
+  | "skill"
+  | "staff_skill"
+  | "position_skills"
   // The event timeline (FLOW-126), its payment schedule and the payments
   // recorded against it (FLOW-131).
   | "event_timeline_entry"

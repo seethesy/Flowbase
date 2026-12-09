@@ -1,0 +1,69 @@
+/* Staff skills (FLOW-805/806): chips in the directory, on the staff page and in
+   the person picker. */
+.skill-chips { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; min-width: 0; }
+.skill-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 2px 9px;
+  border: 1px solid var(--skill-chip-border);
+  border-radius: 999px;
+  background: var(--skill-chip-bg);
+  color: var(--skill-chip-fg);
+  font-size: 12px;
+  line-height: 18px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.skill-chip.is-held { font-weight: 600; }
+.skill-chip.is-archived { background: var(--skill-chip-archived-bg); border-color: var(--border); color: var(--skill-chip-archived-fg); }
+.skill-chip.is-more { background: var(--surface); border-color: var(--border); color: var(--muted); }
+.skill-chip.is-add {
+  background: var(--surface);
+  border: 1px dashed var(--skill-chip-add-border);
+  color: var(--text);
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+}
+.skill-chip.is-add:hover, .skill-chip.is-add:focus-visible { border-color: var(--primary); color: var(--primary); }
+.skill-chip-remove {
+  display: inline-flex;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+.skill-chip-with-note { display: inline-flex; flex-direction: column; gap: 1px; max-width: 100%; }
+.skill-note { color: var(--muted); font-size: 11px; padding-left: 9px; }
+
+/* The staff page's Skills card: one row per category. */
+.skill-groups { display: grid; gap: 8px; margin: 0; }
+.skill-group { display: grid; grid-template-columns: minmax(80px, 9rem) minmax(0, 1fr); gap: 8px; align-items: start; }
+.skill-group dt { color: var(--muted); font-size: 13px; padding-top: 2px; }
+.skill-group dd { margin: 0; }
+.skill-find { width: 100%; margin-bottom: 8px; }
+.skill-notes { display: grid; gap: 6px; margin-top: 12px; }
+.skill-note-row { display: grid; grid-template-columns: minmax(80px, 9rem) minmax(0, 1fr); gap: 8px; align-items: center; font-size: 13px; }
+.skill-note-row > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.skill-new { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
+.skill-new > input { flex: 1 1 12rem; min-width: 0; }
+.skill-new > .fb-select { flex: 0 1 10rem; min-width: 8rem; }
+
+/* Settings › Lists › Skills. */
+.skills-settings-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.skills-settings-category { margin-top: 12px; }
+.skills-settings-category > header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px; border-radius: 6px; background: var(--soft); }
+.skills-settings-category > header h3 { margin: 0; font-size: 14px; }
+.skills-settings-count { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.position-skills { display: inline-flex; min-width: 9rem; max-width: 14rem; }
+
+/* FLOW-806: the person picker's Skill chip row. */
+.person-picker-skills { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; padding: 6px 0 2px; }
+.person-picker-skills .skill-chip { cursor: default; }
+.person-picker-skills .fb-select { min-width: 0; }
+.person-picker-bubble .skill-chip { padding: 0 6px; font-size: 10px; line-height: 14px; margin-left: 4px; }
+.glance-skill-names { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

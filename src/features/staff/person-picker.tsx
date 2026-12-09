@@ -4,6 +4,10 @@ import { groupPeople, type AvailabilityData, type WorkState } from "../../../sha
 import { roleWindow, type SchedulePerson } from "../../../shared/schedule";
 import { T, useCopy } from "../../app/copy";
 import { FloatingPopover } from "../../app/live-edit/floating-popover";
+import { filterSkillIds, matchesSkillFilter, skillFilterValue } from "../../../shared/skills";
+import { Dropdown } from "../../components/ui/Dropdown";
+import { useSkillCatalog } from "../../services/skills";
+import { SkillChip, skillFilterOptions, useAnyLabel } from "./skills";
 import "./person-picker.css";
 
 // FLOW-774: the staffing sheet's Person box. A click opens a small popover
@@ -45,9 +49,13 @@ function nextTabStop(from: HTMLElement, back: boolean, inside: HTMLElement | nul
   return at < 0 ? null : stops[at + (back ? -1 : 1)] ?? null;
 }
 
-export function PersonPicker({ value, people, availability, date, time = "", label = "Person", placeholder, placeholderId, className, onPick }: {
+export function PersonPicker({ value, people, availability, date, time = "", label = "Person", placeholder, placeholderId, className, position, currentId, onPick }: {
   // The person shown in the box: the user's name, or the typed name.
   value: string;
+  // FLOW-806: the role's position, whose suggested skills the Skill filter
+  // starts with, and the person already on it, whom the filter never hides.
+  position?: string;
+  currentId?: string | null;
   people: SchedulePerson[];
   availability?: AvailabilityData;
   date: string;
@@ -64,6 +72,7 @@ export function PersonPicker({ value, people, availability, date, time = "", lab
   const [trigger, setTrigger] = useState<HTMLButtonElement | null>(null);
   const listId = useId();
   const searchLabel = useCopy("person-picker.search", "Search people");
+  const addSkillLabel = useCopy("person-picker.skills.add", "+ Skill");
   const groupLabels: Record<(typeof groupOrder)[number], string> = {
     available: useCopy("staffing-sheet.people.available", "Available"),
     part: useCopy("staffing-sheet.people.part", "Part of the day"),
@@ -71,7 +80,22 @@ export function PersonPicker({ value, people, availability, date, time = "", lab
     plain: useCopy("person-picker.people", "People"),
   };
   const all = useMemo(() => (open ? pickerPeople(people, availability, date, time) : []), [open, people, availability, date, time]);
-  const shown = narrowPeople(all, query);
+  // FLOW-806: the Skill filter. It opens with the position's suggested skills
+  // until the user changes it; people with any chosen skill stay, in their
+  // availability groups.
+  const catalog = useSkillCatalog({ enabled: open });
+  const [skillFilter, setSkillFilter] = useState<string[] | null>(null);
+  const suggested = position ? (catalog.data?.positionSkills[position] ?? []).map(skillFilterValue) : [];
+  const filter = skillFilter ?? suggested;
+  const wanted = filterSkillIds(filter, catalog.data?.skills ?? []);
+  const skillNames = new Map((catalog.data?.skills ?? []).map((skill) => [skill.id, skill.name]));
+  const categoryNames = new Map((catalog.data?.categories ?? []).map((category) => [category.id, category.name]));
+  const anyLabel = useAnyLabel();
+  const filterLabel = (each: string) => each.startsWith("category:")
+    ? anyLabel(categoryNames.get(each.slice(9)) ?? "")
+    : skillNames.get(each.slice(6)) ?? "";
+  const skilled = all.filter((person) => person.id === currentId || matchesSkillFilter(person.skills ?? [], wanted, filter.length > 0));
+  const shown = narrowPeople(skilled, query);
   const typed = query.trim();
   // "Use as typed" when the text names nobody exactly.
   const offerTyped = typed !== "" && !all.some((person) => person.name.toLowerCase() === typed.toLowerCase());
@@ -82,7 +106,7 @@ export function PersonPicker({ value, people, availability, date, time = "", lab
   useEffect(() => {
     if (open && active >= 0) document.getElementById(optionId(active))?.scrollIntoView?.({ block: "nearest" });
   });
-  const close = () => { setOpen(false); setQuery(""); };
+  const close = () => { setOpen(false); setQuery(""); setSkillFilter(null); };
   const pick = (choice: PersonChoice) => { close(); onPick(choice); };
   const pickAt = (index: number) => {
     if (index < shown.length) pick({ assigneeId: shown[index].id, name: shown[index].name });
@@ -128,6 +152,20 @@ export function PersonPicker({ value, people, availability, date, time = "", lab
             aria-expanded="true" aria-controls={listId} aria-autocomplete="list"
             aria-activedescendant={active >= 0 && active < count ? optionId(active) : undefined}
             onChange={(event) => setQuery(event.target.value)} onKeyDown={onKeyDown} />
+          <div className="person-picker-skills" role="group" aria-label="Skill filter">
+            {filter.map((each) => (
+              <SkillChip key={each} skill={{ name: filterLabel(each) }} removeLabel={`Remove ${filterLabel(each)} from the filter`}
+                onRemove={() => setSkillFilter(filter.filter((other) => other !== each))} />
+            ))}
+            <Dropdown variant="filter" searchable aria-label="Filter by skill" value="" placeholder={addSkillLabel} summary={addSkillLabel}
+              options={skillFilterOptions(catalog.data, anyLabel).filter((option) => !filter.includes(option.value))}
+              onValueChange={(next) => next && setSkillFilter([...filter, next])} />
+            {filter.length > 0 && (
+              <button type="button" className="link-button" aria-label="Clear skill filter" onClick={() => setSkillFilter([])}>
+                <T id="person-picker.skills.clear">Clear</T>
+              </button>
+            )}
+          </div>
           <div className="person-picker-list" id={listId} role="listbox" aria-label={label}>
             {groupOrder.map((state) => {
               const members = shown.filter((person) => person.state === state);
@@ -146,6 +184,9 @@ export function PersonPicker({ value, people, availability, date, time = "", lab
                           onMouseEnter={() => setActive(at)} onClick={() => pickAt(at)}>
                           {person.name}
                           {person.state === "part" && person.free && <small>{person.free}</small>}
+                          {(person.skills ?? []).filter((skillId) => wanted.has(skillId)).map((skillId) => (
+                            <span key={skillId} className="skill-chip">{skillNames.get(skillId)}</span>
+                          ))}
                         </div>
                       );
                     })}
@@ -161,7 +202,9 @@ export function PersonPicker({ value, people, availability, date, time = "", lab
                 <T id="person-picker.use-typed" values={{ text: typed }}>{"Use “{text}” as typed"}</T>
               </div>
             )}
-            {!count && <p className="person-picker-none"><T id="person-picker.none">No staff yet.</T></p>}
+            {!count && <p className="person-picker-none">{filter.length > 0 && all.length > 0
+              ? <T id="person-picker.skills.none">No one has these skills.</T>
+              : <T id="person-picker.none">No staff yet.</T>}</p>}
           </div>
           <div className="person-picker-foot">
             <span><T id="person-picker.keys">↑↓ move · Enter picks · Esc closes</T></span>

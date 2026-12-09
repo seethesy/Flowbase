@@ -111,6 +111,7 @@ const expected: Record<Action, string> = {
   "staff.pay.write": "11000000",
   // Changing staff roles from the directory (FLOW-270 A5): Admin and Technical.
   "staff.roles": "11000000",
+  "staff.skills.write": "10000000",
   // Marketing photos (FLOW-271): everyone reads, Sales roles and Admin write.
   "marketing.read": "11111111",
   "marketing.write": "11110001",

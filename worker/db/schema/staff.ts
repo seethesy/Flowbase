@@ -1,10 +1,11 @@
 // Activity sessions and staff pay.
 import { sql } from "drizzle-orm";
-import { check, date, index, jsonb, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { check, date, index, integer, jsonb, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { payTypes, rateUnitValues } from "../../../shared/staff-pay";
 import { timeOffKinds, timeOffStatuses } from "../../../shared/schedule";
 import type { UsualDay } from "../../../shared/availability";
 import { users } from "./access";
+import { listValues } from "./platform";
 import { baseColumns, moneyCents, oneOf, timestamptz } from "../conventions";
 
 const activityRecordTypes = ["lead", "client", "proposal", "event", "beo", "task"] as const;
@@ -123,4 +124,62 @@ export const staffUsualWeeks = pgTable(
     changedAt: timestamptz("changed_at"),
   },
   (table) => [uniqueIndex("staff_usual_weeks_user_idx").on(table.userId)],
+).enableRLS();
+
+// Staff skills (FLOW-805): categories, the skills in them, and who has which.
+// Names are unique among live rows (categories overall, skills overall), case
+// ignored. Archived skills stay on people who have them.
+export const skillCategories = pgTable(
+  "skill_categories",
+  {
+    ...baseColumns(),
+    name: text("name").notNull(),
+    sortOrder: integer("sort_order").notNull().default(0),
+  },
+  (table) => [
+    uniqueIndex("skill_categories_name_idx").on(sql`lower(${table.name})`).where(sql`${table.archivedAt} is null`),
+  ],
+).enableRLS();
+export const skills = pgTable(
+  "skills",
+  {
+    ...baseColumns(),
+    categoryId: uuid("category_id").notNull().references(() => skillCategories.id),
+    name: text("name").notNull(),
+    sortOrder: integer("sort_order").notNull().default(0),
+  },
+  (table) => [
+    uniqueIndex("skills_name_idx").on(sql`lower(${table.name})`).where(sql`${table.archivedAt} is null`),
+    index("skills_category_idx").on(table.categoryId, table.sortOrder),
+  ],
+).enableRLS();
+// One live row per person and skill; removing a skill archives its row.
+// user_id has no foreign key, like activity_sessions: the many test files that
+// truncate users would otherwise have to name this table too. Reads join users.
+export const staffSkills = pgTable(
+  "staff_skills",
+  {
+    ...baseColumns(),
+    userId: uuid("user_id").notNull(),
+    skillId: uuid("skill_id").notNull().references(() => skills.id),
+    note: text("note").notNull().default(""),
+  },
+  (table) => [
+    uniqueIndex("staff_skills_user_skill_idx").on(table.userId, table.skillId).where(sql`${table.archivedAt} is null`),
+    index("staff_skills_skill_idx").on(table.skillId),
+  ],
+).enableRLS();
+// A position's suggested skills (FLOW-806): the staffing person picker opens
+// filtered to them for a role of that position. Keyed by the position's
+// staff_position list value, so renaming the position keeps them.
+export const positionSkills = pgTable(
+  "position_skills",
+  {
+    ...baseColumns(),
+    positionId: uuid("position_id").notNull().references(() => listValues.id),
+    skillId: uuid("skill_id").notNull().references(() => skills.id),
+  },
+  (table) => [
+    uniqueIndex("position_skills_pair_idx").on(table.positionId, table.skillId).where(sql`${table.archivedAt} is null`),
+  ],
 ).enableRLS();

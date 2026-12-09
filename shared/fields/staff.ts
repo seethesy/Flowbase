@@ -44,6 +44,8 @@ export const staffFields: SourceDef = {
       filterable: true,
     },
     { key: "positions", label: "Positions", type: "text", filterable: true },
+    // FLOW-805: the person's skills (names), readable by everyone.
+    { key: "skills", label: "Skills", type: "text", filterable: true },
     {
       key: "status",
       label: "Account status",

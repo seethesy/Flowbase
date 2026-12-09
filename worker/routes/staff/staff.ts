@@ -1,6 +1,8 @@
 import { Hono } from "hono";
 import { proposalRequestInputSchema, staffCreateSchema, staffUpdateSchema } from "../../../shared/staff";
 import { requestProposalBio } from "../../records/staff/proposal-bio";
+import { setStaffSkills } from "../../records/staff/skills";
+import { staffSkillsInputSchema } from "../../../shared/skills";
 import { requirePermission } from "../../auth";
 import {
   idParam,
@@ -38,6 +40,12 @@ export function staffRoutes(options: { withDb?: RunWithDb }) {
     const id = idParam(c, "Staff member");
     const input = await parseBody(c, proposalRequestInputSchema);
     return c.json(await record(c, (db, actor) => requestProposalBio(db, actor, id, input)));
+  });
+  // FLOW-805: the person's whole set of skills (staff.skills.write).
+  routes.put("/:id/skills", requirePermission("staff.read"), async (c) => {
+    const id = idParam(c, "Staff member");
+    const input = await parseBody(c, staffSkillsInputSchema);
+    return c.json(await record(c, (db, actor) => setStaffSkills(db, actor, id, input)));
   });
   routes.patch("/:id", requirePermission("staff.update_self"), async (c) => {
     const id = idParam(c, "Staff member");

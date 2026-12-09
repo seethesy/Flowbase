@@ -10,6 +10,7 @@ import type { InventoryItem, Section } from "../../shared/inventory";
 import type { Lead, LeadDuplicateReason } from "../../shared/leads";
 import { addLocalDays, businessTimeToUtc } from "../../shared/time";
 import { defaultListValues, listKeys } from "../../shared/settings";
+import { defaultSkills } from "../../shared/skills";
 import { insertItems } from "../fixtures/inventory-tables";
 
 export async function browserDb<T>(run: (db: Db) => Promise<T>) {
@@ -77,6 +78,11 @@ export async function resetBrowserDatabase(sections: Section[]) {
         })),
       ),
     );
+    // ...and the skills migration 0171 seeds (FLOW-805).
+    for (const [sortOrder, group] of defaultSkills.entries()) {
+      const [category] = await db.insert(s.skillCategories).values({ name: group.category, sortOrder }).returning();
+      await db.insert(s.skills).values(group.skills.map((name, index) => ({ categoryId: category.id, name, sortOrder: index })));
+    }
     await db
       .insert(s.inventoryLocations)
       .values(

@@ -16,6 +16,7 @@ import type { Db, DbLike } from "../../db/client";
 import { approvalRequests, eventShifts, eventStaffSlots, events, staffPay, staffPayExceptions, users } from "../../db/schema";
 import { ApiError, forbidden, notFound } from "../../hono";
 import { assertListLabels } from "../settings/settings";
+import { staffSkillsByUser } from "./skills";
 
 // Staff directory and profiles (FLOW-40). Everyone signed in reads the directory;
 // phone numbers and notes follow shared/visibility.ts. Anyone edits their own
@@ -59,8 +60,10 @@ const listed = and(isNull(users.archivedAt), ne(users.status, "revoked"));
 async function directoryIds(db: DbLike) {
   return staffIds(await db.select({ id: users.id, mobile: users.mobile }).from(users).where(listed));
 }
-const presented = async (db: DbLike, actor: Actor, row: typeof users.$inferSelect) =>
-  forActor(actor, toStaffMember(row, (await directoryIds(db)).get(row.id) ?? ""));
+const presented = async (db: DbLike, actor: Actor, row: typeof users.$inferSelect) => ({
+  ...forActor(actor, toStaffMember(row, (await directoryIds(db)).get(row.id) ?? "")),
+  skills: (await staffSkillsByUser(db, [row.id])).get(row.id) ?? [],
+});
 
 // Pay type and rate ride along only for people who may read pay (FLOW-270 AC2):
 // everyone else's response has no pay keys at all.
@@ -101,9 +104,11 @@ export async function listStaff(db: DbLike, actor: Actor) {
     .orderBy(asc(users.name), asc(users.email));
   const ids = staffIds(rows);
   const scheduled = await scheduledPositions(db);
+  const skills = await staffSkillsByUser(db);
   return withPay(db, actor, rows.map((row) => ({
     ...forActor(actor, toStaffMember(row, ids.get(row.id) ?? "")),
     scheduledPositions: scheduled.get(row.id) ?? [],
+    skills: skills.get(row.id) ?? [],
   })));
 }
 
