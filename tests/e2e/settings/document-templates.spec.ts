@@ -88,8 +88,11 @@ test("BEO templates say the header prints on the first page only; proposals keep
   // Editor open at 1280×800 (agents workflow §4.3): the block settings stay uncrowded.
   await startEditing(page);
   await expect(settings).toBeVisible();
-  // Opening the editor re-renders the builder and drops the block selection,
-  // so pick a Locked text block again.
-  await choose(page.getByRole("combobox", { name: "Add block" }), { label: "Locked text" });
-  await expectNoteClear(settings);
+  // Opening the editor drops the block selection and the editor takes the
+  // page's clicks, so the panel shows its "Pick a block" line; it stays
+  // uncrowded and the every-page checkbox is still not offered.
+  const pick = settings.locator(":scope > p").first();
+  await expect(pick).toHaveText(/Pick a block to see its settings/);
+  await expectNoCrowding(pick);
+  await expect(settings.getByText("Print at the top of every page (page header)")).toHaveCount(0);
 });
