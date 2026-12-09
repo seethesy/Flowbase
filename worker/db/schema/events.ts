@@ -13,6 +13,7 @@ import type { StoredEventDrinks } from "../../../shared/drinks";
 import { linkedInventorySources } from "../../../shared/linked-inventory";
 import { type RentalRequestSettings } from "../../../shared/rental-requests";
 import { truckStatuses } from "../../../shared/trucks";
+import { designTabs } from "../../../shared/marketing";
 import { paymentMethods } from "../../../shared/payments";
 import { baseColumns, moneyCents, oneOf, timestamptz } from "../conventions";
 import { users } from "./access";
@@ -591,5 +592,24 @@ export const calendarViews = pgTable(
     oneOf("calendar_views_role_check", table.role, roles),
     uniqueIndex("calendar_views_user_idx").on(table.userId).where(sql`${table.archivedAt} is null and ${table.userId} is not null`),
     uniqueIndex("calendar_views_role_idx").on(table.role).where(sql`${table.archivedAt} is null and ${table.role} is not null`),
+  ],
+).enableRLS();
+// Canva designs (FLOW-781): saved Canva links (no Canva sign-in, Art's Q13 A)
+// with a title, the Marketing tab they belong to, an optional event and an
+// optional preview picture, stored inline (a small data: URL, like the logo).
+export const canvaDesigns = pgTable(
+  "canva_designs",
+  {
+    ...baseColumns(),
+    title: text("title").notNull(),
+    url: text("url").notNull(),
+    tab: text("tab", { enum: designTabs }).notNull().default("overview"),
+    eventId: uuid("event_id").references(() => events.id),
+    preview: text("preview"),
+  },
+  (table) => [
+    oneOf("canva_designs_tab_check", table.tab, designTabs),
+    index("canva_designs_tab_idx").on(table.tab).where(sql`${table.archivedAt} is null`),
+    index("canva_designs_event_idx").on(table.eventId).where(sql`${table.archivedAt} is null`),
   ],
 ).enableRLS();

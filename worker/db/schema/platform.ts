@@ -2,7 +2,7 @@
 import { sql } from "drizzle-orm";
 import { bigint, boolean, date, index, integer, jsonb, numeric, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { type StoredLayoutDoc } from "../../../shared/layout";
-import { listKeys, settingKeys } from "../../../shared/settings";
+import { listKeys, storedSettingKeys } from "../../../shared/settings";
 import { importStatuses } from "../../../shared/imports";
 import { notificationTypes } from "../../../shared/notifications";
 import { deletableEntities } from "../../../shared/deletions";
@@ -21,10 +21,10 @@ export const settings = pgTable(
   "settings",
   {
     ...baseColumns(),
-    key: text("key", { enum: settingKeys }).notNull().unique(),
+    key: text("key", { enum: storedSettingKeys }).notNull().unique(),
     value: jsonb("value").$type<Record<string, unknown>>().notNull(),
   },
-  (table) => [oneOf("settings_key_check", table.key, settingKeys)],
+  (table) => [oneOf("settings_key_check", table.key, storedSettingKeys)],
 ).enableRLS();
 // Configurable lists (FLOW-45): event types, positions, vehicles, categories...
 // Archived values stay on old records and are not offered for new ones. Labels are

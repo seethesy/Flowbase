@@ -142,6 +142,7 @@ import { fieldAvailabilitySchema } from "../../shared/field-availability";
 import { roleHolderSchema, roleInfoSchema } from "../../shared/access";
 import { areaNoteSchema } from "../../shared/area-notes";
 import { guideSchema, guideSummarySchema } from "../../shared/help-guides";
+import { canvaDesignListSchema, canvaDesignSchema, socialLinksSchema } from "../../shared/marketing";
 
 export function responseSchema(
   path: string,
@@ -491,6 +492,13 @@ export function responseSchema(
     return !id && method === "GET" ? orderListSchema.array() : orderListSchema;
   // Shared Marketing notes (FLOW-341 A2).
   if (resource === "area-notes") return areaNoteSchema;
+  // Marketing's social links (FLOW-780) and Canva designs (FLOW-781).
+  if (resource === "marketing") {
+    if (id === "socials") return socialLinksSchema;
+    const [, , , , , designAction] = path.split("/");
+    if (designAction === "archive" || designAction === "restore") return z.object({ id: z.string().uuid() });
+    return method === "GET" ? canvaDesignListSchema : canvaDesignSchema;
+  }
   // Stored roles (FLOW-393).
   if (resource === "roles") return id === "holders" ? roleHolderSchema.array() : !id && method === "GET" ? roleInfoSchema.array() : roleInfoSchema;
   // Notes docs (FLOW-355/356).

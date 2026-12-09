@@ -77,8 +77,10 @@ const SalesTimeTrackingPage = lazy(() => import("../features/sales/time-tracking
 const MarketingAnalytics = lazy(() => import("../features/home/heading-overview").then((module) => ({ default: module.MarketingAnalytics })));
 const MarketingOverview = lazy(() => import("../features/home/heading-overview").then((module) => ({ default: module.MarketingOverview })));
 const MarketingSocials = lazy(() => import("../features/home/heading-overview").then((module) => ({ default: module.MarketingSocials })));
-const MarketingMovies = lazy(() => import("../features/home/heading-overview").then((module) => ({ default: module.MarketingMovies })));
-const MarketingOtherEvents = lazy(() => import("../features/home/heading-overview").then((module) => ({ default: module.MarketingOtherEvents })));
+const MarketingInfluencers = lazy(() => import("../features/home/heading-overview").then((module) => ({ default: module.MarketingInfluencers })));
+const MarketingPartners = lazy(() => import("../features/home/heading-overview").then((module) => ({ default: module.MarketingPartners })));
+const MarketingEvents = lazy(() => import("../features/home/heading-overview").then((module) => ({ default: module.MarketingEvents })));
+const MarketingOrders = lazy(() => import("../features/home/heading-overview").then((module) => ({ default: module.MarketingOrders })));
 const MarketingSeo = lazy(() => import("../features/home/heading-overview").then((module) => ({ default: module.MarketingSeo })));
 const MarketingWebsite = lazy(() => import("../features/home/heading-overview").then((module) => ({ default: module.MarketingWebsite })));
 const NotesListPage = lazy(() => import("../features/notes/notes-pages").then((module) => ({ default: module.NotesListPage })));
@@ -251,10 +253,15 @@ export const getRouter = () =>
         // FLOW-708: the pipeline table, moved off Sales › Overview.
         { path: "/sales/pipeline", element: <SalesPipeline /> },
         { path: "/marketing/overview", element: <MarketingOverview /> },
-        // Marketing's working areas (FLOW-341), empty until the Admin adds cards.
+        // Marketing's working areas (FLOW-341, FLOW-779).
         { path: "/marketing/socials", element: <MarketingSocials /> },
-        { path: "/marketing/movies", element: <MarketingMovies /> },
-        { path: "/marketing/other-events", element: <MarketingOtherEvents /> },
+        { path: "/marketing/influencers", element: <MarketingInfluencers /> },
+        { path: "/marketing/partners", element: <MarketingPartners /> },
+        { path: "/marketing/events", element: <MarketingEvents /> },
+        { path: "/marketing/orders", element: <MarketingOrders /> },
+        // FLOW-779: Movies and Other Events are one Events tab.
+        { path: "/marketing/movies", element: <Navigate replace to="/marketing/events" /> },
+        { path: "/marketing/other-events", element: <Navigate replace to="/marketing/events" /> },
         { path: "/marketing/seo", element: <MarketingSeo /> },
         { path: "/marketing/website", element: <MarketingWebsite /> },
         { path: "/marketing/analytics", element: <MarketingAnalytics /> },

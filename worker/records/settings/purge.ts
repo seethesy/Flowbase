@@ -107,6 +107,12 @@ const references: Record<string, Reference[]> = {
   ],
 };
 
+// Nullable keys that only tag a row with the record (FLOW-781: a Canva design's
+// event): cleared on purge, live or archived, and never a reason to refuse.
+const tags: Record<string, Link[]> = {
+  events: [{ table: "canva_designs", column: "event_id" }],
+};
+
 // Nullable keys broken before the delete, so rows that point at each other
 // inside one purge (a proposal and its current version) can go together.
 const cycles: Link[] = [{ table: "proposals", column: "current_version_id" }];
@@ -197,6 +203,9 @@ export async function purgeRows(tx: DbLike, table: string, id: string): Promise<
     for (const ref of references[owner] ?? [])
       if (ref.nullable)
         await tx.execute(sql`update ${ident(ref.table)} set ${ident(ref.column)} = null where ${ident(ref.column)} = any(${uuids(ids)})`);
+  for (const [owner, ids] of found)
+    for (const tag of tags[owner] ?? [])
+      await tx.execute(sql`update ${ident(tag.table)} set ${ident(tag.column)} = null where ${ident(tag.column)} = any(${uuids(ids)})`);
   // Files: attachments on any of the rows (or a proposal's generated documents),
   // and proposal versions' stored .docx and PDF.
   const keys = new Set<string>();

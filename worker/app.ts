@@ -79,6 +79,7 @@ import { operationalReportRoutes } from "./routes/home/operational-reports";
 import { homeRoutes } from "./routes/home/home";
 import { areaNoteRoutes } from "./routes/home/area-notes";
 import { helpGuideRoutes } from "./routes/home/help-guides";
+import { marketingRoutes } from "./routes/home/marketing";
 import { vendorRoutes } from "./routes/inventory/vendors";
 import { deletionRoutes } from "./routes/settings/deletions";
 import { orderListRoutes } from "./routes/inventory/order-lists";
@@ -424,6 +425,7 @@ export function createApp(options: Options = {}) {
   app.route("/api/area-notes", areaNoteRoutes(options));
   // Help guides (FLOW-800).
   app.route("/api/help-guides", helpGuideRoutes(options));
+  app.route("/api/marketing", marketingRoutes(options));
   app.route("/api/vendors", vendorRoutes(options));
   app.route("/api/deletions", deletionRoutes(options));
   app.route("/api", planningRoutes(options));

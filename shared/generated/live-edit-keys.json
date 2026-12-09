@@ -349,6 +349,25 @@
     "calendar.week-card.status": [],
     "calendar.week-card.this-week": [],
     "calendar.week-card.time": [],
+    "canva-designs.add": [],
+    "canva-designs.empty": [],
+    "canva-designs.form.add-title": [],
+    "canva-designs.form.cancel": [],
+    "canva-designs.form.edit-title": [],
+    "canva-designs.form.link": [],
+    "canva-designs.form.link-hint": [],
+    "canva-designs.form.preview": [],
+    "canva-designs.form.preview-hint": [],
+    "canva-designs.form.remove": [],
+    "canva-designs.form.remove-preview": [],
+    "canva-designs.form.save": [],
+    "canva-designs.form.tab": [],
+    "canva-designs.form.title": [],
+    "canva-designs.form.title.placeholder": [],
+    "canva-designs.remove.body": [],
+    "canva-designs.remove.confirm": [],
+    "canva-designs.remove.title": [],
+    "canva-designs.title": [],
     "clients.client-detail.account-info": [],
     "clients.client-detail.add-contacts-from-edit": [],
     "clients.client-detail.all-clients": [],
@@ -1316,6 +1335,8 @@
     "events.event-notes.empty-hint": [],
     "events.event-picker.choose-an-event": [],
     "events.event-picker.event": [],
+    "events.event-picker.event-optional": [],
+    "events.event-picker.no-event": [],
     "events.event-status-panel.automatic": [],
     "events.event-status-panel.created-as": [
       "eventStatusDetailLabels"
@@ -2432,11 +2453,29 @@
       "label"
     ],
     "marketing-area.analytics.title": [],
-    "marketing-area.movies.title": [],
-    "marketing-area.other-events.title": [],
+    "marketing-area.events.empty": [],
+    "marketing-area.events.title": [],
+    "marketing-area.influencers.empty": [],
+    "marketing-area.influencers.title": [],
+    "marketing-area.orders.empty": [],
+    "marketing-area.orders.title": [],
+    "marketing-area.partners.empty": [],
+    "marketing-area.partners.title": [],
     "marketing-area.seo.title": [],
     "marketing-area.socials.title": [],
     "marketing-area.website.title": [],
+    "marketing-socials.add-link": [],
+    "marketing-socials.custom-name.placeholder": [],
+    "marketing-socials.custom.add": [],
+    "marketing-socials.custom.remove": [],
+    "marketing-socials.edit-links": [],
+    "marketing-socials.edit.cancel": [],
+    "marketing-socials.edit.description": [],
+    "marketing-socials.edit.save": [],
+    "marketing-socials.edit.title": [],
+    "marketing-socials.empty": [],
+    "marketing-socials.link.placeholder": [],
+    "marketing-socials.title": [],
     "nav.all-tasks": [],
     "nav.analytics": [],
     "nav.approvals": [],
@@ -2446,6 +2485,7 @@
     "nav.client": [],
     "nav.client-recipe-book": [],
     "nav.collector-health": [],
+    "nav.content": [],
     "nav.contracts": [],
     "nav.dashboard": [],
     "nav.documents": [],
@@ -2459,6 +2499,7 @@
     "nav.import-proposals": [],
     "nav.import-record": [],
     "nav.imports": [],
+    "nav.influencers": [],
     "nav.ingredients": [],
     "nav.inventory": [],
     "nav.invoices": [],
@@ -2470,7 +2511,6 @@
     "nav.manage-guides": [],
     "nav.marketing": [],
     "nav.menus": [],
-    "nav.movies": [],
     "nav.network": [],
     "nav.new-sop": [],
     "nav.not-available": [],
@@ -2478,9 +2518,10 @@
     "nav.operations": [],
     "nav.order": [],
     "nav.order-list": [],
-    "nav.other-events": [],
+    "nav.orders": [],
     "nav.overview": [],
     "nav.page-not-found": [],
+    "nav.partners": [],
     "nav.past-events": [],
     "nav.payment": [],
     "nav.payroll": [],
@@ -2831,8 +2872,8 @@
     "photos.lightbox.open-in-documents": [],
     "photos.lightbox.remove-approval": [],
     "photos.lightbox.unavailable": [],
+    "photos.marketing.content-title": [],
     "photos.marketing.subtitle": [],
-    "photos.marketing.title": [],
     "photos.upload.cancel": [],
     "photos.upload.choose": [],
     "photos.upload.chosen.one": [
@@ -5036,6 +5077,7 @@
       "blocks": [
         "at-a-glance",
         "bar-pull-list",
+        "canva-designs",
         "client",
         "drinks",
         "event-details",
@@ -5284,40 +5326,77 @@
       ],
       "fieldCards": []
     },
-    "marketing.movies": {
+    "marketing.analytics": {
       "blocks": [
+        "canva-designs",
         "notes"
       ],
       "fieldCards": []
     },
-    "marketing.other-events": {
+    "marketing.events": {
       "blocks": [
+        "canva-designs",
+        "notes"
+      ],
+      "fieldCards": []
+    },
+    "marketing.influencers": {
+      "blocks": [
+        "canva-designs",
+        "notes"
+      ],
+      "fieldCards": []
+    },
+    "marketing.orders": {
+      "blocks": [
+        "canva-designs",
         "notes"
       ],
       "fieldCards": []
     },
     "marketing.overview": {
       "blocks": [
+        "canva-designs",
         "notes",
-        "pinned-note"
+        "pinned-note",
+        "social-buttons"
+      ],
+      "fieldCards": []
+    },
+    "marketing.partners": {
+      "blocks": [
+        "canva-designs",
+        "notes"
       ],
       "fieldCards": []
     },
     "marketing.photos": {
       "blocks": [
+        "canva-designs",
         "filters",
-        "gallery"
+        "gallery",
+        "notes"
       ],
       "fieldCards": []
     },
     "marketing.seo": {
       "blocks": [
+        "canva-designs",
         "notes"
       ],
       "fieldCards": []
     },
     "marketing.socials": {
       "blocks": [
+        "canva-designs",
+        "notes",
+        "social-buttons"
+      ],
+      "fieldCards": []
+    },
+    "marketing.website": {
+      "blocks": [
+        "canva-designs",
         "notes"
       ],
       "fieldCards": []
@@ -5827,11 +5906,13 @@
     "leads.proposals",
     "marketing",
     "marketing.analytics",
-    "marketing.movies",
+    "marketing.content",
+    "marketing.events",
+    "marketing.influencers",
     "marketing.notes",
-    "marketing.other-events",
+    "marketing.orders",
     "marketing.overview",
-    "marketing.photos",
+    "marketing.partners",
     "marketing.seo",
     "marketing.socials",
     "marketing.website",

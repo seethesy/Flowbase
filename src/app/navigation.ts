@@ -160,20 +160,22 @@ export const navigationGroups: NavGroup[] = [
       { copyId: "photos", name: "Photos", to: "/kitchen/photos", visible: "recipes.read" },
     ],
   },
-  // Marketing › Photos (FLOW-271) keeps the old Marketing tab's URL. The working
-  // areas before it (FLOW-341) are pages with their own page keys
-  // (marketing.<copyId>, heading-overview.tsx): Socials to SEO start with a
-  // shared Notes card, Website and Analytics empty.
+  // Marketing's tabs (FLOW-779): Content (FLOW-271's Photos, renamed) keeps the
+  // old Marketing tab's URL; Events replaces Movies and Other Events, whose old
+  // addresses forward to it. Every tab but Notes is its own page
+  // (marketing.<copyId>, heading-overview.tsx) with the shared Notes card.
   {
     copyId: "marketing",
     name: "Marketing",
     tabs: withOverview("marketing", "/marketing/overview", [
       { copyId: "socials", name: "Socials", to: "/marketing/socials", visible: "marketing.read" },
-      { copyId: "movies", name: "Movies", to: "/marketing/movies", visible: "marketing.read" },
-      { copyId: "other-events", name: "Other Events", to: "/marketing/other-events", visible: "marketing.read" },
+      { copyId: "influencers", name: "Influencers", to: "/marketing/influencers", visible: "marketing.read" },
+      { copyId: "content", name: "Content", to: "/marketing", visible: "marketing.read" },
+      { copyId: "partners", name: "Partners", to: "/marketing/partners", visible: "marketing.read" },
+      { copyId: "events", name: "Events", to: "/marketing/events", visible: "marketing.read" },
+      { copyId: "orders", name: "Orders", to: "/marketing/orders", visible: "marketing.read" },
       { copyId: "seo", name: "SEO", to: "/marketing/seo", visible: "marketing.read" },
       { copyId: "website", name: "Website", to: "/marketing/website", visible: "marketing.read" },
-      { copyId: "photos", name: "Photos", to: "/marketing", visible: "marketing.read" },
       // The same page as Sales › Analytics › Marketing analytics (FLOW-341 A1).
       { copyId: "analytics", name: "Analytics", to: "/marketing/analytics", visible: "marketing.read" },
       { copyId: "notes", name: "Notes", to: "/marketing/notes", visible: "marketing.read" },

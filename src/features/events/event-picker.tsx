@@ -16,10 +16,13 @@ export function EventPicker({
   value,
   onChange,
   unavailable = () => null,
+  optional = false,
 }: {
   value: FlowEvent | null;
   onChange: (event: FlowEvent | null) => void;
   unavailable?: (event: FlowEvent) => string | null;
+  // FLOW-781: the event may be left empty ("No event"), e.g. a Canva design's.
+  optional?: boolean;
 }) {
   const [search, setSearch] = useState("");
   const term = useDebounced(search.trim());
@@ -33,14 +36,16 @@ export function EventPicker({
   return (
     <>
       <ErrorText message={events.error ?? ""} />
-      <FormField label={<T id="events.event-picker.event">Event *</T>}>
+      <FormField label={optional ? <T id="events.event-picker.event-optional">Event</T> : <T id="events.event-picker.event">Event *</T>}>
         <Dropdown
           aria-label="Event"
           searchable
           onQueryChange={setSearch}
           value={value?.id ?? ""}
           options={[
-            { value: "", label: <T id="events.event-picker.choose-an-event">Choose an event</T>, text: "Choose an event" },
+            optional
+              ? { value: "", label: <T id="events.event-picker.no-event">No event</T>, text: "No event" }
+              : { value: "", label: <T id="events.event-picker.choose-an-event">Choose an event</T>, text: "Choose an event" },
             ...listed.map((event) => {
               const reason = unavailable(event);
               const text = `${event.title} · ${eventDay(event.date)}${reason ? ` (${reason})` : ""}`;

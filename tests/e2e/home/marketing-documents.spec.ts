@@ -14,22 +14,27 @@ import { crowdingIn, expectNoCrowding } from "../no-crowding";
 // gives Documents › Overview default cards and links the two template places.
 const marketing = () => seedUsers.find((user) => user.role === "marketing")!;
 const tabs = (page: Page) => page.getByRole("navigation", { name: "Marketing pages" });
-const hiddenTabs = ["Socials", "Movies", "Other Events", "SEO", "Website"];
+// FLOW-779: Movies and Other Events are the Events tab, which starts visible.
+const hiddenTabs = ["Socials", "SEO", "Website"];
 
 // The browser tests' reset empties role_nav_hidden, so each test runs the
-// migration that hides the tabs (0165) itself.
+// migrations that hide the tabs (0165) and retire Movies and Other Events
+// (0171) itself.
 async function applyMigration() {
-  const text = await readFile("drizzle/0165_flow_752_marketing_tabs_hidden.sql", "utf8");
-  await browserDb(async (db) => {
-    for (const statement of text.split("--> statement-breakpoint")) await db.execute(sql.raw(statement));
-  });
+  for (const file of ["0165_flow_752_marketing_tabs_hidden", "0173_flow_779_marketing_tabs"]) {
+    const text = await readFile(`drizzle/${file}.sql`, "utf8");
+    await browserDb(async (db) => {
+      for (const statement of text.split("--> statement-breakpoint")) await db.execute(sql.raw(statement));
+    });
+  }
 }
 
 test("FLOW-752 AC1: a Marketing user sees only the Marketing tabs with content", async ({ page }) => {
   await applyMigration();
   await mockBrowserAuth(page, { userId: marketing().id });
   await page.goto("/#/marketing/overview");
-  await expect(tabs(page).getByRole("link", { name: "Photos" })).toBeVisible();
+  for (const name of ["Influencers", "Content", "Partners", "Events", "Orders"])
+    await expect(tabs(page).getByRole("link", { name, exact: true })).toBeVisible();
   for (const name of hiddenTabs) await expect(tabs(page).getByRole("link", { name, exact: true })).toHaveCount(0);
   // A hidden page says so (FLOW-284); the Admin can show it again.
   await page.goto("/#/marketing/socials");
@@ -40,7 +45,7 @@ test("FLOW-752: the Admin's Marketing tabs at 1280×800 with the editor open", a
   await applyMigration();
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/#/marketing/overview");
-  await expect(tabs(page).getByRole("link", { name: "Photos" })).toBeVisible();
+  await expect(tabs(page).getByRole("link", { name: "Content" })).toBeVisible();
   // The Admin's own list hides them from the normal view (FLOW-406).
   await expect(tabs(page).getByRole("link", { name: "SEO", exact: true })).toHaveCount(0);
   await expectNoCrowding(tabs(page));

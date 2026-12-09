@@ -313,7 +313,11 @@
         "shared/home-dashboard.ts",
         "shared/notifications.ts",
         "shared/operational-reports.ts",
-        "shared/search.ts"
+        "shared/search.ts",
+        "shared/area-notes.ts",
+        "src/services/area-notes.ts",
+        "src/services/marketing.ts",
+        "shared/marketing.ts"
       ],
       "specs": [
         "tests/e2e/home/**/*.spec.ts"

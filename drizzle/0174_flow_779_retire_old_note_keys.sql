@@ -1,0 +1,2 @@
+ALTER TABLE "area_notes" DROP CONSTRAINT "area_notes_key_check";--> statement-breakpoint
+ALTER TABLE "area_notes" ADD CONSTRAINT "area_notes_key_check" CHECK ("area_notes"."key" in ('marketing.overview', 'marketing.socials', 'marketing.influencers', 'marketing.content', 'marketing.partners', 'marketing.events', 'marketing.orders', 'marketing.seo', 'marketing.website', 'marketing.analytics'));

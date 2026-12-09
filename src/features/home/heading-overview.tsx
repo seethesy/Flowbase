@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { usePermissions } from "../../app/permissions";
@@ -12,6 +12,7 @@ import { documentPath, documentTypeLabels } from "../../../shared/documents";
 import { formatBusinessDate } from "../../../shared/time";
 import { dateTimeLabel } from "../inventory/inventory-labels";
 import { PinnedNoteBlock } from "../notes/notes-pages";
+import { CanvaDesignsCard, SocialButtons } from "./marketing-cards";
 import "./heading-overview.css";
 
 // The Overview tab that opens the Marketing, Documents and Reports headings
@@ -75,7 +76,7 @@ function NotesForm({ note, onSaved, saved, setSaved }: { note: AreaNote; onSaved
   );
 }
 
-function AreaNotesCard({ noteKey }: { noteKey: AreaNoteKey }) {
+export function AreaNotesCard({ noteKey }: { noteKey: AreaNoteKey }) {
   const note = useResource(["area-notes", noteKey], () => areaNotesApi.get(noteKey));
   const [saved, setSaved] = useState(false);
   return (
@@ -92,9 +93,13 @@ export function MarketingOverview() {
     <>
       <PageHeader pageKey="marketing.overview" title={<T id="heading-overview.marketing.title">Marketing overview</T>} eyebrow={<T id="heading-overview.marketing.eyebrow">Marketing</T>} />
       <PageGrid pageKey="marketing.overview">
+        {/* FLOW-780: the social channel buttons as a small row. */}
+        <Block id="social-buttons" name="Social channels" h={2}><SocialButtons compact /></Block>
         <Block id="notes" name="Notes" h={12}><AreaNotesCard noteKey="marketing.overview" /></Block>
         {/* FLOW-355: the pinned notes doc. */}
         <Block id="pinned-note" name="Pinned note" h={12}><PinnedNoteBlock /></Block>
+        {/* FLOW-781: the tab's Canva designs. */}
+        <Block id="canva-designs" name="Canva designs" h={8}><CanvaDesignsCard tab="overview" /></Block>
       </PageGrid>
     </>
   );
@@ -149,41 +154,80 @@ export function ReportsOverview() {
   );
 }
 
-// Marketing's working areas (FLOW-341): Socials, Movies, Other Events, SEO,
-// Website and Analytics. Each is its own page layout, so a card the Admin adds
-// shows on that tab only; Socials to SEO (and the Overview) start with the
-// shared Notes card (A2), Website and Analytics empty. The tabs need
-// marketing.read.
+// Marketing's working areas (FLOW-341, FLOW-779): Socials, Influencers,
+// Partners, Events, Orders, SEO, Website and Analytics (Content is the photo
+// gallery, photos.tsx). Each is its own page layout, so a card the Admin adds
+// shows on that tab only, and each starts with the shared Notes card (A2),
+// its own text per tab. The tabs need marketing.read.
 const marketingEyebrow = <T id="heading-overview.marketing.eyebrow">Marketing</T>;
+
+// FLOW-779: a new tab says what it will hold until its own issue fills it. Not
+// a block: it shows only while the page has no saved layout.
+function ComingHere({ children }: { children: ReactNode }) {
+  return <p className="marketing-coming">{children}</p>;
+}
 
 export function MarketingSocials() {
   return (
     <>
       <PageHeader pageKey="marketing.socials" title={<T id="marketing-area.socials.title">Socials</T>} eyebrow={marketingEyebrow} />
       <PageGrid pageKey="marketing.socials">
+        {/* FLOW-780: one button per channel; the Notes card stays under them. */}
+        <Block id="social-buttons" name="Social channels" h={6}><SocialButtons /></Block>
         <Block id="notes" name="Notes" h={12}><AreaNotesCard noteKey="marketing.socials" /></Block>
+        <Block id="canva-designs" name="Canva designs" h={8}><CanvaDesignsCard tab="socials" /></Block>
       </PageGrid>
     </>
   );
 }
 
-export function MarketingMovies() {
+export function MarketingInfluencers() {
   return (
     <>
-      <PageHeader pageKey="marketing.movies" title={<T id="marketing-area.movies.title">Movies</T>} eyebrow={marketingEyebrow} />
-      <PageGrid pageKey="marketing.movies">
-        <Block id="notes" name="Notes" h={12}><AreaNotesCard noteKey="marketing.movies" /></Block>
+      <PageHeader pageKey="marketing.influencers" title={<T id="marketing-area.influencers.title">Influencers</T>} eyebrow={marketingEyebrow} />
+      <PageGrid pageKey="marketing.influencers">
+        <Block id="notes" name="Notes" h={12}><AreaNotesCard noteKey="marketing.influencers" /></Block>
+        <ComingHere><T id="marketing-area.influencers.empty">Influencers and social leads will be listed here.</T></ComingHere>
+        <Block id="canva-designs" name="Canva designs" h={8}><CanvaDesignsCard tab="influencers" /></Block>
       </PageGrid>
     </>
   );
 }
 
-export function MarketingOtherEvents() {
+export function MarketingPartners() {
   return (
     <>
-      <PageHeader pageKey="marketing.other-events" title={<T id="marketing-area.other-events.title">Other events</T>} eyebrow={marketingEyebrow} />
-      <PageGrid pageKey="marketing.other-events">
-        <Block id="notes" name="Notes" h={12}><AreaNotesCard noteKey="marketing.other-events" /></Block>
+      <PageHeader pageKey="marketing.partners" title={<T id="marketing-area.partners.title">Partners</T>} eyebrow={marketingEyebrow} />
+      <PageGrid pageKey="marketing.partners">
+        <Block id="notes" name="Notes" h={12}><AreaNotesCard noteKey="marketing.partners" /></Block>
+        <ComingHere><T id="marketing-area.partners.empty">Photographers, videographers and event partners will be listed here.</T></ComingHere>
+        <Block id="canva-designs" name="Canva designs" h={8}><CanvaDesignsCard tab="partners" /></Block>
+      </PageGrid>
+    </>
+  );
+}
+
+export function MarketingEvents() {
+  return (
+    <>
+      <PageHeader pageKey="marketing.events" title={<T id="marketing-area.events.title">Events</T>} eyebrow={marketingEyebrow} />
+      <PageGrid pageKey="marketing.events">
+        <Block id="notes" name="Notes" h={12}><AreaNotesCard noteKey="marketing.events" /></Block>
+        <ComingHere><T id="marketing-area.events.empty">Movie nights and other marketing events will be listed here.</T></ComingHere>
+        <Block id="canva-designs" name="Canva designs" h={8}><CanvaDesignsCard tab="events" /></Block>
+      </PageGrid>
+    </>
+  );
+}
+
+export function MarketingOrders() {
+  return (
+    <>
+      <PageHeader pageKey="marketing.orders" title={<T id="marketing-area.orders.title">Orders</T>} eyebrow={marketingEyebrow} />
+      <PageGrid pageKey="marketing.orders">
+        <Block id="notes" name="Notes" h={12}><AreaNotesCard noteKey="marketing.orders" /></Block>
+        <ComingHere><T id="marketing-area.orders.empty">Marketing orders and their pickups will be listed here.</T></ComingHere>
+        <Block id="canva-designs" name="Canva designs" h={8}><CanvaDesignsCard tab="orders" /></Block>
       </PageGrid>
     </>
   );
@@ -195,6 +239,7 @@ export function MarketingSeo() {
       <PageHeader pageKey="marketing.seo" title={<T id="marketing-area.seo.title">SEO</T>} eyebrow={marketingEyebrow} />
       <PageGrid pageKey="marketing.seo">
         <Block id="notes" name="Notes" h={12}><AreaNotesCard noteKey="marketing.seo" /></Block>
+        <Block id="canva-designs" name="Canva designs" h={8}><CanvaDesignsCard tab="seo" /></Block>
       </PageGrid>
     </>
   );
@@ -204,19 +249,26 @@ export function MarketingWebsite() {
   return (
     <>
       <PageHeader pageKey="marketing.website" title={<T id="marketing-area.website.title">Website</T>} eyebrow={marketingEyebrow} />
-      <PageGrid pageKey="marketing.website"><NothingYet /></PageGrid>
+      <PageGrid pageKey="marketing.website">
+        <Block id="notes" name="Notes" h={12}><AreaNotesCard noteKey="marketing.website" /></Block>
+        <Block id="canva-designs" name="Canva designs" h={8}><CanvaDesignsCard tab="website" /></Block>
+      </PageGrid>
     </>
   );
 }
 
 // Marketing analytics (FLOW-341 A1): one page, shown on Marketing › Analytics
 // and as the Marketing analytics view of Sales › Analytics (FLOW-340 A1), so a
-// card the Admin adds shows in both places. It starts empty.
+// card the Admin adds shows in both places. It starts with its Notes card.
 export function MarketingAnalytics() {
   return (
     <>
       <PageHeader pageKey="marketing.analytics" title={<T id="marketing-area.analytics.title">Marketing analytics</T>} eyebrow={marketingEyebrow} />
-      <PageGrid pageKey="marketing.analytics"><NothingYet /></PageGrid>
+      <PageGrid pageKey="marketing.analytics">
+        {/* FLOW-779: the shared Notes card, on Sales › Analytics' view too. */}
+        <Block id="notes" name="Notes" h={12}><AreaNotesCard noteKey="marketing.analytics" /></Block>
+        <Block id="canva-designs" name="Canva designs" h={8}><CanvaDesignsCard tab="analytics" /></Block>
+      </PageGrid>
     </>
   );
 }

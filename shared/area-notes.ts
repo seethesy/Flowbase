@@ -1,17 +1,23 @@
 import { z } from "zod";
 import { text, timestamp } from "./schema-primitives";
 
-// Shared notes on a working area's page (FLOW-341 A2): Marketing › Overview,
-// Socials, Movies, Other Events and SEO each have one Notes card that everyone
-// who sees the tab may type in (marketing.read), not only the Admin in live
-// edit. One text per area; the last save wins, and the card says who saved it.
+// Shared notes on a working area's page (FLOW-341 A2): every Marketing tab but
+// Notes itself (FLOW-779) has one Notes card that everyone who sees the tab may
+// type in (marketing.read), not only the Admin in live edit. One text per tab;
+// the last save wins, and the card says who saved it. Movies and Other Events
+// became Events (FLOW-779): migration 0170 moved both texts into its note.
 
 export const areaNoteKeys = [
   "marketing.overview",
   "marketing.socials",
-  "marketing.movies",
-  "marketing.other-events",
+  "marketing.influencers",
+  "marketing.content",
+  "marketing.partners",
+  "marketing.events",
+  "marketing.orders",
   "marketing.seo",
+  "marketing.website",
+  "marketing.analytics",
 ] as const;
 export const areaNoteKeySchema = z.enum(areaNoteKeys);
 export type AreaNoteKey = z.infer<typeof areaNoteKeySchema>;
