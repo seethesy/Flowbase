@@ -1,6 +1,6 @@
 import { proposalPath } from "../../../shared/proposals";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
-import { useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ChevronRight, Download } from "lucide-react";
 import { DateFilter, paramFilters, TableActions } from "../../components/filter-row";
@@ -43,7 +43,7 @@ import "./time-tracking.css";
 
 import { trackingNoticeText } from "../../components/TrackingNotice";
 import { T, LabelT, Plural, useCopy } from "../../app/copy";
-import { LayoutRow } from "../../app/live-edit/layout-row";
+import { LayoutItem, LayoutRow } from "../../app/live-edit/layout-row";
 
 // The time tracking section of the Settings screen.
 export function TimeTrackingSettings() {
@@ -237,7 +237,7 @@ export function TimeReports({ embedded = false }: { embedded?: boolean } = {}) {
     },
   ];
   const data = report.data;
-  const people = data ? peopleRows(data) : [];
+  const people = useMemo(() => (data ? peopleRows(data) : []), [data]);
   const shownKinds = [...new Set(people.flatMap((person) => person.kinds.map((kind) => kind.activity)))]
     .sort((a, b) => Object.keys(activityLabels).indexOf(a) - Object.keys(activityLabels).indexOf(b));
   const allSeconds = people.reduce((sum, person) => sum + person.seconds, 0);
@@ -309,7 +309,7 @@ export function TimeReports({ embedded = false }: { embedded?: boolean } = {}) {
       {view === "people" && (
       <Block id="people" name="Time by person" h={16}>
           <Section title={<T id="time-tracking.time-reports.time-by-person">Time by person</T>}
-            action={shownKinds.length ? <KindKey kinds={shownKinds} /> : undefined}>
+            action={shownKinds.length ? <LayoutItem id="time-tracking.kind-key" name="Colour key"><KindKey kinds={shownKinds} /></LayoutItem> : undefined}>
             {filterRow}
             {report.error ? (
               <ErrorText message={report.error} />
