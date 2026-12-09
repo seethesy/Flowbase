@@ -13,6 +13,7 @@ Single source of truth for Claude Code and Codex when implementing FLOW tickets 
 | Statuses | Triage, Backlog, Todo, In Progress, In Review, Done, Canceled, Duplicate |
 | Issue types | Labels: Story, Task, Bug (one per issue; never a sub-issue) |
 | Feature areas | Linear projects (the former Epics, e.g. "E00 Platform Foundation") |
+| Manual tasks | Label `manual-task`: work only the developer does (setup, secrets, external configuration, manual checks), assigned to the developer's Linear user. Agents don't implement them. |
 | Linear access | Linear MCP server `https://mcp.linear.app/mcp`. Claude Code reads it from the repo's `.mcp.json` (server `linear`; no token: each person signs in once with OAuth through `/mcp`). Codex registers the same server in its own config. Cloud sessions use the Claude project's Linear connector. |
 | Repo visibility | **Public** (ADR-27). Everything you commit or write in a PR is public. |
 | Real business data | Private data repo `seethesy/Flowbase-Data`, cloned as `Flowbase-Data` beside the checkouts. Read-only for agents (ADR-27). |
@@ -65,7 +66,7 @@ Start only when the developer prompts you with a ticket key (or several keys, se
 ### 4.1 Read
 1. Fetch the issue with its description, labels, status, project and relations, then read its comments separately (Linear returns comments apart from the issue). Read every AC, Q, and A.
 2. **Blockers:** every `is blocked by` ticket must be Done, unless it is in the same batch (§5.1). Otherwise stop and report which blocker is not Done.
-3. **Questions:** if any Q has no A:
+3. **Questions:** new issues have none: the `flowbase-issues` skill asks every question before filing and writes the answers into Requirements. Older tickets may still have a Developer Questions section; if any Q there has no A:
    - Ask the developer each unanswered Q in chat, by number.
    - Meanwhile, implement only work the Q does not affect.
    - When the developer answers in chat, add it to the ticket description under the Q as `A#: <answer>`. When every Q has an A, remove `needs-decision`.
@@ -219,4 +220,4 @@ Allowed. Before opening the PR:
 
 ## 8. Creating and updating Linear issues
 
-Before you create or update any FLOW issue in Linear, including a §6 follow-up, read the authoring rules in `.claude/skills/flow-tickets/authoring.md` (the `flow-tickets` skill).
+Before you create or update any FLOW issue in Linear, including a §6 follow-up, read the authoring rules in `.claude/skills/flowbase-issues/authoring.md` (the `flowbase-issues` skill).
