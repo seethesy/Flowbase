@@ -12,7 +12,6 @@ import { addLocalDays, businessTimeToUtc, utcToBusinessTime } from "../../../sha
 // (FLOW-806) on the real Worker and database. Seed people only.
 const staffUser = seedUsers.find((user) => user.role === "staff")!;
 const kitchenStaff = seedUsers.find((user) => user.role === "kitchen_staff")!;
-const marketing = seedUsers.find((user) => user.role === "marketing")!;
 const escaped = (name: string) => new RegExp(name.replace(/[()]/g, "\\$&"));
 const skillsCard = (page: Page) => page.locator('[data-block-id="staff-skills"]');
 const rowOf = (page: Page, name: string) => page.getByRole("row", { name: escaped(name) });
@@ -67,14 +66,16 @@ test("an Admin adds Bartending and a new skill on the staff page; the directory 
 test("Add skill puts Stocking on three selected people at once (FLOW-805 AC2)", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await findInDirectory(page, staffUser.name);
-  for (const person of [staffUser, kitchenStaff, marketing])
-    await rowOf(page, person.name).getByRole("cell").last().click({ modifiers: ["Shift"] });
+  // Shift-click the first row, then the third: a range of three people.
+  const rows = page.locator("tbody tr");
+  await rows.nth(0).getByRole("cell").last().click({ modifiers: ["Shift"] });
+  await rows.nth(2).getByRole("cell").last().click({ modifiers: ["Shift"] });
   const bar = page.getByRole("region", { name: "Selected rows" });
   await expect(bar).toContainText("3 selected");
   await expectNoCrowding(bar);
   await choose(bar.getByRole("combobox", { name: "Add skill", exact: true }), "Stocking");
-  for (const person of [staffUser, kitchenStaff, marketing])
-    await expect(rowOf(page, person.name)).toContainText("Stocking");
+  for (const index of [0, 1, 2]) await expect(rows.nth(index)).toContainText("Stocking");
+  await expect(rows.nth(3)).not.toContainText("Stocking");
 });
 
 test("a Staff user sees skills but can't add any, their own neither (FLOW-805 AC3)", async ({ browser }) => {

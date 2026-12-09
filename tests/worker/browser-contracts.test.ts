@@ -4,6 +4,7 @@ import { responseSchema } from "../e2e/response-contracts";
 import { juniper } from "../e2e/fixtures";
 import { productionListSchema, productionOverviewSchema } from "../../shared/production";
 import { readinessCheckSchema } from "../../shared/readiness";
+import { skillCatalogSchema, skillCategorySchema, skillSchema, staffSkillSchema } from "../../shared/skills";
 import {
   googleCalendarStatusSchema,
   googleConnectSchema,
@@ -41,4 +42,19 @@ it("maps the Google Calendar responses to their shared contracts (FLOW-268)", ()
 it("maps the shared Marketing notes to their contract (FLOW-341)", () => {
   expect(responseSchema("/api/area-notes/marketing.socials", "GET", 200)).toBe(areaNoteSchema);
   expect(responseSchema("/api/area-notes/marketing.socials", "PUT", 200)).toBe(areaNoteSchema);
+});
+
+it("maps the skills responses to their shared contracts (FLOW-805/806)", () => {
+  const someId = "e0000000-0000-4000-8000-000000000001";
+  expect(responseSchema("/api/skills", "GET", 200)).toBe(skillCatalogSchema);
+  expect(responseSchema("/api/skills", "POST", 201)).toBe(skillSchema);
+  expect(responseSchema("/api/skills/categories", "POST", 201)).toBe(skillCategorySchema);
+  expect(responseSchema(`/api/skills/categories/${someId}/archive`, "POST", 200)).toBe(skillCategorySchema);
+  expect(responseSchema("/api/skills/categories/order", "POST", 200)).toBe(skillCatalogSchema);
+  expect(responseSchema(`/api/skills/positions/${someId}`, "PUT", 200)).toBe(skillCatalogSchema);
+  expect(responseSchema("/api/skills/order", "POST", 200)).toBe(skillCatalogSchema);
+  expect(responseSchema("/api/skills/bulk", "POST", 200).parse({ changed: 2 })).toEqual({ changed: 2 });
+  expect(responseSchema(`/api/skills/${someId}`, "PATCH", 200).parse({ id: someId, categoryId: someId, name: "Bartending", sortOrder: 0, archived: false }))
+    .toMatchObject({ name: "Bartending" });
+  expect(responseSchema(`/api/staff/${someId}/skills`, "PUT", 200)).toEqual(staffSkillSchema.array());
 });
