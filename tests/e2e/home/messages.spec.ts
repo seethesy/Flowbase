@@ -18,7 +18,7 @@ const kitchen = seedUsers.find((user) => user.role === "kitchen_staff")!;
 const LIVE = { timeout: 20_000 };
 
 const conversations = (page: Page) => page.getByRole("navigation", { name: "Conversations" });
-const composer = (page: Page) => page.getByRole("textbox", { name: "Message" });
+const composer = (page: Page) => page.getByRole("textbox", { name: "Message", exact: true });
 const badge = (page: Page) => page.locator(".sidebar-badge");
 const bell = (page: Page) => page.getByRole("button", { name: /^Notifications/ }).first();
 
