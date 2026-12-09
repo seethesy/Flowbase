@@ -65,11 +65,12 @@
   padding: 2px 4px;
   text-align: center;
 }
-/* One heading or tab per row at 22px, so Staff › Navigation stays under
-   2,000px with every tab listed. */
+/* One heading or tab per row at 20px, so Staff › Navigation stays under
+   2,000px with every tab listed (FLOW-803 added the Messages heading). */
 .perm-nav-grid tbody th,
 .perm-nav-grid tbody td {
   line-height: 18px;
+  padding-block: 1px;
 }
 .perm-nav-grid tbody th {
   background: var(--surface);
