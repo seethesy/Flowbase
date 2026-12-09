@@ -201,12 +201,12 @@ it("the event's Staffing card edits the same roles and Notes as the sheet (FLOW-
   }
 });
 
-it("the Staffing card's add row saves the role, its person and its notes in one call (FLOW-694 AC3)", async () => {
+it("the Staffing card's add row saves the role, its person and its note in one call (FLOW-694 AC3, FLOW-773)", async () => {
   const admin = as("admin");
   const roster = await admin<EventRoster>(`/api/events/${ids.gala}/staffing/roles`, 201, "POST",
-    { position: "Bartender", person: "Lee", time: "Bring the ice" });
+    { position: "Bartender", person: "Lee", note: "Bring the ice" });
   const added = roster.shifts.flatMap((shift) => shift.slots).at(-1)!;
-  expect(added).toMatchObject({ position: "Bartender", assignee: { id: people.lee, name: "Lee" }, time: "Bring the ice" });
+  expect(added).toMatchObject({ position: "Bartender", assignee: { id: people.lee, name: "Lee" }, note: "Bring the ice" });
   // Left empty, the person is No one yet and the role keeps its default text.
   const open = await admin<EventRoster>(`/api/events/${ids.gala}/staffing/roles`, 201, "POST", { position: "Server", person: "", time: "" });
   expect(open.shifts.flatMap((shift) => shift.slots).at(-1)).toMatchObject({ position: "Server", assignee: null, personName: "" });
@@ -214,6 +214,24 @@ it("the Staffing card's add row saves the role, its person and its notes in one 
   await admin(`/api/events/${ids.gala}/staffing/roles`, 400, "POST", { position: "Juggler", person: "Lee" });
   const after = await admin<EventRoster>(`/api/events/${ids.gala}/roster`);
   expect(after.shifts.flatMap((shift) => shift.slots)).toHaveLength(open.shifts.flatMap((shift) => shift.slots).length);
+});
+
+it("a position's note saves, shows on the sheet and the event's card, and clears (FLOW-773 AC1, AC3)", async () => {
+  const admin = as("admin");
+  const bartender = rowOf(await sheetOf(), ids.gala).roles.find((role) => role.position === "Bartender")!;
+  let row = await admin<SheetEvent>(`/api/schedule/sheet/roles/${bartender.id}`, 200, "PATCH", { note: "  float " });
+  expect(row.roles.find((role) => role.id === bartender.id)).toMatchObject({ note: "float", time: bartender.time });
+  const roster = await admin<EventRoster>(`/api/events/${ids.gala}/roster`);
+  expect(roster.shifts.flatMap((shift) => shift.slots).find((slot) => slot.id === bartender.id)?.note).toBe("float");
+  // The change is audited with the role's other fields.
+  const [audit] = await db.select().from(schema.auditLog)
+    .where(sql`${schema.auditLog.entityId} = ${bartender.id} and ${schema.auditLog.action} = 'update'`);
+  expect(audit.changes.note).toEqual({ before: "", after: "float" });
+  // The event page's card saves it through its own route; emptying it removes it.
+  await admin<EventRoster>(`/api/events/${ids.gala}/staffing/roles/${bartender.id}`, 200, "PATCH", { note: "lead" });
+  expect(rowOf(await sheetOf(), ids.gala).roles.find((role) => role.id === bartender.id)?.note).toBe("lead");
+  row = await admin<SheetEvent>(`/api/schedule/sheet/roles/${bartender.id}`, 200, "PATCH", { note: "" });
+  expect(row.roles.find((role) => role.id === bartender.id)?.note).toBe("");
 });
 
 it("adds a booked event, internal when asked, and moves its roles with a new date (FLOW-617 AC7)", async () => {

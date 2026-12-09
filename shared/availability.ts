@@ -215,7 +215,9 @@ export function workState(data: AvailabilityData, userId: string, date: string, 
   const day = dayState(data.unavailable, data.usualWeeks, userId, date);
   const state = stateDuring(day, window);
   const hint = state === "available" ? "" : state === "part" || day.state === "part" ? `Free ${freeLabel(day.free)}` : day.reasons.join(", ");
-  return { state, hint };
+  // FLOW-774: a part-day person's free hours, shown small in their bubble.
+  const free = state === "part" ? freeLabel(day.free) : "";
+  return { state, hint, free };
 }
 
 // People grouped Available, Part of the day, Unavailable, by name within each.

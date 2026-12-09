@@ -10,7 +10,7 @@ import {
   type SheetRole,
   type StaffingSheet as Sheet,
 } from "../../../shared/schedule";
-import { groupPeople, workState, type AvailabilityData } from "../../../shared/availability";
+import { workState, type AvailabilityData } from "../../../shared/availability";
 import { formatBusinessDate, formatBusinessWeekdayDate, utcToBusinessTime } from "../../../shared/time";
 import { Plural, T, useCopy } from "../../app/copy";
 import { useResource } from "../../app/useResource";
@@ -23,6 +23,7 @@ import { scheduleApi } from "../../services/schedule";
 import { useBusinessSettings } from "../../services/settings";
 import { queryClient } from "../../app/queryClient";
 import { optimistic } from "../../app/optimistic";
+import { PersonPicker } from "./person-picker";
 
 // Staffing › Schedule's List view (FLOW-617): one row per event with Date, Event
 // (name and phases), Staff (roles: person and time) and Notes. It opens in a
@@ -38,7 +39,7 @@ const ALL = "all";
 // A text box that saves when it loses focus (or on Enter, for one line). A
 // growing box (FLOW-661) wraps its text and grows instead of cutting it off or
 // scrolling; `fillRow` also makes it as tall as its row.
-export function SaveOnBlur({ value, onSave, multiline, grow, fillRow, autoFocus, list, ...props }: {
+export function SaveOnBlur({ value, onSave, multiline, grow, fillRow, autoFocus, ...props }: {
   value: string;
   onSave: (value: string) => void;
   multiline?: boolean;
@@ -47,7 +48,6 @@ export function SaveOnBlur({ value, onSave, multiline, grow, fillRow, autoFocus,
   autoFocus?: boolean;
   "aria-label": string;
   placeholder?: string;
-  list?: string;
   className?: string;
   "data-copy-id"?: string;
 }) {
@@ -70,26 +70,8 @@ export function SaveOnBlur({ value, onSave, multiline, grow, fillRow, autoFocus,
   }
   return multiline
     ? <textarea {...props} ref={field} value={text} rows={3} onChange={(event) => setText(event.target.value)} onBlur={save} onKeyDown={onKeyDown} />
-    : <input {...props} list={list} ref={field} autoFocus={autoFocus} onFocus={(event) => autoFocus && event.target.select()} value={text}
+    : <input {...props} ref={field} autoFocus={autoFocus} onFocus={(event) => autoFocus && event.target.select()} value={text}
       onChange={(event) => setText(event.target.value)} onBlur={save} onKeyDown={onKeyDown} />;
-}
-
-// The person field's list. With availability (the staffing sheet, FLOW-675)
-// people come grouped Available, Part of the day (their free hours) and
-// Unavailable for the role's date and time; picking anyone is allowed.
-export function PeopleList({ id, staff, availability, date, time = "" }: {
-  id: string; staff: SchedulePerson[]; availability?: AvailabilityData; date: string; time?: string;
-}) {
-  const groups = {
-    available: useCopy("staffing-sheet.people.available", "Available"),
-    part: useCopy("staffing-sheet.people.part", "Part of the day"),
-    off: useCopy("staffing-sheet.people.unavailable", "Unavailable"),
-  };
-  if (!availability) return <datalist id={id}>{staff.map((person) => <option key={person.id} value={person.name} />)}</datalist>;
-  return <datalist id={id}>
-    {groupPeople(staff, availability, date, roleWindow(time)).map((person) =>
-      <option key={person.id} value={person.name} label={[groups[person.state], person.hint].filter(Boolean).join(" · ")} />)}
-  </datalist>;
 }
 
 // FLOW-675: a role whose person can't work (all or part of) its time.
@@ -102,36 +84,78 @@ export function UnavailableBadge({ availability, role, date }: {
   return <span className="unavailable-badge" title={hint} data-state={state}><T id="schedule.role.unavailable">unavailable</T></span>;
 }
 
-export function RoleLine({ role, positions, roleChars, listId, highlighted, people, onSave, onRemove }: {
+// What a role line saves: its position, person (a staff member by id, or typed
+// text; "" is No one yet), time or note (FLOW-773).
+export type RoleInput = { position?: string; person?: string; assigneeId?: string; time?: string; note?: string };
+
+// A role as the change leaves it, shown at once (FLOW-669); the server's row
+// then takes its place.
+export function roleAfter(role: SheetRole, input: RoleInput, staff: SchedulePerson[]): SheetRole {
+  return {
+    ...role,
+    ...(input.position !== undefined && { position: input.position }),
+    ...(input.time !== undefined && { time: input.time }),
+    ...(input.note !== undefined && { note: input.note }),
+    // A typed person shows as typed; the server links a matching name.
+    ...(input.person !== undefined && { personName: input.person, name: input.person, assigneeId: null }),
+    ...(input.assigneeId !== undefined && {
+      assigneeId: input.assigneeId, personName: "", name: staff.find((person) => person.id === input.assigneeId)?.name ?? "",
+    }),
+  };
+}
+
+// FLOW-773: the position's note in Edit: + Note opens a one-line box under the
+// role, which saves on blur or Enter; a role with a note shows its box, and
+// emptying it removes the note.
+function RoleNote({ note, onSave }: { note: string; onSave: (note: string) => void }) {
+  const [adding, setAdding] = useState(false);
+  const placeholder = useCopy("staffing-sheet.role.note.placeholder", "Note on this position");
+  if (!note && !adding) {
+    return (
+      <button type="button" className="link-button sheet-role-note-add" onClick={() => setAdding(true)}>
+        <Plus size={14} aria-hidden="true" /><T id="staffing-sheet.role.note.add">Note</T>
+      </button>
+    );
+  }
+  return (
+    <span className="sheet-role-note" onBlur={() => setAdding(false)}>
+      <SaveOnBlur aria-label="Position note" value={note} autoFocus={adding} placeholder={placeholder}
+        data-copy-id="staffing-sheet.role.note.placeholder" onSave={onSave} />
+    </span>
+  );
+}
+
+export function RoleLine({ role, positions, roleChars, highlighted, people, onSave, onRemove }: {
   role: SheetRole;
-  // FLOW-675: the role's own person list, grouped by who can work it.
-  people?: { staff: SchedulePerson[]; availability: AvailabilityData; date: string };
+  // FLOW-774: who the person picker offers; with availability (FLOW-675) they
+  // come grouped by who can work the role.
+  people: { staff: SchedulePerson[]; availability?: AvailabilityData; date: string };
   positions: { value: string; label: string }[];
   // The longest role name, so every role box shows it in full (FLOW-661).
   roleChars: number;
-  listId: string;
   highlighted: boolean;
-  onSave: (input: { position?: string; person?: string; time?: string }) => void;
+  onSave: (input: RoleInput) => void;
   onRemove: () => void;
 }) {
   const noOne = useCopy("staffing-sheet.role.no-one", "No one yet");
   const timePlaceholder = useCopy("staffing-sheet.role.time.placeholder", "Time");
   const removeLabel = useCopy("staffing-sheet.role.remove", "Remove role");
-  const list = people ? `${listId}-${role.id}` : listId;
   return (
-    <li className={`sheet-role${highlighted ? " is-highlighted" : ""}`} data-role-id={role.id}>
-      {people && <PeopleList id={list} staff={people.staff} availability={people.availability} date={people.date} time={role.time} />}
-      <span className="sheet-role-pick" style={{ "--role-chars": Math.max(roleChars, role.position.length) } as CSSProperties}>
+    <li className={`sheet-role${highlighted ? " is-highlighted" : ""}`} data-role-id={role.id}
+      style={{ "--role-chars": Math.max(roleChars, role.position.length) } as CSSProperties}>
+      <span className="sheet-role-pick">
         <Dropdown searchable aria-label="Role" value={role.position} onValueChange={(position) => position && onSave({ position })}
           options={[...(positions.some((option) => option.value === role.position) ? [] : [{ value: role.position, label: role.position, text: role.position }]),
             ...positions.map((option) => ({ ...option, text: option.label }))]} />
       </span>
-      <SaveOnBlur aria-label="Person" className="sheet-person" list={list} value={role.name} placeholder={noOne}
-        data-copy-id="staffing-sheet.role.no-one" onSave={(person) => onSave({ person })} />
-      {people && <UnavailableBadge availability={people.availability} role={role} date={people.date} />}
+      <PersonPicker className="sheet-person" value={role.name} placeholder={noOne} placeholderId="staffing-sheet.role.no-one"
+        people={people.staff} availability={people.availability} date={people.date} time={role.time}
+        onPick={(choice) => onSave("assigneeId" in choice ? { assigneeId: choice.assigneeId } : { person: choice.person })} />
+      {people.availability && <UnavailableBadge availability={people.availability} role={role} date={people.date} />}
       <SaveOnBlur aria-label="Time" className="sheet-time" value={role.time} placeholder={timePlaceholder}
         data-copy-id="staffing-sheet.role.time.placeholder" onSave={(time) => onSave({ time })} />
       <button type="button" className="sheet-remove" aria-label={removeLabel} onClick={onRemove}>×</button>
+      <RoleNote note={role.note} onSave={(note) => onSave({ note })} />
     </li>
   );
 }
@@ -157,7 +181,6 @@ function SheetRow({ event, index, selected, focus, staff, availability, person, 
   const notesPlaceholder = useCopy("staffing-sheet.notes.placeholder", "Notes");
   const removePhase = useCopy("staffing-sheet.phase.remove", "Remove phase");
   const addRole = useCopy("staffing-sheet.role.add", "Add role");
-  const listId = `sheet-people-${event.id}`;
   const edit = (input: SheetEventUpdate) => onChange(() => scheduleApi.updateEvent(event.id, input), (row) => ({ ...row, ...input }));
   const setPhases = (phases: string[]) => edit({ phases });
   const filled = event.roles.filter((role) => role.name).length;
@@ -196,18 +219,12 @@ function SheetRow({ event, index, selected, focus, staff, availability, person, 
       <td className="sheet-staff">
         <ul className="sheet-roles">
           {event.roles.map((role) => (
-            <RoleLine key={role.id} role={role} positions={positions} roleChars={roleChars} listId={listId}
+            <RoleLine key={role.id} role={role} positions={positions} roleChars={roleChars}
               people={{ staff, availability, date: event.date }}
               highlighted={person !== null && roleIsFor(role, person)}
               onSave={(input) => onChange(() => scheduleApi.updateRole(role.id, input), (row) => ({
                 ...row,
-                roles: row.roles.map((each) => each.id !== role.id ? each : {
-                  ...each,
-                  ...(input.position !== undefined && { position: input.position }),
-                  ...(input.time !== undefined && { time: input.time }),
-                  // A typed person shows as typed; the server links a matching name.
-                  ...(input.person !== undefined && { personName: input.person, name: input.person, assigneeId: null }),
-                }),
+                roles: row.roles.map((each) => each.id !== role.id ? each : roleAfter(each, input, staff)),
               }))}
               onRemove={() => onChange(() => scheduleApi.removeRole(role.id),
                 (row) => ({ ...row, roles: row.roles.filter((each) => each.id !== role.id) }))} />
@@ -234,10 +251,23 @@ function SheetRow({ event, index, selected, focus, staff, availability, person, 
 // View (FLOW-663): the same rows with no inputs. Text wraps, notes show in full,
 // phases are plain lines; events and people linked to a user are bubbles.
 
+// FLOW-772: the person stays on one line, cut off with "…" (whole on hover).
 export function PersonOnRole({ role }: { role: SheetRole }) {
-  if (role.assigneeId) return <RecordBubble kind="person" id={role.assigneeId}>{role.name}</RecordBubble>;
-  if (role.personName) return <span className="sheet-view-typed">{role.personName}</span>;
+  if (role.assigneeId) return <RecordBubble kind="person" id={role.assigneeId} oneLine>{role.name}</RecordBubble>;
+  if (role.personName) return <span className="sheet-view-typed" title={role.personName}>{role.personName}</span>;
   return <span className="sheet-no-one"><T id="staffing-sheet.role.no-one">No one yet</T></span>;
+}
+
+// FLOW-773: a position's note in View, a muted line under the role that wraps.
+export function RoleNoteLine({ note }: { note: string }) {
+  if (!note) return null;
+  return <span className="sheet-view-note"><span aria-hidden="true">↳ </span>{note}</span>;
+}
+
+// FLOW-772: a role's text on one line, cut off with "…" when it doesn't fit;
+// the whole text shows on hover and stays in the page for screen readers.
+function OneLine({ className, text }: { className: string; text: string }) {
+  return <span className={className} title={text || undefined}>{text}</span>;
 }
 
 function ViewRow({ event, focused, availability }: { event: SheetEvent; focused: boolean; availability: AvailabilityData }) {
@@ -257,9 +287,10 @@ function ViewRow({ event, focused, availability }: { event: SheetEvent; focused:
           <ul className="sheet-view-roles">
             {event.roles.map((role) => (
               <li key={role.id} className="sheet-view-role" data-role-id={role.id}>
-                <span className="sheet-view-position">{role.position}</span>
+                <OneLine className="sheet-view-position" text={role.position} />
                 <span className="sheet-view-person"><PersonOnRole role={role} /><UnavailableBadge availability={availability} role={role} date={event.date} /></span>
-                <span className="sheet-view-time">{role.time}</span>
+                <OneLine className="sheet-view-time" text={role.time} />
+                <RoleNoteLine note={role.note} />
               </li>
             ))}
           </ul>
@@ -335,8 +366,9 @@ function PersonTable({ shifts }: { shifts: ReturnType<typeof personShifts> }) {
               <ul className="sheet-view-roles">
                 {roles.map((role) => (
                   <li key={role.id} className="sheet-person-role" data-role-id={role.id}>
-                    <strong>{role.position}</strong>
-                    {role.time && <span className="sheet-view-time">{role.time}</span>}
+                    <strong title={role.position}>{role.position}</strong>
+                    {role.time && <OneLine className="sheet-view-time" text={role.time} />}
+                    <RoleNoteLine note={role.note} />
                   </li>
                 ))}
               </ul>
