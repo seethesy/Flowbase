@@ -1619,6 +1619,9 @@ tbody tr.table-row-openable {
   margin: 18px 0;
 }
 .contact-profile strong {
+  /* A line of its own, so its box holds the record bubble it may carry
+     (an inline strong is only as tall as its text). */
+  display: block;
   font-size: 13px;
 }
 .contact-profile small {

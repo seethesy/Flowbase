@@ -61,13 +61,20 @@ async function expectWholeWords(scope: Locator) {
   expect(broken, "words broken over two lines").toEqual([]);
 }
 
-// On a phone each glance fact is a line: its label left of its value.
+// On a phone each glance fact is a line: its label left of its value. Both
+// boxes are measured in one go: a notice arriving above the section between
+// two measurements would move the second one down.
 async function expectGlanceList(page: Page) {
   const tiles = glance(page).locator(".glance-tile");
   await expect(tiles.first()).toBeVisible();
   for (const tile of await tiles.all()) {
-    const label = await box(tile.locator(".field-label"));
-    const value = await box(tile.locator(".field-value"));
+    const { label, value } = await tile.evaluate((element) => {
+      const rect = (selector: string) => {
+        const { x, y, width } = element.querySelector(selector)!.getBoundingClientRect();
+        return { x, y, width };
+      };
+      return { label: rect(".field-label"), value: rect(".field-value") };
+    });
     const which = `${await tile.getAttribute("data-glance")} tile`;
     expect(label.x + label.width, which).toBeLessThanOrEqual(value.x);
     expect(Math.abs(label.y - value.y), which).toBeLessThan(12);

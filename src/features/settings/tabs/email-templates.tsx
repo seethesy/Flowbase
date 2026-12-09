@@ -116,11 +116,13 @@ function EmailTemplateCard({ template, audiences, onClose, onSaved }: {
   const [shared, setShared] = useState(template?.shared ?? true);
   const save = useSaveState();
   const subjectBox = useRef<HTMLInputElement>(null);
-  // Where the field goes: the caret as it was while the box had focus and was
-  // typed in or clicked. Picking from the menu moves focus off the box first,
-  // and once it has lost focus the browser answers 0 for its selection, so
-  // only a reading taken while it is the active element counts; nothing
-  // remembered puts the field at the end.
+  // Where the field goes: the caret as it was after the last key or click in
+  // the box while it had focus (a drag ends in a mouse up). Picking from the
+  // menu moves focus off the box first, and the browser answers 0 for the
+  // selection of a box that has lost focus or that a script filled in rather
+  // than typed into, so no reading is taken on change, select or blur, only
+  // on those two events and only while the box is the active element;
+  // nothing remembered puts the field at the end.
   const caret = useRef<{ start: number; end: number } | null>(null);
   const rememberCaret = () => {
     const box = subjectBox.current;
@@ -179,8 +181,8 @@ function EmailTemplateCard({ template, audiences, onClose, onSaved }: {
           <span id="email-template-subject"><T id="email-templates.card.subject">Subject</T></span>
           <div className="email-template-subject">
             <input ref={subjectBox} aria-labelledby="email-template-subject" value={subject} maxLength={300}
-              onChange={(event) => { setSubject(event.target.value); rememberCaret(); }}
-              onKeyUp={rememberCaret} onMouseUp={rememberCaret} onBlur={rememberCaret} />
+              onChange={(event) => setSubject(event.target.value)}
+              onKeyUp={rememberCaret} onMouseUp={rememberCaret} />
             <FieldPicker audience={audience} label="Insert field in subject" onPick={insertInSubject} />
           </div>
         </div>
