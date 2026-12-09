@@ -122,7 +122,8 @@ describe("off Leads, Pipeline and Sales (FLOW-775)", () => {
     const plain = await newEvent({ title: "Plain party", status: "closed" });
     expect((await save(lead.id, { internal: true })).status).toBe(200);
     expect(await leadIds()).toEqual([plain.id]);
-    expect(await leadIds("?needsReview=true")).toEqual([]);
+    // The plain event has no email or phone, so only it needs review now.
+    expect(await leadIds("?needsReview=true")).toEqual([plain.id]);
     // The record itself still opens (the Operations page's lead cards).
     expect((await json<Lead>("GET", `/api/leads/${lead.id}`)).warnings).toEqual([]);
   });
