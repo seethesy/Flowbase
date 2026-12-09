@@ -1,12 +1,11 @@
 import { DateFilter } from "../../components/filter-row";
-import { proposalPath } from "../../../shared/proposals";
 import { useState } from "react";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { Link } from "react-router-dom";
 import { addLocalDays, utcToBusinessTime } from "../../../shared/time";
 import { usePermissions } from "../../app/permissions";
 import { useResource } from "../../app/useResource";
-import { PageHeader, Section, Button, LoadingSkeleton, ErrorText } from "../../components/shared";
+import { PageHeader, Section, Button, LoadingSkeleton, ErrorText, RecordBubble } from "../../components/shared";
 import { leadsApi } from "../../services/leads";
 import { timeApi } from "../../services/time-tracking";
 import { operationalReportsApi } from "../../services/operational-reports";
@@ -70,8 +69,8 @@ function OperationalReportsContent({ embedded, allowed }: { embedded: boolean; a
       {data && timeData && leadData && (
       <Block id="time" name="Time per event and proposal" h={10}>
       <Section title={<T id="operational-reports.operational-reports.time-per-event-and-proposal">Time per event and proposal</T>}><p><T id="operational-reports.operational-reports.events-proposals" values={{ count: timeData.effort.length, count2: timeData.proposals.length }}>{"{count} events · {count2} proposals"}</T></p>
-        <ul>{timeData.effort.map((r) => <li key={r.eventId}><Link to={`/events/${r.eventId}`}>{r.title}</Link><T id="operational-reports.operational-reports.min" values={{ round: Math.round(r.seconds / 60) }}>{": {round} min"}</T></li>)}</ul>
-        <ul>{timeData.proposals.map((r) => <li key={r.proposalId}><Link to={proposalPath(r.proposalId)}>{r.title}</Link><T id="operational-reports.operational-reports.min" values={{ round: Math.round(r.seconds / 60) }}>{": {round} min"}</T></li>)}</ul>
+        <ul>{timeData.effort.map((r) => <li key={r.eventId}><RecordBubble kind="event" id={r.eventId}>{r.title}</RecordBubble><T id="operational-reports.operational-reports.min" values={{ round: Math.round(r.seconds / 60) }}>{": {round} min"}</T></li>)}</ul>
+        <ul>{timeData.proposals.map((r) => <li key={r.proposalId}><RecordBubble kind="proposal" id={r.proposalId}>{r.title}</RecordBubble><T id="operational-reports.operational-reports.min" values={{ round: Math.round(r.seconds / 60) }}>{": {round} min"}</T></li>)}</ul>
       </Section>
       </Block>
       )}
@@ -90,7 +89,7 @@ function OperationalReportsContent({ embedded, allowed }: { embedded: boolean; a
       )}
       {data && timeData && leadData && (
       <Block id="rentals" name="Rental utilization" h={10}>
-      <Section title={<T id="operational-reports.operational-reports.rental-utilization">Rental utilization</T>}><ul>{data.rentals.map((r) => <li key={r.itemId}><Link to={`/inventory/${r.itemId}`}>{r.name}</Link><T id="operational-reports.operational-reports.reservations-units" values={{ reservations: r.reservations, quantity: r.quantity }}>{": {reservations} reservations, {quantity} units"}</T></li>)}</ul></Section>
+      <Section title={<T id="operational-reports.operational-reports.rental-utilization">Rental utilization</T>}><ul>{data.rentals.map((r) => <li key={r.itemId}><RecordBubble kind="item" id={r.itemId}>{r.name}</RecordBubble><T id="operational-reports.operational-reports.reservations-units" values={{ reservations: r.reservations, quantity: r.quantity }}>{": {reservations} reservations, {quantity} units"}</T></li>)}</ul></Section>
       </Block>
       )}
       {data && timeData && leadData && (

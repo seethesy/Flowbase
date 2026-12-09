@@ -8,7 +8,7 @@ import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { LabelT, T } from "../../app/copy";
 import { usePermissions } from "../../app/permissions";
 import { useResource } from "../../app/useResource";
-import { Button, DataTable, EmptyState, FilterBar, LoadingSkeleton, PageHeader, ErrorText, Section } from "../../components/shared";
+import { Button, DataTable, EmptyState, FilterBar, LoadingSkeleton, PageHeader, ErrorText, RecordBubble, Section } from "../../components/shared";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { MultiFilter, useFilterSet } from "../../components/filter-row";
 import { eventsApi, recipesApi } from "../../services/core";
@@ -180,7 +180,7 @@ export function MenusPage() {
 
 // FLOW-729: Event, Date, Dishes and Updated; a row opens the kitchen menu page.
 const eventMenuColumns: ColumnDef<KitchenEventMenuRow, unknown>[] = [
-  { id: "event", header: "Event", accessorFn: (row) => row.eventTitle },
+  { id: "event", header: "Event", accessorFn: (row) => row.eventTitle, cell: ({ row }) => <RecordBubble kind="event" id={row.original.eventId} to={`/kitchen/events/${row.original.eventId}`}>{row.original.eventTitle}</RecordBubble> },
   { id: "date", header: "Date", accessorFn: (row) => row.date, cell: ({ row }) => formatBusinessWeekdayDate(row.original.date) },
   { id: "dishes", header: "Dishes", accessorFn: (row) => row.dishes },
   {

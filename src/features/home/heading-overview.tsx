@@ -4,7 +4,7 @@ import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { usePermissions } from "../../app/permissions";
 import { useResource } from "../../app/useResource";
 import { T } from "../../app/copy";
-import { Button, EmptyState, ErrorText, LoadingSkeleton, PageHeader, Section } from "../../components/shared";
+import { Button, EmptyState, ErrorText, LoadingSkeleton, PageHeader, RecordBubble, Section } from "../../components/shared";
 import type { AreaNote, AreaNoteKey } from "../../../shared/area-notes";
 import { areaNotesApi } from "../../services/area-notes";
 import { documentsApi } from "../../services/documents";
@@ -121,7 +121,7 @@ function RecentDocuments() {
         : <ul className="recent-documents" aria-label="Recent documents">
           {recent.map((row) => (
             <li key={row.id}>
-              <Link to={documentPath(row)}>{row.name}</Link>
+              <RecordBubble kind="document" id={row.id} to={documentPath(row)}>{row.name}</RecordBubble>
               <span className={`badge document-type-${row.docType}`}>{documentTypeLabels[row.docType]}</span>
               <span className="recent-documents__when">{formatBusinessDate(row.updatedAt)}</span>
             </li>

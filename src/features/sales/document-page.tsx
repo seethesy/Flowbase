@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Link } from "react-router-dom";
 import { ExternalLink } from "lucide-react";
 import type { FlowEvent } from "../../../shared/core-records";
 import { formatPhone } from "../../../shared/phone";
@@ -7,7 +6,7 @@ import { formatBusinessDateTime } from "../../../shared/time";
 import { Plural, T } from "../../app/copy";
 import { useResource } from "../../app/useResource";
 import { usePermissions } from "../../app/permissions";
-import { Button, ErrorText, InfoItem, LoadingSkeleton, Section } from "../../components/shared";
+import { Button, ErrorText, InfoItem, LoadingSkeleton, Section, RecordBubble } from "../../components/shared";
 import { hidden, initials } from "../../components/record-display";
 import { clientsApi, eventsApi } from "../../services/core";
 import { when } from "../events/event-list";
@@ -73,11 +72,11 @@ export function DocumentEventCard({ event, besideGlance = false }: { event: Flow
       {!event ? <LoadingSkeleton /> : (
         <div className="info-grid document-rail-facts">
           {!besideGlance && <>
-            <InfoItem label={<T id="document-page.event.event">Event</T>}><Link to={`/events/${event.id}`}>{event.title}</Link></InfoItem>
+            <InfoItem label={<T id="document-page.event.event">Event</T>}><RecordBubble kind="event" id={event.id}>{event.title}</RecordBubble></InfoItem>
             <InfoItem label={<T id="document-page.event.date">Date</T>}>{when(event)}</InfoItem>
             <InfoItem label={<T id="document-page.event.guests">Guests</T>}>{event.guestCount ?? "—"}</InfoItem>
           </>}
-          <InfoItem label={<T id="document-page.event.venue">Venue</T>}>{event.venue ? <Link to={`/venues/${event.venue.id}`}>{event.venue.name}</Link> : "—"}</InfoItem>
+          <InfoItem label={<T id="document-page.event.venue">Venue</T>}>{event.venue ? <RecordBubble kind="venue" id={event.venue.id}>{event.venue.name}</RecordBubble> : "—"}</InfoItem>
         </div>
       )}
     </Section>
@@ -131,7 +130,7 @@ export function DocumentClientCard({ event, besideGlance = false }: { event: Flo
       <div className="contact-profile document-client">
         <span className="avatar">{initials(event.client.name)}</span>
         <div>
-          <strong><Link to={`/clients/${event.client.id}`}>{event.client.name}</Link></strong>
+          <strong><RecordBubble kind="client" id={event.client.id}>{event.client.name}</RecordBubble></strong>
           {data && (
             <small>
               {clientKindText(data.kind)}

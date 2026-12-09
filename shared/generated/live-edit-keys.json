@@ -591,6 +591,49 @@
     "documents.upload.save": [],
     "documents.upload.title": [],
     "documents.upload.type": [],
+    "email-draft.body": [],
+    "email-draft.copy": [],
+    "email-draft.description": [],
+    "email-draft.gmail": [],
+    "email-draft.missing": [
+      "count"
+    ],
+    "email-draft.no-templates": [],
+    "email-draft.open": [],
+    "email-draft.pick": [],
+    "email-draft.preview": [],
+    "email-draft.subject": [],
+    "email-draft.template": [],
+    "email-draft.title": [],
+    "email-draft.to": [],
+    "email-draft.too-long": [],
+    "email-templates.card.audience": [],
+    "email-templates.card.body": [],
+    "email-templates.card.cancel": [],
+    "email-templates.card.delete": [],
+    "email-templates.card.edit": [],
+    "email-templates.card.name": [],
+    "email-templates.card.new": [],
+    "email-templates.card.personal-hint": [],
+    "email-templates.card.save": [],
+    "email-templates.card.shared": [],
+    "email-templates.card.subject": [],
+    "email-templates.delete.body": [],
+    "email-templates.delete.confirm": [],
+    "email-templates.delete.title": [],
+    "email-templates.edit": [],
+    "email-templates.hint": [
+      "client_first_name"
+    ],
+    "email-templates.insert-field": [],
+    "email-templates.new": [],
+    "email-templates.no-subject": [],
+    "email-templates.none": [],
+    "email-templates.personal": [
+      "owner"
+    ],
+    "email-templates.shared": [],
+    "email-templates.title": [],
     "event-activity.event-history-section.changed": [],
     "event-activity.event-history-section.flowbase": [],
     "event-activity.event-history-section.history": [],
@@ -5734,6 +5777,7 @@
     "settings.templates": {
       "blocks": [
         "builder",
+        "email-templates",
         "templates"
       ],
       "fieldCards": []

@@ -144,7 +144,8 @@ export function TimeReports({ embedded = false }: { embedded?: boolean } = {}) {
       header: "What",
       cell: ({ row }) => {
         const path = recordPath(row.original);
-        return path ? <Link to={path}>{row.original.what}</Link> : row.original.what;
+        const kind = recordKind(row.original.recordType);
+        return path && kind ? <RecordBubble kind={row.original.recordType === "lead" ? "lead" : kind} id={row.original.recordId!} to={path}>{row.original.what}</RecordBubble> : row.original.what;
       },
     },
     {
@@ -159,9 +160,9 @@ export function TimeReports({ embedded = false }: { embedded?: boolean } = {}) {
       accessorKey: "title",
       header: "Event",
       cell: (c) => (
-        <Link to={`/events/${c.row.original.eventId}`}>
+        <RecordBubble kind="event" id={c.row.original.eventId}>
           {c.row.original.title}
-        </Link>
+        </RecordBubble>
       ),
     },
     { accessorKey: "date", header: "Date" },
@@ -186,11 +187,9 @@ export function TimeReports({ embedded = false }: { embedded?: boolean } = {}) {
       accessorKey: "title",
       header: "Proposal",
       cell: (c) => (
-        <Link
-          to={proposalPath(c.row.original.proposalId)}
-        >
+        <RecordBubble kind="proposal" id={c.row.original.proposalId}>
           {c.row.original.title}
-        </Link>
+        </RecordBubble>
       ),
     },
     { accessorKey: "eventTitle", header: "Event" },

@@ -43,6 +43,7 @@ import { settingsRoutes } from "./routes/settings/settings";
 import { copyRoutes } from "./routes/settings/copy";
 import { layoutRoutes } from "./routes/settings/layout";
 import { documentTemplateRoutes } from "./routes/settings/document-templates";
+import { emailTemplateRoutes } from "./routes/settings/email-templates";
 import { layoutPaletteRoutes } from "./routes/settings/layout-palette";
 import { permissionRoutes } from "./routes/settings/permissions";
 import { roleRoutes } from "./routes/settings/roles";
@@ -390,6 +391,8 @@ export function createApp(options: Options = {}) {
   // The Admin's saved colors (FLOW-456).
   app.route("/api/layout-palette", layoutPaletteRoutes(options));
   app.route("/api/document-templates", documentTemplateRoutes(options));
+  // Email templates and drafting from an event (FLOW-807).
+  app.route("/api/email-templates", emailTemplateRoutes(options));
   app.route("/api/permissions", permissionRoutes(options));
   app.route("/api/roles", roleRoutes(options));
   app.route("/api/notes", notesRoutes(options));

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import FullCalendar from "@fullcalendar/react";
 import dayGridPlugin from "@fullcalendar/daygrid";
@@ -35,7 +35,7 @@ import { leadsApi } from "../../services/leads";
 import { useResource } from "../../app/useResource";
 import { usePagedList, usePagedSearch } from "../../app/paging";
 import { usePermissions } from "../../app/permissions";
-import { Button, FilterBar, ErrorText, Section } from "../../components/shared";
+import { Button, FilterBar, ErrorText, Section, RecordBubble } from "../../components/shared";
 import type { CodeColumns } from "../../app/live-edit/layout-state";
 import { openInNewTab, rowLinkProps } from "../../components/shared/row-link";
 import { Dropdown } from "../../components/ui/Dropdown";
@@ -668,7 +668,7 @@ function WeekCard({ which, today, filter, userId }: { which: WeekRange; today: s
                     <tr key={event.id} className="table-row-openable" tabIndex={0} {...rowLinkProps(path, () => navigate(path))}>
                       <td>{when.date}</td>
                       <td>{when.time}</td>
-                      <td><Link className="table-link" to={path}>{event.title}</Link></td>
+                      <td><RecordBubble kind="event" id={event.id} to={path}>{event.title}</RecordBubble></td>
                       <td>
                         {group && (
                           <span className={`status-pill status-pill--calendar-${group}`}>

@@ -518,7 +518,7 @@ function ProposalFileImportPage() {
           </Block>
           </PageGrid>
           {reviewing?.mapping && (
-            <FormDrawer wide onClose={() => setOpen(null)}
+            <FormDrawer size="xl" onClose={() => setOpen(null)}
               title={<T id="imports.files.review-title" values={{ file: reviewing.label }}>{"Review {file}"}</T>}
               description={<T id="imports.files.review-proposal-description">Fix anything read from the file; it is saved with the proposal when you import.</T>}
               onSubmit={() => setOpen(null)}
@@ -772,7 +772,7 @@ function BeoFileImportPage() {
           </Block>
           </PageGrid>
           {reviewing?.review && open !== null && (
-            <FormDrawer wide onClose={() => setOpen(null)}
+            <FormDrawer size="xl" onClose={() => setOpen(null)}
               title={<T id="imports.files.review-title" values={{ file: reviewing.file.name }}>{"Review {file}"}</T>}
               description={<T id="imports.files.review-description">Fix or skip anything; it is saved when you import the BEOs.</T>}
               onSubmit={() => setOpen(null)}

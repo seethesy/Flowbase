@@ -184,7 +184,7 @@ export function OrderListDetail() {
     </Block>
     </PageGrid>
     </RecordPageLayout>
-    {adding && <DetailDrawer open onClose={() => setAdding(false)} title={<T id="order-lists.add-items.title">Add items</T>}
+    {adding && <DetailDrawer card="lg" open onClose={() => setAdding(false)} title={<T id="order-lists.add-items.title">Add items</T>}
       description={<T id="order-lists.add-items.description">{"Items at or below par. Add to order list puts each on this list with what it needs."}</T>}>
       {can("inventory.read") && <ReorderTable list="master" into={id} onAdded={(next) => { list.replace(next); setDraft(null); }} />}
       {can("inventory.read") && <ReorderTable list="bar" into={id} onAdded={(next) => { list.replace(next); setDraft(null); }} />}

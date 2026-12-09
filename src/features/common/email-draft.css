@@ -1,0 +1,31 @@
+/* FLOW-807: the email draft card and Settings › Templates › Email templates. */
+.email-draft,
+.email-template-form { display: grid; gap: 12px; }
+.email-draft textarea { width: 100%; resize: vertical; font: inherit; }
+.email-draft-preview {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px 14px;
+  background: var(--surface-muted, var(--surface));
+}
+.email-draft-preview h3 { margin: 0 0 8px; font-size: 0.85rem; color: var(--muted); font-weight: 600; }
+.email-draft-subject { margin: 0 0 8px; }
+.email-draft-body { white-space: pre-wrap; line-height: 1.5; }
+.email-draft-missing { margin: 0 0 8px; font-size: 0.85rem; }
+mark.email-missing { background: #fde68a; color: #78350f; border-radius: 3px; padding: 0 2px; }
+
+.email-templates { display: grid; gap: 14px; }
+.email-templates-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.email-templates-head h2 { margin: 0; }
+.email-templates-head p { margin: 4px 0 0; }
+.email-templates-group h3 { margin: 0 0 6px; font-size: 0.95rem; }
+.email-templates-group ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.email-templates-group li {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px;
+}
+.email-templates-group li > div { display: grid; gap: 2px; min-width: 0; }
+.email-templates-group small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.email-template-subject { display: flex; gap: 8px; align-items: center; }
+.email-template-subject input { flex: 1; min-width: 0; }
+.email-template-shared { display: flex; gap: 8px; align-items: center; }

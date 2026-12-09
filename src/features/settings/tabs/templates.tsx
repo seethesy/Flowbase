@@ -42,6 +42,7 @@ import type { DocImage } from "../../documents/export/doc-model";
 import { RichField } from "../../sales/structured-editor/rich-field";
 import { RichView } from "../../sales/structured-editor/rich-view";
 import { SaveMessages, useSaveState } from "./common";
+import { EmailTemplatesSection } from "./email-templates";
 import "../../sales/structured-editor/structured-editor.css";
 import "./templates.css";
 
@@ -68,12 +69,14 @@ const listName = (block: Parameters<typeof blockTitle>[0]) => {
 };
 export function TemplatesTab() {
   const { can } = usePermissions();
-  const list = useResource(["document-templates"], documentTemplatesApi.list);
+  // FLOW-807: Sales Managers and Marketing see only the email templates.
+  const documents = can("settings.manage");
+  const list = useResource(["document-templates"], documents ? documentTemplatesApi.list : async () => []);
   const [selected, setSelected] = useState<string | null>(null);
   const current = selected ?? list.data?.[0]?.id ?? null;
   return (
     <PageGrid pageKey="settings.templates">
-      <Block id="templates" name="Templates" h={14}>
+      {documents && <Block id="templates" name="Templates" h={14}>
         <section className="template-list" aria-label="Templates">
           <h2><T id="templates.list.title">Templates</T></h2>
           {/* FLOW-753: uploaded template files live in Documents › Templates. */}
@@ -102,9 +105,12 @@ export function TemplatesTab() {
           )}
           <NewTemplate onCreated={(id) => { list.reload(); setSelected(id); }} templates={list.data ?? []} />
         </section>
-      </Block>
-      <Block id="builder" name="Template builder" h={40}>
+      </Block>}
+      {documents && <Block id="builder" name="Template builder" h={40}>
         {current ? <TemplateBuilder key={current} id={current} onChanged={() => list.reload()} /> : <EmptyState title={<T id="templates.builder.none">Pick a template</T>} />}
+      </Block>}
+      <Block id="email-templates" name="Email templates" h={18}>
+        <EmailTemplatesSection />
       </Block>
     </PageGrid>
   );

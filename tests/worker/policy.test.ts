@@ -116,6 +116,8 @@ const expected: Record<Action, string> = {
   // Marketing photos (FLOW-271): everyone reads, Sales roles and Admin write.
   "marketing.read": "11111111",
   "marketing.write": "11110001",
+  // FLOW-807: Clients email templates (Admin, Sales Manager).
+  "email_templates.manage": "10100000",
 };
 // Every Admin has live editing, wording and layout (FLOW-253 comment, FLOW-269).
 it("gives every Admin both live-edit permissions", () => {

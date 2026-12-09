@@ -7,6 +7,7 @@ import { LoadingIndicator, TableRefreshBar } from "./loading";
 import { createContext, Fragment, lazy, Suspense, useContext, useId, useState, useRef, useEffect, useLayoutEffect, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 
 import * as Dialog from "@radix-ui/react-dialog";
+import { discardChanges } from "./dialog";
 import { screenScale } from "./screen-scale";
 import {
   Search,
@@ -997,6 +998,18 @@ function DataTableView<Row>({
     </div>
   );
 }
+// FLOW-808: a form's centered card sizes. md (560px) for most forms, lg
+// (760px) for forms with two columns or tables, xl (960px) for imports with a
+// drop zone and a review table.
+export type FormCardSize = "md" | "lg" | "xl";
+
+// A side drawer (record previews opened from a table row), or with `card` a
+// form's centered card (FLOW-808): the same head, scrolling body and pinned
+// footer, centered over the dimmed page, at most 90% of the window high, and
+// the whole screen on a phone. Esc, the ✕ and a click on the dimmed page close
+// either; a card that was typed in asks first ("Discard your unsaved
+// changes?"). Submitting its form counts as saved; `failed` (the save's error)
+// makes the card ask again. Cancel and a successful save close at once.
 export function DetailDrawer({
   open,
   onClose,
@@ -1005,6 +1018,8 @@ export function DetailDrawer({
   children,
   wide = false,
   footer,
+  card,
+  failed,
 }: {
   open: boolean;
   onClose: () => void;
@@ -1015,14 +1030,32 @@ export function DetailDrawer({
   // FLOW-739: the drawer's own footer (Cancel, then the primary button on the
   // right), pinned under the scrolling body.
   footer?: ReactNode;
+  card?: FormCardSize;
+  failed?: ReactNode;
 }) {
   const previousFocus = useRef<HTMLElement | null>(
     document.activeElement as HTMLElement,
   );
+  const dirty = useRef(false);
+  const dirtyAtSubmit = useRef(false);
+  const asking = useRef(false);
+  useEffect(() => {
+    if (failed && dirtyAtSubmit.current) dirty.current = true;
+  }, [failed]);
+  const requestClose = () => {
+    if (!card || !dirty.current) return onClose();
+    if (asking.current) return;
+    asking.current = true;
+    void discardChanges().then((discard) => {
+      asking.current = false;
+      if (discard) onClose();
+    });
+  };
+  const typed = () => { dirty.current = true; };
   return (
-    <Dialog.Root open={open} onOpenChange={(v) => !v && onClose()}>
+    <Dialog.Root open={open} onOpenChange={(v) => !v && requestClose()}>
       <Dialog.Portal>
-        <Dialog.Overlay className="dialog-overlay" />
+        <Dialog.Overlay className={card ? "dialog-overlay form-card-scrim" : "dialog-overlay"} />
         <Dialog.Content
           onOpenAutoFocus={(event) => {
             // React autoFocus fields may focus before Radix emits this event.
@@ -1037,7 +1070,12 @@ export function DetailDrawer({
             e.preventDefault();
             previousFocus.current?.focus();
           }}
-          className={`drawer ${wide ? "wide" : ""}`}
+          className={card ? `drawer form-card form-card-${card}` : `drawer ${wide ? "wide" : ""}`}
+          {...(card ? {
+            onInput: typed,
+            onChange: typed,
+            onSubmit: () => { dirtyAtSubmit.current = dirty.current; dirty.current = false; },
+          } : {})}
           // FLOW-711: a drawer that passes no description shows none.
           {...(description ? {} : { "aria-describedby": undefined })}
         >
@@ -1046,11 +1084,9 @@ export function DetailDrawer({
               <Dialog.Title>{title}</Dialog.Title>
               {description && <Dialog.Description>{description}</Dialog.Description>}
             </div>
-            <Dialog.Close asChild>
-              <Button variant="ghost" size="icon" aria-label="Close dialog">
-                <X size={20} />
-              </Button>
-            </Dialog.Close>
+            <Button variant="ghost" size="icon" aria-label="Close dialog" onClick={requestClose}>
+              <X size={20} />
+            </Button>
           </div>
           <div className="drawer-body">{children}</div>
           {footer && <div className="drawer-foot form-actions">{footer}</div>}
@@ -1076,7 +1112,7 @@ export function DrawerFooter({ form, note, onCancel, cancelLabel, saveLabel, sav
     <Button type="submit" form={form} disabled={saveDisabled}>{saveLabel}</Button>
   </>;
 }
-// A create/edit drawer (FLOW-313): the drawer, a form whose submit calls
+// A create/edit form (FLOW-313), a centered card since FLOW-808: the card, a form whose submit calls
 // onSubmit with the form element, an error line above the fields, and Cancel /
 // Save. `before` renders above the error line (e.g. a stale-save conflict).
 // FLOW-739: every create drawer shares one footer, pinned to the drawer's
@@ -1087,6 +1123,7 @@ export function FormDrawer({
   title,
   description,
   wide,
+  size,
   onSubmit,
   error,
   before,
@@ -1102,7 +1139,9 @@ export function FormDrawer({
   onClose: () => void;
   title: ReactNode;
   description?: ReactNode;
+  // FLOW-808: the card's width; `wide` is lg.
   wide?: boolean;
+  size?: FormCardSize;
   onSubmit: (form: HTMLFormElement) => unknown;
   error?: ReactNode;
   before?: ReactNode;
@@ -1118,7 +1157,8 @@ export function FormDrawer({
 }) {
   const formId = useId();
   return (
-    <DetailDrawer open onClose={onClose} title={title} description={description} wide={wide}
+    <DetailDrawer open onClose={onClose} title={title} description={description}
+      card={size ?? (wide ? "lg" : "md")} failed={error}
       footer={<DrawerFooter form={formId} note={footerNote} onCancel={onClose} cancelLabel={cancelLabel}
         saveLabel={saveLabel} saveDisabled={saveDisabled ?? saving} />}>
       <form

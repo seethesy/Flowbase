@@ -94,6 +94,7 @@ import { attachmentSchema, uploadTicketSchema } from "../../shared/attachments";
 import { documentSchema, documentUploadCancelSchema, documentUploadTicketSchema } from "../../shared/documents";
 import { photoFolderSchema, photoSchema } from "../../shared/photos";
 import { communicationSchema } from "../../shared/communications";
+import { emailFillSchema, emailTemplateSchema } from "../../shared/email-templates";
 import { sopSchema, sopSummarySchema } from "../../shared/sops";
 import { historyEntrySchema } from "../../shared/audit";
 import { clientRecipeSchema, recipeSchema, scaledRecipeSchema } from "../../shared/recipes";
@@ -527,5 +528,11 @@ export function responseSchema(
     return !id && method === "GET" ? invoiceSchema.array() : invoiceSchema;
   }
   if (resource === "document-templates") return !id && method === "GET" ? templateSummarySchema.array() : documentTemplateSchema;
+  // Email templates and drafting from an event (FLOW-807).
+  if (resource === "email-templates") {
+    if (id === "fill") return emailFillSchema;
+    if (action === "used") return communicationSchema;
+    return !id && method === "GET" ? emailTemplateSchema.array() : emailTemplateSchema;
+  }
   throw new Error(`Missing shared response contract for ${method} ${path}`);
 }

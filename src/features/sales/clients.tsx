@@ -1,5 +1,5 @@
 import { fieldAvailable } from "../../../shared/field-availability";
-import { EmailText, RecordLoadError } from "../../components/shared";
+import { EmailText, RecordLoadError, RecordBubble } from "../../components/shared";
 import { TrailBackLink } from "../../app/navigation-trail";
 import { useDeletable } from "../../app/live-edit/deletable";
 import { formatPhone } from "../../../shared/phone";
@@ -9,7 +9,7 @@ import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { FieldCard, useShownFields } from "../../app/live-edit/field-card";
 import { recordFieldEditor, RecordEditing } from "../../app/live-edit/record-editing";
 import { useState, type ReactNode } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { Plus, Archive, RotateCcw, TriangleAlert } from "lucide-react";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
@@ -487,9 +487,9 @@ function ClientFormFields({
           <ul>
             {duplicates.map((duplicate) => (
               <li key={duplicate.id}>
-                <Link to={`/clients/${duplicate.id}`} onClick={onClose}>
+                <RecordBubble kind="client" id={duplicate.id} onClick={onClose}>
                   {duplicate.name}
-                </Link>
+                </RecordBubble>
               </li>
             ))}
           </ul>
@@ -795,9 +795,9 @@ export function ClientDetail() {
       {c.possibleDuplicateOf && (
         <p role="note" className="demo-callout">
           <T id="clients.client-detail.possible-duplicate-of">{"Possible duplicate of "}</T>
-          <Link to={`/clients/${c.possibleDuplicateOf.id}`}>
+          <RecordBubble kind="client" id={c.possibleDuplicateOf.id}>
             {c.possibleDuplicateOf.name}
-          </Link>
+          </RecordBubble>
           <T id="clients.client-detail.created-by-a-salesperson-who">{", created by a salesperson who can't see that client."}</T>
         </p>
       )}

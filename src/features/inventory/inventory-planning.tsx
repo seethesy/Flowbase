@@ -1,11 +1,10 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
 import type { ItemAllocationRow } from "../../../shared/allocation";
 import type { InventoryItem } from "../../../shared/inventory";
 import { conflictStateLabels, holdStatusLabels } from "../../../shared/reservations";
 import { addLocalDays, businessToday } from "../../../shared/time";
 import { useResource } from "../../app/useResource";
-import { LoadingSkeleton, Section, ErrorText } from "../../components/shared";
+import { LoadingSkeleton, Section, ErrorText, RecordBubble } from "../../components/shared";
 import { planningApi } from "../../services/planning";
 import { date } from "../events/event-format";
 import { quantityLabel } from "./inventory-labels";
@@ -82,7 +81,7 @@ function RentalPlanning({ item }: { item: InventoryItem }) {
               {figures.holds.map((hold) => (
                 <li className="planning-row" key={hold.id}>
                   {hold.eventTitle ? (
-                    <Link to={`/events/${hold.eventId}`}>{hold.eventTitle}</Link>
+                    <RecordBubble kind="event" id={hold.eventId}>{hold.eventTitle}</RecordBubble>
                   ) : (
                     hiddenEvent
                   )}
@@ -113,10 +112,10 @@ function RentalPlanning({ item }: { item: InventoryItem }) {
                   {conflict.kind === "conflict" ? <T id="inventory-planning.rental-planning.conflict">Conflict</T> : <T id="inventory-planning.rental-planning.warning">Warning</T>}
                 </span>
                 {conflict.eventTitle ? (
-                  <Link to={`/events/${conflict.eventId}`}>
+                  <RecordBubble kind="event" id={conflict.eventId}>
                     {conflict.eventTitle}
                     {conflict.eventDate ? ` · ${date(conflict.eventDate)}` : ""}
-                  </Link>
+                  </RecordBubble>
                 ) : (
                   hiddenEvent
                 )}
@@ -170,7 +169,7 @@ function ConsumablePlanning({ item }: { item: InventoryItem }) {
 function AllocationRow({ row, unit }: { row: ItemAllocationRow; unit: InventoryItem["unit"] }) {
   return (
     <tr>
-      <td>{row.eventTitle ? <Link to={`/events/${row.eventId}`}>{row.eventTitle}</Link> : hiddenEvent}</td>
+      <td>{row.eventTitle ? <RecordBubble kind="event" id={row.eventId}>{row.eventTitle}</RecordBubble> : hiddenEvent}</td>
       <td>{row.eventDate ? date(row.eventDate) : "—"}</td>
       <td>{quantityLabel(row.required, unit)}</td>
       <td>{quantityLabel(row.allocated, unit)}</td>

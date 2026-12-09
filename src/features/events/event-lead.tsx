@@ -3,7 +3,7 @@ import { Allowed, usePermissions } from "../../app/permissions";
 import { DateTimeInput } from "../../components/shared/time-input";
 import { formatPhone } from "../../../shared/phone";
 import { useState, type ReactNode } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { TriangleAlert } from "lucide-react";
 import {
   assignedElsewhereMessage,
@@ -19,13 +19,15 @@ import {
 import { businessTimeToUtc, utcToBusinessTime } from "../../../shared/time";
 import { leadsApi } from "../../services/leads";
 import { useResource } from "../../app/useResource";
-import { Button, Section, InfoItem, ErrorText, FormField } from "../../components/shared";
+import { Button, Section, InfoItem, ErrorText, FormField, RecordBubble } from "../../components/shared";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { useListLabels } from "../common/list-fields";
 import { SummaryLine } from "../leads/lead-inbox";
 import { businessDate, duration } from "../leads/lead-shared";
 import { SalespersonName, SalespersonPicker } from "./event-salesperson";
 import { RecordWarnings } from "./record-warnings";
+import { EmailButton } from "../common/email-draft";
+import { LayoutItem } from "../../app/live-edit/layout-row";
 import { T, LabelT } from "../../app/copy";
 import type { JSONContent } from "@tiptap/core";
 import { RichTextEditor } from "../../components/rich-text/RichTextEditor";
@@ -193,16 +195,16 @@ export function useEventLeadCards(eventId: string, version: string, onChanged: (
                   </p>
                   {match.lead ? (
                     <p>
-                      <Link to={`/events/${match.lead.id}`}>
+                      <RecordBubble kind="lead" id={match.lead.id} to={`/events/${match.lead.id}`}>
                         {match.lead.name || <T id="lead-detail.lead-detail.unnamed-lead">Unnamed lead</T>}
-                      </Link>{" "}
+                      </RecordBubble>{" "}
                       <small><SummaryLine lead={match.lead} /></small>
                     </p>
                   ) : (
                     match.client && (
                       <p>
                         <T id="lead-detail.lead-detail.client">{"Client "}</T>
-                        <Link to={`/clients/${match.client.id}`}>{match.client.name}</Link>
+                        <RecordBubble kind="client" id={match.client.id}>{match.client.name}</RecordBubble>
                       </p>
                     )
                   )}
@@ -234,7 +236,8 @@ export function useEventLeadCards(eventId: string, version: string, onChanged: (
       ),
       contact: (
         <>
-        <Section title={<T id="lead-detail.lead-detail.contact">Lead contact</T>}>
+        {/* FLOW-807: Email drafts from a Clients template. */}
+        <Section title={<T id="lead-detail.lead-detail.contact">Lead contact</T>} action={editing ? undefined : <LayoutItem id="lead-detail.contact.email" name="Email"><EmailButton eventId={eventId} /></LayoutItem>}>
           <ErrorText message={error} />
           {l.assignedElsewhere && (
             <p role="note" className="demo-callout">
