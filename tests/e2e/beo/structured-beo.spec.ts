@@ -6,6 +6,8 @@ import { fallGala, juniper } from "../fixtures";
 import { browserDb, seedRecords } from "../database";
 import { startEditing } from "../live-edit";
 import { expectNoCrowding } from "../no-crowding";
+import { expectPdfPrinted, stubPdfFramePrint, watchNewPages } from "../print";
+import { PDFDocument } from "pdf-lib";
 import * as s from "../../../worker/db/schema";
 import { defaultPublishedTemplate, ensureBaseTemplates } from "../../../worker/records/settings/document-templates";
 import { buildBeoDocument } from "../../../shared/structured-beo";
@@ -208,4 +210,29 @@ test("a Components edit after approval is listed under Changed since approval (F
   await expect(page.getByText("No unsaved changes", { exact: true })).toBeVisible({ timeout: 30_000 });
   const panel = page.getByRole("region", { name: "Changed since approval" });
   await expect(panel).toBeVisible({ timeout: 30_000 });
+});
+
+// FLOW-682 AC2: a structured BEO's Print fetches its saved PDF (a signed
+// storage link, another origin) and prints it from a blob: URL in a hidden
+// frame over the BEO page; no new tab or window.
+test("Print on a structured BEO's page prints its saved PDF in place (FLOW-682 AC2)", async ({ page, isMobile }) => {
+  test.skip(isMobile, "Printing is the same on every viewport.");
+  await seed();
+  await browserDb((db) => db.insert(s.attachments).values({
+    documentId: fallGala().id, recordType: "event", recordId: fallGala().id, group: "generated", fileName: "BEO-synthetic.pdf",
+    displayName: "BEO - Fall gala", docType: "beo", versionNumber: 1, protected: true, status: "ready" as const,
+    variants: [{ name: "original" as const, key: `beo/${fallGala().id}/v1/beo.pdf`, contentType: "application/pdf", size: 10 }],
+  }));
+  const doc = await PDFDocument.create();
+  doc.addPage([612, 792]);
+  const pdf = Buffer.from(await doc.save());
+  await page.route(/\.storage\.supabase\.co\/.*beo\.pdf/, (route) =>
+    route.fulfill({ body: pdf, contentType: "application/pdf", headers: { "Access-Control-Allow-Origin": "*" } }));
+  await stubPdfFramePrint(page);
+  const opened = watchNewPages(page);
+  await page.goto(`/#/events/${fallGala().id}/beo/${ids.beo}`);
+  await page.locator("#main-content").getByRole("button", { name: "Print", exact: true }).click();
+  await expectPdfPrinted(page);
+  await expect(page).toHaveURL(new RegExp(`/events/${fallGala().id}/beo/${ids.beo}$`));
+  expect(opened).toEqual([]);
 });

@@ -85,6 +85,8 @@ describe("FLOW-402 BEO as Word", () => {
     expect(all.indexOf("Mock lemonade")).toBeGreaterThan(drinksAt);
     expect(plainText(model.footer)).toBe("BEO status: Approved · Printed at May 1, 2027 9:00 AM");
     expect(plainText(model.header)).toContain("Sample Catering Co.");
+    // FLOW-683: the company header is page 1's only, as in the print view.
+    expect(model.headerFirstPageOnly).toBe(true);
   });
 
   it("hides contact details from staff who may not see them", () => {

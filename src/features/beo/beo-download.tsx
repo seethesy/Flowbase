@@ -66,7 +66,8 @@ export function useBeoDownload(view: BeoView) {
       await settled(root);
       const body = root.querySelector<HTMLElement>(".print-body");
       if (!body) throw new Error("The BEO could not be laid out.");
-      return await pagedPdf([{ body, header: root.querySelector<HTMLElement>(".print-header"), footer: root.querySelector<HTMLElement>(".print-footer"), pageNumbers: true }]);
+      // FLOW-683: the header on page 1 only, as in the print view.
+      return await pagedPdf([{ body, header: root.querySelector<HTMLElement>(".print-header"), footer: root.querySelector<HTMLElement>(".print-footer"), headerOnce: true, pageNumbers: true }]);
     } finally {
       setDrawing(null);
     }

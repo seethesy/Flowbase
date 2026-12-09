@@ -67,6 +67,8 @@ export type DocPage = {
 
 export type DocModel = {
   header: DocParagraph[];
+  // FLOW-683: the header on page 1 only (BEOs); otherwise on every page.
+  headerFirstPageOnly?: boolean;
   footer: DocParagraph[];
   body: DocBlock[];
   page?: DocPage;

@@ -89,7 +89,9 @@ test("FLOW-612: the BEO page's header, glance, document, details and rail; appro
   // AC1: the header's Status, Print, Open BEO editor and More.
   const status = page.getByRole("combobox", { name: "BEO status" });
   await expect(status).toHaveAttribute("data-value", "working_on");
-  await expect(main.getByRole("link", { name: "Print" })).toHaveAttribute("href", `#/print/events/${fallGala().id}/beo`);
+  // FLOW-682: Print is a button that prints in place, not a link to a print page.
+  await expect(main.getByRole("button", { name: "Print", exact: true })).toBeVisible();
+  await expect(main.getByRole("link", { name: "Print" })).toHaveCount(0);
   await expect(main.getByRole("combobox", { name: "More" })).toBeVisible();
   // AC2: the glance tiles.
   await expect(main.locator(".glance-tile small")).toHaveText(["Event", "Client", "Status", "Guests", "Version", "Proposal"]);

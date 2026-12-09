@@ -1,3 +1,5 @@
+import type { Locator } from "@playwright/test";
+import { choose } from "../dropdown";
 import { startEditing } from "../live-edit";
 import { expectNoCrowding } from "../no-crowding";
 import { test, expect } from "../auth-fixture";
@@ -47,4 +49,50 @@ test("previews the default invoice with its number and deposit", async ({ page }
   const actions = page.locator(".template-builder-actions");
   await expect(actions.getByRole("button", { name: "Preview with a sample event" })).toBeVisible();
   await expectNoCrowding(page.locator(".template-builder-head"));
+});
+
+// The note sits on its own line, at least 4 px clear of the Name box above
+// and the text box below. (expectNoCrowding on the whole block settings would
+// also check the text box's toolbar, which this change doesn't touch.)
+const expectNoteClear = async (settings: Locator) => {
+  const note = settings.locator(".template-header-note");
+  await expect(note).toBeVisible();
+  const [name, text, below] = await Promise.all([
+    settings.getByRole("textbox", { name: "Block name" }).boundingBox(),
+    note.boundingBox(),
+    note.evaluate((el) => el.nextElementSibling!.getBoundingClientRect().top),
+  ]);
+  expect(text!.y - (name!.y + name!.height)).toBeGreaterThanOrEqual(4);
+  expect(below - (text!.y + text!.height)).toBeGreaterThanOrEqual(4);
+};
+
+// FLOW-683: a BEO's page header prints on page 1 only, so a BEO template's
+// Locked text says so instead of offering the every-page header; a proposal
+// template keeps the checkbox.
+test("BEO templates say the header prints on the first page only; proposals keep the checkbox (FLOW-683)", async ({ page, isMobile }) => {
+  test.skip(isMobile, "Settings › Templates is a desktop builder.");
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/#/settings?view=templates");
+  const list = page.locator("section.template-list");
+  const settings = page.getByRole("region", { name: "Block settings" });
+  await list.getByRole("button", { name: /Base default proposal/ }).click();
+  await page.getByRole("listitem", { name: /^Header, Locked text, block 1 of/ }).locator(".template-block-name").click();
+  await expect(settings.getByText("Print at the top of every page (page header)")).toBeVisible();
+  await expect(settings.getByText("On BEOs the header prints on the first page only")).toHaveCount(0);
+
+  await list.getByRole("button", { name: /Base default BEO/ }).click();
+  await choose(page.getByRole("combobox", { name: "Add block" }), { label: "Locked text" });
+  await expect(settings.getByText("On BEOs the header prints on the first page only")).toBeVisible();
+  await expect(settings.getByText("Print at the top of every page (page header)")).toHaveCount(0);
+  await expectNoteClear(settings);
+  // Editor open at 1280×800 (agents workflow §4.3): the block settings stay uncrowded.
+  await startEditing(page);
+  await expect(settings).toBeVisible();
+  // Opening the editor drops the block selection and the editor takes the
+  // page's clicks, so the panel shows its "Pick a block" line; it stays
+  // uncrowded and the every-page checkbox is still not offered.
+  const pick = settings.locator(":scope > p").first();
+  await expect(pick).toHaveText(/Pick a block to see its settings/);
+  await expectNoCrowding(pick);
+  await expect(settings.getByText("Print at the top of every page (page header)")).toHaveCount(0);
 });

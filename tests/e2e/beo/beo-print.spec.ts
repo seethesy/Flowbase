@@ -64,13 +64,50 @@ test("the printed BEO follows the team's layout and has a status and print-time 
   await expect(page.getByText("olivia@juniper.example").first()).toBeVisible();
 });
 
-test("a phone-sized print view does not overflow and the BEO page links to it", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+// FLOW-682 AC2: Print on an older BEO's page opens the print dialog over the
+// page with the printout drawn beside the app; no new tab, no print page.
+// FLOW-683 AC2: its company header is on page 1 only, the footer on every page.
+test("Print on an older BEO's page prints in place, header on page 1 only (FLOW-682, FLOW-683)", async ({ page, isMobile }) => {
+  test.skip(isMobile, "Printing is the same on every viewport.");
   const beo = await approvedBeo();
+  // Enough checklist lines for three pages.
+  await browserDb((db) => db.insert(s.beoChecklistItems).values(Array.from({ length: 160 }, (_, index) => ({
+    beoId: beo.id, eventId: fallGala().id, section: "Load-out", label: `Synthetic task ${index + 1}`,
+  }))));
+  const opened: string[] = [];
+  page.context().on("page", (other) => opened.push(other.url()));
   // FLOW-604: Print is on the BEO page, not the Event page.
   await page.goto(`/#/events/${fallGala().id}/beo/${beo.id}`);
-  await page.getByRole("link", { name: "Print" }).first().click();
-  await expect(page).toHaveURL(new RegExp(`/print/events/${fallGala().id}/beo$`));
+  await expect(page.getByRole("heading", { name: "Fall gala · BEO", level: 1 })).toBeVisible();
+  await page.evaluate(() => { window.scrollTo(0, 300); window.print = () => { document.body.dataset.printed = "yes"; }; });
+  const scrolled = await page.evaluate(() => window.scrollY);
+  await page.getByRole("button", { name: "Print", exact: true }).click();
+  await expect(page.locator("body")).toHaveAttribute("data-printed", "yes");
+  await expect(page).toHaveURL(new RegExp(`/events/${fallGala().id}/beo/${beo.id}$`));
+  const printout = page.locator("body > .print-portal.beo-print-portal");
+  await expect(printout.getByTestId("beo-print-footer")).toHaveText(/BEO status: Approved · Printed at .+/);
+  await page.emulateMedia({ media: "print" });
+  await expect(printout.locator(".print-header")).toBeVisible();
+  await expect(page.locator("#root")).toBeHidden();
+  // The header is above the table, not in its repeated head; the footer repeats.
+  expect(await printout.locator(".print-page > thead").count()).toBe(0);
+  expect(await page.evaluate(() => getComputedStyle(document.querySelector(".beo-print-portal .print-page > tfoot")!).display)).toBe("table-footer-group");
+  const pdf = await page.pdf({ preferCSSPageSize: true, printBackground: true });
+  const pages = pdf.toString("latin1").match(/\/Type\s*\/Page[^s]/g) ?? [];
+  expect(pages.length).toBeGreaterThanOrEqual(3);
+  await page.emulateMedia({ media: "screen" });
+  // AC4: closing the dialog leaves the page as it was.
+  await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+  await expect(page.locator("body > .print-portal")).toHaveCount(0);
+  expect(await page.evaluate(() => window.scrollY)).toBe(scrolled);
+  expect(opened).toEqual([]);
+});
+
+test("a phone-sized print view does not overflow", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await approvedBeo();
+  // The print view stays as a preview page.
+  await page.goto(`/#/print/events/${fallGala().id}/beo`);
   await expect(page.getByTestId("beo-print-footer")).toBeVisible();
   const wide = await page.evaluate(() => {
     const limit = document.documentElement.clientWidth;

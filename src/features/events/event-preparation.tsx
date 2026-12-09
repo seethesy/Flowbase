@@ -35,10 +35,11 @@ import { queryClient } from "../../app/queryClient";
 import { mapRecords, optimistic } from "../../app/optimistic";
 import { staffApi } from "../../services/staff";
 import { tasksApi } from "../../services/tasks";
-import { utcToBusinessTime } from "../../../shared/time";
+import { formatBusinessDateTime, utcToBusinessTime } from "../../../shared/time";
 import { date, time } from "./event-format";
 import "./event-preparation.css";
 import { RoundCheck } from "../../components/ui/round-check";
+import { usePrintDocument } from "../../components/print/print-document";
 import { Plural, T, useCopy, LabelT, joined } from "../../app/copy";
 
 // The pull list and the menu (FLOW-133/134/137, FLOW-605).
@@ -580,15 +581,9 @@ export function EventPullListSection({ event, list: key }: { event: FlowEvent; l
   const [search, setSearch] = useState("");
   // FLOW-493: lines Regenerate added to lists hidden on this event.
   const [hiddenAdded, setHiddenAdded] = useState<{ list: PullListKey; count: number }[]>([]);
-  const [printing, setPrinting] = useState(false);
-  useEffect(() => {
-    if (!printing) return;
-    document.body.classList.add("printing-pull-list");
-    const clear = () => { document.body.classList.remove("printing-pull-list"); setPrinting(false); };
-    window.addEventListener("afterprint", clear, { once: true });
-    const frame = requestAnimationFrame(() => window.print());
-    return () => { cancelAnimationFrame(frame); window.removeEventListener("afterprint", clear); document.body.classList.remove("printing-pull-list"); };
-  }, [printing]);
+  // FLOW-684: the printout is drawn beside the app, so it starts at the top
+  // of page 1 and the hidden page takes no room.
+  const printer = usePrintDocument();
   const title = <LabelT id="labels.pull-list" value={key}>{pullListLabels[key]}</LabelT>;
   if (list.error)
     return (
@@ -650,7 +645,7 @@ export function EventPullListSection({ event, list: key }: { event: FlowEvent; l
           {(data.missingSchedule || tbdCount > 0) && (
             <span className="card-chip card-chip--warn"><T id="event-preparation.event-pull-list-section.needs-a-check">Needs a check</T></span>
           )}
-          <Button variant="outline" onClick={() => setPrinting(true)}>
+          <Button variant="outline" onClick={printer.print}>
             <Printer size={14} />
             <T id="event-preparation.event-pull-list-section.print">Print</T>
           </Button>
@@ -789,47 +784,79 @@ export function EventPullListSection({ event, list: key }: { event: FlowEvent; l
           )}
         </div>
       )}
-      {printing && <PullPrintSheet event={event} data={data} />}
+      {printer.portal(() => <PullPrintSheet event={event} data={data} />, "pull-list-print")}
     </Section>
   );
 }
 
 // FLOW-489: one printout with a section per list; a list hidden on the event
-// is left off.
+// is left off. FLOW-684: big type on Letter (14pt, title 20pt, list headings
+// 16pt), the event's facts at the top, each list a table (box, Qty, Item,
+// Notes) whose heading and column heads repeat when it runs onto the next
+// page; a row never splits; "Page n of m" at the bottom (globals.css @page).
 function PullPrintSheet({ event, data }: { event: FlowEvent; data: PullList }) {
+  // Drawn when Print is pressed, which is when it is printed.
+  const [printedAt] = useState(() => formatBusinessDateTime(new Date()));
   const pullers = (names: { name: string }[]) => names.map((puller) => puller.name).join(", ");
+  const facts: ReactNode[] = [
+    date(event.date),
+    event.startTime ? time(event.startTime) : null,
+    event.venue?.name ?? null,
+    event.guestCount === null ? null : <T id="event-preparation.pull-print-sheet.guests" values={{ count: event.guestCount }}>{"{count} guests"}</T>,
+    <T id="event-preparation.pull-print-sheet.printed" values={{ at: printedAt }}>{"Printed {at}"}</T>,
+  ].filter((fact) => fact !== null && fact !== "");
   return (
     <article className="pull-print-sheet" aria-label="Pull list printout">
-      <h2><T id="event-preparation.pull-print-sheet.title" values={{ title: event.title }}>{"{title} — pull list"}</T></h2>
-      <p>
-        {date(event.date)}
-        {data.scheduledAt && <> · <T id="event-preparation.pull-print-sheet.pulling-starts" values={{ date: date(data.scheduledDate!), scheduledTime: time(data.scheduledTime) }}>{"Pulling starts {date} at {scheduledTime}"}</T></>}
-      </p>
-      {data.lists.filter((each) => !each.hidden).map((each) => (
-        <section key={each.list} data-list={each.list}>
-          <h3>
+      <header className="pull-print-head">
+        <h1><T id="event-preparation.pull-print-sheet.title" values={{ title: event.title }}>{"{title} — pull list"}</T></h1>
+        <p className="pull-print-facts">{facts.map((fact, index) => <span key={index}>{index > 0 && " · "}{fact}</span>)}</p>
+        {data.scheduledAt && <p className="pull-print-facts"><T id="event-preparation.pull-print-sheet.pulling-starts" values={{ date: date(data.scheduledDate!), scheduledTime: time(data.scheduledTime) }}>{"Pulling starts {date} at {scheduledTime}"}</T></p>}
+      </header>
+      {data.lists.filter((each) => !each.hidden).map((each) => {
+        const heading = (
+          <h2>
             <LabelT id="labels.pull-list" value={each.list}>{each.label}</LabelT>
             {each.pullers.length > 0 && <small> · {pullers(each.pullers)}</small>}
-          </h3>
-          {each.lines.length === 0 ? (
-            <p><T id="event-preparation.event-pull-list-section.nothing-to-pull">Nothing to pull.</T></p>
-          ) : (
-            <table>
-              <tbody>
-                {each.lines.map((line) => (
-                  <tr key={line.id}>
-                    <td className="pull-print-box" aria-hidden>{"\u2610"}</td>
-                    <td className="pull-print-qty">{line.quantity ?? <T id="event-preparation.event-pull-list-section.tbd">TBD</T>}</td>
-                    <td>{line.name}</td>
-                    <td>{line.sectionName ?? ""}</td>
-                    <td>{line.notes}</td>
+          </h2>
+        );
+        return (
+          <section key={each.list} className="pull-print-list" data-list={each.list}>
+            {each.lines.length === 0 ? (
+              <>
+                {heading}
+                <p className="pull-print-empty"><T id="event-preparation.event-pull-list-section.nothing-to-pull">Nothing to pull.</T></p>
+              </>
+            ) : (
+              <table>
+                <thead>
+                  <tr><th colSpan={4} className="pull-print-list-title">{heading}</th></tr>
+                  <tr className="pull-print-columns">
+                    <th className="pull-print-box" aria-label="Done">{"\u2610"}</th>
+                    <th className="pull-print-qty"><T id="event-preparation.pull-print-sheet.qty">Qty</T></th>
+                    <th><T id="event-preparation.pull-print-sheet.item">Item</T></th>
+                    <th><T id="event-preparation.pull-print-sheet.notes">Notes</T></th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </section>
-      ))}
+                </thead>
+                <tbody>
+                  {each.lines.map((line) => {
+                    const checked = isPullLineChecked(line.status);
+                    return (
+                      <tr key={line.id} data-checked={checked || undefined}>
+                        <td className="pull-print-box">
+                          <span className="pull-print-check" role="img" aria-label={checked ? "Checked" : "Not checked"}>{checked ? "\u2713" : ""}</span>
+                        </td>
+                        <td className="pull-print-qty">{line.tbd || line.quantity === null ? <T id="event-preparation.event-pull-list-section.tbd">TBD</T> : line.quantity}</td>
+                        <td>{line.name}</td>
+                        <td>{line.notes}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            )}
+          </section>
+        );
+      })}
     </article>
   );
 }

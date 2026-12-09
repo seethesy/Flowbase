@@ -51,7 +51,8 @@ class Flow {
   readonly box: { left: number; right: number; top: number; bottom: number };
   private readonly strong: LineItem[] = [];
 
-  constructor(private readonly metrics: Metrics, private readonly settings: DocPage, headerHeight: number) {
+  // headerOnce: only page 1 keeps room for the header (FLOW-683).
+  constructor(private readonly metrics: Metrics, private readonly settings: DocPage, private readonly headerHeight: number, private readonly headerOnce = false) {
     const { margins } = settings;
     this.box = {
       left: margins.left,
@@ -74,6 +75,8 @@ class Flow {
     this.flushStrong();
     this.page = { number: this.pages.length + 1, items: [] };
     this.pages.push(this.page);
+    // Pages 2+ start straight under the margin when the header is page 1's only.
+    if (this.headerOnce && this.page.number === 2) this.box.top -= this.headerHeight;
     this.y = this.box.top;
   }
   fits(height: number) {
@@ -300,11 +303,12 @@ export function layoutDocument(model: DocModel, metrics: Metrics): Layout {
   for (const one of model.header) scratch.paragraph(one);
   const headerHeight = model.header.length ? scratch.y - scratch.box.top + 6 : 0;
 
-  const flow = new Flow(metrics, settings, headerHeight);
+  const flow = new Flow(metrics, settings, headerHeight, Boolean(model.headerFirstPageOnly));
   for (const block of model.body) flow.block(block);
   flow.flushStrong();
 
-  // Header, watermark and page number on every page.
+  // Header, watermark and page number on every page (the header on page 1
+  // only when the model says so, FLOW-683).
   const width = LETTER.width - settings.margins.left - settings.margins.right;
   for (const page of flow.pages) {
     const extra: LayoutItem[] = [];
@@ -317,9 +321,11 @@ export function layoutDocument(model: DocModel, metrics: Metrics): Layout {
       const h = h0 * scale;
       extra.push({ kind: "image", x: (LETTER.width - w) / 2, y: (LETTER.height - h) / 2, w, h, image: watermark.image, opacity: watermark.opacity });
     }
-    const header = new Flow(metrics, { ...settings, pageNumbers: false }, 0);
-    for (const one of model.header) header.paragraph(one);
-    extra.push(...header.pages[0].items);
+    if (page.number === 1 || !model.headerFirstPageOnly) {
+      const header = new Flow(metrics, { ...settings, pageNumbers: false }, 0);
+      for (const one of model.header) header.paragraph(one);
+      extra.push(...header.pages[0].items);
+    }
     page.items.unshift(...extra);
     if (settings.pageNumbers) {
       const size = 9;

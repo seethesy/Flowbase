@@ -84,14 +84,20 @@ test("a salesperson selects ten dishes and prints a branded client PDF or catego
   await expect(page.locator(".client-recipe-grid")).not.toContainText("Sear until golden.");
   await expect(page.locator(".client-recipe-grid")).not.toContainText("Internal");
   // FLOW-740 AC2: the one Print button says what it prints.
-  await expect(page.getByRole("link", { name: "Print all dishes" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Print all dishes" })).toBeVisible();
   await page.getByRole("checkbox", { name: `Select ${dishes[0].name}`, exact: true }).check();
   await page.getByRole("checkbox", { name: `Select ${dishes[1].name}`, exact: true }).check();
-  await expect(page.getByRole("link", { name: "Print 2 selected" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Print all dishes" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Print 2 selected" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Print all dishes" })).toHaveCount(0);
   for (const dish of dishes.slice(2)) await page.getByRole("checkbox", { name: `Select ${dish.name}`, exact: true }).check();
-  await page.getByRole("link", { name: "Print 10 selected" }).click();
-  const printedDocument = page.locator(".print-document");
+  // FLOW-682 AC2: Print opens the print dialog over this page, no new tab or page.
+  const opened: string[] = [];
+  page.context().on("page", (other) => opened.push(other.url()));
+  await page.evaluate(() => { window.print = () => { document.body.dataset.printed = "yes"; }; });
+  await page.getByRole("button", { name: "Print 10 selected" }).click();
+  await expect(page.locator("body")).toHaveAttribute("data-printed", "yes");
+  await expect(page).toHaveURL(/#\/recipes\/client$/);
+  const printedDocument = page.locator("body > .print-portal .print-document");
   await expect(printedDocument.locator("article")).toHaveCount(10);
   await expect(printedDocument.locator(".print-header strong")).not.toBeEmpty();
   await expect(printedDocument).not.toContainText("Sear until golden.");
@@ -99,19 +105,27 @@ test("a salesperson selects ten dishes and prints a branded client PDF or catego
   await expect(printedDocument).not.toContainText("servings");
   await expect(printedDocument).not.toContainText("$40");
   await expect(printedDocument.locator("article").first()).toContainText("Chicken Breast");
-  await page.evaluate(() => { window.print = () => { document.body.dataset.printed = "yes"; }; });
-  await page.getByRole("button", { name: "Print or save as PDF" }).click();
-  await expect(page.locator("body")).toHaveAttribute("data-printed", "yes");
+  // On paper only the printout shows.
+  await page.emulateMedia({ media: "print" });
+  await expect(printedDocument).toBeVisible();
+  await expect(page.locator("#root")).toBeHidden();
   if (!isMobile) {
     const pdf = await page.pdf({ preferCSSPageSize: true, printBackground: true });
     expect(pdf.subarray(0, 4).toString()).toBe("%PDF");
     await testInfo.attach("client-recipe-book.pdf", { body: pdf, contentType: "application/pdf" });
   }
+  await page.emulateMedia({ media: "screen" });
+  // AC4: when the dialog closes the page is as it was.
+  await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+  await expect(page.locator("body > .print-portal")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Print 10 selected" })).toBeVisible();
+  expect(opened).toEqual([]);
   await page.goto("/#/recipes/client");
   await choose(page.getByLabel("Category", { exact: true }), "Sides");
   await expect(page.getByRole("checkbox")).toHaveCount(1);
-  await page.getByRole("link", { name: "Print category" }).click();
-  await expect(page.locator(".print-document article")).toHaveCount(1);
-  await expect(page.locator(".print-document article")).toContainText("Dish 10");
+  await page.evaluate(() => { window.print = () => undefined; });
+  await page.getByRole("button", { name: "Print category" }).click();
+  await expect(page.locator("body > .print-portal .print-document article")).toHaveCount(1);
+  await expect(page.locator("body > .print-portal .print-document article")).toContainText("Dish 10");
 });
 

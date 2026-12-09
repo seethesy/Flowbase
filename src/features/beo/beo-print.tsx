@@ -19,8 +19,10 @@ import {
 import { box, contactLine, marks, qty } from "./beo-print-text";
 import { BeoDownloadMenu } from "./beo-download";
 import { useResource } from "../../app/useResource";
-import { LoadingSkeleton, ErrorText } from "../../components/shared";
+import { Button, LoadingSkeleton, ErrorText } from "../../components/shared";
 import { PrintLayout } from "../../components/print/PrintLayout";
+import { PrintBusy, usePdfPrint, usePrintDocument } from "../../components/print/print-document";
+import { Printer } from "lucide-react";
 import { beoApi } from "../../services/beo";
 import { T } from "../../app/copy";
 import "./structured-beo.css";
@@ -303,7 +305,9 @@ export function BeoPrintDocument({ view, printedAt, toolbar }: { view: BeoView; 
     notes: <p>{content.notes.additionalNotes || "None."}</p>,
   };
   return (
+    // FLOW-683: the company header prints on page 1 only; the footer repeats.
     <PrintLayout
+      headerOnce
       title={`BEO ${content.event.title}`}
       subtitle={formatBusinessDate(content.header.eventDate)}
       toolbar={toolbar}
@@ -320,5 +324,41 @@ export function BeoPrintDocument({ view, printedAt, toolbar }: { view: BeoView; 
         </section>
       ))}
     </PrintLayout>
+  );
+}
+
+// Print on the BEO page (FLOW-682): the print dialog opens over the page. A
+// structured BEO prints its saved PDF; an older one draws the print view
+// beside the app and prints that. Render `printout` anywhere on the page and
+// `error` where the page shows its errors.
+export function useBeoPrint(view: BeoView | null | undefined) {
+  const printer = usePrintDocument();
+  const pdf = usePdfPrint();
+  const [printedAt, setPrintedAt] = useState("");
+  const print = () => {
+    if (!view) return;
+    if (view.structured) {
+      if (view.savedPdf?.url) void pdf.print(view.savedPdf.url);
+      else pdf.setError("This BEO hasn't been saved as a PDF yet. Open the BEO editor and save it.");
+      return;
+    }
+    // The footer says when it was printed.
+    setPrintedAt(formatBusinessDateTime(new Date()));
+    printer.print();
+  };
+  return {
+    print,
+    busy: pdf.busy,
+    error: pdf.error,
+    printout: view && !view.structured ? printer.portal(() => <BeoPrintDocument view={view} printedAt={printedAt} />, "beo-print-portal") : null,
+  };
+}
+
+export function BeoPrintButton({ printer }: { printer: ReturnType<typeof useBeoPrint> }) {
+  return (
+    <Button variant="outline" disabled={printer.busy} aria-busy={printer.busy || undefined} onClick={printer.print}>
+      {printer.busy ? <PrintBusy /> : <Printer size={14} aria-hidden />}
+      <T id="event-beo.event-beo-section.print">Print</T>
+    </Button>
   );
 }

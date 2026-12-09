@@ -96,27 +96,63 @@
   }
 }
 
-/* FLOW-489: one printout of the Rental, Bar and Misc Pull Lists. */
-.pull-print-sheet { display: none; }
-@media print {
-  body.printing-pull-list .pull-print-sheet {
-    display: block;
-    position: absolute;
-    inset: 0 auto auto 0;
-    width: 100%;
-    color: #000;
-    background: #fff;
-    font: 11pt/1.35 Arial, sans-serif;
-  }
-  body.printing-pull-list * { visibility: hidden !important; }
-  body.printing-pull-list .pull-print-sheet,
-  body.printing-pull-list .pull-print-sheet * { visibility: visible !important; }
-  body.printing-pull-list .pull-print-sheet h2 { margin: 0 0 8px; }
-  body.printing-pull-list .pull-print-sheet h3 { margin: 12px 0 4px; }
-  body.printing-pull-list .pull-print-sheet table { width: 100%; border-collapse: collapse; }
-  body.printing-pull-list .pull-print-sheet td { padding: 3px 6px 3px 0; border-bottom: 1px solid #ccc; vertical-align: top; }
-  body.printing-pull-list .pull-print-sheet .pull-print-box,
-  body.printing-pull-list .pull-print-sheet .pull-print-qty { width: 1%; white-space: nowrap; }
+/* FLOW-489: one printout of the Rental, Bar and Misc Pull Lists. FLOW-684:
+   drawn beside the app (print-document.css), so it starts at the top left of
+   page 1 inside 0.5in margins; 14pt text, a 20pt title, 16pt list headings,
+   14pt boxes; a list's heading and column heads repeat on the next page and a
+   row never splits. */
+@page pull-list {
+  size: letter portrait;
+  margin: 0.5in;
+}
+.pull-list-print,
+.pull-print-sheet { page: pull-list; }
+.pull-print-sheet {
+  color: #000;
+  background: #fff;
+  font: 14pt/1.35 Arial, sans-serif;
+}
+.pull-print-sheet h1 { margin: 0 0 4pt; font-size: 20pt; font-weight: 700; }
+.pull-print-facts { margin: 0 0 4pt; }
+.pull-print-list { margin-top: 16pt; }
+.pull-print-list h2 {
+  margin: 0 0 4pt;
+  font-size: 16pt;
+  font-weight: 700;
+  text-align: left;
+  break-after: avoid;
+}
+.pull-print-list h2 small { font-size: 14pt; font-weight: 400; }
+.pull-print-empty { margin: 0; }
+.pull-print-list table { width: 100%; border-collapse: collapse; }
+.pull-print-list thead { display: table-header-group; }
+.pull-print-list th,
+.pull-print-list td { font-size: 14pt; }
+.pull-print-list th {
+  padding: 4pt 10pt 4pt 0;
+  border-bottom: 1.5pt solid #000;
+  font-weight: 700;
+  text-align: left;
+}
+.pull-print-list th.pull-print-list-title { padding: 0; border-bottom: 0; }
+.pull-print-list td {
+  padding: 8pt 10pt 8pt 0;
+  border-bottom: 0.75pt solid #bbb;
+  vertical-align: top;
+}
+.pull-print-list tr { break-inside: avoid; }
+.pull-print-box,
+.pull-print-qty { width: 1%; white-space: nowrap; }
+.pull-print-check {
+  display: inline-block;
+  box-sizing: border-box;
+  width: 14pt;
+  height: 14pt;
+  border: 1.5pt solid #000;
+  font-size: 12pt;
+  line-height: 11pt;
+  text-align: center;
+  vertical-align: -2pt;
 }
 
 /* FLOW-478: the pull list as a checklist. One row per line: check | quantity |

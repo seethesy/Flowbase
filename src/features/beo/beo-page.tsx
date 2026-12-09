@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
-import { FilePenLine, FileText, Printer } from "lucide-react";
+import { FilePenLine, FileText } from "lucide-react";
 import type { BeoStatus, BeoView } from "../../../shared/beo";
 import type { FlowEvent } from "../../../shared/core-records";
 import { formatBusinessDate, formatBusinessDateTime } from "../../../shared/time";
@@ -19,9 +19,9 @@ import { eventsApi } from "../../services/core";
 import { documentsApi } from "../../services/documents";
 import { proposalsApi } from "../../services/proposals";
 import { when } from "../events/event-list";
-import { ChangeLogCard, DocumentCard, DocumentClientCard, DocumentEventCard, clientKindText, printPdf, useClientSummary } from "../sales/document-page";
+import { ChangeLogCard, DocumentCard, DocumentClientCard, DocumentEventCard, clientKindText, useClientSummary } from "../sales/document-page";
 import { ProposalPdfView, type ProposalPdf } from "../sales/proposal-pdf-view";
-import { BeoPrintDocument } from "./beo-print";
+import { BeoPrintButton, BeoPrintDocument, useBeoPrint } from "./beo-print";
 import { useBeoDownload } from "./beo-download";
 import { BeoStatusPill, BeoStatusSelect } from "./beo-status";
 import { ImportBeoDrawer } from "./import-beo";
@@ -69,6 +69,8 @@ export function BeoPage() {
   const showPdf = useCallback(() => setWantPdf(true), []);
   const savedPdf = useSavedPdf(wantPdf ? beo.data?.savedPdf?.url ?? null : null, event.data?.title ?? "BEO");
   const download = useBeoDownload(beo.data ?? placeholderView);
+  // FLOW-682: Print opens the print dialog over this page.
+  const printer = useBeoPrint(beo.data);
 
   const back = (
     <TrailBackLink to={`/events/${id}`}>
@@ -114,12 +116,6 @@ export function BeoPage() {
     : undefined;
   const isApproved = (versionId: string) => data.structured ? versionId === approvedVersion : Boolean(data.approvedAt);
   const openUrl = data.structured ? data.savedPdf?.url ?? null : latest?.url ?? null;
-  // A classic BEO prints from the print view (a link); a structured one
-  // from its saved PDF (FLOW-521).
-  const print = () => {
-    if (data.savedPdf?.url) printPdf(data.savedPdf.url);
-    else setError("This BEO hasn't been saved as a PDF yet. Open the BEO editor and save it.");
-  };
 
   // FLOW-634: the proposal it was built from; when that isn't the active one
   // any more, or there's none, the active proposal too. FLOW-744: said plainly,
@@ -190,9 +186,7 @@ export function BeoPage() {
           </LayoutItem>
         )}
         <LayoutItem id="beo-page.print" name="Print">
-          {data.structured
-            ? <Button variant="outline" onClick={print}><Printer size={14} aria-hidden /><T id="event-beo.event-beo-section.print">Print</T></Button>
-            : <Button variant="outline" asChild><Link to={`/print/events/${id}/beo`}><Printer size={14} aria-hidden /><T id="event-beo.event-beo-section.print">Print</T></Link></Button>}
+          <BeoPrintButton printer={printer} />
         </LayoutItem>
         {data.id && (
           <LayoutItem id="beo-page.open-editor" name="Open BEO editor">
@@ -204,8 +198,10 @@ export function BeoPage() {
         </LayoutItem>
       </PageHeader>
       {download.drawer}
+      {printer.printout}
       {importing && <ImportBeoDrawer event={e} onImported={() => beo.reload()} onClose={() => setImporting(false)} />}
       <ErrorText message={error} />
+      <ErrorText message={printer.error} />
       <div className={pageLayout.doc ? "document-page-layout" : "document-page-layout document-default-layout"}>
       <PageGrid pageKey="beo.detail"
         columns={{ columns: [["document", "beo-facts"], ["event", "client", "versions", "change-log"]], above: ["at-a-glance"], weights: [2, 1] }}

@@ -140,7 +140,8 @@ const lockedBlock = z.object({
   // The name in the builder and the editor's Sections list.
   name: heading.default(""),
   content: richDocSchema,
-  // Printed at the top of every page (right aligned, small) instead of in the body.
+  // Printed at the top of every page (right aligned, small) instead of in the
+  // body; on a BEO at the top of page 1 only (FLOW-683).
   repeat: z.boolean().default(false),
 }).superRefine((block, ctx) => {
   for (const label of unknownTokens(block.content))

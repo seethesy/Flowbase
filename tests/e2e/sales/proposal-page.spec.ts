@@ -9,6 +9,8 @@ import { beos, proposals, proposalVersions } from "../../../worker/db/schema";
 import { DOCX_TYPE } from "../../../shared/proposals";
 import { syntheticProposalTemplate } from "../../fixtures/proposals/synthetic-proposal-template";
 import { answerDialog } from "../dialog";
+import { expectPdfPrinted, stubPdfFramePrint, watchNewPages } from "../print";
+import { PDFDocument } from "pdf-lib";
 
 // FLOW-419: a proposal's own page with a PDF view and toolbar; FLOW-420: its
 // Edit fields with synced event details and priced lines that total
@@ -274,6 +276,42 @@ test("shows the loading indicator until the proposal's PDF is drawn (FLOW-450)",
   await expect(status).toHaveCount(0);
   await expect(view).toHaveAttribute("aria-busy", "false");
   await expect(page.locator("[data-loading-bar]")).toHaveCount(0);
+});
+
+// FLOW-682 AC1: Print opens the print dialog over the proposal page with the
+// version's PDF, from a blob: URL in a hidden frame; no new tab or window.
+// The button spins and is disabled while the PDF is fetched.
+test("Print prints the proposal's PDF in place, spinning while it is fetched (FLOW-682)", async ({ page, isMobile }) => {
+  test.skip(isMobile, "Printing is the same on every viewport; the editor is desktop.");
+  await seedProposal();
+  const doc = await PDFDocument.create();
+  doc.addPage([612, 792]);
+  const pdf = Buffer.from(await doc.save());
+  await browserDb((db) => db.update(proposalVersions).set({ pdf: { key: "proposal/gala/v1/proposal.pdf", fileName: "Gala.pdf", contentType: "application/pdf", size: pdf.length } }).where(eq(proposalVersions.id, gala.v1)));
+  let release: () => void = () => {};
+  const held = new Promise<void>((done) => { release = done; });
+  await page.route(/\.storage\.supabase\.co\/.*proposal\/gala\/v1\/proposal\.pdf/, async (route) => {
+    await held;
+    await route.fulfill({ body: pdf, contentType: "application/pdf", headers: { "Access-Control-Allow-Origin": "*" } });
+  });
+  await stubPdfFramePrint(page);
+  const opened = watchNewPages(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`/#/proposals/${gala.proposal}`);
+  const print = page.locator("#main-content").getByRole("button", { name: "Print", exact: true });
+  // The header's Print with the editor open at 1280×800 (agents workflow §4.3).
+  await startEditing(page);
+  await expect(print).toBeVisible();
+  await expectNoCrowding(page.locator('[data-page-header="proposals.detail"] .page-header-right'));
+  await cancelEditing(page);
+  await print.click();
+  await expect(print).toBeDisabled();
+  await expect(print.locator(".loading-spinner")).toBeVisible();
+  release();
+  await expectPdfPrinted(page);
+  await expect(print).toBeEnabled();
+  await expect(page).toHaveURL(new RegExp(`#/proposals/${gala.proposal}$`));
+  expect(opened).toEqual([]);
 });
 
 // FLOW-742 AC1: Edit document on a proposal with no version opens the

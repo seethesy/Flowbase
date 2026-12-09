@@ -44,10 +44,11 @@ export async function settled(root: HTMLElement, timeoutMs = 15_000) {
 
 const top = (el: Element, root: Element) => el.getBoundingClientRect().top - root.getBoundingClientRect().top;
 
-// Where to cut a tall element into pages of `pageHeight` CSS pixels: at a forced
+// Where to cut a tall element into pages of `pageHeight` CSS pixels (the first
+// page `firstHeight`, when its header takes room the others don't): at a forced
 // break (break-before: page), else at the last place a new block starts on the
 // page, so a line, row or picture isn't cut in half.
-export function pageSlices(root: HTMLElement, pageHeight: number): [number, number][] {
+export function pageSlices(root: HTMLElement, pageHeight: number, firstHeight = pageHeight): [number, number][] {
   const total = Math.ceil(root.scrollHeight || root.getBoundingClientRect().height);
   const starts: number[] = [];
   const forced: number[] = [];
@@ -63,14 +64,15 @@ export function pageSlices(root: HTMLElement, pageHeight: number): [number, numb
   const slices: [number, number][] = [];
   let start = 0;
   while (start < total) {
-    const limit = start + pageHeight;
+    const height = slices.length ? pageHeight : firstHeight;
+    const limit = start + height;
     const hard = forced.find((at) => at > start && at <= limit);
     let end: number;
     if (hard !== undefined) end = hard;
     else if (limit >= total) end = total;
     else {
       // The last block start on this page, if the page is at least a third full.
-      const soft = starts.filter((at) => at > start + pageHeight / 3 && at <= limit).pop();
+      const soft = starts.filter((at) => at > start + height / 3 && at <= limit).pop();
       end = soft ?? limit;
     }
     slices.push([start, end]);
@@ -103,6 +105,8 @@ export type PagedSource = {
   // Repeated at the top and bottom of every page, as in the print view.
   header?: HTMLElement | null;
   footer?: HTMLElement | null;
+  // FLOW-683: the header on page 1 only; pages 2+ use its room for the body.
+  headerOnce?: boolean;
   // Page margin in points.
   margin?: number;
   pageNumbers?: boolean;
@@ -119,13 +123,15 @@ export async function pagedPdf(sources: PagedSource[]): Promise<Blob> {
     const header = source.header ? await capture(source.header) : null;
     const footer = source.footer ? await capture(source.footer) : null;
     const [headerImage, footerImage] = await Promise.all([header && pdf.embedPng(header.bytes), footer && pdf.embedPng(footer.bytes)]);
-    const reserved = ((header?.height ?? 0) + (footer?.height ?? 0)) * scale + (source.pageNumbers ? 14 : 0);
-    const pageHeightCss = Math.max(100, (LETTER.height - 2 * margin - reserved) / scale);
-    const slices = pageSlices(source.body, pageHeightCss);
+    const headerRoom = (header?.height ?? 0) * scale;
+    const reserved = (footer?.height ?? 0) * scale + (source.pageNumbers ? 14 : 0);
+    const heightCss = (room: number) => Math.max(100, (LETTER.height - 2 * margin - reserved - room) / scale);
+    const firstHeightCss = heightCss(headerRoom);
+    const slices = pageSlices(source.body, source.headerOnce ? heightCss(0) : firstHeightCss, firstHeightCss);
     for (const [index, [from, to]] of slices.entries()) {
       const page = pdf.addPage([LETTER.width, LETTER.height]);
       let y = LETTER.height - margin;
-      if (headerImage && header) {
+      if (headerImage && header && (index === 0 || !source.headerOnce)) {
         y -= header.height * scale;
         page.drawImage(headerImage, { x: margin, y, width: header.width * scale, height: header.height * scale });
       }
