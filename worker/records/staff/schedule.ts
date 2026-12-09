@@ -163,6 +163,7 @@ function toRole(row: RoleRow, names: Map<string, string>): SheetRole {
     personName: slot.personName,
     name: slot.assigneeId ? (names.get(slot.assigneeId) ?? "") : slot.personName,
     time: slot.timeText,
+    note: slot.note,
     date: dateOf(shift.startsAt),
   };
 }
@@ -315,6 +316,7 @@ const slotSnapshot = (row: typeof eventStaffSlots.$inferSelect) => ({
   assigneeId: row.assigneeId,
   personName: row.personName,
   timeText: row.timeText,
+  note: row.note,
   archivedAt: row.archivedAt?.toISOString() ?? null,
 });
 
@@ -389,6 +391,7 @@ async function changeRole(tx: DbLike, actor: Actor, roleId: string, input: Sheet
     changes.position = input.position;
   }
   if (input.time !== undefined) changes.timeText = input.time;
+  if (input.note !== undefined && input.note.trim() !== before.note) changes.note = input.note.trim();
   if (input.person !== undefined) {
     const person = matchPerson(input.person, await staffList(tx));
     changes.assigneeId = person?.id ?? null;
@@ -438,10 +441,12 @@ export async function removeRole(db: Db, actor: Actor, roleId: string) {
 export async function addEventRole(db: Db, actor: Actor, eventId: string, input: EventRoleCreate) {
   await db.transaction(async (tx) => {
     const roleId = await insertRole(tx, actor, eventId, input.position, input.shiftId);
-    // FLOW-694: the add row's person and notes, saved with the role.
+    // FLOW-694: the add row's person and note (FLOW-773), saved with the role.
     const person = input.person?.trim() ?? "";
     const time = input.time?.trim() ?? "";
-    if (person || time) await changeRole(tx, actor, roleId, { ...(person ? { person } : {}), ...(time ? { time } : {}) }, eventId);
+    const note = input.note?.trim() ?? "";
+    if (person || time || note)
+      await changeRole(tx, actor, roleId, { ...(person ? { person } : {}), ...(time ? { time } : {}), ...(note ? { note } : {}) }, eventId);
   });
   return getRoster(db, actor, eventId);
 }

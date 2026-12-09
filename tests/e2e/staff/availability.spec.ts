@@ -225,20 +225,25 @@ test("the Availability view shows each person's day; a cell opens Add unavailabl
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(cell(staffUser.id, galaDay)).toHaveAttribute("data-state", "off");
 
-  // AC3: the List's person field for the 3PM–12AM role lists kitchen staff under Part of the day.
+  // AC3: the List's person picker for the 3PM–12AM role shows kitchen staff
+  // under Part of the day (FLOW-774: amber, with their free hours), Dana red
+  // with the reason on hover, and everyone else green.
   await page.getByRole("radio", { name: "List" }).click();
   await page.getByRole("button", { name: "Edit the schedule" }).click();
   const role = page.locator(`tr[data-event-id="${gala}"] .sheet-role`).first();
-  const listId = await role.getByLabel("Person", { exact: true }).getAttribute("list");
-  const option = (name: string) => page.locator(`datalist[id="${listId}"] option[value="${name}"]`);
-  await expect(option(kitchenStaff.name)).toHaveAttribute("label", /^Part of the day · Free from 4PM/);
-  await expect(option("Dana Brooks")).toHaveAttribute("label", /^Unavailable/);
+  await role.getByRole("combobox", { name: "Person", exact: true }).click();
+  const picker = page.locator(".person-picker-popover");
+  const bubble = (name: string) => picker.getByRole("option", { name: new RegExp(`^${name.replace(/[()]/g, "\\$&")}`) });
+  await expect(picker.getByRole("group", { name: "Part of the day" }).getByRole("option")).toHaveText([`${kitchenStaff.name}from 4PM`]);
+  await expect(bubble(kitchenStaff.name)).toHaveClass(/is-part/);
+  await expect(bubble("Dana Brooks")).toHaveClass(/is-off/);
+  await expect(bubble("Dana Brooks")).toHaveAttribute("title", "Wedding");
   // The seeded Admin is renamed "Test Admin" (tests/e2e/database.ts).
-  await expect(option("Test Admin")).toHaveAttribute("label", "Available");
+  await expect(bubble("Test Admin")).toHaveClass(/is-available/);
 
   // AC4: assigning someone unavailable is allowed with no dialog; the role shows the badge.
-  await role.getByLabel("Person", { exact: true }).fill("Dana Brooks");
-  await role.getByLabel("Person", { exact: true }).press("Enter");
+  await bubble("Dana Brooks").click();
+  await expect(picker).toHaveCount(0);
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(role.locator(".unavailable-badge")).toHaveText("unavailable");
   await page.getByRole("button", { name: "Done editing the schedule" }).click();

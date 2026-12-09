@@ -5,6 +5,7 @@ import { expectNoCrowding } from "../no-crowding";
 import { cancelEvent, editEvent, eventHeader } from "../event-page";
 import { select, startEditing } from "../live-edit";
 import { choose } from "../dropdown";
+import { pickPerson } from "../person-picker";
 import { builtin, putLayout, row, rowsDoc } from "../settings/page-grid-helpers";
 import * as s from "../../../worker/db/schema";
 import { seedUsers } from "../../../worker/db/seed";
@@ -81,8 +82,7 @@ test("FLOW-668 AC2: a person changed in the card shows on the Schedule, and the 
   await editEvent(page);
   await expect(staffing.getByText("Every change saves on its own.")).toBeVisible();
   const saved = page.waitForResponse((response) => /\/staffing\/roles\/[^/]+$/.test(response.url()) && response.request().method() === "PATCH");
-  await roleRow(page, "Bartender").getByLabel("Person", { exact: true }).fill(staffUser.name);
-  await roleRow(page, "Bartender").getByLabel("Person", { exact: true }).press("Enter");
+  await pickPerson(roleRow(page, "Bartender").getByRole("combobox", { name: "Person", exact: true }), staffUser.name);
   expect((await saved).status()).toBe(200);
   await expect(staffing.getByTestId("staffing-filled")).toHaveText("2 of 3 filled");
   // Notes grow and save on their own too.
@@ -103,8 +103,7 @@ test("FLOW-668 AC2: a person changed in the card shows on the Schedule, and the 
   await page.getByRole("button", { name: "Edit the schedule" }).click();
   const sous = page.locator(`tr[data-event-id="${dinner}"] li.sheet-role`).filter({ has: page.locator('[data-value="Sous Chef"]') });
   const sheetSaved = page.waitForResponse((response) => response.url().includes("/api/schedule/sheet/roles/") && response.request().method() === "PATCH");
-  await sous.getByLabel("Person", { exact: true }).fill("Ian from the farm");
-  await sous.getByLabel("Person", { exact: true }).press("Enter");
+  await pickPerson(sous.getByRole("combobox", { name: "Person", exact: true }), "Ian from the farm");
   expect((await sheetSaved).status()).toBe(200);
   await page.goto(`/#/events/${dinner}`);
   await expect(card(page).locator(".event-staffing-day").nth(0)).toContainText("Ian from the farm");
@@ -192,13 +191,15 @@ test("FLOW-694 AC3: the Staffing add row and the status dropdown work without Ed
   const staffing = card(page);
   const add = staffing.getByRole("form", { name: "Add a role" });
   await choose(add.getByRole("combobox", { name: "Role", exact: true }), { label: "Bartender" });
-  await add.getByRole("combobox", { name: "Person (optional)" }).fill(staffUser.name);
+  await pickPerson(add.getByRole("combobox", { name: "Person (optional)" }), staffUser.name);
+  await expect(add.getByRole("combobox", { name: "Person (optional)" })).toHaveText(staffUser.name);
   await add.getByRole("textbox", { name: "Role notes" }).fill("Bring the ice");
   const added = page.waitForResponse((response) => response.url().endsWith(`/api/events/${dinner}/staffing/roles`) && response.request().method() === "POST");
   await add.getByRole("button", { name: "Add", exact: true }).click();
   expect((await added).status()).toBe(201);
   await expect(staffing.getByTestId("staffing-filled")).toHaveText("2 of 4 filled");
   await expect(add.getByRole("textbox", { name: "Role notes" })).toHaveValue("");
+  await expect(add.getByRole("combobox", { name: "Person (optional)" })).toHaveText("Person (optional)");
   const status = page.locator(".record-heading").getByRole("combobox", { name: "Event status" });
   await choose(status, "finished");
   await expect(status).toHaveAttribute("data-value", "finished");
@@ -209,6 +210,7 @@ test("FLOW-694 AC3: the Staffing add row and the status dropdown work without Ed
   await expect(card(page).getByTestId("staffing-filled")).toHaveText("2 of 4 filled");
   await expect(page.locator(".record-heading").getByRole("combobox", { name: "Event status" })).toHaveAttribute("data-value", "finished");
   const slots = await browserDb((db) => db.select().from(s.eventStaffSlots));
-  expect(slots.filter((slot) => slot.position === "Bartender").map((slot) => [slot.assigneeId, slot.timeText]))
+  // FLOW-773: the add row's Notes box is the role's note.
+  expect(slots.filter((slot) => slot.position === "Bartender").map((slot) => [slot.assigneeId, slot.note]))
     .toContainEqual([staffUser.id, "Bring the ice"]);
 });

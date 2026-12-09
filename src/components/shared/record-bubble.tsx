@@ -67,19 +67,23 @@ export function InsideRecordLink({ children }: { children: ReactNode }) {
 
 type Target = { kind: Exclude<RecordKind, "beo">; id: string; to?: string } | { kind: RecordKind; to: string; id?: string };
 
-export function RecordBubble({ children, className, ...target }: Target & { children: ReactNode; className?: string }) {
+// `oneLine` (FLOW-772): the name stays on one line and ends in "…" when it
+// doesn't fit, with the full name on hover.
+export function RecordBubble({ children, className, oneLine, ...target }: Target & { children: ReactNode; className?: string; oneLine?: boolean }) {
   const Icon = icons[target.kind];
   const nested = useContext(InsideLink);
   const to = target.to ?? recordHref(target.kind as Exclude<RecordKind, "beo">, target.id!);
+  const classes = ["record-bubble", oneLine && "record-bubble--one-line", className].filter(Boolean).join(" ");
+  const title = oneLine && typeof children === "string" ? children : undefined;
   if (nested)
     return (
-      <span className={className ? `record-bubble ${className}` : "record-bubble"} data-record-kind={target.kind}>
+      <span className={classes} data-record-kind={target.kind} title={title}>
         <Icon aria-hidden="true" className="record-bubble__icon" />
         <span className="record-bubble__name">{children}</span>
       </span>
     );
   return (
-    <Link to={to} className={className ? `record-bubble ${className}` : "record-bubble"} data-record-kind={target.kind}>
+    <Link to={to} className={classes} data-record-kind={target.kind} title={title}>
       <Icon aria-hidden="true" className="record-bubble__icon" />
       <span className="record-bubble__name">{children}</span>
     </Link>

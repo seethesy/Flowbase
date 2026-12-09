@@ -3,6 +3,7 @@ import {
   changeLines,
   changesByPerson,
   defaultRoleTime,
+  hasClockTime,
   matchPerson,
   NOTICE_QUIET_MS,
   peopleToNotify,
@@ -135,5 +136,12 @@ describe("Schedule notices' quiet period (FLOW-665 AC3, AC4)", () => {
     const recent = { told: null, current: { userId: john.id, detail: detail("6PM", "Captain") }, changedAt: ago(1) };
     expect([...peopleToNotify([handed, recent], now)]).toEqual([]);
     expect(new Set(peopleToNotify([handed], now))).toEqual(new Set([ian.id, john.id]));
+  });
+});
+
+describe("hasClockTime (FLOW-773)", () => {
+  it("finds a clock time, so the migration keeps it in Time and moves notes", () => {
+    for (const time of ["4PM–8PM", "3:30 pm", "10a–2p", "10a", "4PM–8:30PM", "7–10"]) expect(hasClockTime(time), time).toBe(true);
+    for (const note of ["float", "lead", "1 more bartender needed", "set 2 tables", ""]) expect(hasClockTime(note), note).toBe(false);
   });
 });

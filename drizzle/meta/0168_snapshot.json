@@ -1,6 +1,6 @@
 {
-  "id": "b1f03ab0-32a2-4c00-bbf1-0e7c5781940d",
-  "prevId": "36c3cac7-7b3a-4417-942e-0914e0826ce2",
+  "id": "20c41e92-f21f-47fe-b6bd-90d77ad24c8f",
+  "prevId": "18a6b0ef-559e-42d2-8eac-ca43b5e67059",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -8411,6 +8411,13 @@
         },
         "time_text": {
           "name": "time_text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "note": {
+          "name": "note",
           "type": "text",
           "primaryKey": false,
           "notNull": true,

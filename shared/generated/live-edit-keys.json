@@ -2690,6 +2690,14 @@
     "payroll.payroll-page.staff": [],
     "payroll.payroll-page.staffing": [],
     "payroll.payroll-page.to": [],
+    "person-picker.clear": [],
+    "person-picker.keys": [],
+    "person-picker.none": [],
+    "person-picker.people": [],
+    "person-picker.search": [],
+    "person-picker.use-typed": [
+      "text"
+    ],
     "photos.delete.description": [],
     "photos.delete.title-many": [
       "count"
@@ -4018,6 +4026,8 @@
     "staffing-sheet.phase.remove": [],
     "staffing-sheet.role.add": [],
     "staffing-sheet.role.no-one": [],
+    "staffing-sheet.role.note.add": [],
+    "staffing-sheet.role.note.placeholder": [],
     "staffing-sheet.role.remove": [],
     "staffing-sheet.role.time.placeholder": [],
     "staffing-sheet.roles.filled": [
