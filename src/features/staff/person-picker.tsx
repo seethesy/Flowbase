@@ -124,7 +124,7 @@ export function PersonPicker({ value, people, availability, date, time = "", lab
       </button>
       {open && (
         <FloatingPopover className="person-picker-popover" label={label} onClose={close}>
-          <input className="person-picker-search" aria-label={searchLabel} autoFocus value={query} role="combobox"
+          <input className="person-picker-search" aria-label={searchLabel} data-autofocus value={query} role="combobox"
             aria-expanded="true" aria-controls={listId} aria-autocomplete="list"
             aria-activedescendant={active >= 0 && active < count ? optionId(active) : undefined}
             onChange={(event) => setQuery(event.target.value)} onKeyDown={onKeyDown} />

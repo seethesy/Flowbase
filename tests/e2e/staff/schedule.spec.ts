@@ -495,10 +495,7 @@ test("a note on a position: + Note in Edit, a line under the role in View and on
   const [person, box] = await Promise.all([bartender.getByRole("combobox", { name: "Person", exact: true }).boundingBox(), note.boundingBox()]);
   expect(box!.y).toBeGreaterThan(person!.y + person!.height - 1);
   expect(Math.abs(box!.x - person!.x)).toBeLessThan(16);
-  // 1280×800 with the page editor open, in Edit.
-  await startEditing(page);
-  await expectNoCrowding(bartender);
-  await page.goto("/#/staffing/schedule");
+  await doneButton(page).click();
   // View: "↳ float" under the role, starting under the Person column (AC4).
   const line = rowOf(page, gala).locator(".sheet-view-role", { hasText: "Bartender" });
   await expect(line.locator(".sheet-view-note")).toHaveText("↳ float");
@@ -519,6 +516,10 @@ test("a note on a position: + Note in Edit, a line under the role in View and on
   await expect(again.getByRole("button", { name: "Note", exact: true })).toBeVisible();
   await doneButton(page).click();
   await expect(rowOf(page, gala).locator(".sheet-view-note")).toHaveCount(0);
+  // 1280×800 with the page editor open, in Edit.
+  await edit(page);
+  await startEditing(page);
+  await expectNoCrowding(rowOf(page, gala).locator("li.sheet-role").first());
 });
 
 test("the person picker: search, Enter picks, use as typed, Clear, and it stays on screen near the bottom (FLOW-774 AC1, AC3, AC4)", async ({ page }) => {

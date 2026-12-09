@@ -53,8 +53,8 @@ export function FloatingPopover({
   const marker = useRef<HTMLSpanElement>(null);
   const popover = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState<Position | null>(null);
-  // Where focus was when it opened, read before anything inside it (an
-  // autoFocus box, FLOW-774) takes focus.
+  // Where focus was when it opened, read before anything inside it takes
+  // focus (FLOW-774).
   const [previous] = useState(() => (typeof document === "undefined" ? null : document.activeElement as HTMLElement | null));
   const close = useRef(onClose);
   close.current = onClose;
@@ -89,10 +89,9 @@ export function FloatingPopover({
   }, [place]);
 
   useEffect(() => {
-    // Focus moves into the popover (it sits at the end of the page), unless a
-    // box inside it already has it, and back to where it was when it closes.
+    // Focus goes back to where it was when the popover closes (it moves in
+    // once the popover is placed, below).
     const element = popover.current;
-    if (!element?.contains(document.activeElement)) element?.focus({ preventScroll: true });
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target as Node;
       if (popover.current?.contains(target) || marker.current?.parentElement?.contains(target)) return;
@@ -112,6 +111,16 @@ export function FloatingPopover({
       if (previous?.isConnected && (!focused || focused === document.body || element?.contains(focused))) previous.focus({ preventScroll: true });
     };
   }, [previous]);
+
+  // Focus moves into the popover (it sits at the end of the page) once it is
+  // placed: a hidden element can't take focus. A box marked data-autofocus
+  // (FLOW-774's search) gets it, else the popover itself.
+  const placed = position !== null;
+  useEffect(() => {
+    const element = popover.current;
+    if (!placed || !element || element.contains(document.activeElement)) return;
+    (element.querySelector<HTMLElement>("[data-autofocus]") ?? element).focus({ preventScroll: true });
+  }, [placed]);
 
   const style: CSSProperties = position
     ? { position: "fixed", left: position.left, right: "auto", top: position.top ?? "auto", bottom: position.bottom ?? "auto", maxHeight: position.maxHeight }
