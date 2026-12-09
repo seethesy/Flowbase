@@ -212,10 +212,11 @@ test("prints one page from the top left in big type, with the event's facts (FLO
   expect(box.y).toBeLessThan(20);
   const sizes = await sheet.evaluate((el) => {
     const size = (selector: string) => getComputedStyle(el.querySelector(selector)!).fontSize;
-    return { body: size("td"), title: size("h1"), list: size("section h2"), box: getComputedStyle(el.querySelector(".pull-print-check")!).width };
+    return { body: size("td"), title: size("h1"), list: size("section h2"), box: (el.querySelector(".pull-print-check") as HTMLElement).getBoundingClientRect().width };
   });
-  // 14pt, 20pt and 16pt in CSS pixels; the box is a 14pt square.
-  expect(sizes).toEqual({ body: "18.6667px", title: "26.6667px", list: "21.3333px", box: "18.6667px" });
+  // 14pt, 20pt and 16pt in CSS pixels; the box is a 14pt square (layout rounds it to 1/64 px).
+  expect({ ...sizes, box: undefined }).toEqual({ body: "18.6667px", title: "26.6667px", list: "21.3333px", box: undefined });
+  expect(sizes.box).toBeCloseTo(18.67, 1);
   await expect(sheet.locator("h1")).toHaveText(/Fall gala — pull list/);
   await expect(sheet.locator(".pull-print-facts").first()).toContainText(/Printed \w{3} \d{1,2}, \d{4}, \d{1,2}:\d{2} [AP]M/);
   const rental = sheet.locator('section[data-list="rental"]');

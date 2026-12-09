@@ -126,6 +126,8 @@
 .pull-print-empty { margin: 0; }
 .pull-print-list table { width: 100%; border-collapse: collapse; }
 .pull-print-list thead { display: table-header-group; }
+.pull-print-list th,
+.pull-print-list td { font-size: 14pt; }
 .pull-print-list th {
   padding: 4pt 10pt 4pt 0;
   border-bottom: 1.5pt solid #000;

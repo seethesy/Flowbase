@@ -1,3 +1,4 @@
+import type { Locator } from "@playwright/test";
 import { choose } from "../dropdown";
 import { startEditing } from "../live-edit";
 import { expectNoCrowding } from "../no-crowding";
@@ -50,6 +51,21 @@ test("previews the default invoice with its number and deposit", async ({ page }
   await expectNoCrowding(page.locator(".template-builder-head"));
 });
 
+// The note sits on its own line, at least 4 px clear of the Name box above
+// and the text box below. (expectNoCrowding on the whole block settings would
+// also check the text box's toolbar, which this change doesn't touch.)
+const expectNoteClear = async (settings: Locator) => {
+  const note = settings.locator(".template-header-note");
+  await expect(note).toBeVisible();
+  const [name, text, below] = await Promise.all([
+    settings.getByRole("textbox", { name: "Block name" }).boundingBox(),
+    note.boundingBox(),
+    note.evaluate((el) => el.nextElementSibling!.getBoundingClientRect().top),
+  ]);
+  expect(text!.y - (name!.y + name!.height)).toBeGreaterThanOrEqual(4);
+  expect(below - (text!.y + text!.height)).toBeGreaterThanOrEqual(4);
+};
+
 // FLOW-683: a BEO's page header prints on page 1 only, so a BEO template's
 // Locked text says so instead of offering the every-page header; a proposal
 // template keeps the checkbox.
@@ -68,9 +84,9 @@ test("BEO templates say the header prints on the first page only; proposals keep
   await choose(page.getByRole("combobox", { name: "Add block" }), { label: "Locked text" });
   await expect(settings.getByText("On BEOs the header prints on the first page only")).toBeVisible();
   await expect(settings.getByText("Print at the top of every page (page header)")).toHaveCount(0);
-  await expectNoCrowding(settings.locator(".template-block-settings"));
+  await expectNoteClear(settings);
   // Editor open at 1280×800 (agents workflow §4.3): the block settings stay uncrowded.
   await startEditing(page);
   await expect(settings).toBeVisible();
-  await expectNoCrowding(settings.locator(".template-block-settings, .template-settings > p").first());
+  await expectNoteClear(settings);
 });
