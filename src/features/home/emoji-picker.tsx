@@ -61,7 +61,10 @@ export function EmojiPicker({ onPick }: { onPick: (emoji: string) => void }) {
   const searchPlaceholder = useCopy("messages.emoji.search", "Search emoji");
   useEffect(() => {
     if (!open) return;
-    setRecent(recentEmoji());
+    const remembered = recentEmoji();
+    setRecent(remembered);
+    // Recent first when there is something in it; otherwise the first group.
+    setTab(remembered.length ? "recent" : "smileys");
     setSearch("");
     void loadEmoji().then(setData);
     const outside = (event: PointerEvent) => {

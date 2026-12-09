@@ -116,11 +116,21 @@ function EmailTemplateCard({ template, audiences, onClose, onSaved }: {
   const [shared, setShared] = useState(template?.shared ?? true);
   const save = useSaveState();
   const subjectBox = useRef<HTMLInputElement>(null);
-  const insertInSubject = (token: string) => {
+  // Where the field goes: the caret as it was while the box was being typed
+  // in or clicked. Picking from the menu moves focus off the box first, and
+  // the browser's remembered selection can't be relied on then; nothing
+  // remembered puts the field at the end.
+  const caret = useRef<{ start: number; end: number } | null>(null);
+  const rememberCaret = () => {
     const box = subjectBox.current;
-    const at = box?.selectionStart ?? subject.length;
-    const end = box?.selectionEnd ?? at;
+    if (!box) return;
+    caret.current = { start: box.selectionStart ?? box.value.length, end: box.selectionEnd ?? box.selectionStart ?? box.value.length };
+  };
+  const insertInSubject = (token: string) => {
+    const at = Math.min(caret.current?.start ?? subject.length, subject.length);
+    const end = Math.min(Math.max(caret.current?.end ?? at, at), subject.length);
     setSubject(subject.slice(0, at) + token + subject.slice(end));
+    caret.current = { start: at + token.length, end: at + token.length };
   };
   const submit = async () => {
     if (!name.trim()) return save.fail("Enter a name.");
@@ -167,7 +177,8 @@ function EmailTemplateCard({ template, audiences, onClose, onSaved }: {
           <span id="email-template-subject"><T id="email-templates.card.subject">Subject</T></span>
           <div className="email-template-subject">
             <input ref={subjectBox} aria-labelledby="email-template-subject" value={subject} maxLength={300}
-              onChange={(event) => setSubject(event.target.value)} />
+              onChange={(event) => { setSubject(event.target.value); rememberCaret(); }}
+              onSelect={rememberCaret} onKeyUp={rememberCaret} onMouseUp={rememberCaret} />
             <FieldPicker audience={audience} label="Insert field in subject" onPick={insertInSubject} />
           </div>
         </div>
