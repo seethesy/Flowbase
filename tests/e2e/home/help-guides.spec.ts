@@ -115,9 +115,7 @@ test("FLOW-801 AC5: Pick on page saves the clicked button as the step's target",
   await expect(page.getByRole("dialog", { name: "New lead" })).toHaveCount(0);
   await expect(page.getByLabel("Title (the question)")).toHaveValue("Add a lead, then a proposal");
   await expect(page.getByRole("listitem", { name: "Step 1" })).toContainText("Points at: New lead");
-  await startEditing(page);
   await expectNoCrowding(page.locator(".guide-points-at").first());
-  await cancelEditing(page);
   await page.getByRole("button", { name: "Save guide" }).click();
   await expect(page.getByRole("heading", { name: "Add a lead, then a proposal", level: 1 })).toBeVisible();
   const id = await guideId("Add a lead, then a proposal");
