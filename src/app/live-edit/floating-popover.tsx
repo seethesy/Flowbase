@@ -53,6 +53,9 @@ export function FloatingPopover({
   const marker = useRef<HTMLSpanElement>(null);
   const popover = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState<Position | null>(null);
+  // Where focus was when it opened, read before anything inside it (an
+  // autoFocus box, FLOW-774) takes focus.
+  const [previous] = useState(() => (typeof document === "undefined" ? null : document.activeElement as HTMLElement | null));
   const close = useRef(onClose);
   close.current = onClose;
 
@@ -86,11 +89,10 @@ export function FloatingPopover({
   }, [place]);
 
   useEffect(() => {
-    // Focus moves into the popover (it sits at the end of the page) and back
-    // to where it was when the popover closes.
-    const previous = document.activeElement as HTMLElement | null;
+    // Focus moves into the popover (it sits at the end of the page), unless a
+    // box inside it already has it, and back to where it was when it closes.
     const element = popover.current;
-    element?.focus({ preventScroll: true });
+    if (!element?.contains(document.activeElement)) element?.focus({ preventScroll: true });
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target as Node;
       if (popover.current?.contains(target) || marker.current?.parentElement?.contains(target)) return;
@@ -109,7 +111,7 @@ export function FloatingPopover({
       const focused = document.activeElement;
       if (previous?.isConnected && (!focused || focused === document.body || element?.contains(focused))) previous.focus({ preventScroll: true });
     };
-  }, []);
+  }, [previous]);
 
   const style: CSSProperties = position
     ? { position: "fixed", left: position.left, right: "auto", top: position.top ?? "auto", bottom: position.bottom ?? "auto", maxHeight: position.maxHeight }

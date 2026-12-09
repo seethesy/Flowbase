@@ -5,6 +5,7 @@ import { browserDb } from "../database";
 import { choose } from "../dropdown";
 import { startEditing } from "../live-edit";
 import { expectNoCrowding } from "../no-crowding";
+import { pickPerson } from "../person-picker";
 import * as s from "../../../worker/db/schema";
 import { seedUsers } from "../../../worker/db/seed";
 import { addLocalDays, businessTimeToUtc, utcToBusinessTime } from "../../../shared/time";
@@ -107,20 +108,18 @@ test("the Admin plans the crew on the staffing sheet: phases, a role with its de
   // A role takes the phases' first and last times.
   await choose(row.getByLabel("Add role", { exact: true }), "Server");
   await expect(row.getByLabel("Time", { exact: true })).toHaveValue("7AM–3PM");
-  // The person field keeps free text and links an exact name.
-  await row.getByLabel("Person", { exact: true }).fill("Ian or John");
-  await row.getByLabel("Person", { exact: true }).press("Enter");
-  await expect(row.getByLabel("Person", { exact: true })).toHaveValue("Ian or John");
-  await row.getByLabel("Person", { exact: true }).fill(staffUser.name);
-  await row.getByLabel("Person", { exact: true }).press("Enter");
+  // The person picker keeps free text and links a picked person (FLOW-774).
+  await pickPerson(row.getByRole("combobox", { name: "Person", exact: true }), "Ian or John");
+  await expect(row.getByRole("combobox", { name: "Person", exact: true })).toHaveText("Ian or John");
+  await pickPerson(row.getByRole("combobox", { name: "Person", exact: true }), staffUser.name);
+  await expect(row.getByRole("combobox", { name: "Person", exact: true })).toHaveText(staffUser.name);
   await expect(row).toContainText("1 of 1 roles filled");
   await row.getByLabel("Notes", { exact: true }).fill("Bring the long tables");
   await row.getByLabel("Notes", { exact: true }).blur();
   await expect(page.getByRole("status").filter({ hasText: "Saved" })).toBeVisible();
   // The same person on Fall gala at an overlapping time: no warning (AC8).
   const galaRow = rowOf(page, gala);
-  await galaRow.getByLabel("Person", { exact: true }).nth(1).fill(staffUser.name);
-  await galaRow.getByLabel("Person", { exact: true }).nth(1).press("Enter");
+  await pickPerson(galaRow.getByRole("combobox", { name: "Person", exact: true }).nth(1), staffUser.name);
   await expect(page.getByRole("alert")).toHaveCount(0);
   // The page opens in View again: Edit isn't remembered (FLOW-663 AC5).
   await page.reload();
@@ -131,7 +130,7 @@ test("the Admin plans the crew on the staffing sheet: phases, a role with its de
   const again = rowOf(page, lunch);
   await expect(again.getByLabel("Phase", { exact: true })).toHaveCount(2);
   await expect(again.getByLabel("Time", { exact: true })).toHaveValue("7AM–3PM");
-  await expect(again.getByLabel("Person", { exact: true })).toHaveValue(staffUser.name);
+  await expect(again.getByRole("combobox", { name: "Person", exact: true })).toHaveText(staffUser.name);
   await expect(again.getByLabel("Notes", { exact: true })).toHaveValue("Bring the long tables");
   // 1280×800 with the editor open: the toolbar and a row aren't crowded.
   await startEditing(page);
@@ -444,4 +443,133 @@ test("two events on one day both show their date, and the sheet's headings are D
   // 1280×800 with the page editor open: the headings don't crowd.
   await startEditing(page);
   await expectNoCrowding(editing.locator("thead"));
+});
+
+test("View keeps a role's Role, Person and Time on one line, cut off with \"…\" and whole on hover (FLOW-772)", async ({ page }) => {
+  await seedShifts();
+  const longTime = "3:30PM–10:30PM, may leave early for the next venue";
+  const longName = "Maximiliana Montgomery-Fitzgerald or her cousin";
+  await browserDb(async (db) => {
+    await db.update(s.eventStaffSlots).set({ timeText: longTime }).where(eq(s.eventStaffSlots.position, "Bartender"));
+    const [galaShift] = await db.select({ id: s.eventShifts.id }).from(s.eventShifts).where(eq(s.eventShifts.eventId, gala));
+    await db.insert(s.eventStaffSlots).values({ shiftId: galaShift.id, position: "Event Production Coordinator", department: "service",
+      personName: longName, timeText: "4PM–11PM", sortOrder: 2 });
+  });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/#/staffing/schedule");
+  const row = rowOf(page, gala);
+  // AC1: "No one yet" stays on one line; the long time ends in "…" and shows whole on hover.
+  const open = row.locator(".sheet-view-role", { hasText: "Bartender" });
+  expect((await open.locator(".sheet-no-one").boundingBox())!.height).toBeLessThan(24);
+  const time = open.locator(".sheet-view-time");
+  await expect(time).toHaveAttribute("title", longTime);
+  expect(await time.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
+  // AC2: a long role and a long typed person truncate the same way.
+  const coordinator = row.locator(".sheet-view-role", { hasText: "Event Production" });
+  await expect(coordinator.locator(".sheet-view-position")).toHaveAttribute("title", "Event Production Coordinator");
+  await expect(coordinator.locator(".sheet-view-typed")).toHaveAttribute("title", longName);
+  // AC3: no role line is taller than one line.
+  for (const line of await row.locator(".sheet-view-role").all()) expect((await line.boundingBox())!.height).toBeLessThan(32);
+  // The Role, Person and Time headings sit over their parts on every line.
+  const lefts = await row.locator(".sheet-view-role .sheet-view-time").evaluateAll((elements) => elements.map((element) => Math.round(element.getBoundingClientRect().left)));
+  expect(new Set(lefts).size).toBe(1);
+  // 1280×800 with the page editor open.
+  await startEditing(page);
+  await expectNoCrowding(row.locator(".sheet-staff"));
+});
+
+test("a note on a position: + Note in Edit, a line under the role in View and on the event page, and clearing it (FLOW-773)", async ({ page }) => {
+  await seedShifts();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/#/staffing/schedule");
+  await edit(page);
+  const bartender = rowOf(page, gala).locator("li.sheet-role").filter({ has: page.locator('[data-value="Bartender"]') });
+  // AC1: + Note opens a box under the role; Enter saves it.
+  await bartender.getByRole("button", { name: "Note", exact: true }).click();
+  const note = bartender.getByRole("textbox", { name: "Position note" });
+  await expect(note).toBeFocused();
+  await note.fill("float");
+  await note.press("Enter");
+  await expect(page.getByRole("status").filter({ hasText: "Saved" })).toBeVisible();
+  // The box sits under the Person box, and the role keeps its line.
+  const [person, box] = await Promise.all([bartender.getByRole("combobox", { name: "Person", exact: true }).boundingBox(), note.boundingBox()]);
+  expect(box!.y).toBeGreaterThan(person!.y + person!.height - 1);
+  expect(Math.abs(box!.x - person!.x)).toBeLessThan(16);
+  // 1280×800 with the page editor open, in Edit.
+  await startEditing(page);
+  await expectNoCrowding(bartender);
+  await page.goto("/#/staffing/schedule");
+  // View: "↳ float" under the role, starting under the Person column (AC4).
+  const line = rowOf(page, gala).locator(".sheet-view-role", { hasText: "Bartender" });
+  await expect(line.locator(".sheet-view-note")).toHaveText("↳ float");
+  const [personColumn, noteLine] = await Promise.all([line.locator(".sheet-view-person").boundingBox(), line.locator(".sheet-view-note").boundingBox()]);
+  expect(Math.abs(noteLine!.x - personColumn!.x)).toBeLessThan(2);
+  const lefts = await rowOf(page, gala).locator(".sheet-view-role .sheet-view-time").evaluateAll((elements) => elements.map((element) => Math.round(element.getBoundingClientRect().left)));
+  expect(new Set(lefts).size).toBe(1);
+  await expect(rowOf(page, gala).locator(".sheet-view-note")).toHaveCount(1);
+  // The event page's Staffing card shows it too.
+  await page.goto(`/#/events/${gala}`);
+  await expect(page.locator('[data-block-id="staff"]').first().locator(".sheet-view-note")).toHaveText("↳ float");
+  // AC3: emptying the box removes the note and its line.
+  await page.goto("/#/staffing/schedule");
+  await edit(page);
+  const again = rowOf(page, gala).locator("li.sheet-role").filter({ has: page.locator('[data-value="Bartender"]') });
+  await again.getByRole("textbox", { name: "Position note" }).fill("");
+  await again.getByRole("textbox", { name: "Position note" }).press("Enter");
+  await expect(again.getByRole("button", { name: "Note", exact: true })).toBeVisible();
+  await doneButton(page).click();
+  await expect(rowOf(page, gala).locator(".sheet-view-note")).toHaveCount(0);
+});
+
+test("the person picker: search, Enter picks, use as typed, Clear, and it stays on screen near the bottom (FLOW-774 AC1, AC3, AC4)", async ({ page }) => {
+  await seedShifts();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/#/staffing/schedule");
+  await edit(page);
+  const bartender = rowOf(page, gala).locator("li.sheet-role").filter({ has: page.locator('[data-value="Bartender"]') });
+  const box = bartender.getByRole("combobox", { name: "Person", exact: true });
+  await expect(box).toHaveText("No one yet");
+  // AC1: the search has focus; typing narrows; Enter picks the first match.
+  await box.click();
+  const picker = page.locator(".person-picker-popover");
+  const search = picker.getByRole("combobox", { name: "Search people" });
+  await expect(search).toBeFocused();
+  const everyone = await picker.locator(".person-picker-bubble").count();
+  const part = staffUser.name.slice(0, 4);
+  await search.fill(part);
+  const matches = picker.locator(".person-picker-bubble");
+  expect(await matches.count()).toBeLessThan(everyone);
+  for (const name of await matches.allTextContents()) expect(name.toLowerCase()).toContain(part.toLowerCase());
+  await expect(matches.first()).toHaveAttribute("aria-selected", "true");
+  const first = (await matches.first().textContent())!;
+  await search.press("Enter");
+  await expect(picker).toHaveCount(0);
+  await expect(box).toHaveText(first);
+  await expect(page.getByRole("status").filter({ hasText: "Saved" })).toBeVisible();
+  // AC3: a name nobody has is kept as typed.
+  await box.click();
+  await search.fill("Ian from the farm");
+  await picker.getByRole("option", { name: "Use “Ian from the farm” as typed" }).click();
+  await expect(box).toHaveText("Ian from the farm");
+  // Clear removes the person; Esc closes with no change.
+  await box.click();
+  await picker.getByRole("button", { name: "Clear", exact: true }).click();
+  await expect(box).toHaveText("No one yet");
+  await box.click();
+  await page.keyboard.press("Escape");
+  await expect(picker).toHaveCount(0);
+  await expect(box).toHaveText("No one yet");
+  // AC4: near the bottom of the screen it opens upward and stays on screen.
+  await box.evaluate((element) => element.scrollIntoView({ block: "end" }));
+  await box.click();
+  const [trigger, popover] = await Promise.all([box.boundingBox(), picker.boundingBox()]);
+  expect(popover!.y).toBeGreaterThanOrEqual(0);
+  expect(popover!.y + popover!.height).toBeLessThanOrEqual(800);
+  if (trigger!.y + trigger!.height + popover!.height > 800) expect(popover!.y + popover!.height).toBeLessThanOrEqual(trigger!.y + 1);
+  await expectNoCrowding(picker);
+  await page.keyboard.press("Escape");
+  await expect(picker).toHaveCount(0);
+  // 1280×800 with the page editor open: the role line isn't crowded.
+  await startEditing(page);
+  await expectNoCrowding(bartender);
 });

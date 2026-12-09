@@ -77,7 +77,7 @@ describe("stateDuring and the picker's groups (FLOW-675)", () => {
   it("puts someone unavailable until 4PM under Part of the day for a 3PM–12AM role (AC3)", () => {
     const window = roleWindow("3PM–12AM");
     expect(stateDuring(dayState(entries, [], ana.id, "2026-12-26"), window)).toBe("part");
-    expect(workState(data, ana.id, "2026-12-26", window)).toEqual({ state: "part", hint: "Free from 4PM" });
+    expect(workState(data, ana.id, "2026-12-26", window)).toEqual({ state: "part", hint: "Free from 4PM", free: "from 4PM" });
     // A 5PM role starts after they're free again.
     expect(workState(data, ana.id, "2026-12-26", roleWindow("5PM–11PM")).state).toBe("available");
     // A morning role is entirely inside the unavailable hours.
