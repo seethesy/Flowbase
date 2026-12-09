@@ -91,7 +91,11 @@ test("folding one Inventory card leaves the others as they were (AC3)", async ({
   // The lead's cards load last and re-mount the blocks around them; wait for
   // them before scrolling, as the test above does.
   await expect(card(page, "Lead contact").last()).toBeVisible();
-  await page.getByRole("heading", { name: "Consumable needs", exact: true }).scrollIntoViewIfNeeded();
+  // The blocks can still re-mount after that, so scroll again until the
+  // heading stays attached.
+  await expect(async () => {
+    await page.getByRole("heading", { name: "Consumable needs", exact: true }).scrollIntoViewIfNeeded({ timeout: 2_000 });
+  }).toPass();
   // Specs see every card open (auth-fixture); folding Consumable needs folds only it.
   await card(page, "Consumable needs").getByRole("button", { name: "Fold Consumable needs" }).click();
   await expect(card(page, "Consumable needs").getByRole("button", { name: "Unfold Consumable needs" })).toHaveAttribute("aria-expanded", "false");
