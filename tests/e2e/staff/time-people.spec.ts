@@ -94,10 +94,13 @@ test("People lists one row per person; a row opens on its splits (AC1, AC2, AC5)
   await expect(opener(page, names[b.id])).toHaveAttribute("aria-expanded", "false");
   await expect(opener(page, names[a.id])).toHaveAttribute("aria-expanded", "true");
 
-  // The page at 1280×800 with the editor open (agents workflow §4.3).
+  // The split's tabs at 1280×800. Opening the editor redraws the page, which
+  // closes open rows, so the editor-open check (agents workflow §4.3) covers the
+  // filter row with the view buttons and the People table.
+  await expectNoCrowding(people(page).locator(".time-split-tabs").first());
   await startEditing(page);
   await expectNoCrowding(people(page).locator(".filter-row").first());
-  await expectNoCrowding(people(page).locator(".time-split-tabs").first());
+  await expectNoCrowding(personRows(page).first());
   await cancelEditing(page);
 });
 
