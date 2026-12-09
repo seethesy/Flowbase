@@ -163,7 +163,7 @@ test("Marketing folders start empty, can be named, and keep uploaded photos toge
   await expect(page.getByRole("button", { name: /Celebrations.*2 photos/ })).toBeVisible();
 });
 
-test("Marketing › Photos: icon, filters, bulk approve, download and delete with Undo (FLOW-271)", async ({ page, isMobile }) => {
+test("Marketing › Content: icon, filters, bulk approve, download and delete with Undo (FLOW-271)", async ({ page, isMobile }) => {
   const photos = [
     synthetic({ id: randomUUID(), title: "Gala dessert", eventId: randomUUID(), eventTitle: "Synthetic gala", tags: ["Food"] }),
     synthetic({ id: randomUUID(), title: "Picnic crew", eventId: randomUUID(), eventTitle: "Synthetic picnic", tags: ["Team"], approvedForMarketing: true }),
@@ -172,7 +172,8 @@ test("Marketing › Photos: icon, filters, bulk approve, download and delete wit
   await mockPhotos(page, photos);
   await page.goto("/#/marketing");
   await page.getByRole("button", { name: /Unsorted/ }).click();
-  await expect(page.getByRole("heading", { name: "Photos", level: 1 })).toBeVisible();
+  // FLOW-779: Marketing's gallery is the Content tab.
+  await expect(page.getByRole("heading", { name: "Content", level: 1 })).toBeVisible();
   // AC1: Marketing's sidebar icon is the image icon.
   if (!isMobile)
     await expect(

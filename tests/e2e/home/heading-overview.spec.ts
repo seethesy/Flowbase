@@ -2,7 +2,8 @@ import { test, expect, mockBrowserAuth } from "../auth-fixture";
 import type { Page } from "@playwright/test";
 import { seedUsers } from "../../../worker/db/seed";
 import { choose } from "../dropdown";
-import { startEditing, saveAndExit, addCard, setCardHeading } from "../live-edit";
+import { startEditing, saveAndExit, addCard, setCardHeading, cancelEditing } from "../live-edit";
+import { crowdingIn, expectNoCrowding } from "../no-crowding";
 
 // FLOW-295 on the real Worker and database: Sales, Marketing, Documents and
 // These headings open on an Overview tab that starts empty, an Admin adds a card there
@@ -17,7 +18,8 @@ test("each heading opens on its Overview, and the old tabs keep their URLs (AC1,
     // FLOW-328/329: Leads and Proposals moved to the Leads heading; Pricing is new.
     // FLOW-340: Past Events, Network and Analytics; FLOW-341: Marketing's areas.
     ["Sales", "/sales/overview", ["Pipeline", "Past Events", "Invoices", "Network", "Analytics", "Pricing", "Time Tracking"]],
-    ["Marketing", "/marketing/overview", ["Socials", "Movies", "Other Events", "SEO", "Website", "Photos", "Analytics", "Notes"]],
+    // FLOW-779: Influencers, Content (was Photos), Partners, Events and Orders.
+    ["Marketing", "/marketing/overview", ["Socials", "Influencers", "Content", "Partners", "Events", "Orders", "SEO", "Website", "Analytics", "Notes"]],
     // FLOW-356: Notes last on Marketing and Documents.
     ["Documents", "/documents/overview", ["Documents", "Templates", "Notes", "BEOs"]],
   ] as const) {
@@ -43,7 +45,7 @@ test("each heading opens on its Overview, and the old tabs keep their URLs (AC1,
   await page.goto("/#/sales/time-tracking");
   await expect(tabs(page, "Sales").filter({ hasText: "Time Tracking" })).toHaveAttribute("aria-current", "page");
   await page.goto("/#/marketing");
-  await expect(tabs(page, "Marketing").filter({ hasText: "Photos" })).toHaveAttribute("aria-current", "page");
+  await expect(tabs(page, "Marketing").filter({ hasText: "Content" })).toHaveAttribute("aria-current", "page");
 });
 
 test("an Admin adds a card to the Sales overview that everyone sees (AC2)", async ({ page, browser }) => {
@@ -71,17 +73,15 @@ test("an Admin adds a card to the Sales overview that everyone sees (AC2)", asyn
 });
 
 // FLOW-341 AC2: each Marketing area is its own page; a card added on one shows
-// there for everyone with marketing.read, and on no other tab. Socials to SEO
-// start with the shared Notes card (A2), Website and Analytics empty.
+// there for everyone with marketing.read, and on no other tab. Every tab but
+// Notes starts with the shared Notes card (A2, FLOW-779 AC3).
 test("an Admin adds a card to Marketing › Socials only (FLOW-341)", async ({ page, browser }) => {
-  for (const area of ["socials", "movies", "other-events", "seo"]) {
+  for (const area of ["socials", "influencers", "partners", "events", "orders", "seo", "website", "analytics"]) {
     await page.goto(`/#/marketing/${area}`);
     await expect(page.getByRole("textbox", { name: "Notes" })).toBeVisible();
   }
-  for (const area of ["website", "analytics"]) {
-    await page.goto(`/#/marketing/${area}`);
-    await expect(page.getByRole("heading", { name: "Nothing here yet" })).toBeVisible();
-  }
+  await page.goto("/#/marketing");
+  await expect(page.getByRole("textbox", { name: "Notes" })).toBeVisible();
   await page.goto("/#/marketing/socials");
   await startEditing(page);
   const builder = await addCard(page);
@@ -90,7 +90,7 @@ test("an Admin adds a card to Marketing › Socials only (FLOW-341)", async ({ p
   await builder.getByRole("checkbox", { name: "Show Client" }).check();
   await saveAndExit(page);
   await expect(page.getByRole("heading", { name: "Posting plan" })).toBeVisible();
-  await page.goto("/#/marketing/movies");
+  await page.goto("/#/marketing/events");
   await expect(page.getByRole("textbox", { name: "Notes" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Posting plan" })).toHaveCount(0);
 
@@ -131,4 +131,38 @@ test("Marketing › Analytics and Sales › Analytics › Marketing analytics sh
   await page.goto("/#/marketing/analytics");
   await expect(page.getByRole("heading", { name: "Marketing analytics", level: 1 })).toBeVisible();
   await expect(tabs(page, "Marketing").filter({ hasText: "Analytics" })).toHaveAttribute("aria-current", "page");
+});
+
+// FLOW-779 AC2/AC3: the old Movies and Other Events addresses open Events, whose
+// note is its own and stays after a reload; the new tabs say what will be there.
+test("Movies and Other Events open Marketing › Events, which keeps its own note (FLOW-779)", async ({ page }) => {
+  for (const old of ["movies", "other-events"]) {
+    await page.goto(`/#/marketing/${old}`);
+    await expect(page).toHaveURL(/#\/marketing\/events$/);
+    await expect(tabs(page, "Marketing").filter({ hasText: "Events" })).toHaveAttribute("aria-current", "page");
+  }
+  await expect(page.getByText("Movie nights and other marketing events will be listed here.")).toBeVisible();
+  await page.getByRole("textbox", { name: "Notes" }).fill("Friday movie night: popcorn bar.");
+  await page.getByRole("button", { name: "Save notes" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Notes saved." })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("textbox", { name: "Notes" })).toHaveValue("Friday movie night: popcorn bar.");
+  for (const area of ["orders", "overview"]) {
+    await page.goto(`/#/marketing/${area}`);
+    await expect(page.getByRole("textbox", { name: "Notes" })).toHaveValue("");
+  }
+});
+
+// FLOW-779: Marketing Overview with the editor open at 1280×800: the eleven
+// tabs (the row scrolls sideways, so none may overlap or touch) and the Notes
+// card stay clear of each other.
+test("Marketing › Overview at 1280×800 with the editor open (FLOW-779)", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/#/marketing/overview");
+  await expect(tabs(page, "Marketing")).toHaveText(["Overview", "Socials", "Influencers", "Content", "Partners", "Events", "Orders", "SEO", "Website", "Analytics", "Notes"]);
+  await startEditing(page);
+  await expect(page.getByRole("textbox", { name: "Notes" })).toBeVisible();
+  expect((await crowdingIn(page.getByRole("navigation", { name: "Marketing pages" }))).filter((problem) => problem.kind !== "outside")).toEqual([]);
+  await expectNoCrowding(page.locator(".area-notes"));
+  await cancelEditing(page);
 });

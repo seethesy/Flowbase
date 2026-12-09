@@ -11,8 +11,8 @@ type Sql = ReturnType<typeof postgres>;
 
 // Upgrades a new database to just before the migration whose tag ends with
 // `tagEnd`, runs `seed` there, then applies every later migration and returns
-// each role's list.
-async function upgradeFrom(tagEnd: string, seed: (client: Sql) => Promise<unknown>) {
+// each role's list, and what `read` reads then.
+async function upgradeFrom<T = undefined>(tagEnd: string, seed: (client: Sql) => Promise<unknown>, read?: (client: Sql) => Promise<T>) {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL must point to disposable CI Postgres.");
   const admin = postgres(url, { max: 1 });
@@ -38,7 +38,8 @@ async function upgradeFrom(tagEnd: string, seed: (client: Sql) => Promise<unknow
     await seed(client);
     await migrate(db, { migrationsFolder: "drizzle" });
     const rows = await client<{ role: string; hidden: string[] }[]>`select role, hidden from role_nav_hidden order by role`;
-    return Object.fromEntries(rows.map((row) => [row.role, row.hidden]));
+    const hidden: Record<string, string[]> = Object.fromEntries(rows.map((row) => [row.role, row.hidden]));
+    return { hidden, read: read ? await read(client) : undefined };
   } finally {
     await client?.end();
     if (created) await admin.unsafe(`DROP DATABASE "${database}"`);
@@ -51,7 +52,7 @@ async function upgradeFrom(tagEnd: string, seed: (client: Sql) => Promise<unknow
 // heading, and each role keeps what the Admin hid (FLOW-284). Later moves
 // (FLOW-339/342, FLOW-340) run in the same upgrade.
 it("moves each role's hidden Sales tabs to the Leads heading", async () => {
-  const hidden = await upgradeFrom("_flow_328_leads_heading_visibility", (client) => client`insert into role_nav_hidden (role, hidden) values
+  const { hidden } = await upgradeFrom("_flow_328_leads_heading_visibility", (client) => client`insert into role_nav_hidden (role, hidden) values
       ('salesperson', '["sales.proposals", "sales.sales-tracker"]'::jsonb),
       ('staff', '["reports", "sales"]'::jsonb),
       ('kitchen_lead', '["sales.leads", "sales.venues"]'::jsonb),
@@ -77,17 +78,48 @@ it("moves each role's hidden Sales tabs to the Leads heading", async () => {
 // FLOW-752: the Marketing tabs that hold only notes start hidden for every
 // role, built-in or custom, with or without a list; nothing a role hid is lost.
 it("hides the empty Marketing tabs for every role", async () => {
-  const hidden = await upgradeFrom("_flow_752_marketing_tabs_hidden", async (client) => {
+  const { hidden } = await upgradeFrom("_flow_752_marketing_tabs_hidden", async (client) => {
     await client`insert into roles (key, label, based_on) values ('event_host', 'Event host', 'staff')`;
     await client`insert into role_nav_hidden (role, hidden) values
       ('staff', '["leads", "marketing.seo"]'::jsonb),
       ('marketing', '["sales"]'::jsonb)`;
   });
   const marketing = [...marketingTabsHiddenByDefault].sort();
-  expect(marketing).toEqual(["marketing.movies", "marketing.other-events", "marketing.seo", "marketing.socials", "marketing.website"]);
+  // FLOW-779 (a later migration) took Movies and Other Events off every list.
+  expect(marketing).toEqual(["marketing.seo", "marketing.socials", "marketing.website"]);
   expect(Object.keys(hidden).sort()).toEqual(["admin", "event_host", "kitchen_lead", "kitchen_staff", "marketing", "part_time_staff",
     "sales_manager", "salesperson", "staff", "technical"]);
   expect(hidden.staff).toEqual(["leads", ...marketing]);
   expect(hidden.marketing).toEqual([...marketing, "sales"]);
   for (const role of ["admin", "event_host", "kitchen_staff", "salesperson"]) expect(hidden[role], role).toEqual(marketing);
+}, 30_000);
+
+// FLOW-779: Movies and Other Events become one Events tab. Both Notes texts move
+// into the Events note, Movies first, each under a line naming its tab; the old
+// keys leave every role's list (Events starts visible) and Photos becomes
+// Content. FLOW-752 (applied before) already gave every role a list.
+it("moves the Movies and Other Events notes into Events and renames the tabs", async () => {
+  const { hidden, read } = await upgradeFrom("_flow_779_area_note_keys", async (client) => {
+    await client`insert into area_notes (key, body, updated_at) values
+      ('marketing.other-events', 'Pop-up brunch in March.', '2026-12-02T10:00:00Z'),
+      ('marketing.movies', 'Friday movie nights: Home Alone.', '2026-12-01T10:00:00Z'),
+      ('marketing.seo', 'Refresh keywords.', '2026-12-01T10:00:00Z')`;
+    await client`insert into role_nav_hidden (role, hidden) values
+      ('staff', '["marketing.movies", "marketing.other-events", "marketing.photos", "sales"]'::jsonb),
+      ('marketing', '["marketing.movies"]'::jsonb)
+      on conflict (role) do update set hidden = excluded.hidden`;
+  }, (client) => client<{ key: string; body: string }[]>`select key, body from area_notes order by key`);
+  expect(read).toEqual([
+    { key: "marketing.events", body: "From the Movies tab:\nFriday movie nights: Home Alone.\n\nFrom the Other Events tab:\nPop-up brunch in March." },
+    { key: "marketing.seo", body: "Refresh keywords." },
+  ]);
+  expect(hidden.staff).toEqual(["marketing.content", "sales"]);
+  expect(hidden.marketing).toEqual([]);
+}, 30_000);
+
+it("makes no Events note when the old notes are empty", async () => {
+  const { read } = await upgradeFrom("_flow_779_area_note_keys", (client) =>
+    client`insert into area_notes (key, body) values ('marketing.movies', '  '), ('marketing.other-events', 'Only this one.')`,
+  (client) => client<{ key: string; body: string }[]>`select key, body from area_notes order by key`);
+  expect(read).toEqual([{ key: "marketing.events", body: "From the Other Events tab:\nOnly this one." }]);
 }, 30_000);

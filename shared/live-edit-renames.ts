@@ -127,6 +127,13 @@ export const liveEditRenames: LiveEditRenames = {
     // links and search box the Inventory screen's tabs, shortcut cards and
     // filters replace.
     copy: [
+      // FLOW-779: Movies and Other Events are Marketing › Events; Photos is
+      // Marketing › Content.
+      "nav.movies",
+      "nav.other-events",
+      "marketing-area.movies.title",
+      "marketing-area.other-events.title",
+      "photos.marketing.title",
       // FLOW-777/778: the Leads tables' and My Leads' badge words and "Unnamed
       // lead" give way to an empty cell and a warning triangle; the record
       // page's "n warnings" text is the triangle's accessible name.
@@ -975,6 +982,9 @@ export const liveEditRenames: LiveEditRenames = {
       "time-tracking.time-reports.workload",
     ],
     blocks: [
+      // FLOW-779: Movies and Other Events are Marketing › Events.
+      "marketing.movies/notes",
+      "marketing.other-events/notes",
       // FLOW-708: the pipeline table is its own tab, Sales › Pipeline (block
       // sales.pipeline/lead-table); the Overview keeps the tiles.
       "sales.overview/lead-table",

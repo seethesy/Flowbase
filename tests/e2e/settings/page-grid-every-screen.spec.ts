@@ -17,7 +17,8 @@ const screens = [
   // FLOW-340/341: the new Sales and Marketing tabs.
   "/sales/past-events", "/sales/past-events?view=lost", "/sales/network", "/sales/network?view=venues",
   "/sales/network?view=corporate", "/sales/network?view=industry", "/sales/analytics", "/sales/analytics?view=reports",
-  "/sales/analytics?view=marketing", "/marketing/socials", "/marketing/movies", "/marketing/other-events", "/marketing/seo",
+  "/sales/analytics?view=marketing", "/marketing/socials", "/marketing/influencers", "/marketing/partners", "/marketing/events",
+  "/marketing/orders", "/marketing/seo",
   "/marketing/website", "/marketing/analytics",
   "/inventory", "/inventory/order",
   "/inventory/order/approvals", "/kitchen/ingredients", "/inventory/bar",

@@ -2366,8 +2366,14 @@
       "label"
     ],
     "marketing-area.analytics.title": [],
-    "marketing-area.movies.title": [],
-    "marketing-area.other-events.title": [],
+    "marketing-area.events.empty": [],
+    "marketing-area.events.title": [],
+    "marketing-area.influencers.empty": [],
+    "marketing-area.influencers.title": [],
+    "marketing-area.orders.empty": [],
+    "marketing-area.orders.title": [],
+    "marketing-area.partners.empty": [],
+    "marketing-area.partners.title": [],
     "marketing-area.seo.title": [],
     "marketing-area.socials.title": [],
     "marketing-area.website.title": [],
@@ -2380,6 +2386,7 @@
     "nav.client": [],
     "nav.client-recipe-book": [],
     "nav.collector-health": [],
+    "nav.content": [],
     "nav.contracts": [],
     "nav.dashboard": [],
     "nav.documents": [],
@@ -2392,6 +2399,7 @@
     "nav.import-proposals": [],
     "nav.import-record": [],
     "nav.imports": [],
+    "nav.influencers": [],
     "nav.ingredients": [],
     "nav.inventory": [],
     "nav.invoices": [],
@@ -2402,7 +2410,6 @@
     "nav.leads": [],
     "nav.marketing": [],
     "nav.menus": [],
-    "nav.movies": [],
     "nav.network": [],
     "nav.new-sop": [],
     "nav.not-available": [],
@@ -2410,9 +2417,10 @@
     "nav.operations": [],
     "nav.order": [],
     "nav.order-list": [],
-    "nav.other-events": [],
+    "nav.orders": [],
     "nav.overview": [],
     "nav.page-not-found": [],
+    "nav.partners": [],
     "nav.past-events": [],
     "nav.payment": [],
     "nav.payroll": [],
@@ -2763,8 +2771,8 @@
     "photos.lightbox.open-in-documents": [],
     "photos.lightbox.remove-approval": [],
     "photos.lightbox.unavailable": [],
+    "photos.marketing.content-title": [],
     "photos.marketing.subtitle": [],
-    "photos.marketing.title": [],
     "photos.upload.cancel": [],
     "photos.upload.choose": [],
     "photos.upload.chosen.one": [
@@ -5198,13 +5206,25 @@
       ],
       "fieldCards": []
     },
-    "marketing.movies": {
+    "marketing.analytics": {
       "blocks": [
         "notes"
       ],
       "fieldCards": []
     },
-    "marketing.other-events": {
+    "marketing.events": {
+      "blocks": [
+        "notes"
+      ],
+      "fieldCards": []
+    },
+    "marketing.influencers": {
+      "blocks": [
+        "notes"
+      ],
+      "fieldCards": []
+    },
+    "marketing.orders": {
       "blocks": [
         "notes"
       ],
@@ -5217,10 +5237,17 @@
       ],
       "fieldCards": []
     },
+    "marketing.partners": {
+      "blocks": [
+        "notes"
+      ],
+      "fieldCards": []
+    },
     "marketing.photos": {
       "blocks": [
         "filters",
-        "gallery"
+        "gallery",
+        "notes"
       ],
       "fieldCards": []
     },
@@ -5231,6 +5258,12 @@
       "fieldCards": []
     },
     "marketing.socials": {
+      "blocks": [
+        "notes"
+      ],
+      "fieldCards": []
+    },
+    "marketing.website": {
       "blocks": [
         "notes"
       ],
@@ -5741,11 +5774,13 @@
     "leads.proposals",
     "marketing",
     "marketing.analytics",
-    "marketing.movies",
+    "marketing.content",
+    "marketing.events",
+    "marketing.influencers",
     "marketing.notes",
-    "marketing.other-events",
+    "marketing.orders",
     "marketing.overview",
-    "marketing.photos",
+    "marketing.partners",
     "marketing.seo",
     "marketing.socials",
     "marketing.website",

@@ -156,7 +156,8 @@ describe("live-edit editability coverage (FLOW-392)", () => {
       "events.activity/history", "clients.detail/files", "venues.detail/floor-plans", "staff.detail/staff-notes", "tasks.detail/notes",
       "sops.detail/procedure", "recipes.detail/method", "inventory.detail/photos", "proposals.detail/document", "proposals.editor/document",
       "notes.doc/note", "notes.list/notes-list", "documents.overview/pinned-note", "staffing.schedule/pinned-note", "marketing.overview/notes",
-      "marketing.movies/notes", "marketing.other-events/notes", "marketing.seo/notes", "marketing.socials/notes"])
+      "marketing.seo/notes", "marketing.socials/notes", "marketing.influencers/notes", "marketing.partners/notes", "marketing.events/notes",
+      "marketing.orders/notes", "marketing.website/notes", "marketing.analytics/notes", "marketing.photos/notes"])
       expect(partBlocks[key], key).toBeTruthy();
     expect(blockPartKind("events.detail", "event-notes")).toBe("record");
     expect(blockPartKind("notes.doc", "note")).toBe("notes");
