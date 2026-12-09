@@ -5,3 +5,5 @@
 To write FLOW issues in Linear, use the `flowbase-issues` skill (`.claude/skills/flowbase-issues/`, `.agents/skills/flowbase-issues/` for Codex).
 
 To combine several open PRs into one PR (conflicts and migration numbers fixed, full CI suite green), use the `combine-prs` skill (`.claude/skills/combine-prs/`, `.agents/skills/combine-prs/` for Codex).
+
+To review the developer's manual issues in Linear (what is really done, priority, step-by-step PowerShell instructions), use the `flowbase-manual-tasks` skill (`.claude/skills/flowbase-manual-tasks/`, `.agents/skills/flowbase-manual-tasks/` for Codex).

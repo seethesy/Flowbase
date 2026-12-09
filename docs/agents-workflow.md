@@ -13,7 +13,7 @@ Single source of truth for Claude Code and Codex when implementing FLOW tickets 
 | Statuses | Triage, Backlog, Todo, In Progress, In Review, Done, Canceled, Duplicate |
 | Issue types | Labels: Story, Task, Bug (one per issue; never a sub-issue) |
 | Feature areas | Linear projects (the former Epics, e.g. "E00 Platform Foundation") |
-| Manual tasks | Label `manual-task`: work only the developer does (setup, secrets, external configuration, manual checks), assigned to the developer's Linear user. Agents don't implement them. |
+| Manual tasks | Label `manual-task`: work only the developer does (setup, secrets, external configuration, manual checks), assigned to the developer's Linear user. Agents don't implement them; the `flowbase-manual-tasks` skill reviews them and writes the developer's steps. |
 | Linear access | Linear MCP server `https://mcp.linear.app/mcp`. Claude Code reads it from the repo's `.mcp.json` (server `linear`; no token: each person signs in once with OAuth through `/mcp`). Codex registers the same server in its own config. Cloud sessions use the Claude project's Linear connector. |
 | Repo visibility | **Public** (ADR-27). Everything you commit or write in a PR is public. |
 | Real business data | Private data repo `seethesy/Flowbase-Data`, cloned as `Flowbase-Data` beside the checkouts. Read-only for agents (ADR-27). |
