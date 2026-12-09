@@ -141,6 +141,9 @@ export const actions = [
     "recipes.write",
     "attachments.write",
     "sops.write",
+    // Email templates for clients (FLOW-807): Admin and Sales Manager manage
+    // them; Influencers templates follow marketing.write.
+    "email_templates.manage",
   ] as const),
 ];
 export type Action = (typeof actions)[number];
@@ -181,6 +184,7 @@ export const permissionMap: Record<Role, Partial<Record<Action, Rule>>> = {
       "tasks.triage",
       "tasks.templates",
       "reports.operations.read",
+      "email_templates.manage",
     ]),
   },
   // FLOW-688: the seeded rules that were "full-time or above" are plain grants;

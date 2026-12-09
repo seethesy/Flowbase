@@ -26,6 +26,8 @@ import { SummaryLine } from "../leads/lead-inbox";
 import { businessDate, duration } from "../leads/lead-shared";
 import { SalespersonName, SalespersonPicker } from "./event-salesperson";
 import { RecordWarnings } from "./record-warnings";
+import { EmailButton } from "../common/email-draft";
+import { LayoutItem } from "../../app/live-edit/layout-row";
 import { T, LabelT } from "../../app/copy";
 import type { JSONContent } from "@tiptap/core";
 import { RichTextEditor } from "../../components/rich-text/RichTextEditor";
@@ -234,7 +236,8 @@ export function useEventLeadCards(eventId: string, version: string, onChanged: (
       ),
       contact: (
         <>
-        <Section title={<T id="lead-detail.lead-detail.contact">Lead contact</T>}>
+        {/* FLOW-807: Email drafts from a Clients template. */}
+        <Section title={<T id="lead-detail.lead-detail.contact">Lead contact</T>} action={editing ? undefined : <LayoutItem id="lead-detail.contact.email" name="Email"><EmailButton eventId={eventId} /></LayoutItem>}>
           <ErrorText message={error} />
           {l.assignedElsewhere && (
             <p role="note" className="demo-callout">

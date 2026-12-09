@@ -1,0 +1,171 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import postgres from "postgres";
+import { sql } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/postgres-js";
+import { migrate } from "drizzle-orm/postgres-js/migrator";
+import * as schema from "../../../worker/db/schema";
+import { createApp } from "../../../worker/app";
+import type { RunWithDb } from "../../../worker/hono";
+import type { Role } from "../../../shared/access";
+import type { Communication } from "../../../shared/communications";
+import type { EmailFill, EmailTemplate } from "../../../shared/email-templates";
+
+// Email templates (FLOW-807) through the real API and database: the seeded
+// templates, who may change each audience, personal templates, filling from an
+// event and the communication log note.
+const url = process.env.DATABASE_URL;
+if (!url)
+  throw new Error("DATABASE_URL must point to the disposable CI Postgres service.");
+const client = postgres(url, { max: 1 });
+const db = drizzle(client, { schema });
+const withDb: RunWithDb = (_env, run) => run(db);
+const env = { ASSETS: { fetch } };
+
+const people = {
+  admin: "c8070000-0000-4000-8000-000000000001",
+  manager: "c8070000-0000-4000-8000-000000000002",
+  sam: "c8070000-0000-4000-8000-000000000003",
+  maria: "c8070000-0000-4000-8000-000000000004",
+  staff: "c8070000-0000-4000-8000-000000000005",
+};
+const directory: [keyof typeof people, Role, string][] = [
+  ["admin", "admin", "Ada Admin"],
+  ["manager", "sales_manager", "Mona Manager"],
+  ["sam", "salesperson", "Sam Seller"],
+  ["maria", "marketing", "Maria Market"],
+  ["staff", "staff", "Stan Staff"],
+];
+const as = (who: keyof typeof people) => {
+  const [, role] = directory.find(([name]) => name === who)!;
+  const app = createApp({ withDb, resolveActor: async () => ({ userId: people[who], role, employmentType: "full_time" }) });
+  const call = (method: string, path: string, body?: unknown) =>
+    app.request(path, {
+      method,
+      ...(body !== undefined && { body: JSON.stringify(body), headers: { "Content-Type": "application/json" } }),
+    }, env);
+  const expectStatus = async <T>(method: string, path: string, status: number, body?: unknown) => {
+    const response = await call(method, path, body);
+    expect(response.status, await response.clone().text()).toBe(status);
+    return (status === 204 ? null : await response.json()) as T;
+  };
+  return {
+    list: (query = "") => expectStatus<EmailTemplate[]>("GET", `/api/email-templates${query}`, 200),
+    create: (body: unknown, status = 201) => expectStatus<EmailTemplate>("POST", "/api/email-templates", status, body),
+    update: (id: string, body: unknown, status = 200) => expectStatus<EmailTemplate>("PUT", `/api/email-templates/${id}`, status, body),
+    archive: (id: string, status = 204) => expectStatus<null>("POST", `/api/email-templates/${id}/archive`, status, {}),
+    fill: (eventId: string, status = 200) => expectStatus<EmailFill>("GET", `/api/email-templates/fill?eventId=${eventId}`, status),
+    used: (id: string, eventId: string, status = 201) => expectStatus<Communication>("POST", `/api/email-templates/${id}/used`, status, { eventId }),
+  };
+};
+
+const clientId = "c8070000-0000-4000-8000-0000000000c1";
+const contactId = "c8070000-0000-4000-8000-0000000000c2";
+const eventId = "c8070000-0000-4000-8000-0000000000e1";
+const body = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Hi {{client_first_name}}" }] }] };
+
+beforeAll(async () => {
+  await migrate(db, { migrationsFolder: "drizzle" });
+});
+beforeEach(async () => {
+  await db.execute(sql`truncate table email_templates, communications, audit_log, events, client_contacts, clients, users cascade`);
+  await db.insert(schema.users).values(directory.map(([who, role, name]) => ({
+    id: people[who],
+    email: `${who}@templates.example`,
+    name,
+    role,
+    mobile: "(202) 555-0199",
+    status: "active" as const,
+  })));
+  await db.insert(schema.clients).values({ id: clientId, name: "Reyes Family", kind: "person", assignedSalespersonId: people.sam });
+  await db.insert(schema.clientContacts).values({ id: contactId, clientId, name: "Olivia Reyes", role: "primary_poc", email: "olivia@reyes.example" });
+  await db.insert(schema.events).values({
+    id: eventId,
+    title: "Reyes wedding",
+    clientId,
+    pocContactId: contactId,
+    startsAt: new Date("2027-03-06T23:00:00Z"),
+    assignedSalespersonId: people.sam,
+    status: "negotiation",
+  });
+});
+afterAll(async () => {
+  await client.end();
+});
+
+describe("seeded templates", () => {
+  it("are written once, three for Clients and two for Influencers", async () => {
+    const first = await as("admin").list();
+    expect(first.filter((one) => one.audience === "clients").map((one) => one.name).sort())
+      .toEqual(["Deposit reminder", "Follow-up after inquiry", "Proposal sent"]);
+    expect(first.filter((one) => one.audience === "influencers").map((one) => one.name).sort())
+      .toEqual(["Invitation to an event", "Thank you and results"]);
+    expect(await as("admin").list()).toHaveLength(5);
+  });
+
+  it("a deleted seeded template stays deleted", async () => {
+    const [deposit] = (await as("manager").list("?audience=clients")).filter((one) => one.name === "Deposit reminder");
+    await as("manager").archive(deposit.id);
+    expect((await as("admin").list()).map((one) => one.name)).not.toContain("Deposit reminder");
+  });
+});
+
+describe("who may change templates", () => {
+  it("Admin and Sales Managers manage Clients templates; Marketing manages Influencers templates", async () => {
+    const made = await as("manager").create({ name: "Tasting invite", audience: "clients", subject: "Tasting", body });
+    expect(made).toMatchObject({ ownerId: people.manager, ownerName: "Mona Manager", shared: true, canEdit: true });
+    await as("admin").update(made.id, { name: "Tasting invite", audience: "clients", subject: "Your tasting", body });
+    await as("maria").create({ name: "Client note", audience: "clients", subject: "", body }, 403);
+    const influencer = await as("maria").create({ name: "Launch party", audience: "influencers", subject: "", body });
+    expect(influencer.audience).toBe("influencers");
+    // A salesperson uses Clients templates but can't change them.
+    const seen = await as("sam").list("?audience=clients");
+    expect(seen.every((one) => !one.canEdit)).toBe(true);
+    await as("sam").update(made.id, { name: "Mine now", audience: "clients", subject: "", body }, 403);
+  });
+
+  it("AC5: Staff can't edit templates", async () => {
+    const templates = await as("staff").list();
+    // Staff read Marketing, so they see the Influencers templates only.
+    expect(templates.map((one) => one.audience)).toEqual(["influencers", "influencers"]);
+    expect(templates.every((one) => !one.canEdit)).toBe(true);
+    await as("staff").create({ name: "Staff note", audience: "influencers", subject: "", body }, 403);
+    await as("staff").update(templates[0].id, { name: "Changed", audience: "influencers", subject: "", body }, 403);
+    await as("staff").archive(templates[0].id, 403);
+  });
+
+  it("a personal template is seen only by its owner", async () => {
+    const mine = await as("manager").create({ name: "My follow-up", audience: "clients", subject: "", body, shared: false });
+    expect((await as("manager").list()).map((one) => one.name)).toContain("My follow-up");
+    expect((await as("sam").list()).map((one) => one.name)).not.toContain("My follow-up");
+    expect((await as("admin").list()).map((one) => one.name)).not.toContain("My follow-up");
+    expect(mine.shared).toBe(false);
+  });
+});
+
+describe("drafting from an event", () => {
+  it("AC1: fills the client's first name, the event date and the salesperson", async () => {
+    const fill = await as("sam").fill(eventId);
+    expect(fill.to).toBe("olivia@reyes.example");
+    expect(fill.values).toMatchObject({
+      client_first_name: "Olivia",
+      client_name: "Reyes Family",
+      event_name: "Reyes wedding",
+      salesperson_name: "Sam Seller",
+      salesperson_email: "sam@templates.example",
+      proposal_link: "",
+    });
+    expect(fill.values.event_date).toMatch(/2027$/);
+  });
+
+  it("Staff without clients access can't fill from an event", async () => {
+    await as("staff").fill(eventId, 403);
+  });
+
+  it("notes the draft on the event's communication log", async () => {
+    const [proposal] = (await as("sam").list("?audience=clients")).filter((one) => one.name === "Proposal sent");
+    const entry = await as("sam").used(proposal.id, eventId);
+    expect(entry).toMatchObject({ eventId, kind: "email", summary: "Email drafted from Proposal sent" });
+    const [influencer] = await as("admin").list("?audience=influencers");
+    await as("admin").used(influencer.id, eventId, 400);
+  });
+});

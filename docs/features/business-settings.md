@@ -39,6 +39,15 @@ The **Fields** card on Settings › Events (FLOW-626; FLOW-472; a page at `/sett
 
 Settings link cards (FLOW-442) were retired with the cards they styled (FLOW-471/475).
 
+## Settings › Templates › Email templates (FLOW-807)
+
+Emails people write again and again, with fill-in fields (`shared/email-templates.ts`, table `email_templates` from migration 0170, `worker/records/settings/email-templates.ts`, routes `/api/email-templates`, UI `src/features/settings/tabs/email-templates.tsx`).
+
+- **Audiences:** Clients (fields: client first name, client name, event name, date, time, venue, guest count, salesperson name/email/phone, company name, proposal link) and Influencers (influencer name and handle, event name, date, venue, sender name, company name). A field is written `{{key}}` and inserted from the **Insert field** menu beside Subject and in the message toolbar.
+- **Who keeps them:** Clients templates by the Admin and Sales Managers (`email_templates.manage`, an action outside the Roles & permissions areas, so the matrix can't change it); Influencers templates by `marketing.write`. The Templates tab shows for them too; only `settings.manage` sees the document template list and builder. Each template has an owner and is **Shared with everyone who drafts emails** or personal (seen and edited by its owner only). Changes are audited (`email_template`).
+- **Seeded:** Clients "Follow-up after inquiry", "Proposal sent", "Deposit reminder"; Influencers "Invitation to an event", "Thank you and results". They are written the first time templates are read (by `seed_key`); a deleted one stays deleted.
+- **Drafting (`src/features/common/email-draft.tsx`):** **Email** on the event page header (not for internal events, not while editing) and the Lead contact card, for `clients.read`, opens a centered card: pick a Clients template; `GET /api/email-templates/fill?eventId=` fills the fields (To is the point of contact's email, else the first client contact's, else the lead's, and only for `contacts.read`). A field with no value shows as "[Event date]" and is highlighted in the preview. **Open in Gmail** opens `mail.google.com/mail/?view=cm` with To, Subject and Body (offered under 8,000 characters, else Copy); **Copy** copies "Subject: …" and the message. The first Gmail or Copy per template notes "Email drafted from <template>" on the event's communication log (`POST /api/email-templates/<id>/used`, `clients.write`). Nothing is sent from the app (FLOW-544). No client-facing proposal link exists yet, so Proposal link is always highlighted for the salesperson to paste in. The influencer page's Email button waits on the influencer page (FLOW-782).
+
 ## Settings › History (FLOW-475)
 
 `src/features/settings/tabs/history.tsx` and `archived.tsx`. Admin only, except Recent changes.

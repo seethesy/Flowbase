@@ -33,6 +33,7 @@ import { EventDrinksSection } from "./event-drinks";
 import { pullListCards, pullListKeys, pullListLabels } from "../../../shared/pull-list";
 import { EventProposalsSection } from "./event-proposals";
 import { EventDocsMenu, EventDocsRow } from "./event-docs";
+import { EmailButton } from "../common/email-draft";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { FieldCard, useShownFields } from "../../app/live-edit/field-card";
 import { fieldAvailable } from "../../../shared/field-availability";
@@ -677,6 +678,8 @@ export function EventDetail() {
           )}
         </LayoutItem>}
         <LayoutItem id="events.docs.menu" name="Documents"><EventDocsMenu eventId={e.id} /></LayoutItem>
+        {/* FLOW-807: draft an email to the client from a template. */}
+        {!editing && !internal && can("clients.read") && <LayoutItem id="events.detail.email" name="Email"><EmailButton eventId={e.id} /></LayoutItem>}
         {/* FLOW-667: Archive (Restore once archived) is back on the event page.
             FLOW-694: the Cards menu is in More too. */}
         {(canArchive || showCards) && <LayoutItem id="events.detail.more" name="More">

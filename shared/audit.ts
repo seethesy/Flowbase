@@ -66,6 +66,8 @@ export type AuditEntity =
   | "drink_package"
   // Settings › Templates (FLOW-515): created, draft saved, published, made default.
   | "document_template"
+  // Settings › Templates › Email templates (FLOW-807): created, edited, deleted.
+  | "email_template"
   // Proposals and their stage changes and versions (FLOW-122/123).
   | "proposal"
   | "contract"
