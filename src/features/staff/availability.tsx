@@ -209,7 +209,7 @@ export function AvailabilityCard({ userId, title }: { userId?: string; title: Re
   const loaded = data.data;
   const days = loaded?.week?.days ?? ALL_WEEK;
   return (
-    <div className="availability-card">
+    <div className="availability-card" data-guide="staff.availability">
     <Section title={title}
       action={loaded && <span className="availability-actions">
         <Button variant="outline" onClick={() => setWeek(true)}><T id="availability.edit-week">Edit usual week</T></Button>

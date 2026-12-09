@@ -7001,3 +7001,11 @@ button.layout-delete.layout-delete--words {
 .empty-box__text { min-width: 0; overflow-wrap: anywhere; }
 .empty-box__title { display: block; font-size: 14px; font-weight: 600; }
 .empty-box__text p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+
+/* A help guide's data-guide anchor around a control that can't carry the
+   attribute itself, such as the Start stock count menu (FLOW-800). */
+.guide-anchor {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 4px;
+}

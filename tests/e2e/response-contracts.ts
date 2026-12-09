@@ -141,6 +141,7 @@ import { kitchenEventMenuSchema, kitchenEventMenusSchema, kitchenLineResultSchem
 import { fieldAvailabilitySchema } from "../../shared/field-availability";
 import { roleHolderSchema, roleInfoSchema } from "../../shared/access";
 import { areaNoteSchema } from "../../shared/area-notes";
+import { guideSchema, guideSummarySchema } from "../../shared/help-guides";
 
 export function responseSchema(
   path: string,
@@ -459,6 +460,11 @@ export function responseSchema(
   }
   if (resource === "sops")
     return !id && method === "GET" ? sopSummarySchema.array() : sopSchema;
+  // Help guides (FLOW-800): Help's list, Manage guides' reorder, one guide.
+  if (resource === "help-guides") {
+    if (action === "archive" || action === "restore") return z.object({ id: z.string(), archived: z.boolean() });
+    return (!id && method === "GET") || id === "reorder" ? guideSummarySchema.array() : guideSchema;
+  }
   // Basic calendar (FLOW-63), its default views (FLOW-66) and one event for the
   // side panel (FLOW-409).
   if (resource === "calendar") {

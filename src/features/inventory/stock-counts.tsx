@@ -56,8 +56,9 @@ export function StartCount({ kind = "location" }: { kind?: SectionKind }) {
       setError((e as Error).message);
     }
   };
+  // FLOW-800: help guides point at it by data-guide.
   return (
-    <>
+    <span className="guide-anchor" data-guide="inventory.start-count">
       {/* FLOW-739: the menu asks "Count which locations?" above the
           locations instead of repeating its own label as a ticked option. */}
       <Dropdown
@@ -69,7 +70,7 @@ export function StartCount({ kind = "location" }: { kind?: SectionKind }) {
         onValueChange={(next) => next && void start(next)}
       />
       <ErrorText message={error} />
-    </>
+    </span>
   );
 }
 

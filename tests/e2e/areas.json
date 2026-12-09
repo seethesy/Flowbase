@@ -302,11 +302,14 @@
     "home": {
       "paths": [
         "src/features/home/**",
+        "src/features/help/**",
         "worker/records/home/**",
         "worker/routes/home/**",
         "src/services/notifications.ts",
         "src/services/operational-reports.ts",
         "src/services/search.ts",
+        "src/services/help-guides.ts",
+        "shared/help-guides.ts",
         "shared/home-dashboard.ts",
         "shared/notifications.ts",
         "shared/operational-reports.ts",

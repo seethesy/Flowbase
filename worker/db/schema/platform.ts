@@ -10,6 +10,7 @@ import { areaNoteKeys } from "../../../shared/area-notes";
 import { fieldRecordTypes } from "../../../shared/field-availability";
 import { backupRestoreResults, backupRunStatuses } from "../../../shared/backup-runs";
 import { type JSONContent } from "@tiptap/core";
+import type { GuideStep } from "../../../shared/help-guides";
 import { baseColumns, oneOf, timestamptz } from "../conventions";
 
 const attachmentStatuses = ["pending", "ready"] as const;
@@ -318,6 +319,25 @@ export const areaNotes = pgTable(
     body: text("body").notNull().default(""),
   },
   (table) => [oneOf("area_notes_key_check", table.key, areaNoteKeys)],
+).enableRLS();
+// Help guides (FLOW-800): the "How do I…" tutorials. `steps` is the ordered
+// list of GuideStep (shared/help-guides.ts): title, rich text, an optional
+// screenshot attachment and the data-guide target the walkthrough rings.
+// `roles` empty = everyone who may open the page; `version` guards saves.
+export const helpGuides = pgTable(
+  "help_guides",
+  {
+    ...baseColumns(),
+    title: text("title").notNull(),
+    area: text("area").notNull(),
+    path: text("path").notNull(),
+    roles: jsonb("roles").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    sortOrder: integer("sort_order").notNull().default(0),
+    published: boolean("published").notNull().default(false),
+    steps: jsonb("steps").$type<GuideStep[]>().notNull().default(sql`'[]'::jsonb`),
+    version: integer("version").notNull().default(1),
+  },
+  (table) => [index("help_guides_sort_idx").on(table.sortOrder)],
 ).enableRLS();
 // Settings › Fields (FLOW-387): per record type, the registry field keys the
 // Admin made unavailable. No row means every field is available.

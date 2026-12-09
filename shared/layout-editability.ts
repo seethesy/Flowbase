@@ -221,6 +221,10 @@ export const partBlocks: Record<string, PartKind> = {
   ...parts("help.page", "no-source", ["how-to", "contact"]),
   ...parts("help.page", "controls", ["shortcuts"]),
   ...parts("not-found.page", "controls", ["content"]),
+  // FLOW-801: a help guide's page, Manage guides and the guide editor.
+  ...parts("help.guide", "no-source", ["steps"]),
+  ...parts("help.guides", "mixed", ["guides"]),
+  ...parts("help.guide-editor", "form", ["guide"]),
   ...parts("production.overview", "planning", ["days", "readiness"]),
   // FLOW-419: the proposal page (its facts card is a field card), laid out
   // as Option A (FLOW-611).

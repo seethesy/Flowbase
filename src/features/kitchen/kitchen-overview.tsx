@@ -65,7 +65,8 @@ export function KitchenOverviewPage() {
             <p className="muted"><T id="kitchen-overview.table.no-events">No events in the next 14 days.</T></p>
           )}
           {data && data.rows.length > 0 && (
-            <>
+            // FLOW-800: help guides point at the events list by data-guide.
+            <div data-guide="kitchen.events">
               <div className="kitchen-overview-search">
                 <SearchInput value={search} onChange={setSearch} placeholder={searchPlaceholder} copyId="kitchen-overview.search.placeholder" />
               </div>
@@ -78,7 +79,7 @@ export function KitchenOverviewPage() {
                 label={<T id="kitchen-overview.table.events">Upcoming events</T>}
                 exportName="kitchen-overview"
               />
-            </>
+            </div>
           )}
         </Block>
       </PageGrid>

@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { areaNoteSchema } from "../../shared/area-notes";
+import { guideSchema, guideSummarySchema } from "../../shared/help-guides";
 import { responseSchema } from "../e2e/response-contracts";
 import { juniper } from "../e2e/fixtures";
 import { productionListSchema, productionOverviewSchema } from "../../shared/production";
@@ -41,4 +42,13 @@ it("maps the Google Calendar responses to their shared contracts (FLOW-268)", ()
 it("maps the shared Marketing notes to their contract (FLOW-341)", () => {
   expect(responseSchema("/api/area-notes/marketing.socials", "GET", 200)).toBe(areaNoteSchema);
   expect(responseSchema("/api/area-notes/marketing.socials", "PUT", 200)).toBe(areaNoteSchema);
+});
+
+it("maps the help guides to their contracts (FLOW-800)", () => {
+  const id = "00000000-0000-4000-8000-000000000800";
+  expect(responseSchema("/api/help-guides", "GET", 200)).toEqual(guideSummarySchema.array());
+  expect(responseSchema("/api/help-guides/reorder", "POST", 200)).toEqual(guideSummarySchema.array());
+  expect(responseSchema(`/api/help-guides/${id}`, "GET", 200)).toBe(guideSchema);
+  expect(responseSchema("/api/help-guides", "POST", 201)).toBe(guideSchema);
+  expect(responseSchema(`/api/help-guides/${id}`, "PUT", 200)).toBe(guideSchema);
 });
