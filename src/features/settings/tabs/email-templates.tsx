@@ -116,15 +116,17 @@ function EmailTemplateCard({ template, audiences, onClose, onSaved }: {
   const [shared, setShared] = useState(template?.shared ?? true);
   const save = useSaveState();
   const subjectBox = useRef<HTMLInputElement>(null);
-  // Where the field goes: the caret as it was while the box was being typed
-  // in or clicked. Picking from the menu moves focus off the box first, and
-  // the browser's remembered selection can't be relied on then; nothing
+  // Where the field goes: the caret as it was while the box had focus and was
+  // typed in or clicked. Picking from the menu moves focus off the box first,
+  // and once it has lost focus the browser answers 0 for its selection, so
+  // only a reading taken while it is the active element counts; nothing
   // remembered puts the field at the end.
   const caret = useRef<{ start: number; end: number } | null>(null);
   const rememberCaret = () => {
     const box = subjectBox.current;
-    if (!box) return;
-    caret.current = { start: box.selectionStart ?? box.value.length, end: box.selectionEnd ?? box.selectionStart ?? box.value.length };
+    if (!box || document.activeElement !== box) return;
+    const start = box.selectionStart ?? box.value.length;
+    caret.current = { start, end: box.selectionEnd ?? start };
   };
   const insertInSubject = (token: string) => {
     const at = Math.min(caret.current?.start ?? subject.length, subject.length);
@@ -178,7 +180,7 @@ function EmailTemplateCard({ template, audiences, onClose, onSaved }: {
           <div className="email-template-subject">
             <input ref={subjectBox} aria-labelledby="email-template-subject" value={subject} maxLength={300}
               onChange={(event) => { setSubject(event.target.value); rememberCaret(); }}
-              onSelect={rememberCaret} onKeyUp={rememberCaret} onMouseUp={rememberCaret} />
+              onKeyUp={rememberCaret} onMouseUp={rememberCaret} onBlur={rememberCaret} />
             <FieldPicker audience={audience} label="Insert field in subject" onPick={insertInSubject} />
           </div>
         </div>
