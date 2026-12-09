@@ -78,13 +78,16 @@ it("lists leads, flags the ones that need review and filters by search", async (
             name: "Noah Kim",
             eventDate: null,
             needsReview: true,
+            warnings: [{ kind: "needs_review", causes: ["no_date"] }],
             status: "inquiry",
           }),
-          // FLOW-706: only a lead with neither a client nor a name is flagged.
+          // FLOW-777: a lead with neither a client nor a name has an empty
+          // Client cell, and is flagged only for a warning it has.
           lead({
             id: "d0000000-0000-4000-8000-000000000003",
             name: "",
             needsReview: true,
+            warnings: [{ kind: "needs_review", causes: ["no_contact"] }],
             status: "inquiry",
           }),
         ].filter((row) => !search || row.name.toLowerCase().includes(search)),
@@ -95,8 +98,12 @@ it("lists leads, flags the ones that need review and filters by search", async (
   mount(<LeadInbox />);
   expect(await screen.findByText("Noah Kim")).toBeInTheDocument();
   expect(screen.getByText("Maya Ortiz")).toBeInTheDocument();
-  expect(screen.getAllByText("Needs review")).toHaveLength(1);
-  expect(screen.getByText("Unnamed lead")).toBeInTheDocument();
+  // FLOW-777: a triangle and a yellow row, no badge words or "Unnamed lead".
+  expect(screen.getAllByRole("img", { name: "Needs review" })).toHaveLength(2);
+  expect(screen.queryByText("Needs review")).not.toBeInTheDocument();
+  expect(screen.queryByText("Unnamed lead")).not.toBeInTheDocument();
+  expect(screen.getByText("Noah Kim").closest("tr")).toHaveClass("lead-needs-review");
+  expect(screen.getByText("Maya Ortiz").closest("tr")).not.toHaveClass("lead-needs-review");
   await user.type(
     screen.getByRole("textbox", { name: "Search leads" }),
     "noah",

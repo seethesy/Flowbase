@@ -27,7 +27,7 @@ export async function salesDataset(db: DbLike, actor: Actor) {
   authorized(actor);
   const [clientRows, recordRows, people] = await Promise.all([
     db.select().from(clients).where(and(visibleClients(actor), isNull(clients.archivedAt))),
-    db.select().from(events).where(and(visibleEvents(actor), isNull(events.archivedAt))),
+    db.select().from(events).where(and(visibleEvents(actor), isNull(events.archivedAt), eq(events.internal, false))),
     db.select({ id: users.id, name: users.name }).from(users),
   ]);
   // FLOW-375: leads and events are one record. Before Negotiation a record is

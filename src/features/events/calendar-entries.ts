@@ -138,6 +138,8 @@ export function toCalendarEntries(
         status: event.status,
         group: calendarStatusGroup(event.status),
         pending: isPendingStatus(event.status),
+        // FLOW-776: the chip's Internal tag.
+        internal: Boolean(event.internal),
       },
     })),
     // Layers (FLOW-67, FLOW-408).

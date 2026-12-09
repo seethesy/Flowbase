@@ -16,8 +16,11 @@
 .lead-pipeline-table th { white-space: nowrap; }
 .lead-pipeline-table .lead-sort { border: 0; background: none; color: inherit; font: inherit; font-weight: inherit; cursor: pointer; padding: 0 10px 0 0; }
 .lead-pipeline-table td { white-space: nowrap; }
+/* FLOW-777: the warning triangle's narrow column and the first chosen column
+   stay in view while the table scrolls sideways. */
 .lead-pipeline-table th:first-child, .lead-pipeline-table td:first-child { position: sticky; left: 0; z-index: var(--z-page-sticky); }
-.lead-pipeline-table td:first-child { background: var(--surface); }
+.lead-pipeline-table th:nth-child(2), .lead-pipeline-table td:nth-child(2) { position: sticky; left: 40px; z-index: var(--z-page-sticky); }
+.lead-pipeline-table td:first-child, .lead-pipeline-table td:nth-child(2) { background: var(--surface); }
 .lead-pipeline-table tr.lead-needs-review td { background-color: var(--warning-soft, #fff8e6); }
 
 .communication-log {
@@ -83,3 +86,40 @@ a.lead-source:focus-visible { outline: 2px solid var(--primary); outline-offset:
 .lead-source--knot { background: var(--lead-source-knot-bg); border-color: var(--lead-source-knot-border); color: var(--lead-source-knot-fg); }
 .lead-source--plain { background: var(--lead-source-plain-bg); border-color: var(--lead-source-plain-border); color: var(--lead-source-plain-fg); cursor: default; }
 .lead-source__mark { flex: none; width: 12px; height: 12px; opacity: 0.8; }
+
+/* FLOW-777/778: the warning triangle (record-warnings.tsx) beside a record's
+   status and at the far left of a table row, and its hover tip. */
+.warning-triangle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid #f2c94c;
+  border-radius: 6px;
+  background: #fff4d6;
+  color: #a15c07;
+  cursor: help;
+  font-family: inherit;
+}
+button.warning-triangle { cursor: pointer; }
+.warning-triangle:focus-visible { outline: 2px solid var(--ring, #2563eb); outline-offset: 1px; }
+.warning-triangle-tip {
+  position: fixed;
+  z-index: var(--z-toast);
+  width: max-content;
+  max-width: 280px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #1f2a24;
+  color: #fff;
+  font-size: 12px;
+  line-height: 1.4;
+  pointer-events: none;
+}
+.warning-triangle-tip__warning + .warning-triangle-tip__warning { margin-top: 6px; }
+.warning-triangle-tip ul { margin: 2px 0 0; padding-left: 16px; }
+.warning-triangle-tip__footer { margin: 6px 0 0; }
+/* The table's narrow first column holds only the triangle. */
+.lead-warning-cell { width: 40px; min-width: 40px; padding-right: 0; text-align: center; }

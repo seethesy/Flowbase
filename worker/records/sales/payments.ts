@@ -29,6 +29,7 @@ import {
   users,
 } from "../../db/schema";
 import { ApiError, forbidden, notFound } from "../../hono";
+import { refuseInternal } from "../events/internal-events";
 import { emitDomainEvent } from "../../jobs/queue";
 import { can } from "../../policy";
 import { findVisibleEvent, visibleEvents } from "../events/events";
@@ -288,6 +289,8 @@ export async function createScheduleItem(
 ) {
   await visibleEventForPayments(db, actor, eventId);
   requireRecord(actor);
+  // FLOW-775: an internal event has no payment schedule.
+  await refuseInternal(db, eventId, "An internal event has no payments.");
   await db.transaction(async (tx) => {
     const source = await checkSource(tx, eventId, input.source);
     const [row] = await tx
@@ -383,6 +386,8 @@ export async function recordPayment(
 ) {
   await visibleEventForPayments(db, actor, eventId);
   requireRecord(actor);
+  // FLOW-775: an internal event has no payments.
+  await refuseInternal(db, eventId, "An internal event has no payments.");
   await db.transaction(async (tx) => {
     await tx.select({ id: events.id }).from(events).where(eq(events.id, eventId)).for("update");
     const [row] = await tx

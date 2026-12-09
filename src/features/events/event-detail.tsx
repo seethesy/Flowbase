@@ -46,10 +46,13 @@ import { legacyProposalRedirect } from "../../../shared/proposals";
 import { paymentMethodLabels, paymentMethods, type PaymentMethod } from "../../../shared/payments";
 import { StatusPill, StatusSelect } from "../../components/ui/status-pill";
 import { statusLabels, when } from "./event-list";
-import { countOf, draftOf, type EventDraft } from "./event-form";
+import { countOf, draftOf, InternalSwitch, type EventDraft } from "./event-form";
+import { askStatusReason, InternalTag, statusOptionsFor } from "./internal-event";
+import { RecordWarnings } from "./record-warnings";
+import { leadsApi } from "../../services/leads";
 import { EventNotesBody } from "./event-notes";
 import { QuickClient } from "./quick-client";
-import { confirmArchive, confirmLost } from "./record-confirm";
+import { confirmArchive, confirmInternalSwitch } from "./record-confirm";
 import { usePermissions } from "../../app/permissions";
 import { can as roleCan, eventScope } from "../../../shared/policy";
 import { staffApi } from "../../services/staff";
@@ -179,6 +182,13 @@ export function EventDetail() {
   // saved through the production-leads route (its own permission and checks).
   const [leads, setLeads] = useState<{ productionLeadId: string | null; assistantLeadIds: string[] } | null>(null);
   const { actor, can } = usePermissions();
+  // FLOW-778: the record's warnings for the triangle beside its status: the
+  // lead's own detail, without the lead cards this page doesn't show. An
+  // internal event never has one (FLOW-775).
+  const internalEvent = Boolean(hub.data?.event.internal);
+  const warnings = useResource(["leads", id, "warnings"], () => leadsApi.get(id), {
+    enabled: Boolean(hub.data) && !internalEvent && can("leads.read"),
+  });
   const [saving, setSaving] = useState(false);
   const [editError, setEditError] = useState("");
   const [statusError, setStatusError] = useState("");
@@ -233,6 +243,8 @@ export function EventDetail() {
       title={<T id="events.event-detail.no-access">You can't open this event</T>} />;
   if (!hub.data) return <LoadingSkeleton />;
   const { event: e, client, sections, canEdit, canChangeStatus } = hub.data;
+  // FLOW-776: Edit's Internal event switch shows the page as it will save.
+  const internal = draft ? Boolean(draft.internal) : Boolean(e.internal);
   const hiddenHere = new Set(cards.data?.hidden ?? []);
   if (tab === "payments") hiddenHere.delete("payments");
   const setEvent = (event: FlowEvent) => hub.replace({ ...hub.data!, event });
@@ -260,12 +272,21 @@ export function EventDetail() {
     if (!draft || focusInvalidTime()) return;
     if (!draft.title.trim() || !draft.date || !draft.startTime)
       return setEditError("Title, date and start time are required.");
-    setSaving(true);
     setEditError("");
+    // FLOW-776: turning Internal on names what it archives first (FLOW-775).
+    if (draft.internal && !e.internal) {
+      try {
+        if (!(await confirmInternalSwitch(e.id))) return;
+      } catch (cause) {
+        return setEditError((cause as Error).message);
+      }
+    }
+    setSaving(true);
     try {
       const saved = await eventsApi.update(e.id, {
         ...draft,
-        clientId: draft.clientId || null,
+        clientId: draft.internal ? null : draft.clientId || null,
+        pocContactId: draft.internal ? null : draft.pocContactId ?? null,
         guestCount: countOf(draft.guestCount),
         servingsCount: countOf(draft.servingsCount),
         // Left untouched, areas follow a newly picked venue (the API copies its).
@@ -445,7 +466,9 @@ export function EventDetail() {
   const detailsOrder = ["client", "pocContactId", "eventType", "serviceType", "foodServiceStyle", "servingsCount", "arrivalTime", "dressCode", "areas", "paymentMethod", "productionLeadId", "assistantLeadIds"];
   const factOf = (field: string) => field === "pocContactId" ? facts.find((fact) => fact.label === "Point of contact")
     : field === "areas" ? facts.find((fact) => fact.label === "Areas") : facts.find((fact) => fact.field === field);
-  const shownFacts = detailsOrder.flatMap((field) => {
+  // FLOW-776: an internal event has no client or payment (FLOW-775).
+  const internalHides = new Set(["client", "pocContactId", "paymentMethod"]);
+  const shownFacts = detailsOrder.filter((field) => !(internal && internalHides.has(field))).flatMap((field) => {
     const fact = factOf(field);
     return fact ? [fact] : [];
   });
@@ -547,22 +570,17 @@ export function EventDetail() {
                 label="Event status"
                 value={e.status}
                 includeEventStages
-                options={eventStatusSchema.options}
+                internal={Boolean(e.internal)}
+                options={statusOptionsFor(e)}
                 onChange={async (value) => {
                   setStatusError("");
                   const status = eventStatusSchema.parse(value);
                   // A record marked Lost keeps why (FLOW-375: the lead's lost reason).
                   // FLOW-667: it asks to confirm; the reason is optional.
-                  let reason = "";
-                  if (status === "lost") {
-                    const answer = await confirmLost({ name: e.title });
-                    if (answer === null) return;
-                    reason = answer;
-                  }
-                  // FLOW-395: P Sent or Closed before the proposal is sent or
-                  // the contract signed asks first.
-                  // FLOW-418: Closing asks for an optional payment method.
-                  await unsent.check(e.id, status, async ({ paymentMethod }) => {
+                  // FLOW-776: an internal event's Canceled asks with no reason box.
+                  const reason = await askStatusReason(e, status);
+                  if (reason === null) return;
+                  const save = async ({ paymentMethod }: { paymentMethod?: PaymentMethod | null }) => {
                     try {
                       const saved = await eventsApi.setStatus(e.id, { status, reason, paymentMethod });
                       setEvent(saved);
@@ -571,12 +589,20 @@ export function EventDetail() {
                     } catch (cause) {
                       setStatusError((cause as Error).message);
                     }
-                  });
+                  };
+                  // FLOW-395: P Sent or Closed before the proposal is sent or
+                  // the contract signed asks first (never for an internal event).
+                  // FLOW-418: Closing asks for an optional payment method.
+                  if (e.internal) await save({});
+                  else await unsent.check(e.id, status, save);
                 }}
               />
             ) : (
-              <StatusPill status={e.status} />
+              <StatusPill status={e.status} internal={Boolean(e.internal)} />
             )}
+            {/* FLOW-778: the record's warnings, a triangle right of the status. */}
+            {warnings.data && !e.internal && <RecordWarnings lead={warnings.data} onChanged={(lead) => warnings.replace(lead)} />}
+            {internal && <InternalTag />}
             {e.archivedAt && <span className="badge error"><T id="events.event-detail.archived">Archived</T></span>}
           </div>
           <ErrorText message={statusError} />
@@ -599,7 +625,7 @@ export function EventDetail() {
       {headerShows("address") && <label className="event-header-field event-header-field--wide"><span className="field-label"><T id="events.event-detail.address">Address</T></span>{textInput("address", "Address")}</label>}
       {headerShows("guestCount") && <label className="event-header-field event-header-field--narrow"><span className="field-label"><T id="events.event-detail.guests">Guests</T></span>{countInput("guestCount", "Guests")}</label>}
       {/* Someone who may not pick the salesperson sees it read-only (FLOW-666 AC3). */}
-      {headerShows("assignedSalespersonId") && (salespersonInput || e.assignedSalespersonId) && <div className="event-header-field"><span className="field-label"><T id="events.event-detail.salesperson">Salesperson</T></span>
+      {!internal && headerShows("assignedSalespersonId") && (salespersonInput || e.assignedSalespersonId) && <div className="event-header-field"><span className="field-label"><T id="events.event-detail.salesperson">Salesperson</T></span>
         {salespersonInput ?? <span className="event-header-readonly"><SalespersonName id={e.assignedSalespersonId} /></span>}</div>}
       <label className="event-header-field event-header-field--wide"><span className="field-label"><T id="events.event-detail.time-note">Time note</T></span>
         <input aria-label="Time note" maxLength={200} value={draft.timeNote ?? ""} onChange={(event) => set("timeNote", event.target.value)} /></label>
@@ -610,7 +636,7 @@ export function EventDetail() {
       {!e.dateTbd && <li><Clock size={15} aria-hidden />{time(e.startTime)}{e.endTime && <>{" – "}{time(e.endTime)}</>}{e.timeNote && <span className="event-time-note"> · {e.timeNote}</span>}</li>}
       {(e.venue || e.address) && <li><MapPin size={15} aria-hidden />{[e.venue?.name, e.address].filter(Boolean).join(", ")}</li>}
       {e.guestCount !== null && <li><Users size={15} aria-hidden /><Plural id="events.event-detail.guests-count" count={e.guestCount} one="{count} guest" other="{count} guests" /></li>}
-      {e.assignedSalespersonId && <li><SalespersonName id={e.assignedSalespersonId} /></li>}
+      {e.assignedSalespersonId && !internal && <li><SalespersonName id={e.assignedSalespersonId} /></li>}
     </ul>
   );
   const editErrors = editError && draft && (!draft.title.trim() || !draft.date || !draft.startTime);
@@ -629,7 +655,11 @@ export function EventDetail() {
               onChange={(event) => set("title", event.target.value)} />
           : e.title}
         titleAside={statusBand}
-        belowTitle={<>{headerLine}{editErrors && <p className="error-message" role="alert">{requiredText}</p>}</>}>
+        recordName={internal ? <T id="events.event-detail.internal-event">Internal event</T> : undefined}
+        belowTitle={<>{headerLine}{editErrors && <p className="error-message" role="alert">{requiredText}</p>}
+          {/* FLOW-776: Edit can turn Internal on or off; on asks first when it archives anything. */}
+          {draft && <InternalSwitch checked={Boolean(draft.internal)}
+            onChange={(next) => setDraft((current) => (current ? { ...current, internal: next, ...(next && { clientId: "", pocContactId: null }) } : current))} />}</>}>
         {/* FLOW-720: Operations is a link on the title row, not the back row. */}
         <LayoutItem id="events.detail.operations" name="Operations">
           <Link className="page-header-link" to={`/events/${id}/operations`}><T id="events.navigation.operations">Operations</T></Link>

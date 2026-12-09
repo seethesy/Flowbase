@@ -29,7 +29,7 @@ import type { Db, DbLike } from "../../db/client";
 import { events, eventShifts, eventStaffSlots, users, venues } from "../../db/schema";
 import { ApiError, notFound } from "../../hono";
 import { emitDomainEvent } from "../../jobs/queue";
-import { createEvent, getEvent, lockVisibleEvent, updateEvent } from "../events/events";
+import { createEvent, getEvent, lockVisibleEvent, makeInternal, moveToInternalStatus, updateEvent } from "../events/events";
 import { getRoster } from "../events/event-staff";
 import { assertListLabels } from "../settings/settings";
 import { unavailableBetween, usualWeeksOf } from "./availability";
@@ -237,10 +237,10 @@ async function sheetEvent(db: Db, actor: Actor, eventId: string): Promise<SheetE
 // with no phases or roles (Developer, 2026-12-06). Internal shifts are events too.
 export async function addSheetEvent(db: Db, actor: Actor, input: SheetEventCreate & { internal: boolean }) {
   requireEditor(actor);
+  // FLOW-775: Closed is an internal event's Scheduled.
   const created = await createEvent(db, actor, eventInputSchema.parse({
-    title: input.title, date: input.date, startTime: "09:00", status: "closed",
+    title: input.title, date: input.date, startTime: "09:00", status: "closed", internal: input.internal,
   }));
-  if (input.internal) await db.update(events).set({ internal: true, updatedBy: actor.userId }).where(eq(events.id, created.id));
   return sheetEvent(db, actor, created.id);
 }
 
@@ -269,15 +269,22 @@ async function saveSheetFields(db: Db, actor: Actor, eventId: string, input: Pic
   await db.transaction(async (tx) => {
     const before = await lockVisibleEvent(tx, actor, eventId);
     await tx.update(events).set({ ...sheetFields, updatedBy: actor.userId }).where(eq(events.id, eventId));
+    // FLOW-775: the sheet's Internal check turns Internal on as the event page
+    // does: the client is cleared, sales records archived (the sheet asks first)
+    // and the status moves to the nearest internal one.
+    const made = input.internal && !before.internal ? await makeInternal(tx, actor, eventId) : null;
     await writeAudit(tx, actor, {
       entityType: "event", entityId: eventId, action: "update",
-      before: { internal: before.internal, staffingPhases: before.staffingPhases.join("\n"), staffingNotes: before.staffingNotes },
+      before: { internal: before.internal, staffingPhases: before.staffingPhases.join("\n"), staffingNotes: before.staffingNotes,
+        ...(made?.text && { salesRecordsArchived: null }) },
       after: {
         internal: input.internal ?? before.internal,
         staffingPhases: (input.phases ?? before.staffingPhases).join("\n"),
         staffingNotes: input.notes ?? before.staffingNotes,
+        ...(made?.text && { salesRecordsArchived: made.text }),
       },
     });
+    if (made) await moveToInternalStatus(tx, actor, eventId);
   });
 }
 

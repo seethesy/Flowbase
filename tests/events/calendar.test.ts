@@ -143,6 +143,7 @@ describe("event chips and the side panel (FLOW-265)", () => {
         "eventType",
         "venueId",
         "staffIds",
+        "internal",
       ].sort(),
     );
   });
@@ -392,6 +393,19 @@ describe("calendar filters (FLOW-66)", () => {
       layers: ["shifts"],
     });
     expect(hasCalendarFilterParams(new URLSearchParams("date=2026-11-01"))).toBe(false);
+  });
+
+  it("shows internal events by default and hides them with Internal events hidden (FLOW-776)", () => {
+    const internal = { ...at("closed", me), internal: true };
+    const plain = at("closed", me);
+    expect(matchesCalendarFilter(internal, emptyCalendarFilter(), me)).toBe(true);
+    const hidden = filter({ internal: "hidden" });
+    expect(matchesCalendarFilter(internal, hidden, me)).toBe(false);
+    expect(matchesCalendarFilter(plain, hidden, me)).toBe(true);
+    const params = new URLSearchParams(calendarFilterToParams(hidden));
+    expect(params.get("internal")).toBe("hidden");
+    expect(calendarFilterFromParams(params).internal).toBe("hidden");
+    expect(calendarFilterFromParams(new URLSearchParams("")).internal).toBe("shown");
   });
 
   it("starts the kitchen with its menus and everyone with their tasks (AC3)", () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { leadClientName, leadEventLabel, leadNeedsNameReview } from "../../src/features/leads/lead-client";
+import { leadClientName, leadEventLabel, leadHasWarnings } from "../../src/features/leads/lead-client";
 
 // FLOW-706: the Leads and Sales tables' Client and Event columns.
 const row = (overrides: { clientName?: string | null; name?: string; eventName?: string; eventType?: string; title?: string }) => ({
@@ -10,17 +10,21 @@ const row = (overrides: { clientName?: string | null; name?: string; eventName?:
   latestEvent: overrides.title === undefined ? null : { id: "a0000000-0000-4000-8000-000000000001", title: overrides.title, startsAt: "2026-12-05T17:00:00.000Z" },
 });
 
-describe("Client column (FLOW-706)", () => {
-  it("shows the event's client first, with no Needs review (AC1)", () => {
-    const booked = row({ clientName: "Juniper & Co.", name: "" });
-    expect(leadClientName(booked)).toBe("Juniper & Co.");
-    expect(leadNeedsNameReview(booked)).toBe(false);
+describe("Client column (FLOW-706, FLOW-777)", () => {
+  it("shows the event's client first (AC1)", () => {
+    expect(leadClientName(row({ clientName: "Juniper & Co.", name: "" }))).toBe("Juniper & Co.");
   });
-  it("falls back to the contact's name, and needs review only with neither (AC2)", () => {
+  it("falls back to the contact's name, else nothing (FLOW-777 AC1)", () => {
     expect(leadClientName(row({ name: "Maya Ortiz" }))).toBe("Maya Ortiz");
-    expect(leadNeedsNameReview(row({ name: "Maya Ortiz" }))).toBe(false);
-    expect(leadClientName(row({ name: "  " }))).toBeNull();
-    expect(leadNeedsNameReview(row({ name: "  ", clientName: " " }))).toBe(true);
+    expect(leadClientName(row({ name: "  ", clientName: " " }))).toBeNull();
+  });
+});
+
+describe("Row warnings (FLOW-777)", () => {
+  it("marks a row only when the record has a warning not dismissed", () => {
+    expect(leadHasWarnings({ warnings: [] })).toBe(false);
+    expect(leadHasWarnings({})).toBe(false);
+    expect(leadHasWarnings({ warnings: [{ kind: "needs_review", causes: ["no_date"] }] })).toBe(true);
   });
 });
 

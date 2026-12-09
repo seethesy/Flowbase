@@ -165,6 +165,46 @@ export const eventStatusLabels: Record<EventStatus, string> = {
   lost: "Lost",
 };
 export const eventStatusDetailLabels = eventStatusLabels;
+// FLOW-775: an internal event (training, a staff meal, a pickup run) has no
+// client and no sales side. It uses three statuses, stored as Closed, Finished
+// and Lost so date and status filters keep working.
+export const internalEventStatuses = ["closed", "finished", "lost"] as const satisfies readonly EventStatus[];
+export type InternalEventStatus = (typeof internalEventStatuses)[number];
+export const internalStatusLabels: Record<InternalEventStatus, string> = {
+  closed: "Scheduled",
+  finished: "Done",
+  lost: "Canceled",
+};
+export const isInternalStatus = (status: string): status is InternalEventStatus =>
+  (internalEventStatuses as readonly string[]).includes(status);
+// The internal status an event moves to when it is made internal: anything
+// before Closed is Scheduled, Finished is Done and Lost is Canceled.
+export const internalStatusFor = (status: EventStatus): InternalEventStatus =>
+  status === "finished" ? "finished" : status === "lost" ? "lost" : "closed";
+// The status as the record shows it: an internal event's own words.
+export const eventStatusLabelFor = (event: { status: EventStatus; internal?: boolean }) =>
+  event.internal && isInternalStatus(event.status) ? internalStatusLabels[event.status] : eventStatusLabels[event.status];
+// FLOW-775: what turning Internal on archives (open proposals, the invoice,
+// payment schedule items and recorded payments), counted for the confirm.
+export const internalArchiveSchema = z.object({
+  proposals: z.number().int(),
+  invoices: z.number().int(),
+  paymentScheduleItems: z.number().int(),
+  payments: z.number().int(),
+});
+export type InternalArchive = z.infer<typeof internalArchiveSchema>;
+export const internalArchiveTotal = (counts: InternalArchive) =>
+  counts.proposals + counts.invoices + counts.paymentScheduleItems + counts.payments;
+// "1 proposal and 1 payment", "2 proposals, 1 invoice and 3 payments"; "" for none.
+export function internalArchiveText(counts: InternalArchive): string {
+  const parts = ([
+    [counts.proposals, "proposal", "proposals"],
+    [counts.invoices, "invoice", "invoices"],
+    [counts.paymentScheduleItems, "scheduled payment", "scheduled payments"],
+    [counts.payments, "payment", "payments"],
+  ] as const).filter(([count]) => count > 0).map(([count, one, many]) => `${count} ${count === 1 ? one : many}`);
+  return parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : parts[0] ?? "";
+}
 // Sales › Past Events (FLOW-340 A2): an event dated before today (New York) is
 // Past once it reached Closed (Closed or Finished), and Lost when it
 // never did or was marked Lost. The API applies the same rule
@@ -217,6 +257,9 @@ export const eventInputSchema = z.object({
   // Any status on create (FLOW-56 A4). Ignored on update: status changes go
   // through POST /api/events/<id>/status.
   status: eventStatusSchema.default("inquiry"),
+  // FLOW-775: an internal event (no client, proposal, invoice or warnings;
+  // Scheduled, Done and Canceled only). Omitted keeps it (false on create).
+  internal: z.boolean().optional(),
 });
 export type EventInput = z.input<typeof eventInputSchema>;
 export const eventSchema = z.object({
@@ -250,6 +293,10 @@ export const eventSchema = z.object({
   // FLOW-418: picked when the record moved to Closing, or in Edit mode.
   paymentMethod: paymentMethodSchema.nullable().optional(),
   status: eventStatusSchema,
+  // FLOW-775: an internal event; its status shows as internalStatusLabels.
+  internal: z.boolean().optional(),
+  // FLOW-775: on the save that turned Internal on, what it archived.
+  internalArchived: internalArchiveSchema.optional(),
   bookedAt: timestamp.nullable(),
   planningStaleAt: timestamp.nullable(),
   // FLOW-375: every lead is an Events record. dateTbd: no event date was given

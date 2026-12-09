@@ -1,5 +1,6 @@
 import { AddressInput } from "./address-input";
 import { Dropdown } from "../../components/ui/Dropdown";
+import { RoundCheck } from "../../components/ui/round-check";
 import { TimeInput } from "../../components/shared/time-input";
 import { useRef, useState, type ReactNode } from "react";
 import type { Client, EventInput, FlowEvent } from "../../../shared/core-records";
@@ -46,6 +47,8 @@ export const draftOf = (event?: FlowEvent, clientId = ""): Draft => ({
   // the API takes the client's salesperson.
   ...(event ? { assignedSalespersonId: event.assignedSalespersonId } : {}),
   status: event?.status ?? "inquiry",
+  // FLOW-776: the Internal event switch (New event and the page's Edit).
+  internal: event?.internal ?? false,
 });
 
 export const countOf = (value: string) =>
@@ -140,6 +143,10 @@ export function EventForm({ onClose, onSaved }: { onClose: () => void; onSaved: 
     >
       <div ref={form}>
         {(clients.error || venues.error) && <ErrorText message={clients.error ?? venues.error ?? ""} />}
+        {/* FLOW-776: an internal event (FLOW-775) has no client, so Client hides
+            while it's on; it starts Scheduled (stored Closed). */}
+        <InternalSwitch checked={Boolean(draft.internal)}
+          onChange={(internal) => setDraft((current) => ({ ...current, internal, ...(internal && { clientId: "", pocContactId: null }) }))} />
         <section className="new-event__required" aria-labelledby="new-event-required">
           <h3 className="new-event__group" id="new-event-required"><T id="events.new-event.required-heading">Required</T></h3>
           {field("title", <T id="events.new-event.title">Title</T>,
@@ -160,7 +167,7 @@ export function EventForm({ onClose, onSaved }: { onClose: () => void; onSaved: 
         </div>}
         <section className="new-event__optional" aria-labelledby="new-event-optional">
           <h3 className="new-event__group" id="new-event-optional"><T id="events.new-event.optional-heading">Optional</T></h3>
-          <div className="new-event__field">
+          {!draft.internal && <div className="new-event__field">
             <span className="new-event__label"><T id="events.event-form-fields.client">Client</T></span>
             <div className="new-event__client">
               <Dropdown aria-label="Client" variant="field" searchable value={draft.clientId} placeholder={searchClients}
@@ -183,7 +190,7 @@ export function EventForm({ onClose, onSaved }: { onClose: () => void; onSaved: 
                 setDraft((current) => ({ ...current, clientId: client.id, pocContactId: client.contacts[0]?.id ?? null }));
               }} />
             </div>
-          </div>
+          </div>}
           <div className="new-event__row">
             <div className="new-event__field">
               <span className="new-event__label"><T id="events.new-event.end-time">End time</T></span>
@@ -202,9 +209,25 @@ export function EventForm({ onClose, onSaved }: { onClose: () => void; onSaved: 
             <AddressInput id="new-event-address" aria-label="Address" value={draft.address ?? ""} onChange={(value) => set("address", value)} />
             <small className="new-event__hint"><T id="events.new-event.address-hint">{"Leave empty to use the venue's address."}</T></small>
           </div>
-          <p className="new-event__note"><T id="events.new-event.later">Status starts at Closed. Point of contact, arrival time and the event details are set later on the event page.</T></p>
+          <p className="new-event__note">{draft.internal
+            ? <T id="events.new-event.later-internal">Status starts at Scheduled. Arrival time and the event details are set later on the event page.</T>
+            : <T id="events.new-event.later">Status starts at Closed. Point of contact, arrival time and the event details are set later on the event page.</T>}</p>
         </section>
       </div>
     </FormDrawer>
+  );
+}
+
+// FLOW-776: the Internal event switch, on New event and in the event page's Edit.
+export function InternalSwitch({ checked, onChange, disabled = false }: { checked: boolean; onChange: (checked: boolean) => void; disabled?: boolean }) {
+  return (
+    <label className="internal-switch" data-checked={checked || undefined}>
+      <RoundCheck role="switch" aria-label="Internal event" checked={checked} disabled={disabled}
+        onChange={(event) => onChange(event.target.checked)} />
+      <span className="internal-switch__text">
+        <strong><T id="events.internal-switch.label">Internal event</T></strong>
+        <small><T id="events.internal-switch.hint">Training, staff meals, pickups. No client, proposal or invoice; stays off Leads, Pipeline and Sales.</T></small>
+      </span>
+    </label>
   );
 }
