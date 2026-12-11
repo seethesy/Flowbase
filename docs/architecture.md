@@ -2,6 +2,27 @@
 
 Source: [FLOW-1](https://linear.app/sybertechlabs/issue/FLOW-1).
 
+## System layout and request path
+
+How the parts fit, as the code stands. The decisions behind it are the ADRs below; where a file or folder is, see [REPO_MAP.md](../REPO_MAP.md) and the generated [repo index](repo-index.md).
+
+| Layer | Where | Owns |
+| --- | --- | --- |
+| Screens | `src/app/router.tsx` (hash routes) → `src/features/<area>/` | Pages, forms and tables; each routed page renders a `PageGrid` |
+| App shell and state | `src/app/` | Sign-in (`auth.tsx`), permissions (`permissions.tsx`), the query cache (`queryClient.ts`, `useResource.ts`), live updates (`liveUpdates.ts`), saves shown at once (`optimistic.ts`), the layout and wording editor (`live-edit/`) |
+| Shared screen pieces | `src/components/` | Tables, pickers, dialogs, drawers, print and rich text (REPO_MAP › Shared capabilities) |
+| API clients | `src/services/<name>.ts` | One typed client per resource; every call goes through `send` in `src/services/core.ts` |
+| Contracts and rules | `shared/` | Zod schemas and types for every request and response, the policy (`policy.ts`), dates and money helpers; used by the app and the Worker |
+| HTTP | `worker/app.ts` → `worker/routes/<area>/` | Middleware (security headers, the request's database client, sign-in) and the mounts; a route parses input, checks the action (`requirePermission`) and calls a record function |
+| Records | `worker/records/<area>/` | Business rules, row scope (what this user may see), transactions, audit rows and jobs |
+| Data | `worker/db/schema/`, `drizzle/` | Drizzle tables (one file per area plus shared ones) and the generated migrations |
+| Background and integrations | `worker/index.ts` (`scheduled`), `worker/jobs/`, `worker/notifications/`, `worker/ingest/`, `worker/attachments/`, `worker/google/` | Cron and the jobs outbox, bell/email/SMS fan-out, lead webhooks, presigned file storage, Google Calendar |
+| Outside the Worker | `collector/`, `ops-templates/`, `scripts/` | The lead collector and backup jobs (run from the private ops repo, ADR-14/26), CI and developer scripts |
+
+**A request.** A screen loads with `useResource(key, service)`; the service calls `/api/...` through `send`; `worker/app.ts` resolves the signed-in user; the route checks the action and parses the body with a `shared/` schema; the record function checks the row, writes in one transaction (audit row and jobs included) and answers. The answer's `X-Changed-Areas` header and the Realtime ping refresh the screens that show those areas (ADR-11 freshness below).
+
+**Dependency directions (observed, not enforced by lint).** `src/` and `worker/` import `shared/`; `shared/` imports only `shared/`, Zod, `@tiptap/core` and `package.json`; `src/` never imports `worker/`. The Worker imports `src/` in two places only: `worker/records/sales/invoice-documents.ts` renders invoice PDFs with `src/features/sales/invoices/invoice-model.ts` and `src/features/documents/render/pdf.ts`, and `worker/app.ts` and `worker/db/seed.ts` read the demo fixtures in `src/data/mock/`. What tests do enforce: every API endpoint has policy middleware (`tests/worker/policy.test.ts`), every routed page has a `PageGrid` (`tests/settings/page-layout-coverage.test.ts`), and the lint rules in `eslint.config.js` (screen text, `confirm()`, raw `z-index`).
+
 ## Architecture decisions (ADRs) — binding for every FLOW issue
 
 | ADR | Decision |

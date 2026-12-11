@@ -37,34 +37,8 @@ A Hono Worker in `worker/` handles the API, and one `wrangler.jsonc` serves `dis
 
 ### Folder map (FLOW-312)
 
-Screens and CSS live in `src/features/<area>/`, with shared screen pieces in `src/features/common/`. `src/app/live-edit/` holds the page layout editors. API routes and record operations live in `worker/routes/<area>/` and `worker/records/<area>/`; Drizzle tables live in `worker/db/schema/<area>.ts` and are re-exported by `worker/db/schema/index.ts`. Tests follow the same areas in `tests/<area>/`, `tests/db/<area>/` and `tests/e2e/<area>/`. Shared types and rules live in `shared/`. Changelog entries wait in `changelog/unreleased/` until a Release (FLOW-796).
-
+Every area (leads, sales, events, beo, inventory, kitchen, tasks, staff, documents, settings, home) uses the same folder name in `src/features/`, `worker/routes/`, `worker/records/` and the test folders; shared types and rules live in `shared/`. The full layout is in [REPO_MAP.md](REPO_MAP.md#system-layout).
 
 ## Documentation map
 
-- [Development, database and deployment](docs/development.md)
-- [Core records](docs/features/core-records.md)
-- [Calendar](docs/features/calendar.md)
-- [Inventory](docs/features/inventory.md)
-- [Vendors](docs/features/vendors.md)
-- [Recipe book](docs/features/recipe-book.md)
-- [Leads](docs/features/leads.md)
-- [Pricing](docs/features/pricing.md)
-- [Global search](docs/features/global-search.md)
-- [What's new, changelog and releases](docs/features/whats-new.md)
-- [Time tracking](docs/features/time-tracking.md)
-- [Staff directory](docs/features/staff-directory.md)
-- [Business settings](docs/features/business-settings.md)
-- [Data import](docs/features/data-import.md)
-- [List export](docs/features/list-export.md)
-- [Attachments](docs/features/attachments.md)
-- [Printable documents](docs/features/printable-documents.md)
-- [Tasks](docs/features/tasks.md)
-- [Roles and permissions](docs/features/roles-and-permissions.md)
-- [Approvals](docs/features/approvals.md)
-- [Notifications](docs/features/notifications.md)
-- [Messages](docs/features/messages.md)
-- [Background jobs](docs/features/background-jobs.md)
-- [Machine ingestion](docs/features/machine-ingestion.md)
-- [Closeout and returns](docs/features/closeout.md)
-- [BEO print and offline reading (FLOW-149, FLOW-150)](docs/features/beo-print-and-offline-reading.md)
+[REPO_MAP.md](REPO_MAP.md) lists every feature with its code, its doc in `docs/features/` and its main tests, and the shared building blocks with theirs. [docs/repo-index.md](docs/repo-index.md) is the generated lookup of every API mount, page path and area file. Build, database and deployment: [docs/development.md](docs/development.md).

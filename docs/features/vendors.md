@@ -1,6 +1,6 @@
 ## Vendors
 
-The vendor and distributor directory (FLOW-84, `worker/records/vendors.ts`, `shared/vendors.ts`, screens in `src/features/vendors.tsx` at `/vendors` and `/vendors/<id>`). Each vendor has a type (`food_distributor`, `beverage_distributor`, `rental_vendor`, `event_partner`, and since FLOW-791 `photographer` and `videographer`), the vendor portal URL, the business's account number, contacts, order cutoff, delivery days, minimum order, lead time, ordering instructions and notes. The vendor page's Items card lists the items they supply: consumables whose preferred vendor they are and rentals sub-rented from them.
+The vendor and distributor directory (FLOW-84, `worker/records/inventory/vendors.ts`, `shared/vendors.ts`, screens in `src/features/inventory/vendors.tsx` at `/vendors` and `/vendors/<id>`). Each vendor has a type (`food_distributor`, `beverage_distributor`, `rental_vendor`, `event_partner`, and since FLOW-791 `photographer` and `videographer`), the vendor portal URL, the business's account number, contacts, order cutoff, delivery days, minimum order, lead time, ordering instructions and notes. The vendor page's Items card lists the items they supply: consumables whose preferred vendor they are and rentals sub-rented from them.
 
 | Resource | Routes |
 | --- | --- |

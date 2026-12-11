@@ -1,6 +1,6 @@
 ## Recipe book
 
-Recipes (FLOW-93), costing (FLOW-94), allergens and dietary tags (FLOW-95) and scaling (FLOW-98) live in Postgres (`recipes`, `recipe_lines`) and are served by `worker/routes/recipes.ts` with logic in `worker/records/recipes.ts`; schemas and the calculations are in `shared/recipes.ts`, and the screens in `src/features/recipes.tsx` (`/recipes`, `/recipes/<id>`).
+Recipes (FLOW-93), costing (FLOW-94), allergens and dietary tags (FLOW-95) and scaling (FLOW-98) live in Postgres (`recipes`, `recipe_lines`) and are served by `worker/routes/kitchen/recipes.ts` with logic in `worker/records/kitchen/recipes.ts`; schemas and the calculations are in `shared/recipes.ts`, and the screens in `src/features/kitchen/` (`recipe-list.tsx`, `recipe-detail.tsx`, `recipe-form.tsx`; `/recipes`, `/recipes/<id>`).
 
 | Route | Purpose |
 | --- | --- |

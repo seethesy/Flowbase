@@ -85,6 +85,10 @@ jobs:
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
       - run: npm run docs:check-links
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+      # REPO_MAP.md: the generated repository index is current, and the map
+      # names every area and links every doc (`npm run repo-map` regenerates).
+      - run: node scripts/repo-map.mjs --check
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
       # FLOW-796: a PR touching src/ or worker/routes/ adds a changelog entry
       # (changelog/README.md) or carries the `no-changelog` label. Labels are
       # read now, so after adding the label re-run this job.
