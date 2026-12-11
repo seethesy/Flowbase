@@ -135,9 +135,10 @@ test("FLOW-791 AC1/AC2/AC3: Add partner saves a photographer with handles, shown
   await expect(row.getByText("Photographer")).toBeVisible();
   await expect(row.getByText("Worked with")).toBeVisible();
   await expect(row.getByRole("link", { name: /Instagram/ })).toHaveAttribute("target", "_blank");
-  // Filters: a status with no partner empties the table.
+  // Filters: a status with no partner empties the table, which says no rows match (FLOW-733).
   await choose(page.getByRole("combobox", { name: /^Status/ }), ["not_a_fit"]);
-  await expect(page.getByText("No partners yet")).toBeVisible();
+  await expect(page.getByText("No records found")).toBeVisible();
+  await expect(row).toHaveCount(0);
   // Partners are vendors: the directory lists it too.
   await page.goto("/#/vendors");
   await expect(page.getByRole("table").first().getByText("Lens & Light Photo")).toBeVisible();
