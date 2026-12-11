@@ -125,7 +125,7 @@ test("FLOW-791 AC1/AC2/AC3: Add partner saves a photographer with handles, shown
   await expect(page.getByRole("heading", { name: "Marketing" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Ordering instructions" })).toHaveCount(0);
   const chips = page.getByRole("list", { name: "Handles" });
-  await expect(chips.getByRole("link", { name: /Instagram: @lensandlight/ })).toHaveAttribute("href", "https://instagram.com/lensandlight");
+  await expect(chips.getByRole("link", { name: /Instagram: @lensandlight/ })).toHaveAttribute("href", "https://www.instagram.com/lensandlight/");
   await expect(chips.getByRole("link", { name: /Website: lensandlight.example/ })).toHaveAttribute("href", "https://lensandlight.example");
   await expect(page.getByText("Worked with")).toBeVisible();
 
