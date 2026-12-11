@@ -26,7 +26,7 @@
   padding: 0;
   border: 0;
   background: none;
-  color: var(--primary);
+  color: var(--primary-text);
   font: inherit;
   font-weight: 500;
   cursor: pointer;
@@ -69,7 +69,7 @@
   font-size: 12px;
   cursor: pointer;
 }
-.time-split-tabs button.is-on { border-color: var(--primary); background: var(--soft); color: var(--primary); font-weight: 600; }
+.time-split-tabs button.is-on { border-color: var(--primary); background: var(--soft); color: var(--primary-text); font-weight: 600; }
 .time-split-table { width: 100%; max-width: 760px; border-collapse: collapse; font-size: 13px; }
 .time-split-table td { padding: 6px 8px; border-bottom: var(--hairline); background: none; }
 .time-split-table td[data-numeric] { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }

@@ -4,6 +4,8 @@ import { describe, expect, it } from "vitest";
 import { presetPx, styleSchema, type BlockStyle } from "../../shared/layout";
 import { cleanStyle, SpacingControl } from "../../src/app/live-edit/layout-style";
 import { styleClass, styleVars } from "../../src/app/live-edit/layout-style-view";
+// Light's variables only: styleVars also writes each colour's Dark twin (FLOW-816).
+const lightVars = (vars: object | undefined) => Object.fromEntries(Object.entries(vars ?? {}).filter(([name]) => !name.endsWith("-dark")));
 
 // FLOW-430: px padding, margin, border and corners per cell (option D:
 // presets plus Custom…).
@@ -27,7 +29,7 @@ describe("cell spacing (FLOW-430)", () => {
   it("keeps preset looks exactly as before (AC3)", () => {
     const preset: BlockStyle = { padding: "normal", radius: "large", border: "#d6ddd8" };
     expect(styleClass(preset)).toBe("layout-styled-border layout-radius-large layout-padding-normal");
-    expect(styleVars(preset)).toEqual({ "--layout-border": "#d6ddd8" });
+    expect(lightVars(styleVars(preset))).toEqual({ "--layout-border": "#d6ddd8" });
     expect(presetPx.padding).toEqual({ compact: 8, normal: 16, roomy: 28 });
   });
 

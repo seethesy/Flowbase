@@ -119,7 +119,7 @@ function WordVersionView({ proposalId, docx, mayStart }: { proposalId: string; d
       </div>
       <ErrorText message={error} />
       {!loaded && !error && <LoadingSkeleton />}
-      <div className="doc-page" hidden={!loaded}>
+      <div className="doc-page theme-light" hidden={!loaded}>
         <div className="doc-page-header" aria-label="Header"><EditorContent editor={header} /></div>
         <EditorContent editor={body} />
         <div className="doc-page-footer" aria-label="Footer"><EditorContent editor={footer} /></div>

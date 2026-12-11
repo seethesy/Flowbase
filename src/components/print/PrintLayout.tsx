@@ -51,7 +51,7 @@ export function PrintLayout({
     </header>
   );
   return (
-    <div className="print-document">
+    <div className="print-document theme-light">
       <div className="print-toolbar">
         <Button onClick={() => window.print()}>
           <Printer size={16} />

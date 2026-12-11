@@ -63,7 +63,8 @@ describe("red Delete buttons (FLOW-449)", () => {
     expect(tokens).toMatch(/--error:\s*#a91e34;/);
     expect(tokens).toMatch(/--danger-hover:\s*#8a1829;/);
     const globals = readFileSync("src/styles/globals.css", "utf8");
-    expect(globals).toMatch(/\.btn-danger \{\s*background: var\(--error\);/);
+    expect(globals).toMatch(/\.btn-danger \{\s*background: var\(--danger-fill\);/);
+    expect(tokens).toMatch(/--danger-fill:\s*#a91e34;/);
     expect(globals).toMatch(/\.btn-danger:active:not\(:disabled\) \{\s*background: var\(--danger-hover\);/);
     expect(globals).toMatch(/\.error-message \{[^}]*color: var\(--error\);/);
     expect(globals).toMatch(/button\.layout-delete \{ color: var\(--error\); \}/);

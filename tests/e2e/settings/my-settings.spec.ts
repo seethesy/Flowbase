@@ -5,7 +5,7 @@ import { startEditing } from "../live-edit";
 import { expectNoCrowding } from "../no-crowding";
 
 // Settings › My settings: everyone's own settings, the Admin's included, with
-// My notifications and Google Calendar. Google itself is never reached: the
+// My notifications, Google Calendar and Appearance. Google itself is never reached: the
 // status and connect answers are stubbed, the rest is the real Worker.
 const notConnected: GoogleCalendarStatus = { configured: true, connected: false, needsReconnect: false, lastSyncedAt: null };
 
@@ -32,14 +32,14 @@ test("an Admin has My settings after Company, and the old Notifications address 
   await expect(page.getByRole("heading", { name: "My settings", level: 1 })).toBeVisible();
   await expect(page.getByText("How Flowbase works for you.")).toBeVisible();
   // AC5: the test Worker has no Google secrets, so the card is hidden.
-  await expect(cards(page)).toHaveText(["My notifications"]);
+  await expect(cards(page)).toHaveText(["My notifications", "Appearance"]);
 });
 
 test("Connect Google Calendar returns to My settings showing Connected (AC1, AC3)", async ({ page }) => {
   let status = notConnected;
   await stubGoogle(page, () => status);
   await page.goto("/#/settings?view=notifications");
-  await expect(cards(page)).toHaveText(["My notifications", "Google Calendar"]);
+  await expect(cards(page)).toHaveText(["My notifications", "Google Calendar", "Appearance"]);
   const card = page.locator("section.panel", { has: page.getByRole("heading", { name: "Google Calendar" }) });
   await expect(card).toContainText("Not connected.");
   status = { ...notConnected, connected: true, lastSyncedAt: "2026-12-10T15:00:00.000Z" };
@@ -70,7 +70,7 @@ test("a salesperson's Settings shows the same My settings tab and cards (AC2)", 
     await expect(page.getByRole("tablist").first().getByRole("tab").first()).toHaveText("My settings");
     await expect(page.getByRole("tab", { name: "My settings" })).toHaveAttribute("aria-selected", "true");
     await expect(page.getByRole("heading", { name: "My settings", level: 1 })).toBeVisible();
-    await expect(cards(page)).toHaveText(["My notifications", "Google Calendar"]);
+    await expect(cards(page)).toHaveText(["My notifications", "Google Calendar", "Appearance"]);
     await expect(page.getByRole("button", { name: "Connect Google Calendar" })).toBeVisible();
   } finally {
     await context.close();

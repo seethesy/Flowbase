@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { emptyLayout, layoutDocSchema, layoutProblems, MAX_BLOCKS, styleContrastOk, styleSchema } from "../../shared/layout";
 import { cleanStyle, styleClass, styleVars } from "../../src/app/live-edit/layout-style";
 import { blockClass } from "../../src/app/live-edit/page-grid";
+// Light's variables only: styleVars also writes each colour's Dark twin (FLOW-816).
+const lightVars = (vars: object | undefined) => Object.fromEntries(Object.entries(vars ?? {}).filter(([name]) => !name.endsWith("-dark")));
 
 // FLOW-278: more appearance options and hide on phone (size controls moved to
 // the page grid, FLOW-321, and the card grid, FLOW-390). Fit content
@@ -59,7 +61,7 @@ describe("appearance options (AC3)", () => {
         "layout-styled-accent",
       ]),
     );
-    expect(styleVars(style)).toEqual({ "--layout-border": "#aa0000", "--layout-accent": "#327459" });
+    expect(lightVars(styleVars(style))).toEqual({ "--layout-border": "#aa0000", "--layout-accent": "#327459" });
     expect(styleClass({ border: "none" })).toContain("layout-border-none");
   });
 

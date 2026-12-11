@@ -2,7 +2,10 @@ import { useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Block, PageGrid } from "../../../app/live-edit/page-grid";
 import { Button, ErrorText, Section } from "../../../components/shared";
-import { T } from "../../../app/copy";
+import { T, useCopy } from "../../../app/copy";
+import { useAppearance } from "../../../app/appearance";
+import { SegmentedControl } from "../../../components/ui/segmented-control";
+import type { Appearance } from "../../../../shared/appearance";
 import { usePermissions } from "../../../app/permissions";
 import { useResource } from "../../../app/useResource";
 import { LayoutRow } from "../../../app/live-edit/layout-row";
@@ -21,6 +24,7 @@ export function MySettingsPage() {
       <EmailSettings guard collapsible title={<T id="settings.settings-page.email-settings">My notifications</T>} />
     </Block>
     {google.data?.configured && <Block id="google-calendar" name="Google Calendar" h={6}><GoogleCalendarCard /></Block>}
+    <Block id="appearance" name="Appearance" h={5}><AppearanceCard /></Block>
   </PageGrid>;
 }
 
@@ -92,6 +96,35 @@ function GoogleCalendarCard() {
           </Button>}
         </LayoutRow>
       </div>
+    </Section>
+  );
+}
+
+// Appearance (FLOW-816): Light (the default), Dark, or Match my device. It
+// switches at once, is remembered in this browser and saved on the person's
+// user, so it follows them to every device. Paper stays light.
+function AppearanceCard() {
+  const [appearance, choose] = useAppearance();
+  const [error, setError] = useState("");
+  const options: { value: Appearance; label: string }[] = [
+    { value: "light", label: useCopy("settings.appearance.light", "Light") },
+    { value: "dark", label: useCopy("settings.appearance.dark", "Dark") },
+    { value: "system", label: useCopy("settings.appearance.system", "Match my device") },
+  ];
+  const label = useCopy("settings.appearance.title", "Appearance");
+  const pick = async (next: Appearance) => {
+    setError("");
+    try {
+      await choose(next);
+    } catch (cause) {
+      setError((cause as Error).message);
+    }
+  };
+  return (
+    <Section title={<T id="settings.appearance.title">Appearance</T>} collapsible>
+      <p className="settings-hint"><T id="settings.appearance.hint">How Flowbase looks for you, on every device you sign in on. Match my device follows your device's light or dark setting. Printouts, PDFs and client previews always stay light.</T></p>
+      <SegmentedControl label={label} value={appearance} options={options} onChange={(next) => void pick(next)} />
+      <ErrorText message={error} />
     </Section>
   );
 }

@@ -12,7 +12,9 @@ import {
   inviteUser,
   listUsers,
   resolveUser,
+  saveAppearance,
   trackingNoticeSeen,
+  userAppearance,
   versionNoticeSeen,
 } from "../../../worker/records/settings/users";
 import { listHistory, writeAudit } from "../../../worker/audit/log";
@@ -197,6 +199,28 @@ it("FLOW-712 AC2: Got it on the time tracking notice is saved for the person, no
   await dismissTrackingNotice(db, actor);
   const again = (await db.select().from(schema.users).where(eq(schema.users.id, invited.id)))[0];
   expect(again.trackingNoticeSeenAt).toEqual(after.trackingNoticeSeenAt);
+});
+
+it("FLOW-816 AC1/AC6: Appearance starts Light and is saved per person, not per browser", async () => {
+  const invited = await inviteUser(db, admin, input);
+  const actor = (await resolveUser(db, identity))!;
+  const other = await inviteUser(db, admin, { ...input, email: "other@gmail.com" });
+  const before = (await db.select().from(schema.users).where(eq(schema.users.id, invited.id)))[0];
+  // AC6: a new person defaults to Light.
+  expect(before.appearance).toBe("light");
+  expect(await userAppearance(db, actor)).toEqual({ appearance: "light" });
+  // AC1: saved on their user, so another browser reads Dark after sign-in.
+  expect(await saveAppearance(db, actor, "dark")).toEqual({ appearance: "dark" });
+  expect(await userAppearance(db, { ...actor })).toEqual({ appearance: "dark" });
+  await saveAppearance(db, actor, "system");
+  expect(await userAppearance(db, actor)).toEqual({ appearance: "system" });
+  // Only their own record.
+  expect(await userAppearance(db, { userId: other.id, role: "part_time_staff" })).toEqual({ appearance: "light" });
+  // Anything else is refused by the database.
+  await expect(db.update(schema.users).set({ appearance: "sepia" as "light" }).where(eq(schema.users.id, invited.id))).rejects.toThrow();
+  // It leaves updated_at alone, so an open staff edit doesn't go stale.
+  const after = (await db.select().from(schema.users).where(eq(schema.users.id, invited.id)))[0];
+  expect(after.updatedAt).toEqual(before.updatedAt);
 });
 
 it("FLOW-798 AC3: the after-update note is recorded per person and version, not per browser", async () => {

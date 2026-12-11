@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 import type { BlockStyle, Sides } from "../../../shared/layout";
 import { darker } from "../../../shared/contrast";
+import { DARK_SURFACE, darkAccent, darkBand, darkFill, darkText, darkWordsOn } from "../../../shared/dark-colors";
 import { buttonRadius, buttonSizePx, readableText } from "../../../shared/card-presets";
 import { textLook, type TextKind } from "../../../shared/text-style";
 
@@ -31,7 +32,39 @@ export function styleVars(style: BlockStyle | undefined, text?: TextKind): CSSPr
     ...(style.tableHeader ? { "--layout-table-header": style.tableHeader, "--layout-table-header-text": readableText(style.tableHeader) } : {}),
     ...buttonVars(style),
   };
+  Object.assign(vars, darkVars(style, vars));
   return Object.keys(vars).length ? (vars as CSSProperties) : undefined;
+}
+
+const isHex = (value: string | undefined): value is string => Boolean(value && /^#[0-9a-f]{6}$/i.test(value));
+
+// Dark mode (FLOW-816): the Dark twin of each colour the Admin picked, named
+// <variable>-dark. globals.css swaps each in while Dark is on; Light and paper
+// use the colours as picked.
+function darkVars(style: BlockStyle, vars: Record<string, string | undefined>): Record<string, string> {
+  const dark: Record<string, string> = {};
+  const bg = style.background ? darkFill(style.background) : undefined;
+  const page = bg ?? DARK_SURFACE;
+  if (bg) dark["--layout-bg-dark"] = bg;
+  if (style.text) dark["--layout-text-dark"] = darkText(style.text, page);
+  if (isHex(style.border)) dark["--layout-border-dark"] = darkAccent(style.border);
+  const accent = style.accent ? darkBand(style.accent) : undefined;
+  if (accent && style.accent) Object.assign(dark, { "--layout-accent-dark": accent, "--layout-accent-text-dark": darkWordsOn(accent) });
+  // An Oreo title sits on the band; any other title on the card.
+  if (style.titleColor) dark["--layout-title-dark"] = darkText(style.titleColor, style.preset === "oreo" && accent ? accent : page);
+  if (style.tableHeader) {
+    const header = darkFill(style.tableHeader);
+    Object.assign(dark, { "--layout-table-header-dark": header, "--layout-table-header-text-dark": darkWordsOn(header) });
+  }
+  if (isHex(vars["--font-highlight"])) dark["--font-highlight-dark"] = darkFill(vars["--font-highlight"]);
+  if (style.buttonFill) dark["--button-color-dark"] = darkText(style.buttonFill, page);
+  const fill = vars["--button-fill"];
+  if (isHex(fill)) {
+    const darkButton = darkFill(fill);
+    Object.assign(dark, { "--button-fill-dark": darkButton, "--button-fill-hover-dark": darker(darkButton), "--button-text-dark": darkWordsOn(darkButton, style.buttonText) });
+  } else if (isHex(vars["--button-text"])) dark["--button-text-dark"] = darkText(vars["--button-text"], page);
+  if (isHex(vars["--button-border"])) dark["--button-border-dark"] = darkAccent(vars["--button-border"]);
+  return dark;
 }
 // FLOW-547: the card's padding per edge, so an Oreo title band reaches the edges.
 function padEdges(style: BlockStyle) {

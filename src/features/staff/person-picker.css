@@ -110,7 +110,7 @@
 .person-picker-typed {
   padding: 6px 4px 2px;
   border-top: 1px solid var(--border);
-  color: var(--primary);
+  color: var(--primary-text);
   font-size: 0.85rem;
   cursor: pointer;
 }

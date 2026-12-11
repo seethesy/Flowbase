@@ -84,7 +84,7 @@ button.pill[aria-pressed="true"], .pill.is-on { --pill-bg: var(--sidebar); --pil
 .fb-select-option.is-active { background: var(--soft); }
 .fb-select-option.is-selected { font-weight: 600; }
 .fb-select-option[aria-disabled="true"] { cursor: not-allowed; opacity: 0.45; }
-.fb-select-option__check { flex: none; color: var(--primary); }
+.fb-select-option__check { flex: none; color: var(--primary-text); }
 /* FLOW-332: options with a rounded-square checkbox on the left (multiple-choice filters). */
 .fb-select-option--checkbox { justify-content: flex-start; }
 .fb-select-option--checkbox.is-selected { font-weight: inherit; }
@@ -268,7 +268,7 @@ strong {
    on it 7.2:1), hover and pressed #8a1829 (9.4:1); disabled keeps 7.7:1
    instead of fading (button:disabled). */
 .btn-danger {
-  background: var(--error);
+  background: var(--danger-fill);
   color: var(--on-fill);
 }
 .btn-danger:hover:not(:disabled),
@@ -460,7 +460,7 @@ strong {
   color: var(--text);
 }
 .section-tabs a.active {
-  color: var(--primary);
+  color: var(--primary-text);
   border-color: var(--primary);
   font-weight: 600;
 }
@@ -557,7 +557,7 @@ strong {
   text-overflow: ellipsis;
 }
 .breadcrumbs a:hover {
-  color: var(--primary);
+  color: var(--primary-text);
 }
 .header-right {
   display: flex;
@@ -831,7 +831,7 @@ strong {
   border-bottom: 0;
 }
 .text-link {
-  color: var(--primary);
+  color: var(--primary-text);
   font-size: 10px;
   display: inline-flex;
   align-items: center;
@@ -974,7 +974,7 @@ td[data-actions] > * {
   align-items: center;
   justify-content: space-between;
   font-size: 10px;
-  color: var(--primary);
+  color: var(--primary-text);
   margin-top: 17px;
 }
 .event-date span {
@@ -1197,7 +1197,7 @@ td[data-actions] > * {
   padding: 4px 2px;
   border: 0;
   background: none;
-  color: var(--primary);
+  color: var(--primary-text);
   font-size: 12px;
   font-weight: 500;
   cursor: pointer;
@@ -1219,7 +1219,7 @@ td[data-actions] > * {
 .filter-row-actions .live-copy-error, .filter-row-actions .error-message { flex-basis: 100%; text-align: right; }
 .saved-views { display: inline-flex; align-items: center; gap: 2px; }
 .saved-views__delete { padding: 6px; }
-.fb-select.is-filtering { border-color: var(--primary); background: var(--soft); color: var(--primary-hover); }
+.fb-select.is-filtering { border-color: var(--primary); background: var(--soft); color: var(--primary-text-strong); }
 .result-count {
   margin-left: auto;
   font-size: 11px;
@@ -1360,7 +1360,7 @@ tbody tr.table-row-openable {
   gap: 4px;
 }
 .table-link:hover {
-  color: var(--primary);
+  color: var(--primary-text);
   text-decoration: underline;
 }
 .table-edit-trigger {
@@ -1527,7 +1527,7 @@ tbody tr.table-row-openable {
   color: var(--muted);
 }
 .back-link:hover {
-  color: var(--primary);
+  color: var(--primary-text);
 }
 .tabs {
   display: flex;
@@ -1544,7 +1544,7 @@ tbody tr.table-row-openable {
   color: var(--muted);
 }
 .tabs > button[aria-selected="true"] {
-  color: var(--primary);
+  color: var(--primary-text);
   border-color: var(--primary);
   font-weight: 600;
 }
@@ -1878,7 +1878,7 @@ tbody tr.table-row-openable {
 }
 /* FLOW-601: a link beside the back arrow (Operations, Open event), after a dot. */
 .page-top-row-actions { margin-left: 8px; font-size: 13px; }
-.page-top-row-actions a { color: var(--primary); }
+.page-top-row-actions a { color: var(--primary-text); }
 .page-top-row-actions::before { content: "·"; margin-right: 8px; color: var(--muted); }
 .page-top-row > .fold-all, .fold-all-corner > .fold-all { position: absolute; right: 0; top: 50%; transform: translateY(-50%); }
 .fold-all-corner { position: relative; height: 0; }
@@ -2012,7 +2012,7 @@ dl > div > dd,
 }
 .view-toggle .btn-primary {
   background: var(--view-toggle-active-bg);
-  color: var(--primary);
+  color: var(--primary-text);
 }
 .kanban-heading > div {
   display: flex;
@@ -2806,7 +2806,7 @@ input.round-check:disabled {
   list-style: lower-alpha;
 }
 .rich-text a {
-  color: var(--primary);
+  color: var(--primary-text);
   text-decoration: underline;
 }
 .rich-text ul[data-type="taskList"] {
@@ -3057,7 +3057,7 @@ input.round-check:disabled {
 }
 .live-edit-toggle:hover,
 .live-edit-toggle:focus-visible {
-  color: var(--primary);
+  color: var(--primary-text);
   background: var(--primary-soft);
 }
 .live-edit-controls {
@@ -3234,7 +3234,7 @@ input.round-check:disabled {
   border-radius: 999px;
   background: var(--soft);
   border: 1px solid var(--live-copy-chip-border);
-  color: var(--primary-hover);
+  color: var(--primary-text-strong);
   font-size: 0.86em;
   line-height: 1.5;
   white-space: nowrap;
@@ -3259,7 +3259,7 @@ input.round-check:disabled {
   border: 0;
   background: none;
   padding: 0;
-  color: var(--primary);
+  color: var(--primary-text);
   font-size: 12px;
   cursor: pointer;
 }
@@ -4231,7 +4231,7 @@ tbody tr.is-selected:hover td { background: var(--row-selected-hover-bg); }
   justify-self: start;
   border: 0;
   background: none;
-  color: var(--primary);
+  color: var(--primary-text);
 }
 .layout-style-choice legend {
   width: 100%;
@@ -4440,7 +4440,7 @@ tbody tr.is-selected:hover td { background: var(--row-selected-hover-bg); }
   border: 0;
   background: none;
   padding: 2px 0;
-  color: var(--primary);
+  color: var(--primary-text);
   font-size: 12px;
   cursor: pointer;
 }
@@ -4712,7 +4712,7 @@ button.layout-header-style { padding: 2px; border: 0; background: none; color: v
   font-size: var(--button-font);
 }
 button.layout-delete--permanent { padding: 2px 8px; border: 1px solid var(--error); border-radius: 6px; background: var(--surface); font-size: 12px; cursor: pointer; }
-button.layout-delete--permanent:hover { background: var(--error); color: var(--on-fill); }
+button.layout-delete--permanent:hover { background: var(--danger-fill); color: var(--on-fill); }
 button.layout-action-hide,
 button.layout-box-remove { color: var(--info); }
 .btn-outline.layout-btn-accent { border-color: var(--info); color: var(--info); }
@@ -4763,7 +4763,7 @@ button.layout-box-remove { color: var(--info); }
 }
 .layout-preset-oreo :is(.panel, .dashboard-card, section) > :is(.section-heading, .panel-heading, .layout-header, .layout-header-styled) :is(h2, h3, a, span, .section-fold),
 .layout-preset-oreo :is(.panel, .dashboard-card, section) > .block-heading-wrap > .block-heading {
-  color: var(--on-fill);
+  color: var(--layout-accent-text, var(--on-fill));
 }
 /* The title's own color (FLOW-547 Title section) wins over the preset's. */
 .layout-styled-title :is(.section-heading, .panel-heading) :is(h2, h3),
@@ -4805,7 +4805,7 @@ button.layout-box-remove { color: var(--info); }
 }
 :where(.layout-organizer-table.layout-preset-oreo) thead th {
   background: var(--layout-accent, var(--primary));
-  color: var(--on-fill);
+  color: var(--layout-accent-text, var(--on-fill));
 }
 :where(.layout-organizer-table.layout-preset-oreo) thead th :is(button, span, svg) { color: inherit; }
 
@@ -5185,7 +5185,7 @@ button.layout-box-remove { color: var(--info); }
   border: 1px solid transparent;
   border-radius: 6px;
   background: none;
-  color: var(--editor);
+  color: var(--editor-text);
   font-size: 12px;
   cursor: pointer;
 }
@@ -5241,7 +5241,7 @@ button.layout-box-remove { color: var(--info); }
    "Check before saving" line. */
 .editor-unsaved {
   font-size: 12px;
-  color: var(--editor);
+  color: var(--editor-text);
   white-space: nowrap;
 }
 .editor-draft {
@@ -5317,7 +5317,7 @@ button.layout-box-remove { color: var(--info); }
   cursor: pointer;
 }
 .editor-panel-tab[aria-selected="true"] {
-  color: var(--editor);
+  color: var(--editor-text);
   border-bottom-color: var(--editor);
 }
 .editor-panel-float {
@@ -5339,7 +5339,7 @@ button.layout-box-remove { color: var(--info); }
   margin: 0 0 8px;
   font-size: 14px;
   font-weight: 600;
-  color: var(--editor);
+  color: var(--editor-text);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -5366,7 +5366,7 @@ button.layout-box-remove { color: var(--info); }
 .editor-zoom-button[aria-pressed="true"],
 .editor-zoom-button:hover {
   background: var(--editor-soft);
-  color: var(--editor);
+  color: var(--editor-text);
 }
 .editor-zoom-level {
   min-width: 40px;
@@ -5376,7 +5376,7 @@ button.layout-box-remove { color: var(--info); }
 }
 .editor-top-row .editor-icon-button[aria-pressed="true"] {
   background: var(--editor-soft);
-  color: var(--editor);
+  color: var(--editor-text);
 }
 /* The docked panel's inner (right) edge resizes it (FLOW-576). */
 .editor-dock-resize {
@@ -5510,7 +5510,7 @@ html:has(body.workspace-dock) {
   background: var(--primary);
 }
 .grid-map-gap[data-drop-target="refused"] {
-  background: var(--error);
+  background: var(--danger-fill);
 }
 .grid-map-line {
   display: flex;
@@ -5529,7 +5529,7 @@ html:has(body.workspace-dock) {
 }
 .grid-map-line.is-active .grid-map-row-label {
   border-color: var(--editor);
-  color: var(--editor);
+  color: var(--editor-text);
 }
 .grid-map-row,
 .grid-map-subrow {
@@ -5642,7 +5642,7 @@ html:has(body.workspace-dock) {
 }
 .layout-inspector-tablist button[aria-selected="true"] {
   border-color: var(--editor);
-  color: var(--editor);
+  color: var(--editor-text);
 }
 .layout-inspector-panel {
   display: flex;
@@ -5674,7 +5674,7 @@ html:has(body.workspace-dock) {
   border: 1px solid var(--editor);
   border-radius: 6px;
   background: none;
-  color: var(--editor);
+  color: var(--editor-text);
   cursor: pointer;
 }
 
@@ -5903,7 +5903,7 @@ html:has(body.workspace-dock) {
   padding: 0 6px;
   border-radius: 0 0 6px 6px;
   background: var(--editor-soft);
-  color: var(--editor);
+  color: var(--editor-text);
   font-size: 10px;
   pointer-events: none;
 }
@@ -5931,7 +5931,7 @@ html:has(body.workspace-dock) {
   padding: 0 6px;
   border-radius: 6px;
   background: var(--editor-soft);
-  color: var(--editor);
+  color: var(--editor-text);
   font-size: 10px;
   font-weight: 700;
   cursor: help;
@@ -6092,7 +6092,7 @@ th[data-align="right"] .layout-column-selectable { justify-content: flex-end; }
 .layout-select-tag {
   display: inline-block;
   margin-bottom: 2px;
-  color: var(--editor);
+  color: var(--editor-text);
   font-size: 11px;
   font-weight: 600;
 }
@@ -6447,7 +6447,7 @@ button.layout-delete.layout-delete--words {
 .editor-menu-add {
   border: 0;
   background: transparent;
-  color: var(--editor);
+  color: var(--editor-text);
   cursor: pointer;
   padding: 2px 18px;
   font: inherit;
@@ -6574,7 +6574,7 @@ button.layout-delete.layout-delete--words {
   border: 1px dashed var(--editor);
   border-radius: 6px;
   background: var(--editor-soft);
-  color: var(--editor);
+  color: var(--editor-text);
   font-size: 11px;
   pointer-events: none;
   z-index: var(--z-page-tag);
@@ -6643,7 +6643,7 @@ button.layout-delete.layout-delete--words {
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--surface);
-  color: var(--editor);
+  color: var(--editor-text);
   font-weight: 600;
   font-size: 13px;
   cursor: pointer;
@@ -6707,7 +6707,7 @@ button.layout-delete.layout-delete--words {
 }
 .editor-page-item[aria-checked="true"] {
   font-weight: 600;
-  color: var(--editor);
+  color: var(--editor-text);
 }
 .editor-page-check {
   display: inline-flex;
@@ -6923,7 +6923,7 @@ button.layout-delete.layout-delete--words {
   border: 0;
   border-radius: 6px;
   background: none;
-  color: var(--editor);
+  color: var(--editor-text);
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
@@ -7039,4 +7039,29 @@ button.layout-delete.layout-delete--words {
   display: inline-flex;
   flex-direction: column;
   gap: 4px;
+}
+
+/* Dark mode (FLOW-816): colours an Admin picked in the live editor keep their
+   hue in Dark. styleVars (src/app/live-edit/layout-style-view.ts) writes a Dark
+   twin of each next to it (shared/dark-colors.ts); while Dark is on the twin
+   replaces it. !important because the picked colour is an inline style. */
+@media screen {
+  :root[data-theme="dark"] [style*="--layout-bg-dark:"] { --layout-bg: var(--layout-bg-dark) !important; }
+  :root[data-theme="dark"] [style*="--layout-text-dark:"] { --layout-text: var(--layout-text-dark) !important; }
+  :root[data-theme="dark"] [style*="--layout-border-dark:"] { --layout-border: var(--layout-border-dark) !important; }
+  :root[data-theme="dark"] [style*="--layout-accent-dark:"] { --layout-accent: var(--layout-accent-dark) !important; }
+  :root[data-theme="dark"] [style*="--layout-accent-text-dark:"] { --layout-accent-text: var(--layout-accent-text-dark) !important; }
+  :root[data-theme="dark"] [style*="--layout-title-dark:"] { --layout-title: var(--layout-title-dark) !important; }
+  :root[data-theme="dark"] [style*="--layout-table-header-dark:"] { --layout-table-header: var(--layout-table-header-dark) !important; }
+  :root[data-theme="dark"] [style*="--layout-table-header-text-dark:"] { --layout-table-header-text: var(--layout-table-header-text-dark) !important; }
+  :root[data-theme="dark"] [style*="--font-highlight-dark:"] { --font-highlight: var(--font-highlight-dark) !important; }
+  :root[data-theme="dark"] [style*="--button-color-dark:"] { --button-color: var(--button-color-dark) !important; }
+  :root[data-theme="dark"] [style*="--button-fill-dark:"] { --button-fill: var(--button-fill-dark) !important; }
+  :root[data-theme="dark"] [style*="--button-fill-hover-dark:"] { --button-fill-hover: var(--button-fill-hover-dark) !important; }
+  :root[data-theme="dark"] [style*="--button-text-dark:"] { --button-text: var(--button-text-dark) !important; }
+  :root[data-theme="dark"] [style*="--button-border-dark:"] { --button-border: var(--button-border-dark) !important; }
+  /* Recharts draws its axes, grid and tooltip in fixed greys. */
+  :root[data-theme="dark"] .recharts-cartesian-axis-tick-value { fill: var(--muted); }
+  :root[data-theme="dark"] .recharts-cartesian-grid line { stroke: var(--border); }
+  :root[data-theme="dark"] .recharts-default-tooltip { background: var(--surface) !important; border-color: var(--border) !important; }
 }

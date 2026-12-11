@@ -294,3 +294,14 @@
     white-space: nowrap;
   }
 }
+/* Dark mode (FLOW-816): FullCalendar's own colours follow the app's tokens. */
+:root[data-theme="dark"] .fc {
+  --fc-border-color: var(--border);
+  --fc-page-bg-color: var(--surface);
+  --fc-neutral-bg-color: var(--soft);
+  --fc-neutral-text-color: var(--muted);
+  --fc-list-event-hover-bg-color: var(--table-row-hover);
+  --fc-more-link-bg-color: var(--soft);
+  --fc-non-business-color: var(--hover-tint);
+  --fc-highlight-color: var(--primary-soft-strong);
+}

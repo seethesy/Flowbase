@@ -82,7 +82,7 @@ Every area keeps the same folder name in `src/features/`, `worker/routes/`, `wor
 - `worker/routes/settings/`: admin, copy, deletions, document-templates, email-templates, imports, layout-palette, layout, permissions, roles, settings, users
 - `worker/records/settings/`: archive, connections, copy, deleted, deletions, document-templates, email-templates, field-availability, import-event-owners, import-events, import-leads, imports, layout-palette, layout, nav-visibility, navigation-layout, permissions, purge, settings, system-health, usage, users
 - Also owns: `src/services/deletions.ts`, `src/services/import-files.ts`, `src/services/imports.ts`, `src/services/layout.ts`, `src/services/settings.ts`, `src/services/users.ts`, `shared/audit.ts`, `shared/copy.ts`, `shared/deletions.ts`, `shared/import-event-owners.ts`, `shared/import-events.ts`, `shared/import-file-match.ts`, `shared/import-recipes.ts`, `shared/imports.ts`, `shared/layout-deletion.ts`, `shared/layout-editability.ts`, `shared/settings-tabs.ts`, `shared/connections.ts`, `shared/system-health.ts`, `shared/backup-runs.ts`, `shared/navigation-layout.ts`, `shared/navigation-layout-schema.ts`, `shared/layout-palette.ts`, `shared/card-presets.ts`, `shared/table-filters.ts`, `shared/layout.ts`, `shared/live-edit-orphans.ts`, `shared/live-edit-renames.ts`, `shared/nav-visibility-schema.ts`, `shared/nav-visibility.ts`, `shared/glance.ts`, `shared/page-grid.ts`, `shared/page-grid-v4.ts`, `shared/grid-tracks.ts`, `shared/page-grid-edit.ts`, `shared/grid-tracks-edit.ts`, `shared/multi-select.ts`, `shared/organizer-grid.ts`, `shared/fold-placement.ts`, `shared/card-source.ts`, `shared/show-when.ts`, `shared/role-permissions.ts`, `shared/settings.ts`, `shared/users.ts`, `shared/field-availability.ts`, `src/services/field-availability.ts`, `src/services/document-templates.ts`, `shared/document-template.ts`
-- Tests: `tests/settings/` (86), `tests/db/settings/` (26), `tests/e2e/settings/` (70)
+- Tests: `tests/settings/` (86), `tests/db/settings/` (26), `tests/e2e/settings/` (71)
 
 ### staff
 
@@ -109,11 +109,11 @@ App-wide code every area uses. Changes here run the full Playwright suite.
 - `src/features/common/`: attachments, communications, email-draft, forms, list-fields, upload-error
 - `worker/routes/core/`: records
 - `worker/records/core/`: paging, sync, text-search
-- `src/app/`: App, appUpdate, auth, back-state, copy, last-record, liveUpdates, nav-icons, navigation-settings, navigation-trail, navigation, optimistic, paging, permissions, queryAreas, queryClient, role-manager, roles-permissions, router, store, unsavedEdits, useActivityTracking, useOpenFor, useResource, live-edit/
+- `src/app/`: App, appUpdate, appearance, auth, back-state, copy, last-record, liveUpdates, nav-icons, navigation-settings, navigation-trail, navigation, optimistic, paging, permissions, queryAreas, queryClient, role-manager, roles-permissions, router, store, unsavedEdits, useActivityTracking, useOpenFor, useResource, live-edit/
 - `src/components/shared/`: auto-grow-textarea, card-fold, column-settings, date-time-cell, dialog, email-text, empty-box, error-text, index, loading, no-access, page-size, record-bubble, record-edit, row-delete, row-link, row-open, screen-scale, table-pager, table-scroll, table-search, table-selection-ui, table-selection, table-widths, time-input, upload-drop-zone, use-phone
 - `src/components/ui/`: Dropdown, button, people-picker, round-check, segmented-control, status-pill
 - Also: `src/app/live-edit/`, `src/components/`, `worker/*.ts`, `worker/db/`, `shared/generated/`
-- Tests: `tests/core/` (71), `tests/worker/` (57), `tests/e2e/core/` (24)
+- Tests: `tests/core/` (74), `tests/worker/` (57), `tests/e2e/core/` (24)
 
 Table files not named after an area: `worker/db/schema/access.ts`, `worker/db/schema/associated-items.ts`, `worker/db/schema/common.ts`, `worker/db/schema/marketing.ts`, `worker/db/schema/messages.ts`, `worker/db/schema/platform.ts`. Search `worker/db/schema/` for a table's `pgTable("name"`.
 
@@ -300,5 +300,5 @@ Paths in `src/app/router.tsx` (hash routes: `/#/leads`), in route order. `:id` i
 
 Shared by several areas, or app-wide. Changing one runs the full Playwright suite in CI. A new file that belongs to one area goes into that area's `paths` in `tests/e2e/areas.json`.
 
-- `shared/`: `shared/access.ts`, `shared/api.ts`, `shared/associated-items.ts`, `shared/beo-from-proposal.ts`, `shared/beo-import.ts`, `shared/contrast.ts`, `shared/drinks.ts`, `shared/email-templates.ts`, `shared/event-cards.ts`, `shared/nav-icon-names.ts`, `shared/organizers.ts`, `shared/page-defaults.ts`, `shared/phone.ts`, `shared/policy.ts`, `shared/realtime.ts`, `shared/record-picker.ts`, `shared/records.ts`, `shared/role-manager.ts`, `shared/schema-primitives.ts`, `shared/text-search.ts` (app-wide), `shared/text-style.ts`, `shared/time.ts`, `shared/units.ts`, `shared/version.ts`, `shared/visibility.ts`
+- `shared/`: `shared/access.ts`, `shared/api.ts`, `shared/appearance.ts`, `shared/associated-items.ts`, `shared/beo-from-proposal.ts`, `shared/beo-import.ts`, `shared/contrast.ts`, `shared/dark-colors.ts`, `shared/drinks.ts`, `shared/email-templates.ts`, `shared/event-cards.ts`, `shared/nav-icon-names.ts`, `shared/organizers.ts`, `shared/page-defaults.ts`, `shared/phone.ts`, `shared/policy.ts`, `shared/realtime.ts`, `shared/record-picker.ts`, `shared/records.ts`, `shared/role-manager.ts`, `shared/schema-primitives.ts`, `shared/text-search.ts` (app-wide), `shared/text-style.ts`, `shared/time.ts`, `shared/units.ts`, `shared/version.ts`, `shared/visibility.ts`
 - `src/services/`: `src/services/api.ts`, `src/services/associated-items.ts`, `src/services/auth.ts`, `src/services/core.ts` (app-wide), `src/services/csv.ts`, `src/services/email-templates.ts`, `src/services/leads-financials.ts`, `src/services/records.ts`, `src/services/roles.ts`

@@ -21,7 +21,7 @@
   border: 1px solid var(--border); border-radius: 999px; background: var(--surface);
   color: var(--text); font-size: 0.8125rem; text-decoration: none; white-space: nowrap;
 }
-.channel-chip:is(a):hover { border-color: var(--primary); color: var(--primary); }
+.channel-chip:is(a):hover { border-color: var(--primary); color: var(--primary-text); }
 .channel-chip small { color: var(--muted); }
 .channel-chip--largest { font-weight: 600; }
 
@@ -30,7 +30,7 @@
 .influencer-photo, .influencer-photo--placeholder {
   flex: 0 0 auto; width: 96px; height: 96px; border: 1px solid var(--border); border-radius: 50%; object-fit: cover; background: var(--soft);
 }
-.influencer-photo--placeholder { display: grid; place-items: center; color: var(--primary); font-size: 1.75rem; font-weight: 600; }
+.influencer-photo--placeholder { display: grid; place-items: center; color: var(--primary-text); font-size: 1.75rem; font-weight: 600; }
 .influencer-profile__body { display: grid; gap: 8px; flex: 1 1 240px; min-width: 0; }
 .influencer-profile__body p { margin: 0; white-space: pre-wrap; }
 .influencer-profile__meta { color: var(--muted); }

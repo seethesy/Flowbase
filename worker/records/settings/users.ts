@@ -8,6 +8,7 @@ import {
 } from "../../../shared/users";
 import { activeRoleKeys, isBuiltinRole, roles as builtinRoles, type Actor, type Role } from "../../../shared/access";
 import type { Db } from "../../db/client";
+import { toAppearance, type Appearance, type AppearanceSetting } from "../../../shared/appearance";
 import { roleRecords, users } from "../../db/schema";
 import { ApiError, notFound } from "../../hono";
 import { emitDomainEvent } from "../../jobs/queue";
@@ -218,6 +219,22 @@ export async function dismissVersionNotice(db: Db, actor: Actor, version: string
     .set({ seenVersion: version, updatedAt: sql`${users.updatedAt}` })
     .where(eq(users.id, actor.userId));
   return { seenVersion: version };
+}
+
+// How Flowbase looks for the signed-in person (FLOW-816): Light, Dark or
+// Match my device, on their user so it follows them to every device. Their own
+// record only; it leaves updated_at alone so no staff edit goes stale.
+export async function userAppearance(db: Db, actor: Actor): Promise<AppearanceSetting> {
+  const [row] = await db.select({ appearance: users.appearance }).from(users).where(eq(users.id, actor.userId));
+  return { appearance: toAppearance(row?.appearance) };
+}
+
+export async function saveAppearance(db: Db, actor: Actor, appearance: Appearance): Promise<AppearanceSetting> {
+  await db
+    .update(users)
+    .set({ appearance, updatedAt: sql`${users.updatedAt}` })
+    .where(eq(users.id, actor.userId));
+  return { appearance };
 }
 
 export async function dismissTrackingNotice(db: Db, actor: Actor): Promise<{ seen: boolean }> {

@@ -42,11 +42,13 @@ describe("layer scale (AC3)", () => {
 });
 
 describe("design tokens", () => {
+  // FLOW-816: the light values (also paper's, .theme-light) and the Dark ones.
   it("tokens.css is only declarations once comments are removed (a stray */ drops the whole block)", () => {
     const body = tokens.replace(/\/\*[\s\S]*?\*\//g, "").trim();
-    expect(body.startsWith(":root {") && body.endsWith("}")).toBe(true);
-    const leftovers = body.slice(":root {".length, -1).split(";").map((part) => part.trim()).filter(Boolean)
-      .filter((part) => !/^--[a-z0-9_-]+:\s*\S/.test(part));
+    const blocks = body.match(/^:root,\s*\.theme-light \{([^{}]*)\}\s*@media screen \{\s*:root\[data-theme="dark"\] \{([^{}]*)\}\s*:where\(:root\[data-theme="dark"\] \.theme-light\) \{([^{}]*)\}\s*\}$/);
+    expect(blocks).not.toBeNull();
+    const leftovers = blocks!.slice(1, 3).flatMap((block) => block.split(";")).map((part) => part.trim()).filter(Boolean)
+      .filter((part) => !/^--[a-z0-9_-]+:\s*\S/.test(part) && part !== "color-scheme: dark");
     expect(leftovers).toEqual([]);
   });
 

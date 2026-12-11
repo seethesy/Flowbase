@@ -133,7 +133,7 @@
   flex-shrink: 0;
   border-radius: 50%;
   background: var(--soft);
-  color: var(--primary);
+  color: var(--primary-text);
   font-size: 12px;
   font-weight: 700;
 }
@@ -359,7 +359,7 @@
 }
 .messages-item-actions button:hover,
 .messages-read-by:hover {
-  color: var(--primary);
+  color: var(--primary-text);
   text-decoration: underline;
 }
 .messages-edit {
@@ -468,7 +468,7 @@
 .emoji-tabs button.is-active {
   border-color: var(--primary);
   background: var(--record-bubble-bg);
-  color: var(--primary);
+  color: var(--primary-text);
 }
 .emoji-grid {
   display: grid;

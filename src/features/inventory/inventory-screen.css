@@ -63,10 +63,10 @@
   border-bottom: 2px solid transparent;
 }
 .order-tab:hover {
-  color: var(--primary);
+  color: var(--primary-text);
 }
 .order-tab.is-current {
-  color: var(--primary);
+  color: var(--primary-text);
   border-color: var(--primary);
   font-weight: 600;
 }

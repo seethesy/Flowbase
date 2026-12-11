@@ -10,7 +10,10 @@ import { ErrorBoundary } from "@sentry/react";
 import { initializeObservability } from "./observability";
 import { registerSW } from "virtual:pwa-register";
 import { startAppUpdates } from "./app/appUpdate";
+import { startAppearance } from "./app/appearance";
 initializeObservability();
+// Light, Dark or Match my device (FLOW-816); public/theme.js painted it first.
+startAppearance();
 // Offline BEO service worker (FLOW-150) and new-version updates (FLOW-325).
 startAppUpdates(registerSW);
 ReactDOM.createRoot(document.getElementById("root")!).render(

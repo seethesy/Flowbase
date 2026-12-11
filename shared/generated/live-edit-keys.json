@@ -3998,6 +3998,11 @@
     "settings-fields.table.column.available": [],
     "settings-fields.table.column.field": [],
     "settings-fields.table.required": [],
+    "settings.appearance.dark": [],
+    "settings.appearance.hint": [],
+    "settings.appearance.light": [],
+    "settings.appearance.system": [],
+    "settings.appearance.title": [],
     "settings.company-settings.address": [],
     "settings.company-settings.company-email": [],
     "settings.company-settings.company-name": [],
@@ -6173,6 +6178,7 @@
     },
     "settings.notifications": {
       "blocks": [
+        "appearance",
         "email-settings",
         "google-calendar"
       ],
