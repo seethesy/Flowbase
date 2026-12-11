@@ -1549,6 +1549,8 @@
     "events.internal-switch.hint": [],
     "events.internal-switch.label": [],
     "events.internal-tag": [],
+    "events.marketing-switch.hint": [],
+    "events.marketing-switch.label": [],
     "events.navigation.operations": [],
     "events.new-event.address-hint": [],
     "events.new-event.all-filled": [],
@@ -1599,6 +1601,11 @@
       "filled",
       "total"
     ],
+    "events.poster.empty": [],
+    "events.poster.pick.placeholder": [],
+    "events.poster.remove": [],
+    "events.poster.title": [],
+    "events.poster.upload": [],
     "events.quick-client.add-anyway": [],
     "events.quick-client.add-client": [],
     "events.quick-client.cancel": [],
@@ -2738,16 +2745,76 @@
       "label"
     ],
     "marketing-area.analytics.title": [],
-    "marketing-area.events.empty": [],
     "marketing-area.events.title": [],
     "marketing-area.influencers.title": [],
-    "marketing-area.orders.empty": [],
     "marketing-area.orders.title": [],
-    "marketing-area.partners.empty": [],
     "marketing-area.partners.title": [],
     "marketing-area.seo.title": [],
     "marketing-area.socials.title": [],
     "marketing-area.website.title": [],
+    "marketing-events.count": [
+      "count"
+    ],
+    "marketing-events.empty": [],
+    "marketing-events.empty-hint": [],
+    "marketing-events.from": [],
+    "marketing-events.label": [],
+    "marketing-events.menu.add": [],
+    "marketing-events.menu.dishes": [
+      "count"
+    ],
+    "marketing-events.new-event": [],
+    "marketing-events.poster.alt": [],
+    "marketing-events.schedule.add": [],
+    "marketing-events.schedule.entries": [
+      "count"
+    ],
+    "marketing-events.show-past": [],
+    "marketing-events.to": [],
+    "marketing-orders.add": [],
+    "marketing-orders.archive.body": [],
+    "marketing-orders.archive.confirm": [],
+    "marketing-orders.archive.title": [],
+    "marketing-orders.count": [
+      "count"
+    ],
+    "marketing-orders.empty": [],
+    "marketing-orders.empty-hint": [],
+    "marketing-orders.form.add": [],
+    "marketing-orders.form.add-title": [],
+    "marketing-orders.form.archive": [],
+    "marketing-orders.form.cancel": [],
+    "marketing-orders.form.cost": [],
+    "marketing-orders.form.description": [],
+    "marketing-orders.form.edit-title": [],
+    "marketing-orders.form.notes": [],
+    "marketing-orders.form.ordered-from": [],
+    "marketing-orders.form.pickup-by": [],
+    "marketing-orders.form.pickup-by.none": [],
+    "marketing-orders.form.pickup-date": [],
+    "marketing-orders.form.placed-on": [],
+    "marketing-orders.form.save": [],
+    "marketing-orders.form.status": [],
+    "marketing-orders.form.title": [],
+    "marketing-orders.form.title.placeholder": [],
+    "marketing-orders.form.tracking": [],
+    "marketing-orders.label": [],
+    "marketing-orders.placed": [],
+    "marketing-orders.show-archived": [],
+    "marketing-orders.view.close": [],
+    "marketing-orders.view.event": [],
+    "marketing-orders.view.picked-up": [],
+    "marketing-partners.add": [],
+    "marketing-partners.count": [
+      "count"
+    ],
+    "marketing-partners.count-more": [
+      "count"
+    ],
+    "marketing-partners.empty": [],
+    "marketing-partners.empty-hint": [],
+    "marketing-partners.label": [],
+    "marketing-partners.search.placeholder": [],
     "marketing-socials.add-link": [],
     "marketing-socials.custom-name.placeholder": [],
     "marketing-socials.custom.add": [],
@@ -5107,6 +5174,9 @@
     "users.user-list.send-invite": [],
     "users.user-list.staff-access": [],
     "users.user-list.unable-to-load-users": [],
+    "vendors.handles.add": [],
+    "vendors.handles.placeholder": [],
+    "vendors.handles.remove": [],
     "vendors.vendor-detail.account-number": [],
     "vendors.vendor-detail.all-vendors": [],
     "vendors.vendor-detail.archive": [],
@@ -5116,6 +5186,7 @@
     "vendors.vendor-detail.delivery-days": [],
     "vendors.vendor-detail.items-they-supply": [],
     "vendors.vendor-detail.lead-time": [],
+    "vendors.vendor-detail.marketing": [],
     "vendors.vendor-detail.minimum-order": [],
     "vendors.vendor-detail.no-access": [],
     "vendors.vendor-detail.no-contacts-yet": [],
@@ -5139,7 +5210,9 @@
     "vendors.vendor-form.contacts": [],
     "vendors.vendor-form.delivery-days": [],
     "vendors.vendor-form.edit-vendor": [],
+    "vendors.vendor-form.handles": [],
     "vendors.vendor-form.lead-time-days": [],
+    "vendors.vendor-form.marketing-status": [],
     "vendors.vendor-form.minimum-order": [],
     "vendors.vendor-form.name": [],
     "vendors.vendor-form.new-vendor": [],
@@ -5256,6 +5329,7 @@
     "labels.cost-source.",
     "labels.deletable-entity.",
     "labels.document-type.",
+    "labels.handle-platform.",
     "labels.hold-status.",
     "labels.import-new-lead.",
     "labels.import-outcome.",
@@ -5267,6 +5341,7 @@
     "labels.lead-duplicate-reason.",
     "labels.lead-warning.",
     "labels.line-cost-source.",
+    "labels.marketing-order-status.",
     "labels.menu-filter.",
     "labels.menu-kind.",
     "labels.movement-type.",
@@ -5292,14 +5367,21 @@
     "labels.time-activity.",
     "labels.timeline-kind.",
     "labels.user-status.",
+    "labels.vendor-marketing-status.",
     "labels.vendor-type.",
     "labels.venue-contact-role.",
     "labels.weekday.",
     "lead-dashboard.lead-dashboard-page.",
     "leads.inbox.column.",
+<<<<<<< HEAD
     "marketing.influencer.events.",
     "marketing.influencers.",
     "marketing.social-leads.",
+=======
+    "marketing.events-table.",
+    "marketing.orders-table.",
+    "marketing.partners-table.",
+>>>>>>> pr/347
     "messages.emoji.group.",
     "notifications.settings.",
     "page-header.",
@@ -5493,6 +5575,7 @@
         "kitchen-menu",
         "misc-pull-list",
         "payments",
+        "poster",
         "production",
         "proposal",
         "rental-pull-list",
@@ -5751,6 +5834,7 @@
     "marketing.events": {
       "blocks": [
         "canva-designs",
+        "events",
         "notes"
       ],
       "fieldCards": []
@@ -5776,7 +5860,8 @@
     "marketing.orders": {
       "blocks": [
         "canva-designs",
-        "notes"
+        "notes",
+        "orders"
       ],
       "fieldCards": []
     },
@@ -5792,7 +5877,8 @@
     "marketing.partners": {
       "blocks": [
         "canva-designs",
-        "notes"
+        "notes",
+        "partners"
       ],
       "fieldCards": []
     },
@@ -6231,7 +6317,8 @@
         "ordering-instructions",
         "vendor-contacts",
         "vendor-facts",
-        "vendor-items"
+        "vendor-items",
+        "vendor-marketing"
       ],
       "fieldCards": [
         "vendor-facts"
@@ -6283,9 +6370,15 @@
     "lead-dashboard.by-source",
     "lead-dashboard.by-status",
     "leads.inbox.table",
+<<<<<<< HEAD
     "marketing.influencer.events",
     "marketing.influencers",
     "marketing.social-leads",
+=======
+    "marketing.events-table",
+    "marketing.orders-table",
+    "marketing.partners-table",
+>>>>>>> pr/347
     "payroll.exceptions",
     "payroll.pay",
     "purchasing.table",

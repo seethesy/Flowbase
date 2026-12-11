@@ -53,7 +53,7 @@ const as = (who: Who) => {
 };
 const admin = as("admin");
 
-const tables = sql`truncate table kitchen_menu_lines, kitchen_menus, recipes, audit_log, event_salespeople, events, users cascade`;
+const tables = sql`truncate table marketing_orders, kitchen_menu_lines, kitchen_menus, recipes, audit_log, event_salespeople, events, users cascade`;
 beforeAll(async () => {
   await migrate(db, { migrationsFolder: "drizzle" });
 });

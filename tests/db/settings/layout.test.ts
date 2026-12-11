@@ -21,7 +21,7 @@ const layout: LayoutDoc = {
 
 beforeAll(async () => { await migrate(db, { migrationsFolder: "drizzle" }); });
 beforeEach(async () => {
-  await db.execute(sql`truncate table ui_layout, audit_log, users cascade`);
+  await db.execute(sql`truncate table marketing_orders, ui_layout, audit_log, users cascade`);
   await db.insert(schema.users).values({
     id: admin.userId, role: "admin",
     email: "layout-admin@example.test", name: "Layout Admin", mobile: "2025551301", status: "active",

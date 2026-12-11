@@ -141,7 +141,8 @@ test("Movies and Other Events open Marketing › Events, which keeps its own not
     await expect(page).toHaveURL(/#\/marketing\/events$/);
     await expect(tabs(page, "Marketing").filter({ hasText: "Events" })).toHaveAttribute("aria-current", "page");
   }
-  await expect(page.getByText("Movie nights and other marketing events will be listed here.")).toBeVisible();
+  // FLOW-790: the tab now holds the events table; empty until an event is flagged.
+  await expect(page.getByText("No marketing events yet")).toBeVisible();
   await page.getByRole("textbox", { name: "Notes" }).fill("Friday movie night: popcorn bar.");
   await page.getByRole("button", { name: "Save notes" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Notes saved." })).toBeVisible();

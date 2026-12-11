@@ -260,6 +260,9 @@ export const eventsApi = {
     ),
   setStatus: (id: string, input: EventTransitionInput) =>
     request(eventSchema, at("events", id, "status"), "POST", input),
+  // FLOW-790: which of the event's files is its poster (null clears it).
+  setPoster: (id: string, attachmentId: string | null) =>
+    request(eventSchema, at("events", id, "poster"), "PUT", { attachmentId }),
   statusHistory: (id: string, cursor?: string) =>
     requestPage(
       eventStatusChangeSchema,

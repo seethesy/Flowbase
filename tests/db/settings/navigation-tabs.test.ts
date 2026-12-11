@@ -55,7 +55,7 @@ beforeAll(async () => {
   await migrate(db, { migrationsFolder: "drizzle" });
 });
 beforeEach(async () => {
-  await db.execute(sql`truncate table ui_layout, ui_copy, notes_docs, role_nav_hidden, audit_log, users cascade`);
+  await db.execute(sql`truncate table marketing_orders, ui_layout, ui_copy, notes_docs, role_nav_hidden, audit_log, users cascade`);
   invalidatePolicy();
   setPolicyMatrix(null);
   await db.insert(schema.users).values({

@@ -13,6 +13,9 @@ import { formatBusinessDate } from "../../../shared/time";
 import { dateTimeLabel } from "../inventory/inventory-labels";
 import { PinnedNoteBlock } from "../notes/notes-pages";
 import { CanvaDesignsCard, SocialButtons } from "./marketing-cards";
+import { MarketingEventsTable } from "./marketing-events";
+import { MarketingPartnersTable } from "./marketing-partners";
+import { MarketingOrdersTable } from "./marketing-orders";
 import "./heading-overview.css";
 
 // The Overview tab that opens the Marketing, Documents and Reports headings
@@ -187,9 +190,10 @@ export function MarketingPartners() {
   return (
     <>
       <PageHeader pageKey="marketing.partners" title={<T id="marketing-area.partners.title">Partners</T>} eyebrow={marketingEyebrow} />
-      <PageGrid pageKey="marketing.partners">
+      <PageGrid pageKey="marketing.partners" columns={{ above: ["partners"], columns: [["notes"], ["canva-designs"]], weights: [2, 1] }}>
+        {/* FLOW-791: the partner vendors (photographers, videographers, event partners). */}
+        <Block id="partners" name="Partners" h={16}><MarketingPartnersTable /></Block>
         <Block id="notes" name="Notes" h={12}><AreaNotesCard noteKey="marketing.partners" /></Block>
-        <ComingHere><T id="marketing-area.partners.empty">Photographers, videographers and event partners will be listed here.</T></ComingHere>
         <Block id="canva-designs" name="Canva designs" h={8}><CanvaDesignsCard tab="partners" /></Block>
       </PageGrid>
     </>
@@ -200,9 +204,10 @@ export function MarketingEvents() {
   return (
     <>
       <PageHeader pageKey="marketing.events" title={<T id="marketing-area.events.title">Events</T>} eyebrow={marketingEyebrow} />
-      <PageGrid pageKey="marketing.events">
+      <PageGrid pageKey="marketing.events" columns={{ above: ["events"], columns: [["notes"], ["canva-designs"]], weights: [2, 1] }}>
+        {/* FLOW-790: the events flagged for this tab, with poster, menu and schedule. */}
+        <Block id="events" name="Events" h={16}><MarketingEventsTable /></Block>
         <Block id="notes" name="Notes" h={12}><AreaNotesCard noteKey="marketing.events" /></Block>
-        <ComingHere><T id="marketing-area.events.empty">Movie nights and other marketing events will be listed here.</T></ComingHere>
         <Block id="canva-designs" name="Canva designs" h={8}><CanvaDesignsCard tab="events" /></Block>
       </PageGrid>
     </>
@@ -213,9 +218,10 @@ export function MarketingOrders() {
   return (
     <>
       <PageHeader pageKey="marketing.orders" title={<T id="marketing-area.orders.title">Orders</T>} eyebrow={marketingEyebrow} />
-      <PageGrid pageKey="marketing.orders">
+      <PageGrid pageKey="marketing.orders" columns={{ above: ["orders"], columns: [["notes"], ["canva-designs"]], weights: [2, 1] }}>
+        {/* FLOW-792: UPS orders tracked by hand, with who picks each up. */}
+        <Block id="orders" name="Orders" h={16}><MarketingOrdersTable /></Block>
         <Block id="notes" name="Notes" h={12}><AreaNotesCard noteKey="marketing.orders" /></Block>
-        <ComingHere><T id="marketing-area.orders.empty">Marketing orders and their pickups will be listed here.</T></ComingHere>
         <Block id="canva-designs" name="Canva designs" h={8}><CanvaDesignsCard tab="orders" /></Block>
       </PageGrid>
     </>

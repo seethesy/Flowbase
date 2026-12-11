@@ -9,8 +9,11 @@ export const vendorTypes = [
   "food_distributor",
   "beverage_distributor",
   "rental_vendor",
-  // e.g. a DJ or videographer who appears on a BEO timeline.
+  // e.g. a DJ who appears on a BEO timeline.
   "event_partner",
+  // FLOW-791: Marketing's partners (Art's Q9 A: partners are vendors).
+  "photographer",
+  "videographer",
 ] as const;
 export const vendorTypeSchema = z.enum(vendorTypes);
 export type VendorType = z.infer<typeof vendorTypeSchema>;
@@ -19,7 +22,67 @@ export const vendorTypeLabels: Record<VendorType, string> = {
   beverage_distributor: "Beverage distributor",
   rental_vendor: "Rental vendor",
   event_partner: "Event partner",
+  photographer: "Photographer",
+  videographer: "Videographer",
 };
+// FLOW-791: the types Marketing › Partners lists. They have no ordering
+// (portal, cutoff, minimum order, delivery days, lead time, instructions).
+export const partnerVendorTypes = ["photographer", "videographer", "event_partner"] as const satisfies readonly VendorType[];
+export type PartnerVendorType = (typeof partnerVendorTypes)[number];
+export const isPartnerType = (type: string): type is PartnerVendorType =>
+  (partnerVendorTypes as readonly string[]).includes(type);
+
+// FLOW-791: where Marketing stands with a partner. Every vendor carries it;
+// it shows for the partner types.
+export const vendorMarketingStatuses = ["potential", "worked_with", "not_a_fit"] as const;
+export const vendorMarketingStatusSchema = z.enum(vendorMarketingStatuses);
+export type VendorMarketingStatus = z.infer<typeof vendorMarketingStatusSchema>;
+export const vendorMarketingStatusLabels: Record<VendorMarketingStatus, string> = {
+  potential: "Potential",
+  worked_with: "Worked with",
+  not_a_fit: "Not a fit",
+};
+
+// FLOW-791: a vendor's social handles: any number of rows, a platform and the
+// handle or link as typed ("@example", "example" or a full address).
+export const handlePlatforms = ["instagram", "tiktok", "facebook", "youtube", "linkedin", "website", "other"] as const;
+export const handlePlatformSchema = z.enum(handlePlatforms);
+export type HandlePlatform = z.infer<typeof handlePlatformSchema>;
+export const handlePlatformLabels: Record<HandlePlatform, string> = {
+  instagram: "Instagram",
+  tiktok: "TikTok",
+  facebook: "Facebook",
+  youtube: "YouTube",
+  linkedin: "LinkedIn",
+  website: "Website",
+  other: "Other",
+};
+export const MAX_HANDLES = 20;
+export const vendorHandleSchema = z.object({
+  platform: handlePlatformSchema,
+  handle: text(300).min(1, "Type the handle or link."),
+});
+export type VendorHandle = z.infer<typeof vendorHandleSchema>;
+// The profile a handle opens: a full address as typed, else the platform's
+// profile page for the handle (without its "@"). Null when there is no page
+// to open (an "Other" handle that isn't an address).
+export function handleLink({ platform, handle }: VendorHandle): string | null {
+  const typed = handle.trim();
+  if (/^https?:\/\//i.test(typed)) return typed;
+  const name = typed.replace(/^@/, "");
+  if (!name) return null;
+  switch (platform) {
+    case "instagram": return `https://www.instagram.com/${encodeURIComponent(name)}/`;
+    case "tiktok": return `https://www.tiktok.com/@${encodeURIComponent(name)}`;
+    case "facebook": return `https://www.facebook.com/${encodeURIComponent(name)}`;
+    case "youtube": return `https://www.youtube.com/@${encodeURIComponent(name)}`;
+    case "linkedin": return `https://www.linkedin.com/in/${encodeURIComponent(name)}`;
+    case "website": return `https://${name}`;
+    default: return null;
+  }
+}
+// What the chip shows: the handle as typed, or an address's host and path.
+export const handleText = ({ handle }: VendorHandle) => handle.trim().replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, "");
 
 export const weekdaySchema = z.enum([
   "mon",
@@ -99,6 +162,10 @@ export const vendorFieldsSchema = z.object({
   leadTimeDays: z.number().int().min(0).max(365).nullable().default(null),
   orderingInstructions: text(5000).default(""),
   notes: text(5000).default(""),
+  // FLOW-791: social handles and Marketing's status. Omitted keeps the stored
+  // handles; the status defaults to Potential.
+  handles: z.array(vendorHandleSchema).max(MAX_HANDLES, "Add at most 20 handles.").optional(),
+  marketingStatus: vendorMarketingStatusSchema.default("potential"),
 });
 export type VendorInput = z.input<typeof vendorFieldsSchema>;
 // What the API accepts: the vendor fields, after refusing anything named like a
@@ -148,6 +215,9 @@ export const vendorSchema = z.object({
   leadTimeDays: z.number().int().nullable(),
   orderingInstructions: z.string(),
   notes: z.string(),
+  // FLOW-791
+  handles: z.array(vendorHandleSchema),
+  marketingStatus: vendorMarketingStatusSchema,
   archivedAt: timestamp.nullable(),
   createdAt: timestamp,
   updatedAt: timestamp,

@@ -66,7 +66,7 @@ const tech = signedInAs("tech");
 const manager = signedInAs("manager");
 const casey = signedInAs("casey");
 
-const tables = sql`truncate table staff_pay, staff_pay_exceptions, deletions, notifications, sms_outbox, activity_sessions, event_staff_slots, event_shifts, audit_log, event_salespeople, events, client_contacts, clients, jobs, role_permissions, users cascade`;
+const tables = sql`truncate table marketing_orders, staff_pay, staff_pay_exceptions, deletions, notifications, sms_outbox, activity_sessions, event_staff_slots, event_shifts, audit_log, event_salespeople, events, client_contacts, clients, jobs, role_permissions, users cascade`;
 beforeAll(async () => {
   await migrate(db, { migrationsFolder: "drizzle" });
 });

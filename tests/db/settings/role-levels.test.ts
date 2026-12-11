@@ -88,7 +88,7 @@ const rerunSeededLevelsMigration = async () => {
   for (const statement of statements) await db.execute(sql.raw(statement));
 };
 
-const tables = sql`truncate table role_permissions, role_nav_hidden, audit_log, task_comments, task_checklist_items, task_assignees, task_managers, tasks, event_status_history, event_salespeople, events, client_contacts, clients cascade`;
+const tables = sql`truncate table marketing_orders, role_permissions, role_nav_hidden, audit_log, task_comments, task_checklist_items, task_assignees, task_managers, tasks, event_status_history, event_salespeople, events, client_contacts, clients cascade`;
 beforeAll(async () => {
   await migrate(db, { migrationsFolder: "drizzle" });
 });

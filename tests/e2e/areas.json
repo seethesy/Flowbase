@@ -332,7 +332,9 @@
         "src/services/marketing.ts",
         "src/services/influencers.ts",
         "shared/influencers.ts",
-        "shared/marketing.ts"
+        "shared/marketing.ts",
+        "shared/marketing-events.ts",
+        "shared/marketing-orders.ts"
       ],
       "specs": [
         "tests/e2e/home/**/*.spec.ts"

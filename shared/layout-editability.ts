@@ -59,6 +59,10 @@ export const blockParts: Record<string, { tables?: string[]; fieldCards?: string
   "inventory.order/reorder-kitchen": { tables: ["inventory-order.reorder-kitchen"] },
   "inventory.order/reorder-master": { tables: ["inventory-order.reorder-master"] },
   "kitchen.overview/menu-items": { tables: ["kitchen-overview.table"] },
+  // FLOW-790/791/792: the Marketing tabs' tables.
+  "marketing.events/events": { tables: ["marketing.events-table"] },
+  "marketing.partners/partners": { tables: ["marketing.partners-table"] },
+  "marketing.orders/orders": { tables: ["marketing.orders-table"] },
   // FLOW-705: By channel and By status are blocks of their own.
   "leads.dashboard/by-channel": { tables: ["lead-dashboard.by-channel"] },
   "leads.dashboard/by-status": { tables: ["lead-dashboard.by-status"] },
@@ -134,7 +138,7 @@ export const partBlocks: Record<string, PartKind> = {
   // FLOW-607 to 610: each record page's At a glance shows the record's own facts.
   ...parts("clients.detail", "record", ["at-a-glance"]),
   ...parts("venues.detail", "record", ["at-a-glance"]),
-  ...parts("vendors.detail", "record", ["at-a-glance", "ordering-instructions"]),
+  ...parts("vendors.detail", "record", ["at-a-glance", "ordering-instructions", "vendor-marketing"]),
   ...parts("inventory.detail", "record", ["at-a-glance"]),
   ...parts("recipes.detail", "record", ["at-a-glance"]),
   ...parts("staff.detail", "record", ["at-a-glance"]),
@@ -154,7 +158,7 @@ export const partBlocks: Record<string, PartKind> = {
   ...parts("events.closeout", "no-source", ["sub-rentals"]),
   ...parts("events.detail", "record", ["client", "event-notes", "venue", "at-a-glance"]),
   ...parts("events.detail", "planning", ["drinks", "production", "rental-pull-list", "bar-pull-list", "misc-pull-list", "staff"]),
-  ...parts("events.detail", "no-source", ["kitchen-menu", "payments", "canva-designs", "influencers"]),
+  ...parts("events.detail", "no-source", ["kitchen-menu", "payments", "canva-designs", "poster", "influencers"]),
   ...parts("events.operations", "beo", ["beo"]),
   ...parts("events.operations", "record", ["event-notes", "closeout", "lead-contact", "lead-source", "lead-payload"]),
   // FLOW-718: the Staffing tile counts the event's slots; the folded Lead card

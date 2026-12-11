@@ -768,6 +768,10 @@ export const layoutTables: Record<string, LayoutTable> = {
   // FLOW-404: its columns can be picked; Serving size, Special requests and
   // Allergies left the default set (meta.defaultHidden).
   "kitchen-overview.table": { title: "Kitchen", source: null, locked: [], code: [], codePicker: true },
+  // FLOW-790/791/792: the Marketing › Events, Partners and Orders tables.
+  "marketing.events-table": { title: "Events", source: null, locked: ["title"], code: [], codePicker: true },
+  "marketing.partners-table": { title: "Partners", source: "vendors", locked: ["name"], code: ["handles", "email", "phone", "marketingStatus"] },
+  "marketing.orders-table": { title: "Orders", source: null, locked: ["title"], code: [], codePicker: true },
   // FLOW-729: Kitchen › Menus' Event menus.
   "kitchen-screen.event-menus": { title: "Event menus", source: null, locked: [], code: [] },
   "payroll.pay": { title: "Pay", source: null, locked: [], code: [] },

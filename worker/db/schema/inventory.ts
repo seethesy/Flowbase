@@ -4,7 +4,7 @@ import { boolean, check, date, index, integer, jsonb, pgTable, pgView, text, uni
 import { roleRecords } from "./access";
 import { type z } from "zod";
 import { pullOwners, type includedItemSchema } from "../../../shared/inventory";
-import { vendorTypes } from "../../../shared/vendors";
+import { vendorMarketingStatuses, vendorTypes, type VendorHandle } from "../../../shared/vendors";
 import { approvalStatuses, type ProposedChange } from "../../../shared/approvals";
 import { requirementBases } from "../../../shared/allocation";
 import { drinkTypes, type DrinkPackageLines, type DrinkPricing } from "../../../shared/drinks";
@@ -38,8 +38,13 @@ export const vendors = pgTable(
     leadTimeDays: integer("lead_time_days"),
     orderingInstructions: text("ordering_instructions").notNull().default(""),
     notes: text("notes").notNull().default(""),
+    // FLOW-791: social handles (platform + handle or link) and where Marketing
+    // stands with a partner.
+    handles: jsonb("handles").$type<VendorHandle[]>().notNull().default([]),
+    marketingStatus: text("marketing_status", { enum: vendorMarketingStatuses }).notNull().default("potential"),
   },
   (table) => [
+    oneOf("vendors_marketing_status_check", table.marketingStatus, vendorMarketingStatuses),
     // One live vendor per name, so imports find "Imperio" instead of adding it twice.
     uniqueIndex("vendors_name_idx")
       .on(sql`lower(${table.name})`)

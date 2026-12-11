@@ -165,6 +165,8 @@ import {
   influencerSchema,
   socialLeadListSchema,
 } from "../../shared/influencers";
+import { marketingEventListSchema } from "../../shared/marketing-events";
+import { marketingOrderSchema } from "../../shared/marketing-orders";
 
 export function responseSchema(
   path: string,
@@ -345,6 +347,8 @@ export function responseSchema(
     if (action === "hub") return eventHubSchema;
     // FLOW-775: what turning Internal on would archive, for the confirm.
     if (resource === "events" && action === "internal-archive") return internalArchiveSchema;
+    // FLOW-790: the poster answers with the event.
+    if (resource === "events" && action === "poster") return eventSchema;
     // The Event Details "Docs" card (FLOW-379).
     if (resource === "events" && action === "docs") {
       // The Documents menu's "Not created yet" (FLOW-681) answers with the one document's link.
@@ -553,6 +557,9 @@ export function responseSchema(
     if (id === "socials") return socialLinksSchema;
     // FLOW-783: the Social leads view.
     if (id === "social-leads") return socialLeadListSchema;
+    // FLOW-790: the Events tab's rows; FLOW-792: orders (the list, or one order).
+    if (id === "events") return marketingEventListSchema;
+    if (id === "orders") return !action && method === "GET" ? marketingOrderSchema.array() : marketingOrderSchema;
     const [, , , , , designAction] = path.split("/");
     if (designAction === "archive" || designAction === "restore") return z.object({ id: z.string().uuid() });
     return method === "GET" ? canvaDesignListSchema : canvaDesignSchema;

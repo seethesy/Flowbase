@@ -30,7 +30,7 @@ const input = { title: "Load truck", category: "Production", content: content("C
 
 beforeAll(async () => { await migrate(db, { migrationsFolder: "drizzle" }); });
 beforeEach(async () => {
-  await db.execute(sql`truncate table task_assignees, task_checklist_items, task_comments, tasks, task_template_items, task_templates, sop_versions, sops, users cascade`);
+  await db.execute(sql`truncate table marketing_orders, task_assignees, task_checklist_items, task_comments, tasks, task_template_items, task_templates, sop_versions, sops, users cascade`);
   await db.insert(schema.users).values(users.map((user, index) => ({
     id: user.id, role: user.role,
     email: `sop-${index}@example.test`, name: `Editor ${index}`,

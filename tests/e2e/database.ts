@@ -160,6 +160,8 @@ export async function seedRecords(
           eventNotes: row.eventNotes ?? null,
           status: row.status,
           internal: row.internal ?? false,
+          // FLOW-790: listed on Marketing › Events.
+          marketing: row.marketing ?? false,
         });
       for (const [sortOrder, area] of row.areas.entries())
         await db

@@ -1,0 +1,9 @@
+/* The event page's Poster card (FLOW-790). */
+.poster-card__input { display: none; }
+.poster-card__empty { margin: 0; }
+.poster-card__preview { display: grid; gap: 6px; margin: 0; }
+.poster-card__preview img { display: block; max-width: 100%; max-height: 320px; border-radius: 8px; border: 1px solid var(--border); object-fit: contain; background: var(--surface-2, #f6f6f6); }
+.poster-card__file { display: inline-flex; align-items: center; gap: 8px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; }
+.poster-card__preview figcaption { font-size: 0.875rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.poster-card__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+.poster-card__actions > * { min-width: 0; }

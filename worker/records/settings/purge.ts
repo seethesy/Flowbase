@@ -112,6 +112,7 @@ const references: Record<string, Reference[]> = {
     reference("clients", "assigned_salesperson_id", "clients", true),
     reference("proposals", "assigned_salesperson_id", "proposals", true),
     reference("kitchen_menu_lines", "in_charge_staff_id", "kitchen menus", true),
+    reference("marketing_orders", "pickup_by_id", "Marketing orders", true),
     reference("approval_requests", "requester_id", "approvals", true),
   ],
 };
@@ -119,7 +120,7 @@ const references: Record<string, Reference[]> = {
 // Nullable keys that only tag a row with the record (FLOW-781: a Canva design's
 // event): cleared on purge, live or archived, and never a reason to refuse.
 const tags: Record<string, Link[]> = {
-  events: [{ table: "canva_designs", column: "event_id" }],
+  events: [{ table: "canva_designs", column: "event_id" }, { table: "marketing_orders", column: "event_id" }],
 };
 
 // Nullable keys broken before the delete, so rows that point at each other

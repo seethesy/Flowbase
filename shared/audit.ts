@@ -104,8 +104,9 @@ export type AuditEntity =
   | "event_planning"
   | "truck"
   | "truck_assignment"
-  // Marketing's Canva design links (FLOW-781).
+  // Marketing's Canva design links (FLOW-781) and UPS orders (FLOW-792).
   | "canva_design"
+  | "marketing_order"
   // Influencers (FLOW-782), their event tags and posts (FLOW-784).
   | "influencer"
   | "event_influencer"

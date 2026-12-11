@@ -1035,6 +1035,11 @@ export const liveEditRenames: LiveEditRenames = {
       // the Workload table.
       "time-tracking.time-reports.summary-view",
       "time-tracking.time-reports.workload",
+      // FLOW-790/791/792: the Events, Partners and Orders tabs' "will be listed
+      // here" lines gave way to their tables.
+      "marketing-area.events.empty",
+      "marketing-area.orders.empty",
+      "marketing-area.partners.empty",
     ],
     blocks: [
       // FLOW-779: Movies and Other Events are Marketing › Events.

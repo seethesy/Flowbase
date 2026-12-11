@@ -54,6 +54,8 @@ const tablePages: Record<string, string> = {
   "clients.client-list": "/#/sales/network",
   "venues.venue-list": "/#/sales/network?view=venues",
   "vendors.vendor-list": "/#/vendors",
+  // FLOW-791: Marketing › Partners lists partner-type vendors.
+  "marketing.partners-table": "/#/marketing/partners",
   "staff.staff-directory": "/#/staff",
   "inventory-lists.inventory-list": "/#/inventory",
   "inventory-lists.ingredient-list": "/#/kitchen/ingredients",
