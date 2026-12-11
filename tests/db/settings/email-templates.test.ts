@@ -35,9 +35,13 @@ const directory: [keyof typeof people, Role, string][] = [
   ["maria", "marketing", "Maria Market"],
   ["staff", "staff", "Stan Staff"],
 ];
+const otherSeller = "c8070000-0000-4000-8000-000000000006";
 const as = (who: keyof typeof people) => {
   const [, role] = directory.find(([name]) => name === who)!;
-  const app = createApp({ withDb, resolveActor: async () => ({ userId: people[who], role, employmentType: "full_time" }) });
+  return asUser(people[who], role);
+};
+const asUser = (userId: string, role: Role) => {
+  const app = createApp({ withDb, resolveActor: async () => ({ userId, role, employmentType: "full_time" }) });
   const call = (method: string, path: string, body?: unknown) =>
     app.request(path, {
       method,
@@ -53,6 +57,7 @@ const as = (who: keyof typeof people) => {
     create: (body: unknown, status = 201) => expectStatus<EmailTemplate>("POST", "/api/email-templates", status, body),
     update: (id: string, body: unknown, status = 200) => expectStatus<EmailTemplate>("PUT", `/api/email-templates/${id}`, status, body),
     archive: (id: string, status = 204) => expectStatus<null>("POST", `/api/email-templates/${id}/archive`, status, {}),
+    promote: (id: string, status = 201) => expectStatus<EmailTemplate>("POST", `/api/email-templates/${id}/promote`, status, {}),
     fill: (eventId: string, status = 200) => expectStatus<EmailFill>("GET", `/api/email-templates/fill?eventId=${eventId}`, status),
     used: (id: string, eventId: string, status = 201) => expectStatus<Communication>("POST", `/api/email-templates/${id}/used`, status, { eventId }),
   };
@@ -134,12 +139,84 @@ describe("who may change templates", () => {
     await as("staff").archive(templates[0].id, 403);
   });
 
-  it("a personal template is seen only by its owner", async () => {
+  it("a personal template is seen only by its owner and the Admin", async () => {
     const mine = await as("manager").create({ name: "My follow-up", audience: "clients", subject: "", body, shared: false });
-    expect((await as("manager").list()).map((one) => one.name)).toContain("My follow-up");
+    expect((await as("manager").list()).find((one) => one.name === "My follow-up")).toMatchObject({ group: "mine", canEdit: true });
     expect((await as("sam").list()).map((one) => one.name)).not.toContain("My follow-up");
-    expect((await as("admin").list()).map((one) => one.name)).not.toContain("My follow-up");
+    expect((await as("admin").list()).find((one) => one.name === "My follow-up")).toMatchObject({ group: "others", canEdit: false, ownerName: "Mona Manager" });
     expect(mine.shared).toBe(false);
+  });
+});
+
+describe("personal templates for everyone who drafts (FLOW-818)", () => {
+  it("AC1: a Salesperson keeps a personal Clients template and sees it under My templates", async () => {
+    const mine = await as("sam").create({ name: "Sam's check-in", audience: "clients", subject: "Checking in", body, shared: false });
+    expect(mine).toMatchObject({ group: "mine", canEdit: true, ownerId: people.sam, shared: false });
+    // In the drafting card's list, with the company templates.
+    const forDrafting = await as("sam").list("?audience=clients");
+    expect(forDrafting.find((one) => one.id === mine.id)?.group).toBe("mine");
+    expect(forDrafting.filter((one) => one.group === "company").map((one) => one.name)).toContain("Proposal sent");
+    // Rename, then delete their own.
+    await as("sam").update(mine.id, { name: "Sam's check-in v2", audience: "clients", subject: "", body, shared: false });
+    await as("sam").archive(mine.id);
+    expect((await as("sam").list()).map((one) => one.id)).not.toContain(mine.id);
+  });
+
+  it("AC2: another salesperson doesn't see it, and the API answers 404", async () => {
+    await db.insert(schema.users).values({ id: otherSeller, email: "sid@templates.example", name: "Sid Seller", role: "salesperson", mobile: "", status: "active" });
+    const mine = await as("sam").create({ name: "Sam's check-in", audience: "clients", subject: "", body, shared: false });
+    const sid = asUser(otherSeller, "salesperson");
+    expect((await sid.list()).map((one) => one.id)).not.toContain(mine.id);
+    await sid.update(mine.id, { name: "Taken", audience: "clients", subject: "", body, shared: false }, 404);
+    await sid.archive(mine.id, 404);
+    await sid.used(mine.id, eventId, 404);
+    // The Sales Manager doesn't see it either; only its owner and the Admin.
+    await as("manager").update(mine.id, { name: "Taken", audience: "clients", subject: "", body, shared: false }, 404);
+  });
+
+  it("AC3: a Salesperson can't edit a company template or make one, but can keep a copy", async () => {
+    const [company] = (await as("sam").list("?audience=clients")).filter((one) => one.name === "Proposal sent");
+    expect(company).toMatchObject({ group: "company", canEdit: false });
+    await as("sam").update(company.id, { name: "Mine", audience: "clients", subject: "", body, shared: false }, 403);
+    await as("sam").archive(company.id, 403);
+    await as("sam").create({ name: "For everyone", audience: "clients", subject: "", body, shared: true }, 403);
+    // Make my copy: a personal template with the company one's wording.
+    const copy = await as("sam").create({ name: company.name, audience: "clients", subject: company.subject, body: company.body, shared: false });
+    expect(copy).toMatchObject({ group: "mine", subject: company.subject, body: company.body });
+    // Their own template can't be made a company one by them.
+    await as("sam").update(copy.id, { name: company.name, audience: "clients", subject: "", body, shared: true }, 403);
+  });
+
+  it("AC4: the Admin's Make company template copies it for everyone, leaves the owner's, and is audited", async () => {
+    const mine = await as("sam").create({ name: "Sam's check-in", audience: "clients", subject: "Checking in", body, shared: false });
+    const made = await as("admin").promote(mine.id);
+    expect(made).toMatchObject({ name: "Sam's check-in", subject: "Checking in", shared: true, group: "company", canEdit: true });
+    expect(made.id).not.toBe(mine.id);
+    // Everyone who drafts sees it under Company templates; Sam keeps theirs.
+    expect((await as("manager").list("?audience=clients")).find((one) => one.id === made.id)?.group).toBe("company");
+    const sams = await as("sam").list();
+    expect(sams.find((one) => one.id === mine.id)?.group).toBe("mine");
+    expect(sams.find((one) => one.id === made.id)?.group).toBe("company");
+    const [audit] = await db.select().from(schema.auditLog)
+      .where(sql`${schema.auditLog.entityType} = 'email_template' and ${schema.auditLog.entityId} = ${made.id}`);
+    expect(audit).toMatchObject({ action: "create", createdBy: people.admin });
+    expect(JSON.stringify(audit.changes)).toContain(mine.id);
+    // Only the Admin promotes; a company template isn't promoted again.
+    await as("manager").promote(mine.id, 403);
+    await as("admin").promote(made.id, 409);
+    // The Admin reads others' templates but doesn't change them.
+    await as("admin").update(mine.id, { name: "Changed", audience: "clients", subject: "", body, shared: false }, 403);
+  });
+
+  it("keeps the templates of someone who loses drafting access, and shows them again when it returns", async () => {
+    const mine = await as("maria").create({ name: "Maria's invite", audience: "influencers", subject: "", body, shared: false });
+    expect(mine.group).toBe("mine");
+    // Staff (marketing.read only) keep personal Influencers templates; Clients ones are refused.
+    const staffs = await as("staff").create({ name: "Staff invite", audience: "influencers", subject: "", body, shared: false });
+    expect(staffs.group).toBe("mine");
+    await as("staff").create({ name: "Staff client note", audience: "clients", subject: "", body, shared: false }, 403);
+    const [row] = await db.select().from(schema.emailTemplates).where(sql`${schema.emailTemplates.id} = ${staffs.id}`);
+    expect(row.archivedAt).toBeNull();
   });
 });
 

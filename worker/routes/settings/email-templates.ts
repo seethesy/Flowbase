@@ -11,13 +11,16 @@ import {
   listEmailTemplates,
   noteEmailDrafted,
   noteInfluencerEmailDrafted,
+  promoteEmailTemplate,
   updateEmailTemplate,
 } from "../../records/settings/email-templates";
 
 // /api/email-templates (FLOW-807): Settings › Templates › Email templates, and
 // drafting an email from an event or lead. Who may read and change each
-// audience is checked in the record functions (Clients: email_templates.manage;
-// Influencers: marketing.write).
+// template is checked in the record functions: company templates by their
+// audience's managers (Clients: email_templates.manage; Influencers:
+// marketing.write), personal ones by their owner, anyone who drafts that
+// audience's emails.
 export function emailTemplateRoutes(options: { withDb?: RunWithDb; resolveActor?: ResolveActor }) {
   const routes = new Hono<AppEnv>();
   const record = recordRunner(options.withDb);
@@ -26,7 +29,6 @@ export function emailTemplateRoutes(options: { withDb?: RunWithDb; resolveActor?
   // The route guards are the outer rule; the record functions check the
   // template's own audience.
   const reader = requireAnyPermission("clients.read", "marketing.read");
-  const manager = requireAnyPermission("email_templates.manage", "marketing.write");
   routes.get("/", reader, async (c) => {
     const given = queryParam(c, "audience");
     const audience = given === undefined ? undefined : emailAudienceSchema.safeParse(given);
@@ -46,19 +48,24 @@ export function emailTemplateRoutes(options: { withDb?: RunWithDb; resolveActor?
     if (!eventId.success) throw new ApiError(400, "INVALID_REQUEST", "Invalid event id.");
     return c.json(await record(c, (db, actor) => emailFillForEvent(db, actor, eventId.data)));
   });
-  routes.post("/", manager, async (c) => {
+  routes.post("/", reader, async (c) => {
     const input = await parseBody(c, emailTemplateInputSchema);
     return c.json(await record(c, (db, actor) => createEmailTemplate(db, actor, input)), 201);
   });
-  routes.put("/:id", manager, async (c) => {
+  routes.put("/:id", reader, async (c) => {
     const id = templateId(c);
     const input = await parseBody(c, emailTemplateInputSchema);
     return c.json(await record(c, (db, actor) => updateEmailTemplate(db, actor, id, input)));
   });
-  routes.post("/:id/archive", manager, async (c) => {
+  routes.post("/:id/archive", reader, async (c) => {
     const id = templateId(c);
     await record(c, (db, actor) => archiveEmailTemplate(db, actor, id));
     return c.body(null, 204);
+  });
+  // Make company template: the Admin copies someone's personal template.
+  routes.post("/:id/promote", requireAnyPermission("settings.manage"), async (c) => {
+    const id = templateId(c);
+    return c.json(await record(c, (db, actor) => promoteEmailTemplate(db, actor, id)), 201);
   });
   routes.post("/:id/used", requireAnyPermission("clients.write", "marketing.read"), async (c) => {
     const id = templateId(c);

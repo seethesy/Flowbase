@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Plus } from "lucide-react";
 import {
   emailAudienceLabels,
@@ -9,6 +9,7 @@ import {
   type EmailAudience,
   type EmailField,
   type EmailTemplate,
+  type EmailTemplateGroup,
 } from "../../../../shared/email-templates";
 import { T, useCopy } from "../../../app/copy";
 import { usePermissions } from "../../../app/permissions";
@@ -23,20 +24,53 @@ import { emailTemplatesApi } from "../../../services/email-templates";
 import { useSaveState } from "./common";
 import "../../common/email-draft.css";
 
-// FLOW-807: Settings › Templates › Email templates. Clients templates are kept
-// by the Admin and Sales Managers (email_templates.manage), Influencers
-// templates by anyone who may change Marketing (marketing.write). A template is
-// shared with everyone who drafts emails, or kept to its owner.
+// FLOW-807: Settings › Templates › Email templates. Company templates are kept
+// by the Admin and Sales Managers (Clients, email_templates.manage) and by
+// anyone who may change Marketing (Influencers, marketing.write); everyone who
+// drafts an audience's emails keeps personal templates beside them (My
+// templates) and may Make my copy of a company one. The Admin also sees
+// everyone's personal templates (Others' templates), read-only, and may Make
+// company template from one.
 
+// The audiences the person may keep templates for: those whose emails they draft.
 export const emailTemplateAudiences = (can: (action: Action) => boolean): EmailAudience[] =>
-  emailAudiences.filter((audience) => can(audience === "clients" ? "email_templates.manage" : "marketing.write"));
+  emailAudiences.filter((audience) => can(audience === "clients" ? "clients.read" : "marketing.read") || can(companyAction(audience)));
+const companyAction = (audience: EmailAudience): Action => (audience === "clients" ? "email_templates.manage" : "marketing.write");
+// The audiences whose company templates the person keeps.
+export const companyEmailAudiences = (can: (action: Action) => boolean): EmailAudience[] =>
+  emailAudiences.filter((audience) => can(companyAction(audience)));
+
+type Start = Pick<EmailTemplate, "name" | "audience" | "subject" | "body" | "shared">;
+type Editing = { template: EmailTemplate } | { start: Start | null };
 
 export function EmailTemplatesSection() {
   const { can } = usePermissions();
   const audiences = emailTemplateAudiences(can);
+  const company = companyEmailAudiences(can);
   const list = useResource(["email-templates"], () => emailTemplatesApi.list());
-  const [editing, setEditing] = useState<EmailTemplate | "new" | null>(null);
+  const [editing, setEditing] = useState<Editing | null>(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState("");
   if (!audiences.length) return null;
+  const groups: { group: EmailTemplateGroup; title: ReactNode }[] = [
+    { group: "mine", title: <T id="email-templates.group.mine">My templates</T> },
+    { group: "company", title: <T id="email-templates.group.company">Company templates</T> },
+    // Only the Admin is sent others' personal templates.
+    ...(can("settings.manage") ? [{ group: "others" as const, title: <T id="email-templates.group.others">Others' templates</T> }] : []),
+  ];
+  const promote = async (one: EmailTemplate) => {
+    setBusy(one.id);
+    setError("");
+    try {
+      await emailTemplatesApi.promote(one.id);
+      list.reload();
+    } catch (cause) {
+      setError((cause as Error).message);
+    } finally {
+      setBusy("");
+    }
+  };
+  const audienceNote = (one: EmailTemplate) => (audiences.length > 1 ? <>{" · "}{emailAudienceLabels[one.audience]}</> : null);
   return (
     <section className="email-templates" aria-label="Email templates">
       <div className="email-templates-head">
@@ -46,15 +80,16 @@ export function EmailTemplatesSection() {
             <T id="email-templates.hint">{"Emails people send again and again. Fields like {{client_first_name}} fill in from the event when someone drafts an email."}</T>
           </p>
         </div>
-        <Button variant="outline" onClick={() => setEditing("new")}>
+        <Button variant="outline" onClick={() => setEditing({ start: null })}>
           <Plus size={14} aria-hidden /><T id="email-templates.new">New email template</T>
         </Button>
       </div>
-      {list.error ? <ErrorText message={list.error} /> : !list.data ? <LoadingSkeleton compact /> : audiences.map((audience) => {
-        const rows = list.data!.filter((one) => one.audience === audience);
+      <ErrorText message={error} />
+      {list.error ? <ErrorText message={list.error} /> : !list.data ? <LoadingSkeleton compact /> : groups.map(({ group, title }) => {
+        const rows = list.data!.filter((one) => one.group === group && audiences.includes(one.audience));
         return (
-          <div key={audience} className="email-templates-group">
-            <h3>{emailAudienceLabels[audience]}</h3>
+          <div key={group} className="email-templates-group" role="group" aria-label={group === "mine" ? "My templates" : group === "company" ? "Company templates" : "Others' templates"}>
+            <h3>{title}</h3>
             {rows.length ? (
               <ul>
                 {rows.map((one) => (
@@ -63,28 +98,46 @@ export function EmailTemplatesSection() {
                       <strong>{one.name}</strong>
                       <small className="muted">
                         {one.subject || <T id="email-templates.no-subject">No subject</T>}
+                        {audienceNote(one)}
                         {" · "}
                         {one.shared
                           ? <T id="email-templates.shared">Shared</T>
                           : <T id="email-templates.personal" values={{ owner: one.ownerName ?? "its owner" }}>{"Personal ({owner})"}</T>}
                       </small>
                     </div>
-                    {one.canEdit && (
-                      <Button variant="ghost" aria-label={`Edit ${one.name}`} onClick={() => setEditing(one)}>
-                        <T id="email-templates.edit">Edit</T>
-                      </Button>
-                    )}
+                    <div className="email-templates-actions">
+                      {group === "company" && (
+                        <Button variant="ghost" aria-label={`Make my copy of ${one.name}`}
+                          onClick={() => setEditing({ start: { name: one.name, audience: one.audience, subject: one.subject, body: one.body, shared: false } })}>
+                          <T id="email-templates.make-copy">Make my copy</T>
+                        </Button>
+                      )}
+                      {group === "others" && (
+                        <Button variant="ghost" aria-label={`Make company template from ${one.name}`} disabled={busy === one.id} onClick={() => void promote(one)}>
+                          <T id="email-templates.make-company">Make company template</T>
+                        </Button>
+                      )}
+                      {one.canEdit && (
+                        <Button variant="ghost" aria-label={`Edit ${one.name}`} onClick={() => setEditing({ template: one })}>
+                          <T id="email-templates.edit">Edit</T>
+                        </Button>
+                      )}
+                    </div>
                   </li>
                 ))}
               </ul>
-            ) : <p className="muted"><T id="email-templates.none">No templates yet.</T></p>}
+            ) : group === "mine"
+              ? <p className="muted"><T id="email-templates.mine.none">No templates of your own yet. Make one, or make your copy of a company template.</T></p>
+              : <p className="muted"><T id="email-templates.none">No templates yet.</T></p>}
           </div>
         );
       })}
       {editing && (
         <EmailTemplateCard
-          template={editing === "new" ? null : editing}
+          template={"template" in editing ? editing.template : null}
+          start={"start" in editing ? editing.start : null}
           audiences={audiences}
+          company={company}
           onClose={() => setEditing(null)}
           onSaved={() => { setEditing(null); list.reload(); }}
         />
@@ -103,17 +156,25 @@ export function FieldPicker({ audience, label, onPick }: { audience: EmailAudien
   );
 }
 
-function EmailTemplateCard({ template, audiences, onClose, onSaved }: {
+// A new template (from scratch, or Make my copy's start), or an edit. Only an
+// audience's managers may make or keep a company (shared) template; anyone
+// else's is personal.
+function EmailTemplateCard({ template, start, audiences, company, onClose, onSaved }: {
   template: EmailTemplate | null;
+  start: Start | null;
   audiences: EmailAudience[];
+  company: EmailAudience[];
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const [name, setName] = useState(template?.name ?? "");
-  const [audience, setAudience] = useState<EmailAudience>(template?.audience ?? audiences[0]);
-  const [subject, setSubject] = useState(template?.subject ?? "");
-  const [body, setBody] = useState<RichTextDoc>((template?.body as RichTextDoc | undefined) ?? emptyRichText);
-  const [shared, setShared] = useState(template?.shared ?? true);
+  const from = template ?? start;
+  const [name, setName] = useState(from?.name ?? "");
+  const [audience, setAudience] = useState<EmailAudience>(from?.audience ?? audiences[0]);
+  const [subject, setSubject] = useState(from?.subject ?? "");
+  const [body, setBody] = useState<RichTextDoc>((from?.body as RichTextDoc | undefined) ?? emptyRichText);
+  const [sharedChoice, setShared] = useState(from?.shared ?? company.includes(audience));
+  const mayShare = company.includes(audience);
+  const shared = mayShare && sharedChoice;
   const save = useSaveState();
   const subjectBox = useRef<HTMLInputElement>(null);
   // Where the field goes: the caret as it was after the last key or click in
@@ -191,10 +252,12 @@ function EmailTemplateCard({ template, audiences, onClose, onSaved }: {
           <RichTextEditor label="Message" value={body} onChange={setBody}
             tools={(insert) => <FieldPicker audience={audience} label="Insert field in message" onPick={insert} />} />
         </div>
-        <label className="email-template-shared">
-          <RoundCheck checked={shared} aria-label="Shared with everyone" onChange={(event) => setShared(event.target.checked)} />
-          <span><T id="email-templates.card.shared">Shared with everyone who drafts emails</T></span>
-        </label>
+        {mayShare && (
+          <label className="email-template-shared">
+            <RoundCheck checked={shared} aria-label="Shared with everyone" onChange={(event) => setShared(event.target.checked)} />
+            <span><T id="email-templates.card.shared">Shared with everyone who drafts emails</T></span>
+          </label>
+        )}
         {!shared && <p className="muted"><T id="email-templates.card.personal-hint">Only you will see this template.</T></p>}
       </div>
     </DetailDrawer>

@@ -168,3 +168,43 @@ test("Your fields in the Insert field menu; 1280×800 with the editor open the m
   await choose(insert, "Your name");
   await expect(card.getByRole("textbox", { name: "Subject" })).toHaveValue("{{your_name}}");
 });
+
+// Personal templates: everyone who drafts keeps their own beside the company's.
+databaseTest("a Salesperson makes a personal template in Settings › Templates and drafts from it", async ({ page }) => {
+  const seller = seedUsers.find((user) => user.role === "salesperson")!;
+  await seedRecords({ clients: [juniper()], events: [{ ...fallGala(), assignedSalespersonId: seller.id }] });
+  await mockBrowserAuth(page, { userId: seller.id });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/#/settings?view=templates");
+  await expect(page.getByRole("tab", { name: "Templates" })).toBeVisible();
+  const section = page.getByRole("region", { name: "Email templates" });
+  // Company templates are read-only for them, with Make my copy.
+  const company = section.getByRole("group", { name: "Company templates" });
+  await expect(company.getByText("Proposal sent")).toBeVisible();
+  await expect(company.getByRole("button", { name: "Edit Proposal sent" })).toHaveCount(0);
+  await company.getByRole("button", { name: "Make my copy of Proposal sent" }).click();
+  const card = page.getByRole("dialog", { name: "New email template" });
+  // A personal template: no Shared choice for them.
+  await expect(card.getByRole("checkbox", { name: "Shared with everyone" })).toHaveCount(0);
+  await card.getByRole("textbox", { name: "Name" }).fill("My proposal note");
+  await card.getByRole("button", { name: "Save template" }).click();
+  await expect(card).toHaveCount(0);
+  const mine = section.getByRole("group", { name: "My templates" });
+  await expect(mine.getByText("My proposal note")).toBeVisible();
+  // 1280×800 with the editor open, the row's buttons don't crowd.
+  await startEditing(page);
+  await expectNoCrowding(company.getByRole("listitem").filter({ hasText: "Proposal sent" }));
+  await expectNoCrowding(mine.getByRole("listitem").filter({ hasText: "My proposal note" }));
+
+  await page.goto(`/#/events/${fallGala().id}`);
+  await header(page).getByRole("button", { name: "Email", exact: true }).click();
+  const draft = page.getByRole("dialog", { name: "Draft an email" });
+  const picker = draft.getByRole("combobox", { name: "Template" });
+  await picker.click();
+  // My templates first, then Company templates.
+  const groups = page.getByRole("listbox").last().getByRole("group");
+  await expect(groups.first()).toHaveAttribute("aria-label", "My templates");
+  await expect(groups.nth(1)).toHaveAttribute("aria-label", "Company templates");
+  await page.getByRole("listbox").last().getByRole("option", { name: "My proposal note" }).click();
+  await expect(draft.getByRole("region", { name: "Preview" })).toContainText("Your proposal for Fall gala");
+});

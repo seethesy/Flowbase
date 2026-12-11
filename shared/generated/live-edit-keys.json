@@ -693,6 +693,8 @@
     "email-draft.description": [],
     "email-draft.description-influencer": [],
     "email-draft.gmail": [],
+    "email-draft.group.company": [],
+    "email-draft.group.mine": [],
     "email-draft.missing": [
       "count"
     ],
@@ -720,10 +722,16 @@
     "email-templates.delete.confirm": [],
     "email-templates.delete.title": [],
     "email-templates.edit": [],
+    "email-templates.group.company": [],
+    "email-templates.group.mine": [],
+    "email-templates.group.others": [],
     "email-templates.hint": [
       "client_first_name"
     ],
     "email-templates.insert-field": [],
+    "email-templates.make-company": [],
+    "email-templates.make-copy": [],
+    "email-templates.mine.none": [],
     "email-templates.new": [],
     "email-templates.no-subject": [],
     "email-templates.none": [],

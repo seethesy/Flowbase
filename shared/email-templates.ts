@@ -60,10 +60,14 @@ export const emailTemplateInputSchema = z.object({
   audience: emailAudienceSchema,
   subject: text(300).default(""),
   body: emailBodySchema,
-  // false keeps the template to its owner.
+  // true: a company template, for everyone who drafts that audience's emails
+  // (kept by its managers); false: the owner's personal template.
   shared: z.boolean().default(true),
 });
 export type EmailTemplateInput = z.input<typeof emailTemplateInputSchema>;
+export const emailTemplateGroups = ["mine", "company", "others"] as const;
+export const emailTemplateGroupSchema = z.enum(emailTemplateGroups);
+export type EmailTemplateGroup = z.infer<typeof emailTemplateGroupSchema>;
 export const emailTemplateSchema = z.object({
   id,
   name: z.string(),
@@ -73,6 +77,9 @@ export const emailTemplateSchema = z.object({
   shared: z.boolean(),
   ownerId: id.nullable(),
   ownerName: z.string().nullable(),
+  // Where the viewer sees it: their own personal templates, the company's, or
+  // (the Admin only) someone else's personal one.
+  group: emailTemplateGroupSchema,
   // Whether the viewer may edit or delete it.
   canEdit: z.boolean(),
   updatedAt: timestamp,

@@ -42,7 +42,8 @@ import type { DocImage } from "../../documents/export/doc-model";
 import { RichField } from "../../sales/structured-editor/rich-field";
 import { RichView } from "../../sales/structured-editor/rich-view";
 import { SaveMessages, useSaveState } from "./common";
-import { EmailTemplatesSection } from "./email-templates";
+import { EmailTemplatesSection, companyEmailAudiences } from "./email-templates";
+import type { Action } from "../../../../shared/policy";
 import "../../sales/structured-editor/structured-editor.css";
 import "./templates.css";
 
@@ -67,9 +68,16 @@ const listName = (block: Parameters<typeof blockTitle>[0]) => {
   const title = blockTitle(block);
   return title === title.toUpperCase() ? title.charAt(0) + title.slice(1).toLowerCase() : title;
 };
+// Who gets Settings › Templates: the Admin (document templates), and everyone
+// who keeps email templates: whoever drafts client emails (clients.read) or
+// keeps an audience's company templates. Marketing is readable by everyone,
+// so reading it alone doesn't bring the tab.
+export const showsTemplatesTab = (can: (action: Action) => boolean) =>
+  can("settings.manage") || can("clients.read") || companyEmailAudiences(can).length > 0;
+
 export function TemplatesTab() {
   const { can } = usePermissions();
-  // FLOW-807: Sales Managers and Marketing see only the email templates.
+  // Everyone but the Admin sees only the email templates here.
   const documents = can("settings.manage");
   const list = useResource(["document-templates"], documents ? documentTemplatesApi.list : async () => []);
   const [selected, setSelected] = useState<string | null>(null);
