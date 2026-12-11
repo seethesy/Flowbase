@@ -179,7 +179,7 @@ export const attachments = pgTable(
     sortOrder: integer("sort_order").notNull().default(0),
     // Photo galleries (FLOW-271, FLOW-298): tags and the photo's own date (null
     // means the upload date). approved_for_marketing is retired (FLOW-788:
-    // content_status replaced it; migration 0183 copied it); a later release
+    // content_status replaced it; migration 0185 copied it); a later release
     // drops the column.
     approvedForMarketing: boolean("approved_for_marketing").notNull().default(false),
     tags: jsonb("tags").$type<string[]>().notNull().default([]),

@@ -57,6 +57,7 @@ import { indexBy } from "../core/paging";
 import { markPlanningStale } from "../events/planning-stale";
 import { draftUnfinished } from "../../../shared/proposal-drafts";
 import { ensureProposalDrafts, findProposalTemplate } from "./proposal-drafts";
+import { setLeadSalesperson } from "./salespeople";
 
 // Proposals (FLOW-122) and their versions (FLOW-123). A proposal belongs to one
 // event and is visible to whoever can open that event and read proposals.
@@ -595,12 +596,14 @@ export async function syncProposalsFromEvent(
 // Events record's: a database trigger copies them to the proposals whenever the
 // record changes (from any page, import or merge), and a proposal always takes
 // them from its record. Choosing a salesperson on a proposal writes the record.
+// FLOW-793: the person becomes the record's lead salesperson; its other
+// salespeople stay after them.
 async function setEventSalesperson(tx: DbLike, actor: Actor, eventId: string, salespersonId: string | null) {
   const [event] = await tx.select({ salesperson: events.assignedSalespersonId }).from(events)
     .where(eq(events.id, eventId)).for("update");
   if (!event || event.salesperson === salespersonId) return;
   const before = await eventSnapshot(tx, eventId);
-  await tx.update(events).set({ assignedSalespersonId: salespersonId, updatedBy: actor.userId }).where(eq(events.id, eventId));
+  await setLeadSalesperson(tx, actor, eventId, salespersonId);
   await writeAudit(tx, actor, { entityType: "event", entityId: eventId, action: "update", before, after: await eventSnapshot(tx, eventId) });
   await emitDomainEvent(tx, { name: "event.updated", entityId: eventId, data: { reason: "Synced from proposal" } });
 }

@@ -82,6 +82,8 @@ export const calendarEventSchema = z.object({
   guestCount: z.number().int().nullable(),
   // Null when the event has no salesperson.
   salespersonName: z.string().nullable(),
+  // FLOW-793: every salesperson, in order (the first is salespersonId).
+  salespeople: z.array(z.object({ id, name: z.string() })).optional(),
   // People assigned to the event's staffing slots, each counted once.
   staffCount: z.number().int(),
   // The side panel (FLOW-265): the owner for the Owner filter, the lead and the
@@ -203,7 +205,7 @@ const anyOf = (chosen: readonly string[], value: string | null) => chosen.length
 
 // Whether an event passes the filters (layers aside).
 export function matchesCalendarFilter(
-  event: { status: string; eventType: string; salespersonId: string | null; venueId: string | null; staffIds?: readonly string[]; internal?: boolean },
+  event: { status: string; eventType: string; salespersonId: string | null; salespersonIds?: readonly string[]; venueId: string | null; staffIds?: readonly string[]; internal?: boolean },
   filter: Omit<CalendarFilter, "layers">,
   userId: string,
 ) {
@@ -213,7 +215,8 @@ export function matchesCalendarFilter(
     !(filter.internal === "hidden" && event.internal) &&
     anyOf(filter.status, calendarStatusGroup(event.status)) &&
     anyOf(filter.type, event.eventType) &&
-    anyOf(owners, event.salespersonId) &&
+    // FLOW-793: an event matches an owner when any of its salespeople is picked.
+    (owners.length === 0 || [event.salespersonId, ...(event.salespersonIds ?? [])].some((person) => person !== null && owners.includes(person))) &&
     anyOf(filter.venue, event.venueId) &&
     (staff.length === 0 || (event.staffIds ?? []).some((person) => staff.includes(person)))
   );

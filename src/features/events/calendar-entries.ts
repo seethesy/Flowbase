@@ -84,11 +84,22 @@ export function calendarRange(view: CalendarView, date: string) {
 // A calendar entry's hover text (FLOW-437): its full name, then its time ("5:00
 // PM – 10:00 PM"; none for an all-day entry). The calendar runs in UTC, so an
 // entry's ISO start and end hold New York's wall clock.
-export function entryTooltip(entry: { title: string; allDay: boolean; startStr: string; endStr: string }): string {
-  if (entry.allDay || entry.startStr.length < 16) return entry.title;
+// FLOW-794: an event's salespeople follow on a third line, two by name then
+// "+N" (`extendedProps.salespeople`, built below).
+export function entryTooltip(entry: { title: string; allDay: boolean; startStr: string; endStr: string; extendedProps?: { salespeople?: string } }): string {
+  const people = entry.extendedProps?.salespeople ? `\n${entry.extendedProps.salespeople}` : "";
+  if (entry.allDay || entry.startStr.length < 16) return `${entry.title}${people}`;
   const start = clock(entry.startStr);
   const end = entry.endStr.length >= 16 ? clock(entry.endStr) : "";
-  return `${entry.title}\n${end && end !== start ? `${start} – ${end}` : start}`;
+  return `${entry.title}\n${end && end !== start ? `${start} – ${end}` : start}${people}`;
+}
+
+// "Jamie Sales, Jenna Sales +1": the tooltip's salespeople line.
+export function salespeopleLine(people: readonly { name: string }[] | null | undefined, shown = 2): string {
+  const list = people ?? [];
+  if (!list.length) return "";
+  const named = list.slice(0, shown).map((person) => person.name).join(", ");
+  return list.length > shown ? `${named} +${list.length - shown}` : named;
 }
 
 // Where Week and Day open (FLOW-722): the hour of the earliest timed entry in
@@ -140,6 +151,8 @@ export function toCalendarEntries(
         pending: isPendingStatus(event.status),
         // FLOW-776: the chip's Internal tag.
         internal: Boolean(event.internal),
+        // FLOW-794: the tooltip's salespeople line.
+        salespeople: salespeopleLine(event.salespeople),
       },
     })),
     // Layers (FLOW-67, FLOW-408).

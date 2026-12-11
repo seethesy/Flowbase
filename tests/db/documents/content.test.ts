@@ -167,11 +167,11 @@ it("lets staff upload to an event album and download the original (AC1), but not
   expect((await items(admin, "general"))[0].status).toBe("ready_to_post");
 });
 
-it("sets approved photos to Ready to post (AC3: migration 0183) and leaves the rest New", async () => {
+it("sets approved photos to Ready to post (AC3: migration 0185) and leaves the rest New", async () => {
   const approved = await upload(admin, "general");
   const plain = await upload(admin, "general");
   await db.execute(sql`update attachments set approved_for_marketing = true where document_id = ${approved}`);
-  await db.execute(sql.raw(readFileSync("drizzle/0183_flow_788_content_status.sql", "utf8")));
+  await db.execute(sql.raw(readFileSync("drizzle/0185_flow_788_content_status.sql", "utf8")));
   const listed = await items(admin, "general");
   expect(listed.find((item) => item.id === approved)?.status).toBe("ready_to_post");
   expect(listed.find((item) => item.id === plain)?.status).toBe("new");

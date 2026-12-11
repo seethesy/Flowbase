@@ -26,7 +26,7 @@ const training = () => ({
 const gala = () => ({ ...fallGala(), date: "2026-09-17", startTime: "17:00", endTime: "22:00" });
 const eventRow = async (id: string) => (await browserDb((db) => db.select().from(s.events).where(eq(s.events.id, id))))[0];
 
-test("New event with Internal on hides Client and makes an internal event at Scheduled (FLOW-776 AC1)", async ({ page }) => {
+test("New event with Internal on shows Internal as the client and makes an internal event at Scheduled (FLOW-776 AC1, FLOW-795 AC2)", async ({ page }) => {
   await seedRecords({ clients: [juniper()] });
   await page.goto("/#/events/overview");
   await page.getByRole("button", { name: "New event" }).click();
@@ -35,7 +35,8 @@ test("New event with Internal on hides Client and makes an internal event at Sch
   await expect(internal).not.toBeChecked();
   await expect(form.getByRole("combobox", { name: "Client" })).toBeVisible();
   await internal.check();
-  await expect(form.getByRole("combobox", { name: "Client" })).toHaveCount(0);
+  // FLOW-795: the Client box stays and reads "Internal" (a client turns Internal off).
+  await expect(form.getByRole("combobox", { name: "Client" })).toHaveText("Internal");
   await expect(form.getByText(/Status starts at Scheduled/)).toBeVisible();
 
   await form.getByRole("textbox", { name: "Title" }).fill("Staff holiday meal");

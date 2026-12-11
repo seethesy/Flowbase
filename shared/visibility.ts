@@ -19,6 +19,8 @@ export const fieldGroups = [
 export type FieldGroup = (typeof fieldGroups)[number];
 export type ViewContext = {
   assignedSalespersonId?: string | null;
+  // FLOW-793: every salesperson of the event; any of them sees its financials.
+  salespersonIds?: readonly string[] | null;
   // The staff member a staff_contact value belongs to (FLOW-40).
   subjectUserId?: string | null;
   view?: "internal" | "internal_recipe" | "client_recipe" | "beo";
@@ -35,7 +37,8 @@ const fieldRules: Record<
   financials: (actor, context) =>
     ["admin", "technical", "sales_manager"].includes(actor.role) ||
     (actor.role === "salesperson" &&
-      context.assignedSalespersonId === actor.userId),
+      (context.assignedSalespersonId === actor.userId ||
+        (context.salespersonIds ?? []).includes(actor.userId))),
   // A staff member's phone number: Contact details, and the person themselves
   // (FLOW-40 AC3).
   staff_contact: (actor, context) =>
