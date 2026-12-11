@@ -39,7 +39,7 @@ const as = (who: keyof typeof people) => {
 const admin = as("admin");
 const sam = as("sam");
 
-const tables = sql`truncate table marketing_orders, deletions, audit_log, event_status_history, events, client_contacts, clients, venues, tasks, jobs cascade`;
+const tables = sql`truncate table marketing_orders, deletions, audit_log, event_status_history, event_salespeople, events, client_contacts, clients, venues, tasks, jobs cascade`;
 beforeAll(async () => {
   await migrate(db, { migrationsFolder: "drizzle" });
 });

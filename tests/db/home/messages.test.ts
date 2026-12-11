@@ -68,7 +68,7 @@ const drain = async () => {
   for (let i = 0; i < 20; i += 1)
     if (!(await runDueJobs(db, registry, { env: { ...env, APP_URL: "https://flowbase.example" } as Bindings })).claimed) return;
 };
-const tables = sql`truncate table marketing_orders, chat_messages, conversation_members, conversations, notifications, notification_preferences, jobs, audit_log, event_staff_slots, event_shifts, events, clients, users cascade`;
+const tables = sql`truncate table marketing_orders, chat_messages, conversation_members, conversations, notifications, notification_preferences, jobs, audit_log, event_staff_slots, event_shifts, event_salespeople, events, clients, users cascade`;
 
 beforeAll(async () => {
   await migrate(db, { migrationsFolder: "drizzle" });

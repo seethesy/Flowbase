@@ -2,6 +2,7 @@ import {
   and,
   asc,
   eq,
+  getTableColumns,
   gte,
   inArray,
   isNotNull,
@@ -78,6 +79,7 @@ import {
   type PageRequest,
 } from "../core/paging";
 import { findVisibleClient, getClient } from "../sales/clients";
+import { hasSalesperson, salespeopleOf, salespersonIdsSql, salespersonNamed, writeEventSalespeople } from "../sales/salespeople";
 import { findVenue, venueAreaNames } from "../sales/venues";
 import { notDeleted } from "../settings/deleted";
 import { archiveSalesRecords } from "./internal-events";
@@ -106,7 +108,8 @@ export function inEventsHeading(): SQL {
 export function visibleEvents(actor: Actor): SQL | undefined {
   const scope = eventScope(actor);
   if (scope === "all") return undefined;
-  if (scope === "own") return eq(events.assignedSalespersonId, actor.userId);
+  // FLOW-793: any of the event's salespeople sees it.
+  if (scope === "own") return or(eq(events.assignedSalespersonId, actor.userId), hasSalesperson(actor.userId));
   return or(
     eq(events.productionLeadId, actor.userId),
     sql`${events.assistantLeadIds} @> ${JSON.stringify([actor.userId])}::jsonb`,
@@ -147,7 +150,7 @@ async function toEvents(db: DbLike, rows: EventRow[]): Promise<FlowEvent[]> {
   const venueIds = [
     ...new Set(rows.map((row) => row.venueId).filter((id): id is string => !!id)),
   ];
-  const [clientNames, venueNames, areas] = await Promise.all([
+  const [clientNames, venueNames, areas, salespeople] = await Promise.all([
     clientIds.length ? db
       .select({ id: clients.id, name: clients.name })
       .from(clients)
@@ -163,6 +166,8 @@ async function toEvents(db: DbLike, rows: EventRow[]): Promise<FlowEvent[]> {
       .from(eventAreas)
       .where(and(inArray(eventAreas.eventId, ids), isNull(eventAreas.archivedAt)))
       .orderBy(asc(eventAreas.sortOrder)),
+    // FLOW-793: every salesperson, in order.
+    salespeopleOf(db, ids),
   ]);
   const clientById = indexBy(clientNames, (client) => client.id);
   const venueById = indexBy(venueNames, (venue) => venue.id);
@@ -192,6 +197,7 @@ async function toEvents(db: DbLike, rows: EventRow[]): Promise<FlowEvent[]> {
       guestCount: row.guestCount,
       servingsCount: row.servingsCount,
       assignedSalespersonId: row.assignedSalespersonId,
+      salespeople: salespeople.get(row.id) ?? [],
       productionLeadId: row.productionLeadId,
       assistantLeadIds: row.assistantLeadIds,
       dressCode: row.dressCode,
@@ -289,7 +295,8 @@ export async function listEvents(
               contains(events.address, search),
               sql`exists (select 1 from ${clients} where ${clients.id} = ${events.clientId} and ${contains(clients.name, search)})`,
               sql`exists (select 1 from ${venues} where ${venues.id} = ${events.venueId} and ${contains(venues.name, search)})`,
-              sql`exists (select 1 from ${users} where ${users.id} = ${events.assignedSalespersonId} and ${contains(users.name, search)})`,
+              // FLOW-793: any salesperson's name.
+              salespersonNamed((name) => contains(name, search)),
               statusesFound.length ? and(eq(events.internal, false), inArray(events.status, statusesFound)) : undefined,
               internalFound.length ? and(eq(events.internal, true), inArray(events.status, internalFound)) : undefined,
             )
@@ -302,9 +309,11 @@ export async function listEvents(
   return paging.page(rows, (kept) => toEvents(db, kept));
 }
 
+// The row carries its salespeople's ids too (FLOW-793), so a visibility rule
+// on the row (canSeePayments) counts every salesperson.
 export async function findVisibleEvent(db: DbLike, actor: Actor, id: string) {
   const [row] = await db
-    .select()
+    .select({ ...getTableColumns(events), salespersonIds: salespersonIdsSql })
     .from(events)
     .where(and(eq(events.id, id), visibleEvents(actor)));
   if (!row) throw notFound("Event");
@@ -396,6 +405,7 @@ export async function getEventHub(
         (section !== "payments" ||
           canSeePayments(actor, {
             assignedSalespersonId: event.assignedSalespersonId,
+            salespersonIds: event.salespeople?.map((person) => person.id),
           })),
     ),
     canEdit: can(actor, "events.write"),
@@ -450,16 +460,23 @@ async function resolveReferences(
     (venue && venueChanged
       ? (await venueAreaNames(db, venue.id)).map((area) => area.name)
       : undefined);
-  const salesperson =
-    eventScope(actor) === "all"
-      ? input.assignedSalespersonId === undefined
-        ? (current?.assignedSalespersonId ?? client?.assignedSalespersonId ?? null)
-        : input.assignedSalespersonId
-      : actor.userId;
+  // FLOW-793: the salespeople, in order. Managers whose scope is every event
+  // set the list (`salespeopleIds`, or `assignedSalespersonId` alone as a list
+  // of one); omitted keeps the saved list, and a new event takes its client's
+  // salesperson. Anyone else keeps the saved list, and starts a new event as
+  // its salesperson. Undefined: leave the list as it is.
+  let salespeople: string[] | undefined;
+  if (eventScope(actor) === "all") {
+    if (input.salespeopleIds !== undefined) salespeople = input.salespeopleIds;
+    else if (input.assignedSalespersonId !== undefined) salespeople = input.assignedSalespersonId ? [input.assignedSalespersonId] : [];
+    else if (!current) salespeople = client?.assignedSalespersonId ? [client.assignedSalespersonId] : [];
+  } else if (!current) salespeople = [actor.userId];
   return {
     address: input.address || venue?.address || "",
     areas,
-    salesperson,
+    salespeople,
+    // Picks named by the form are checked against who may be a salesperson.
+    validateSalespeople: input.salespeopleIds !== undefined,
   };
 }
 
@@ -528,10 +545,12 @@ export async function insertEvent(
       status,
       internal,
       address: resolved.address,
-      assignedSalespersonId: resolved.salesperson,
+      assignedSalespersonId: resolved.salespeople?.[0] ?? null,
       createdBy: actor.userId,
     })
     .returning({ id: events.id });
+  if (resolved.salespeople)
+    await writeEventSalespeople(tx, actor, row.id, resolved.salespeople, { validate: resolved.validateSalespeople });
   await replaceAreas(tx, row.id, resolved.areas ?? []);
   await tx.insert(eventStatusHistory).values({
     eventId: row.id,
@@ -610,12 +629,13 @@ export async function updateEvent(
         ...values,
         internal,
         address: resolved.address,
-        assignedSalespersonId: resolved.salesperson,
         // FLOW-375: a record with no date yet keeps that until its date or start
         // time is changed.
         dateTbd: current.dateTbd && new Date(values.startsAt).getTime() === current.startsAt.getTime(),
       })
       .where(eq(events.id, id));
+    if (resolved.salespeople)
+      await writeEventSalespeople(tx, actor, id, resolved.salespeople, { validate: resolved.validateSalespeople });
     if (resolved.areas) await replaceAreas(tx, id, resolved.areas);
     const made = internal && !current.internal ? await makeInternal(tx, actor, id) : null;
     archived = made?.archived;

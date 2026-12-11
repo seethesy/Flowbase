@@ -53,7 +53,7 @@ const as = (who: Who) => {
 };
 const admin = as("admin");
 
-const tables = sql`truncate table marketing_orders, kitchen_menu_lines, kitchen_menus, recipes, audit_log, events, users cascade`;
+const tables = sql`truncate table marketing_orders, kitchen_menu_lines, kitchen_menus, recipes, audit_log, event_salespeople, events, users cascade`;
 beforeAll(async () => {
   await migrate(db, { migrationsFolder: "drizzle" });
 });
@@ -134,9 +134,12 @@ describe("FLOW-293, FLOW-621: Kitchen › Overview", () => {
       // Food leaves the kitchen at 9:15; without that time, the event start.
       foodReadyTime: "09:15",
       salesManager: null,
+      // FLOW-793: every salesperson, for the page's person bubbles.
+      salespeople: [],
     });
     expect(overview.rows[2].foodReadyTime).toBe("20:00");
     expect(overview.rows[4].salesManager).toBe("Server");
+    expect(overview.rows[4].salespeople).toEqual([{ id: people.server, name: "Server" }]);
   });
 
   it("FLOW-621 AC2, AC3, AC6: the kitchen menu page has the tiles, event notes, dishes and non-alcoholic drinks", async () => {

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { allRoleKeys, baseRole, roleKeyOf, roleKeySchema, roles, type Actor, type Role } from "./access";
+import { allRoleKeys, baseRole, roleKeyOf, roleKeysBasedOn, roleKeySchema, roles, type Actor, type Role } from "./access";
 import {
   builtInCan,
   recordScopes,
@@ -232,19 +232,16 @@ let current: Matrix | null = null;
 // The matrix in force (the seeded one until a stored matrix is set).
 export const policyMatrix = (): Matrix => current ?? defaultMatrix;
 
-// Who may be a client's or an event's Salesperson (FLOW-688): the people whose
-// role can own Leads or Events, meaning its Leads or Events level is one of
-// these. Read counts too, so Marketing (Events = Read, FLOW-689) can still own
-// events (FLOW-686).
-export const salespersonLevels: readonly Level[] = ["read", "own", "write"];
+// Who may be a client's, lead's or event's Salesperson (FLOW-793, Art, Dec 9):
+// people whose role is Admin, Sales Manager, Salesperson or Marketing. A custom
+// role counts through the built-in role it is based on, so an "Owner" role
+// based on Admin is included. This replaced FLOW-688's rule by Leads or Events
+// level: a role's levels no longer decide who is offered.
+export const salespersonBaseRoles = ["admin", "sales_manager", "salesperson", "marketing"] as const satisfies readonly Role[];
 // A role key nobody stored is never offered.
-export const canBeSalesperson = (role: string, matrix: Matrix = policyMatrix()) =>
-  allRoleKeys().includes(role) &&
-  (salespersonLevels.includes(levelOf(matrix, role, "leads")) ||
-    salespersonLevels.includes(levelOf(matrix, role, "events")));
+export const canBeSalesperson = (role: string) => salespersonRoleKeys().includes(role);
 // Every stored role key whose holders may be picked as Salesperson.
-export const salespersonRoleKeys = (matrix: Matrix = policyMatrix()): string[] =>
-  allRoleKeys().filter((role) => canBeSalesperson(role, matrix));
+export const salespersonRoleKeys = (): string[] => roleKeysBasedOn(salespersonBaseRoles);
 
 // Makes the matrix the one `can` and the scope helpers use; null goes back to
 // the built-in rules. The Worker calls it per request after loading the matrix,

@@ -11,6 +11,7 @@ import { notInternal, visibleLeads } from "../leads/leads";
 import { leadColumns } from "../leads/lead-columns";
 import { leadWarnings } from "../leads/lead-warnings";
 import { leadsHeadingStatuses } from "../../../shared/leads";
+import { hasSalesperson } from "../sales/salespeople";
 import { getTaskSummaries, visibleTasks } from "../tasks/tasks";
 
 export async function homeDashboard(db: DbLike, actor: Actor, now = new Date()) {
@@ -47,7 +48,7 @@ export async function homeDashboard(db: DbLike, actor: Actor, now = new Date()) 
   // events are never leads.
   const myLeadRows = leadScope(actor) === "none" ? null : (await db.select({
     ...leadColumns, clientName: clients.name,
-  }).from(events).leftJoin(clients, eq(clients.id, events.clientId)).where(and(visibleLeads(actor), eq(events.assignedSalespersonId, actor.userId),
+  }).from(events).leftJoin(clients, eq(clients.id, events.clientId)).where(and(visibleLeads(actor), or(eq(events.assignedSalespersonId, actor.userId), hasSalesperson(actor.userId)),
     isNull(events.archivedAt), notInternal, inArray(events.status, [...leadsHeadingStatuses, "p_creation", "p_sent"])))
     .orderBy(desc(events.createdAt), desc(events.id)));
   const warnings = myLeadRows ? await leadWarnings(db, myLeadRows) : null;

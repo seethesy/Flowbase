@@ -51,7 +51,7 @@ const keyOf = (uploadUrl: string) => decodeURIComponent(new URL(uploadUrl).pathn
 
 // FLOW-550: the stock ledger goes with the stock cache; a ledger left behind
 // stops `seedDatabase` from re-creating opening stock in a later file.
-const tables = sql`truncate table marketing_orders, beo_edit_locks, event_timeline_entries, beo_changes, beo_run_of_show, beo_areas, beo_checklist_items, beos, approval_requests, event_drinks, drink_packages, event_inventory_links, associated_items, recipes, consumable_allocations, event_requirements, event_bar_tiers, inventory_rental_details, inventory_stock, stock_movements, master_inventory_items, bar_inventory_items, kitchen_ingredients, proposal_mappings, proposal_edit_locks, proposal_versions, proposal_stage_history, proposals, document_template_versions, document_templates, audit_log, event_status_history, events, client_contacts, clients, attachments, jobs cascade`;
+const tables = sql`truncate table marketing_orders, beo_edit_locks, event_timeline_entries, beo_changes, beo_run_of_show, beo_areas, beo_checklist_items, beos, approval_requests, event_drinks, drink_packages, event_inventory_links, associated_items, recipes, consumable_allocations, event_requirements, event_bar_tiers, inventory_rental_details, inventory_stock, stock_movements, master_inventory_items, bar_inventory_items, kitchen_ingredients, proposal_mappings, proposal_edit_locks, proposal_versions, proposal_stage_history, proposals, document_template_versions, document_templates, audit_log, event_status_history, event_salespeople, events, client_contacts, clients, attachments, jobs cascade`;
 beforeAll(async () => { await migrate(db, { migrationsFolder: "drizzle" }); });
 beforeEach(async () => {
   stored.clear();

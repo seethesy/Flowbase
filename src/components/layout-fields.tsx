@@ -99,9 +99,13 @@ export function FieldValue({ source, field, row }: { source: SourceKey; field: s
       return <>{statusValue(def, String(value))}</>;
     case "person": {
       const people = Array.isArray(value) ? value : [value];
+      // FLOW-794: two by name, then "+N" naming the rest on hover.
+      const shown = people.slice(0, 2);
+      const rest = people.slice(2).map(named).filter(Boolean);
       return (
         <span className="record-bubbles">
-          {people.map((person, index) => <PersonValue key={index} person={person} />)}
+          {shown.map((person, index) => <PersonValue key={index} person={person} />)}
+          {rest.length > 0 && <span className="salespeople-more" title={rest.join(", ")} aria-label={rest.join(", ")}>+{rest.length}</span>}
         </span>
       );
     }

@@ -54,7 +54,7 @@ const galaDay = addLocalDays(today, 4);
 const all: UsualDay = { mode: "all", from: null, to: null };
 const off: UsualDay = { mode: "off", from: null, to: null };
 
-const tables = sql`truncate table marketing_orders, staff_time_off, staff_usual_weeks, approval_requests, audit_log, jobs, event_staff_slots, event_shifts, events cascade`;
+const tables = sql`truncate table marketing_orders, staff_time_off, staff_usual_weeks, approval_requests, audit_log, jobs, event_staff_slots, event_shifts, event_salespeople, events cascade`;
 beforeAll(async () => {
   await migrate(db, { migrationsFolder: "drizzle" });
 });

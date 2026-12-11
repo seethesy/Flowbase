@@ -22,12 +22,12 @@ const event = (assignedSalespersonId: string | null) => ({
 }) as unknown as FlowEvent;
 
 describe("FLOW-666: people in Event details", () => {
-  it("carries the salesperson in an event's draft, and leaves it out for a new event", () => {
+  it("carries the salespeople in an event's draft, and leaves them out for a new event (FLOW-794)", () => {
     const id = "38000000-0000-4000-8000-000000000001";
-    expect(draftOf(event(id)).assignedSalespersonId).toBe(id);
-    expect(draftOf(event(null)).assignedSalespersonId).toBeNull();
+    expect(draftOf(event(id)).salespeopleIds).toEqual([id]);
+    expect(draftOf(event(null)).salespeopleIds).toEqual([]);
     // A new event takes its client's salesperson on the server.
-    expect("assignedSalespersonId" in draftOf()).toBe(false);
+    expect("salespeopleIds" in draftOf()).toBe(false);
   });
 
   it("lists Production Lead and Assistants as person fields", () => {

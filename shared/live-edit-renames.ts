@@ -101,6 +101,10 @@ export const liveEditRenames: LiveEditRenames = {
     "clients.client-detail.client-information": "clients.client-detail.account-info",
     // FLOW-611: Upload New Version moved into the proposal page's More menu.
     "proposal-page.toolbar.upload": "proposal-page.toolbar.upload-new-version",
+    // FLOW-794: an event or lead has several salespeople.
+    "events.event-detail.salesperson": "events.event-detail.salespeople",
+    "lead-detail.lead-detail.salesperson": "lead-detail.lead-detail.salespeople",
+    "proposal-page.event.salesperson": "proposal-page.event.salespeople",
   },
   blocks: {
     // FLOW-618: the staffing sheet and week Grid card replaces All shifts.
@@ -127,6 +131,11 @@ export const liveEditRenames: LiveEditRenames = {
     // links and search box the Inventory screen's tabs, shortcut cards and
     // filters replace.
     copy: [
+      // FLOW-794: the single Salesperson dropdown and its wording are the
+      // Salespeople picker now.
+      "events.salesperson.choose",
+      "events.salesperson.none",
+      "lead-detail.lead-detail.reassign-to",
       // FLOW-800: Help's How do I… lines are help guides now, written by the
       // Admins (their titles and areas are data, not wording).
       "help.how-to.lead",

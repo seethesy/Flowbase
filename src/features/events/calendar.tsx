@@ -272,13 +272,17 @@ export function CalendarPage() {
   const people = useResource(["lead-owners"], leadsApi.owners, { enabled: can("leads.read"), reference: true });
   const owners = useMemo(() => {
     const byId = new Map((people.data ?? []).map((person) => [person.id, person.name]));
-    for (const event of calendar.data?.events ?? [])
+    // FLOW-793: every salesperson of each event (the single fields are the lead one).
+    for (const event of calendar.data?.events ?? []) {
+      for (const person of event.salespeople ?? []) if (!byId.has(person.id)) byId.set(person.id, person.name);
       if (event.salespersonId && event.salespersonName && !byId.has(event.salespersonId))
         byId.set(event.salespersonId, event.salespersonName);
+    }
     return [...byId].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));
   }, [people.data, calendar.data]);
   const events = calendar.data?.events ?? [];
-  const shown = events.filter((event) => matchesCalendarFilter(event, filter, userId));
+  // FLOW-794: the Owner filter matches any of an event's salespeople.
+  const shown = events.filter((event) => matchesCalendarFilter({ ...event, salespersonIds: event.salespeople?.map((person) => person.id) }, filter, userId));
   const googleShown = googleOn && googleConnected;
   const googleEvents = useResource(
     ["google-calendar", "events", grid.from, grid.to],
@@ -725,6 +729,7 @@ function CalendarList({
         status: event.status,
         eventType: event.eventType,
         salespersonId: event.assignedSalespersonId,
+        salespersonIds: event.salespeople?.map((person) => person.id),
         venueId: event.venue?.id ?? null,
         staffIds: staffIds.get(event.id) ?? [],
         internal: event.internal,

@@ -135,7 +135,7 @@ const copiesOf = (who: Who) =>
   [...google.calendars].filter(([, owner]) => owner === who).flatMap(([id]) => [...google.events.get(id)!.values()]);
 
 // ---- Data ------------------------------------------------------------------
-const tables = sql`truncate table marketing_orders, google_calendar_event_links, google_calendar_connections, google_oauth_states, events, jobs cascade`;
+const tables = sql`truncate table marketing_orders, google_calendar_event_links, google_calendar_connections, google_oauth_states, event_salespeople, events, jobs cascade`;
 const inDays = (days: number) => new Date(Date.now() + days * 86_400_000);
 async function event(title: string, status: EventStatus, owner: Who, days = 7) {
   const [row] = await db

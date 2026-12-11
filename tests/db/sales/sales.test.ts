@@ -24,7 +24,7 @@ const ids = {
 };
 
 beforeEach(async () => {
-  await db.execute(sql`truncate table marketing_orders, sales_views, proposal_version_mappings, proposal_mappings, proposal_versions, proposals, payments, payment_schedule_items, leads, events, clients cascade`);
+  await db.execute(sql`truncate table marketing_orders, sales_views, proposal_version_mappings, proposal_mappings, proposal_versions, proposals, payments, payment_schedule_items, leads, event_salespeople, events, clients cascade`);
   await db.insert(s.clients).values({ id: ids.client, name: "Aster", kind: "organization", assignedSalespersonId: salespeople[0].id });
   for (let i = 0; i < 3; i++) {
     const owner = i === 2 ? salespeople[1].id : salespeople[0].id;

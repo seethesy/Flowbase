@@ -53,7 +53,7 @@ const ids = {
 const today = utcToBusinessTime(new Date()).date;
 const on = (days: number, time: string) => businessTimeToUtc(addLocalDays(today, days), time);
 
-const tables = sql`truncate table marketing_orders, staff_time_off, staff_usual_weeks, approval_requests, deletions, audit_log, event_status_history, jobs, event_staff_slots, event_shifts, events cascade`;
+const tables = sql`truncate table marketing_orders, staff_time_off, staff_usual_weeks, approval_requests, deletions, audit_log, event_status_history, jobs, event_staff_slots, event_shifts, event_salespeople, events cascade`;
 beforeAll(async () => {
   await migrate(db, { migrationsFolder: "drizzle" });
 });

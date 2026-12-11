@@ -39,6 +39,7 @@ export function FloatingPopover({
   className,
   label,
   place = "below",
+  focus = "inside",
   onClose,
   onClick,
   children,
@@ -46,6 +47,10 @@ export function FloatingPopover({
   className: string;
   label: string;
   place?: Place;
+  // "inside": focus moves into the popover once placed and goes back when it
+  // closes. "keep": it stays where it is (FLOW-794: a search box the popover
+  // lists results under).
+  focus?: "inside" | "keep";
   onClose: () => void;
   onClick?: (event: MouseEvent) => void;
   children: ReactNode;
@@ -108,9 +113,9 @@ export function FloatingPopover({
       document.removeEventListener("pointerdown", onPointerDown);
       document.removeEventListener("keydown", onKeyDown);
       const focused = document.activeElement;
-      if (previous?.isConnected && (!focused || focused === document.body || element?.contains(focused))) previous.focus({ preventScroll: true });
+      if (focus === "inside" && previous?.isConnected && (!focused || focused === document.body || element?.contains(focused))) previous.focus({ preventScroll: true });
     };
-  }, [previous]);
+  }, [previous, focus]);
 
   // Focus moves into the popover (it sits at the end of the page) once it is
   // placed: a hidden element can't take focus. A box marked data-autofocus
@@ -118,9 +123,9 @@ export function FloatingPopover({
   const placed = position !== null;
   useEffect(() => {
     const element = popover.current;
-    if (!placed || !element || element.contains(document.activeElement)) return;
+    if (!placed || !element || focus === "keep" || element.contains(document.activeElement)) return;
     (element.querySelector<HTMLElement>("[data-autofocus]") ?? element).focus({ preventScroll: true });
-  }, [placed]);
+  }, [placed, focus]);
 
   const style: CSSProperties = position
     ? { position: "fixed", left: position.left, right: "auto", top: position.top ?? "auto", bottom: position.bottom ?? "auto", maxHeight: position.maxHeight }

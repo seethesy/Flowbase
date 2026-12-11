@@ -88,7 +88,7 @@ const rerunSeededLevelsMigration = async () => {
   for (const statement of statements) await db.execute(sql.raw(statement));
 };
 
-const tables = sql`truncate table marketing_orders, role_permissions, role_nav_hidden, audit_log, task_comments, task_checklist_items, task_assignees, task_managers, tasks, event_status_history, events, client_contacts, clients cascade`;
+const tables = sql`truncate table marketing_orders, role_permissions, role_nav_hidden, audit_log, task_comments, task_checklist_items, task_assignees, task_managers, tasks, event_status_history, event_salespeople, events, client_contacts, clients cascade`;
 beforeAll(async () => {
   await migrate(db, { migrationsFolder: "drizzle" });
 });
@@ -188,20 +188,20 @@ describe("FLOW-688: Part Time Staff is an ordinary role", () => {
     expect(staff.find((person) => person.id === people.casey)?.mobile).toBe("202555962");
   });
 
-  it("AC1: the Salesperson picker lists a role by its Leads or Events level", async () => {
+  it("AC1: the Salespeople picker lists people by role, not by their Leads or Events level (FLOW-793)", async () => {
     const owners = async () => (await admin.send<{ id: string }[]>("GET", "/api/leads/owners")).map((owner) => owner.id);
-    // Seeded, Part Time Staff's Events level is Own (the events they work).
-    expect(await owners()).toContain(people.pat);
-    // Marketing reads every event, so it can still own them (FLOW-686).
-    expect(await owners()).toContain(people.dylan);
-    await savePermissions(edited(edited(defaultMatrix, "part_time_staff", "events", "none"), "part_time_staff", "leads", "none"));
+    // Part Time Staff are never offered, whatever their Events or Leads level says.
     expect(await owners()).not.toContain(people.pat);
-    await savePermissions(edited(edited(defaultMatrix, "part_time_staff", "events", "own"), "part_time_staff", "leads", "none"));
-    expect(await owners()).toContain(people.pat);
+    // Marketing is one of the salesperson roles (Admin, Sales Manager, Salesperson, Marketing).
+    expect(await owners()).toContain(people.dylan);
+    await savePermissions(edited(edited(defaultMatrix, "part_time_staff", "events", "write"), "part_time_staff", "leads", "write"));
+    expect(await owners()).not.toContain(people.pat);
+    await savePermissions(edited(edited(defaultMatrix, "marketing", "events", "none"), "marketing", "leads", "none"));
+    expect(await owners()).toContain(people.dylan);
     // A staff member without an account is never offered.
     await db.update(schema.users).set({ hasAccount: false }).where(eq(schema.users.id, people.casey));
     expect(await owners()).not.toContain(people.casey);
-    // Saved as an event's salesperson (read back: the status was stored directly).
+    // Saved as an event's salesperson (read back: the list and the lead column agree).
     const created = await newEvent();
     const event = await admin.send<FlowEvent>("GET", `/api/events/${created.id}`);
     const saved = await admin.send<FlowEvent>("PUT", `/api/events/${event.id}`, {
@@ -209,10 +209,11 @@ describe("FLOW-688: Part Time Staff is an ordinary role", () => {
       date: "2026-09-17",
       startTime: "17:00",
       clientId: event.client?.id ?? null,
-      assignedSalespersonId: people.pat,
+      salespeopleIds: [people.dylan],
       updatedAt: event.updatedAt,
     });
-    expect(saved.assignedSalespersonId).toBe(people.pat);
+    expect(saved.assignedSalespersonId).toBe(people.dylan);
+    expect(saved.salespeople?.map((person) => person.id)).toEqual([people.dylan]);
   });
 });
 

@@ -59,7 +59,7 @@ const admin = as("admin");
 const sam = as("sam");
 const mia = as("mia");
 
-const tables = sql`truncate table marketing_orders, deletions, approval_requests, beo_checklist_items, beo_run_of_show, beo_areas, beo_changes, beos, attachments, proposal_mappings, proposal_change_log, proposal_version_mappings, contracts, addendums, proposal_versions, proposal_stage_history, proposals, audit_log, event_status_history, events, client_contacts, clients, jobs cascade`;
+const tables = sql`truncate table marketing_orders, deletions, approval_requests, beo_checklist_items, beo_run_of_show, beo_areas, beo_changes, beos, attachments, proposal_mappings, proposal_change_log, proposal_version_mappings, contracts, addendums, proposal_versions, proposal_stage_history, proposals, audit_log, event_status_history, event_salespeople, events, client_contacts, clients, jobs cascade`;
 beforeAll(async () => {
   await migrate(db, { migrationsFolder: "drizzle" });
 });

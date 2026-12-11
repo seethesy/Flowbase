@@ -17,6 +17,7 @@ import { Dropdown } from "../../components/ui/Dropdown";
 import { ListSelect } from "../common/list-fields";
 import { EventClientInput } from "../events/event-detail";
 import type { EventDraft } from "../events/event-form";
+import { SalespeopleNames, SalespeoplePicker } from "../events/event-salesperson";
 import { formatBusinessDate } from "../../../shared/time";
 
 // FLOW-420: the proposal page's Edit fields. The record's details are the
@@ -217,13 +218,11 @@ export function EventDetailsEditor({
   draft,
   onChange,
   venues,
-  owners,
 }: {
   event: FlowEvent;
   draft: EventDraft;
   onChange: (draft: EventDraft) => void;
   venues: { id: string; name: string }[];
-  owners: { id: string; name: string }[];
 }) {
   const set = <K extends keyof EventDraft>(key: K, value: EventDraft[K]) => onChange({ ...draft, [key]: value });
   return (
@@ -261,12 +260,10 @@ export function EventDetailsEditor({
         <InfoItem editing label={<T id="proposal-page.event.location">Location</T>} input={
           <input aria-label="Location" value={draft.address ?? ""} maxLength={500} onChange={(change) => set("address", change.target.value)} />
         }>{event.address}</InfoItem>
-        <InfoItem editing label={<T id="proposal-page.event.salesperson">Salesperson</T>} input={
-          <Dropdown aria-label="Salesperson" value={draft.assignedSalespersonId ?? ""} onChange={(change) => set("assignedSalespersonId", change.target.value || null)}>
-            <option value="">No salesperson</option>
-            {owners.map((owner) => <option key={owner.id} value={owner.id}>{owner.name}</option>)}
-          </Dropdown>
-        }>{event.assignedSalespersonId ?? "—"}</InfoItem>
+        {/* FLOW-794: several salespeople, the first being the lead one. */}
+        <InfoItem editing label={<T id="proposal-page.event.salespeople">Salespeople</T>} input={
+          <SalespeoplePicker value={draft.salespeopleIds ?? []} onChange={(ids) => set("salespeopleIds", ids)} />
+        }><SalespeopleNames people={event.salespeople} empty="—" /></InfoItem>
       </div>
     </section>
   );

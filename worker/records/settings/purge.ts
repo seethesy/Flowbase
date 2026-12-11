@@ -22,7 +22,7 @@ type Reference = Link & { label: string; nullable: boolean };
 const owns: Record<string, Link[]> = {
   events: [
     ...[
-      "event_areas", "event_shifts", "event_status_history", "event_planning", "event_planning_steps",
+      "event_areas", "event_salespeople", "event_shifts", "event_status_history", "event_planning", "event_planning_steps",
       "event_planning_outputs", "event_timeline_entries", "truck_assignments", "pull_lists", "event_closeouts",
       "reservations", "reservation_conflicts", "event_requirements", "event_bar_tiers", "consumable_allocations",
       "kitchen_menus", "proposals", "contracts", "addendums", "payment_schedule_items", "payments", "invoices", "beos",
@@ -99,6 +99,7 @@ const references: Record<string, Reference[]> = {
     reference("task_managers", "user_id", "tasks", false),
     reference("kitchen_menu_line_assignees", "user_id", "kitchen menus", false),
     reference("events", "assigned_salesperson_id", "events", true),
+    reference("event_salespeople", "user_id", "events", false),
     reference("events", "production_lead_id", "events", true),
     reference("clients", "assigned_salesperson_id", "clients", true),
     reference("proposals", "assigned_salesperson_id", "proposals", true),

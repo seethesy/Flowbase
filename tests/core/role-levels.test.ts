@@ -1,14 +1,14 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { roles, type Actor, type EmploymentType, type Role } from "../../shared/access";
+import { builtinRoleInfos, roles, setRoles, type Actor, type EmploymentType, type Role } from "../../shared/access";
 import { actions, can, eventScope, taskScope, clientScope, leadScope } from "../../shared/policy";
 import { canBeSalesperson, defaultMatrix, salespersonRoleKeys, setPolicyMatrix, type AreaKey, type Level, type Matrix } from "../../shared/role-permissions";
 import { canSeeField, canSeePayments, serializeFields } from "../../shared/visibility";
 
-// FLOW-688: Part Time Staff is an ordinary role, and the Salesperson picker
-// follows the Roles & permissions levels. FLOW-689: Marketing's Events level
-// starts at Read.
+// FLOW-688: Part Time Staff is an ordinary role. FLOW-689: Marketing's Events
+// level starts at Read. FLOW-793: the Salespeople picker follows the role
+// (Admin, Sales Manager, Salesperson, Marketing), not the levels.
 
 const actor = (role: Role, employmentType?: EmploymentType): Actor => ({
   userId: "68800000-0000-4000-8000-000000000010",
@@ -19,7 +19,10 @@ const edited = (role: string, area: AreaKey, level: Level, matrix: Matrix = defa
   ...matrix,
   [role]: { ...matrix[role], [area]: level },
 });
-afterEach(() => setPolicyMatrix(null));
+afterEach(() => {
+  setPolicyMatrix(null);
+  setRoles(null);
+});
 
 describe("FLOW-688", () => {
   it("leaves no full-time-or-above rule in code", () => {
@@ -32,17 +35,23 @@ describe("FLOW-688", () => {
     for (const file of sources) expect(readFileSync(file, "utf8"), file).not.toMatch(/\bisFtPlus\b|\bsalespersonRoles\b/);
   });
 
-  it("offers the Salesperson picker to roles whose Leads or Events level is Read, Own or Write", () => {
-    // Seeded, every role can own events (Part Time Staff: Own, Marketing: Read).
-    for (const role of roles) expect(canBeSalesperson(role), role).toBe(true);
-    setPolicyMatrix(edited("part_time_staff", "events", "none"));
+  it("offers the Salespeople picker by role, not by Leads or Events level (FLOW-793)", () => {
+    // Admin, Sales Manager, Salesperson and Marketing, whatever their levels.
+    for (const role of ["admin", "sales_manager", "salesperson", "marketing"] as const) expect(canBeSalesperson(role), role).toBe(true);
+    for (const role of ["kitchen_staff", "staff", "part_time_staff"] as const) expect(canBeSalesperson(role), role).toBe(false);
+    setPolicyMatrix(edited("part_time_staff", "events", "write", edited("part_time_staff", "leads", "write")));
     expect(canBeSalesperson("part_time_staff")).toBe(false);
-    expect(salespersonRoleKeys()).not.toContain("part_time_staff");
-    setPolicyMatrix(edited("part_time_staff", "events", "own", edited("part_time_staff", "events", "none")));
-    expect(canBeSalesperson("part_time_staff")).toBe(true);
-    // Leads alone is enough.
-    setPolicyMatrix(edited("kitchen_staff", "leads", "own", edited("kitchen_staff", "events", "none")));
-    expect(canBeSalesperson("kitchen_staff")).toBe(true);
+    setPolicyMatrix(edited("marketing", "events", "none", edited("marketing", "leads", "none")));
+    expect(canBeSalesperson("marketing")).toBe(true);
+    // A custom role counts through the role it is based on.
+    setRoles([
+      ...builtinRoleInfos(),
+      { key: "owner", label: "Owner", builtIn: false, basedOn: "admin", sortOrder: 10, archived: false },
+      { key: "line_cook", label: "Line cook", builtIn: false, basedOn: "kitchen_staff", sortOrder: 11, archived: false },
+    ]);
+    expect(canBeSalesperson("owner")).toBe(true);
+    expect(canBeSalesperson("line_cook")).toBe(false);
+    expect(salespersonRoleKeys()).toEqual(["admin", "sales_manager", "salesperson", "marketing", "owner"]);
     // A role key nobody stored is never offered.
     expect(canBeSalesperson("nobody_knows")).toBe(false);
   });

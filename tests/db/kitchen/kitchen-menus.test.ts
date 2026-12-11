@@ -45,7 +45,7 @@ const as = (who: keyof typeof people) => {
   }, env);
 };
 const admin = as("admin");
-const tables = sql`truncate table marketing_orders, deletions, attachments, kitchen_menu_lines, kitchen_menus, recipe_lines, recipes, events, clients, jobs cascade`;
+const tables = sql`truncate table marketing_orders, deletions, attachments, kitchen_menu_lines, kitchen_menus, recipe_lines, recipes, event_salespeople, events, clients, jobs cascade`;
 beforeAll(async () => { await migrate(db, { migrationsFolder: "drizzle" }); });
 beforeEach(async () => {
   bucket.clear();

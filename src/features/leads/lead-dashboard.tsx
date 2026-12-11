@@ -270,6 +270,8 @@ export function LeadDashboardPage() {
                 columns={salespersonColumns}
                 label={<T id="lead-dashboard.lead-dashboard-page.salespeople">salespeople</T>}
               />
+              {/* FLOW-793: a lead with several salespeople is in each of their rows. */}
+              <p className="muted lead-dashboard-note"><T id="lead-dashboard.lead-dashboard-page.shared-note">Shared leads count for each salesperson; the totals above count each lead once.</T></p>
             </Section>
             </Block>
           )}
