@@ -91,6 +91,6 @@ Work only the developer can do (account setup, secrets, external configuration, 
 
 The repository and its synced GitHub issues are public (ADR-27, `docs/architecture.md`). Never put real business data, client or contact details, or secrets in an issue, its attachments or its screenshots. Refer to real source files by their path in the private `Flowbase-Data` repository, never as files in Flowbase, and never quote client or contact details from them.
 
-## No refine-plan here
+## After refine-decision
 
-SKILL.md mentions a refine-plan skill; this repository has none. The plan message's numbered questions and the developer's answers are the decision record.
+When a `refine-decision` outcome is in the conversation, its numbered questions and the developer's answers are the question round: carry the "(Q4 B)" references into Requirements. Its open items still have to be asked and answered in the plan message before anything is filed, because new issues carry no Developer Questions.

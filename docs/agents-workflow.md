@@ -230,3 +230,7 @@ Allowed. Before opening the PR:
 ## 8. Creating and updating Linear issues
 
 Before you create or update any FLOW issue in Linear, including a §6 follow-up, use the `create-issues` skill: its Flowbase rules are in `.claude/skills/create-issues/references/workspace.md`.
+
+## 9. Agent skills
+
+Skills live in `.claude/skills/<name>/` (`SKILL.md`, plus `references/`). Keep a skill's body generic and put Flowbase-only rules in its `references/flowbase.md` (`create-issues`: `references/workspace.md`), pointed to by one line under its title; that file wins where the two differ. Codex gets a stub in `.agents/skills/<name>/SKILL.md` with the same `name` and `description` and one paragraph pointing to the Claude copy. List every skill in both `CLAUDE.md` and `AGENTS.md`. Before removing or renaming a skill, fix every link to it.

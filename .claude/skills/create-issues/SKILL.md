@@ -1,6 +1,6 @@
 ---
 name: create-issues
-description: Write, rewrite, split or audit Linear issues for coding work, so a developer or coding agent can pick one up and build it without coming back with questions. Use this whenever the user wants a ticket or issue drafted or filed in Linear, a feature, bug, refactor or technical plan turned into issues, a large piece of work broken into issues with dependencies, an existing issue tightened or brought up to standard, or a backlog checked for readiness, even if they say "ticket", "story", "task" or "backlog" and never name this skill. To settle open decisions by questioning the user first, use refine-plan; this skill writes the issues once the decisions are known.
+description: Write, rewrite, split or audit Linear issues for coding work, so a developer or coding agent can pick one up and build it without coming back with questions. Use this whenever the user wants a ticket or issue drafted or filed in Linear, a feature, bug, refactor or technical plan turned into issues, a large piece of work broken into issues with dependencies, an existing issue tightened or brought up to standard, or a backlog checked for readiness, even if they say "ticket", "story", "task" or "backlog" and never name this skill. To settle open decisions by questioning the user first, use refine-decision; this skill writes the issues once the decisions are known.
 ---
 
 # Create Issues
@@ -35,7 +35,7 @@ A point is **material** when getting it wrong would change what gets built, who 
 
 ## Workflow
 
-1. **Scope.** Identify the objective, the deliverable, the repository, the team and project, and the mode. If a refine-plan outcome or other decision record is in the conversation, start from it (see "Starting from a refine-plan outcome") and skip rediscovery. Ask only for what you cannot find and cannot proceed without; carry other open points into the draft.
+1. **Scope.** Identify the objective, the deliverable, the repository, the team and project, and the mode. If a refine-decision outcome or other decision record is in the conversation, start from it (see "Starting from a refine-decision outcome") and skip rediscovery. Ask only for what you cannot find and cannot proceed without; carry other open points into the draft.
 2. **Check Linear for overlap.** Search titles and descriptions by feature name, synonyms and identifiers. Tell apart duplicates, related work and real prerequisites. If search is unavailable, say you could not check; do not assume the issue is new.
 3. **Read the repository.** Start with repository instructions (`AGENTS.md`, `CLAUDE.md`) and feature docs, then targeted source and tests. Verify paths, symbols, current behaviour, reusable utilities and contracts. Stop when you could answer the implementer's first three questions; do not tour unrelated modules. Without repository access, say so, leave Technical Context out, and mark the issue Unverified.
 4. **Derive requirements.** Capture explicit and necessarily implied behaviour: business rules, invariants, compatibility, error paths. Keep what the user approved separate from what you recommend. Escalate material choices as Developer Questions.
@@ -166,11 +166,11 @@ Put an open decision in the issue it affects. Give it an issue of its own only w
 
 When a developer answers, record the answer in the description, update every requirement and criterion that depended on it, and re-check dependencies and readiness. Remove `needs-decision` only when nothing material is left open and the user asked for the update.
 
-## Starting from a refine-plan outcome
+## Starting from a refine-decision outcome
 
-A refine-plan outcome already contains the discovery. Map it across instead of repeating it:
+A refine-decision outcome already contains the discovery. Map it across instead of repeating it:
 
-| refine-plan section | Goes to |
+| refine-decision section | Goes to |
 |---|---|
 | Objective and scope | Objective, Scope Boundaries |
 | Decisions and requirements | Requirements, Acceptance Criteria |
@@ -182,7 +182,7 @@ A refine-plan outcome already contains the discovery. Map it across instead of r
 
 Where the outcome cites question references ("Q4 B"), keep them beside the requirement each one settled, so a reader can trace it to the answer.
 
-refine-plan's "Ready with caveats" becomes Ready when every caveat is written down as an Assumption, and Decision-pending otherwise. Its "Decision-pending" means the same as here. "Blocked" is used only by this skill, for an unfinished prerequisite issue.
+refine-decision's "Ready with caveats" becomes Ready when every caveat is written down as an Assumption, and Decision-pending otherwise. Its "Decision-pending" means the same as here. "Blocked" is used only by this skill, for an unfinished prerequisite issue.
 
 ## Quality gate
 
