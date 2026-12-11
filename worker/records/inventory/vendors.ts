@@ -16,14 +16,18 @@ import {
 } from "drizzle-orm";
 import type { z } from "zod";
 import type { Actor } from "../../../shared/access";
-import type {
-  Vendor,
-  VendorDetail,
-  VendorItem,
-  VendorType,
-  vendorFieldsSchema,
-  Weekday,
+import {
+  isPartnerType,
+  type Vendor,
+  type VendorDetail,
+  type VendorHandle,
+  type VendorItem,
+  type VendorMarketingStatus,
+  type VendorType,
+  type vendorFieldsSchema,
+  type Weekday,
 } from "../../../shared/vendors";
+import { can } from "../../policy";
 import { fullView, listHistoryPage, writeAudit } from "../../audit/log";
 import type { Db, DbLike } from "../../db/client";
 import {
@@ -87,6 +91,8 @@ async function toVendors(db: DbLike, actor: Actor, rows: VendorRow[]) {
       leadTimeDays: row.leadTimeDays,
       orderingInstructions: row.orderingInstructions,
       notes: row.notes,
+      handles: row.handles as VendorHandle[],
+      marketingStatus: row.marketingStatus,
       archivedAt: row.archivedAt?.toISOString() ?? null,
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
@@ -97,7 +103,7 @@ async function toVendors(db: DbLike, actor: Actor, rows: VendorRow[]) {
 export async function listVendors(
   db: Db,
   actor: Actor,
-  filter: { archived?: boolean; search?: string; types?: VendorType[] },
+  filter: { archived?: boolean; search?: string; types?: VendorType[]; marketingStatuses?: VendorMarketingStatus[] },
   page: PageRequest = {},
 ): Promise<Page<Vendor>> {
   const paging = keyset<VendorRow>(
@@ -117,6 +123,8 @@ export async function listVendors(
           ? and(isNotNull(vendors.archivedAt), notDeleted("vendor", vendors.id))
           : isNull(vendors.archivedAt),
         filter.types?.length ? inArray(vendors.type, filter.types) : undefined,
+        // FLOW-791: Marketing › Partners' Status filter.
+        filter.marketingStatuses?.length ? inArray(vendors.marketingStatus, filter.marketingStatuses) : undefined,
         term
           ? or(ilike(vendors.name, term), ilike(vendors.notes, term))
           : undefined,
@@ -244,11 +252,23 @@ const vendorValues = (input: VendorInput, actor: Actor) => ({
   leadTimeDays: input.leadTimeDays,
   orderingInstructions: input.orderingInstructions,
   notes: input.notes,
+  marketingStatus: input.marketingStatus,
+  // FLOW-791: omitted keeps the stored handles.
+  ...(input.handles !== undefined && { handles: input.handles.map(({ platform, handle }) => ({ platform, handle: handle.trim() })) }),
   ...(input.accountNumber !== undefined && {
     accountNumber: input.accountNumber,
   }),
   updatedBy: actor.userId,
 });
+
+// FLOW-791 AC4: marketing.write adds and edits partners (photographers,
+// videographers, event partners) without vendors.write; any other vendor type,
+// as the new or the stored type, needs vendors.write.
+export function requireVendorWrite(actor: Actor, ...types: VendorType[]) {
+  if (can(actor, "vendors.write")) return;
+  if (can(actor, "marketing.write") && types.every(isPartnerType)) return;
+  throw forbidden();
+}
 
 // Contacts and the account number are FT+ to see and so to change; omitted keeps
 // the stored ones.
@@ -319,6 +339,7 @@ export async function createVendor(
   actor: Actor,
   input: VendorInput,
 ): Promise<VendorDetail> {
+  requireVendorWrite(actor, input.type);
   requireContactAccess(actor, input);
   await requireUniqueName(db, input.name);
   const id = await db.transaction((tx) => insertVendor(tx, actor, input));
@@ -354,6 +375,7 @@ export async function ensureVendor(
     leadTimeDays: null,
     orderingInstructions: "",
     notes: "",
+    marketingStatus: "potential",
   });
 }
 
@@ -363,7 +385,8 @@ export async function updateVendor(
   id: string,
   input: VendorInput,
 ): Promise<VendorDetail> {
-  await findVendor(db, id);
+  const stored = await findVendor(db, id);
+  requireVendorWrite(actor, stored.type, input.type);
   requireContactAccess(actor, input);
   await requireUniqueName(db, input.name, id);
   await db.transaction(async (tx) => {

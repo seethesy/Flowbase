@@ -52,6 +52,8 @@ describe("vendor schema (FLOW-84)", () => {
       leadTimeDays: null,
       orderingInstructions: "",
       notes: "",
+      // FLOW-791: every vendor carries a status for Marketing.
+      marketingStatus: "potential",
     });
     for (const bad of [
       { portalUrl: "portal.sysco.com" },

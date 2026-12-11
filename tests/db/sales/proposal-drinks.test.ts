@@ -49,7 +49,7 @@ const send = async <T>(method: string, path: string, body?: unknown, status = 20
 };
 // FLOW-550: the stock ledger goes with the stock cache; a ledger left behind
 // stops `seedDatabase` from re-creating opening stock in a later file.
-const tables = sql`truncate table pull_list_pullers, pull_list_lines, pull_lists, event_card_choices, event_drinks, drink_packages, beo_changes, beos, approval_requests, proposal_mappings, proposal_change_log, proposal_version_mappings, contracts, addendums, proposal_versions, proposal_stage_history, proposals, attachments, audit_log, jobs, consumable_allocations, event_requirements, event_bar_tiers, events, client_contacts, clients, inventory_stock, stock_movements, master_inventory_items, bar_inventory_items, kitchen_ingredients cascade`;
+const tables = sql`truncate table marketing_orders, pull_list_pullers, pull_list_lines, pull_lists, event_card_choices, event_drinks, drink_packages, beo_changes, beos, approval_requests, proposal_mappings, proposal_change_log, proposal_version_mappings, contracts, addendums, proposal_versions, proposal_stage_history, proposals, attachments, audit_log, jobs, consumable_allocations, event_requirements, event_bar_tiers, events, client_contacts, clients, inventory_stock, stock_movements, master_inventory_items, bar_inventory_items, kitchen_ingredients cascade`;
 
 const run = (text: string) => `<w:r><w:t xml:space="preserve">${text}</w:t></w:r>`;
 const templateKey = "documents/template/drinks-original.docx";

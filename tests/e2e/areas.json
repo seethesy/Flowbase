@@ -328,7 +328,9 @@
         "shared/area-notes.ts",
         "src/services/area-notes.ts",
         "src/services/marketing.ts",
-        "shared/marketing.ts"
+        "shared/marketing.ts",
+        "shared/marketing-events.ts",
+        "shared/marketing-orders.ts"
       ],
       "specs": [
         "tests/e2e/home/**/*.spec.ts"

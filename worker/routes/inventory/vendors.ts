@@ -1,7 +1,7 @@
 import { getItemsByIds } from "../../records/inventory/inventory";
 import { Hono } from "hono";
-import { vendorInputSchema, vendorTypeSchema } from "../../../shared/vendors";
-import { requireActor, requirePermission, type ResolveActor } from "../../auth";
+import { vendorInputSchema, vendorMarketingStatusSchema, vendorTypeSchema } from "../../../shared/vendors";
+import { requireActor, requireAnyPermission, requirePermission, type ResolveActor } from "../../auth";
 import {
   archiveRoutes,
   historyRoute,
@@ -25,7 +25,8 @@ import {
 } from "../../records/inventory/vendors";
 
 // Vendor and distributor directory (FLOW-84), mounted at /api/vendors. Every
-// signed-in user with inventory.read sees it; inventory.write edits it. There is
+// signed-in user with vendors.read sees it; vendors.write edits it, and
+// marketing.write the partner types (FLOW-791). There is
 // no route or field for a portal password (AC1).
 export function vendorRoutes(options: {
   withDb?: RunWithDb;
@@ -46,6 +47,7 @@ export function vendorRoutes(options: {
             archived: c.req.query("archived") === "true",
             search: queryParam(c, "search"),
             types: queryList(c, "type", vendorTypeSchema),
+            marketingStatuses: queryList(c, "marketingStatus", vendorMarketingStatusSchema),
           },
           pageRequest(c),
         ),
@@ -62,14 +64,16 @@ export function vendorRoutes(options: {
       return getItemsByIds(db, actor, vendor.items.map((item) => item.id));
     })));
   historyRoute(routes, record, { path: "/:id", what: "Vendor", guard: requirePermission("vendors.read"), read: vendorHistory });
-  routes.post("/", requirePermission("vendors.write"), async (c) => {
+  // FLOW-791: marketing.write may add and edit the partner types only
+  // (requireVendorWrite in the record module checks the type).
+  routes.post("/", requireAnyPermission("vendors.write", "marketing.write"), async (c) => {
     const input = await parseBody(c, vendorInputSchema);
     return c.json(
       await record(c, (db, actor) => createVendor(db, actor, input)),
       201,
     );
   });
-  routes.put("/:id", requirePermission("vendors.write"), async (c) => {
+  routes.put("/:id", requireAnyPermission("vendors.write", "marketing.write"), async (c) => {
     const id = idParam(c, "Vendor");
     const input = await parseBody(c, vendorInputSchema);
     return c.json(

@@ -101,7 +101,7 @@ export async function requireParent(
   }
 }
 
-async function toAttachment(
+export async function toAttachment(
   row: AttachmentRow,
   env: Partial<Bindings>,
   now: Date,

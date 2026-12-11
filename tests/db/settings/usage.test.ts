@@ -16,7 +16,7 @@ if (!url) throw new Error("DATABASE_URL must point to the disposable CI Postgres
 const client = postgres(url, { max: 1 });
 const db = drizzle(client, { schema });
 // The Storage estimate also counts ready proposal versions, which other files leave behind.
-const clear = sql`truncate table usage_counters, sms_outbox, notifications, ingest_receipts, jobs, settings, attachments, proposal_versions, users cascade`;
+const clear = sql`truncate table marketing_orders, usage_counters, sms_outbox, notifications, ingest_receipts, jobs, settings, attachments, proposal_versions, users cascade`;
 beforeAll(async () => { await migrate(db, { migrationsFolder: "drizzle" }); });
 beforeEach(async () => {
   await db.execute(clear);

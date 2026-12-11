@@ -52,6 +52,7 @@ import { listHistoryPage, writeAudit } from "../../audit/log";
 import type { Db, DbLike } from "../../db/client";
 import { markPlanningStale } from "./planning-stale";
 import {
+  attachments,
   clientContacts,
   clients,
   eventAreas,
@@ -200,6 +201,9 @@ async function toEvents(db: DbLike, rows: EventRow[]): Promise<FlowEvent[]> {
       paymentMethod: row.paymentMethod,
       status: row.status,
       internal: row.internal,
+      // FLOW-790
+      marketing: row.marketing,
+      posterAttachmentId: row.posterAttachmentId,
       bookedAt: row.bookedAt?.toISOString() ?? null,
       planningStaleAt: row.planningStaleAt?.toISOString() ?? null,
       // FLOW-375: the record's lead details (contact details stay on the lead
@@ -487,6 +491,8 @@ const eventValues = (input: EventInput, actor: Actor) => ({
   ...(input.eventNotes !== undefined && { eventNotes: input.eventNotes }),
   // FLOW-418: omitted keeps the saved method.
   ...(input.paymentMethod !== undefined && { paymentMethod: input.paymentMethod }),
+  // FLOW-790: omitted keeps "Show on Marketing › Events".
+  ...(input.marketing !== undefined && { marketing: input.marketing }),
   // Status is set on create and then only by the status changes below.
   updatedBy: actor.userId,
 });
@@ -644,6 +650,28 @@ export async function updateEvent(
   });
   const event = await getEvent(db, actor, id);
   return archived ? { ...event, internalArchived: archived } : event;
+}
+
+// FLOW-790: the event's current poster: one of its own ready file attachments
+// (an image or a PDF), or null to show none. Earlier posters stay in Files.
+export async function setEventPoster(db: Db, actor: Actor, id: string, attachmentId: string | null): Promise<FlowEvent> {
+  await db.transaction(async (tx) => {
+    const current = await lockVisibleEvent(tx, actor, id);
+    if (attachmentId) {
+      const [file] = await tx
+        .select({ id: attachments.id })
+        .from(attachments)
+        .where(and(eq(attachments.id, attachmentId), eq(attachments.recordType, "event"), eq(attachments.recordId, id),
+          eq(attachments.status, "ready"), isNull(attachments.archivedAt)));
+      if (!file) throw new ApiError(400, "INVALID_REQUEST", "Upload the poster to this event's files first.");
+    }
+    if (current.posterAttachmentId === attachmentId) return;
+    const before = await eventSnapshot(tx, id);
+    await tx.update(events).set({ posterAttachmentId: attachmentId, updatedBy: actor.userId }).where(eq(events.id, id));
+    await writeAudit(tx, actor, { entityType: "event", entityId: id, action: "update", before, after: await eventSnapshot(tx, id) });
+    await emitDomainEvent(tx, { name: "event.updated", entityId: id });
+  });
+  return getEvent(db, actor, id);
 }
 
 // FLOW-775: turning Internal on (Art's choice: allowed, after the app's

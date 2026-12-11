@@ -61,7 +61,7 @@ describe("live-edit key manifest", () => {
     // Inventory section is three (FLOW-487 moved bar quantities to Drinks, beside
     // the Kitchen menu); FLOW-489: the pull list is three cards.
     expect(manifest.layout["events.detail"].blocks).toEqual([
-      "at-a-glance", "bar-pull-list", "canva-designs", "client", "drinks", "event-details", "event-notes", "kitchen-menu", "misc-pull-list", "payments", "production", "proposal", "rental-pull-list", "staff", "venue",
+      "at-a-glance", "bar-pull-list", "canva-designs", "client", "drinks", "event-details", "event-notes", "kitchen-menu", "misc-pull-list", "payments", "poster", "production", "proposal", "rental-pull-list", "staff", "venue",
     ]);
     expect(manifest.layout["events.operations"].blocks).toContain("timeline");
   });

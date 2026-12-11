@@ -26,6 +26,9 @@ export type EventCard = { id: string; name: string; group: EventCardGroup };
 export const eventCards: readonly EventCard[] = [
   { id: "event-notes", name: "Notes", group: "Event" },
   { id: "venue", name: "Venue", group: "Event" },
+  // FLOW-790: the poster card. With no choice it follows the event: shown on
+  // a marketing event, hidden on the others (hiddenCardsOf).
+  { id: "poster", name: "Poster", group: "Event" },
   { id: "client", name: "Client", group: "Event" },
   { id: "proposal", name: "Proposals", group: "Sales" },
   { id: "payments", name: "Payments", group: "Sales" },

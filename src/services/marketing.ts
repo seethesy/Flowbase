@@ -8,7 +8,13 @@ import {
   type DesignTab,
   type SocialLinksInput,
 } from "../../shared/marketing";
-import { request } from "./core";
+import { marketingEventListSchema, type MarketingEventsFilter } from "../../shared/marketing-events";
+import {
+  marketingOrderSchema,
+  type MarketingOrderInput,
+  type MarketingOrderStatus,
+} from "../../shared/marketing-orders";
+import { at, query, request } from "./core";
 
 // Marketing's social links (FLOW-780) and Canva designs (FLOW-781).
 export const marketingApi = {
@@ -26,4 +32,35 @@ export const marketingApi = {
     request(z.object({ id: z.string() }), `/api/marketing/designs/${encodeURIComponent(id)}/archive`, "POST"),
   restoreDesign: (id: string) =>
     request(z.object({ id: z.string() }), `/api/marketing/designs/${encodeURIComponent(id)}/restore`, "POST"),
+  // FLOW-790: the Events tab, every flagged event at once (no paging).
+  events: (filter: MarketingEventsFilter = {}) =>
+    request(
+      marketingEventListSchema,
+      `/api/marketing/events${query({
+        past: filter.past,
+        status: filter.statuses,
+        from: filter.from,
+        to: filter.to,
+        internal: filter.internal,
+      })}`,
+    ),
+  // FLOW-792: Orders.
+  orders: (filter: { archived?: boolean; statuses?: MarketingOrderStatus[]; pickupById?: string; eventId?: string } = {}) =>
+    request(
+      marketingOrderSchema.array(),
+      `/api/marketing/orders${query({
+        archived: filter.archived,
+        status: filter.statuses,
+        pickupBy: filter.pickupById,
+        eventId: filter.eventId,
+      })}`,
+    ),
+  order: (id: string) => request(marketingOrderSchema, at("marketing/orders", id)),
+  createOrder: (input: MarketingOrderInput) => request(marketingOrderSchema, "/api/marketing/orders", "POST", input),
+  updateOrder: (id: string, input: MarketingOrderInput) =>
+    request(marketingOrderSchema, at("marketing/orders", id), "PUT", input),
+  setOrderStatus: (id: string, status: MarketingOrderStatus) =>
+    request(marketingOrderSchema, at("marketing/orders", id, "status"), "POST", { status }),
+  setOrderArchived: (id: string, archived: boolean) =>
+    request(marketingOrderSchema, at("marketing/orders", id, archived ? "archive" : "restore"), "POST", {}),
 };

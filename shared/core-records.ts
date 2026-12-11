@@ -260,6 +260,8 @@ export const eventInputSchema = z.object({
   // FLOW-775: an internal event (no client, proposal, invoice or warnings;
   // Scheduled, Done and Canceled only). Omitted keeps it (false on create).
   internal: z.boolean().optional(),
+  // FLOW-790: "Show on Marketing › Events". Omitted keeps it (false on create).
+  marketing: z.boolean().optional(),
 });
 export type EventInput = z.input<typeof eventInputSchema>;
 export const eventSchema = z.object({
@@ -297,6 +299,10 @@ export const eventSchema = z.object({
   internal: z.boolean().optional(),
   // FLOW-775: on the save that turned Internal on, what it archived.
   internalArchived: internalArchiveSchema.optional(),
+  // FLOW-790: listed on Marketing › Events; its current poster (an attachment
+  // of the event's files), if one was uploaded.
+  marketing: z.boolean().optional(),
+  posterAttachmentId: id.nullable().optional(),
   bookedAt: timestamp.nullable(),
   planningStaleAt: timestamp.nullable(),
   // FLOW-375: every lead is an Events record. dateTbd: no event date was given

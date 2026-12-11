@@ -104,8 +104,9 @@ export type AuditEntity =
   | "event_planning"
   | "truck"
   | "truck_assignment"
-  // Marketing's Canva design links (FLOW-781).
-  | "canva_design";
+  // Marketing's Canva design links (FLOW-781) and UPS orders (FLOW-792).
+  | "canva_design"
+  | "marketing_order";
 export type HistoryEntry = {
   id: string;
   action: "create" | "update" | "archive" | "restore";

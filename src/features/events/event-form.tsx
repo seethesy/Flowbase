@@ -49,6 +49,8 @@ export const draftOf = (event?: FlowEvent, clientId = ""): Draft => ({
   status: event?.status ?? "inquiry",
   // FLOW-776: the Internal event switch (New event and the page's Edit).
   internal: event?.internal ?? false,
+  // FLOW-790: listed on Marketing › Events.
+  marketing: event?.marketing ?? false,
 });
 
 export const countOf = (value: string) =>
@@ -61,10 +63,16 @@ export const countOf = (value: string) =>
 type Required = "title" | "date" | "startTime";
 const requiredFields: Required[] = ["title", "date", "startTime"];
 
-export function EventForm({ onClose, onSaved }: { onClose: () => void; onSaved: (event: FlowEvent) => void }) {
+export function EventForm({ onClose, onSaved, initial }: {
+  onClose: () => void;
+  onSaved: (event: FlowEvent) => void;
+  // FLOW-790: how the form starts, e.g. Marketing › Events' New event turns
+  // Internal and "Show on Marketing › Events" on.
+  initial?: Partial<Pick<Draft, "internal" | "marketing">>;
+}) {
   const searchClients = useCopy("events.new-event.client.placeholder", "Search clients or contacts");
   const searchVenues = useCopy("events.new-event.venue.placeholder", "Search venues");
-  const [draft, setDraft] = useState<Draft>(() => ({ ...draftOf(), status: "closed" }));
+  const [draft, setDraft] = useState<Draft>(() => ({ ...draftOf(), status: "closed", ...initial }));
   const [tried, setTried] = useState(false);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -147,6 +155,7 @@ export function EventForm({ onClose, onSaved }: { onClose: () => void; onSaved: 
             while it's on; it starts Scheduled (stored Closed). */}
         <InternalSwitch checked={Boolean(draft.internal)}
           onChange={(internal) => setDraft((current) => ({ ...current, internal, ...(internal && { clientId: "", pocContactId: null }) }))} />
+        <MarketingSwitch checked={Boolean(draft.marketing)} onChange={(marketing) => set("marketing", marketing)} />
         <section className="new-event__required" aria-labelledby="new-event-required">
           <h3 className="new-event__group" id="new-event-required"><T id="events.new-event.required-heading">Required</T></h3>
           {field("title", <T id="events.new-event.title">Title</T>,
@@ -227,6 +236,22 @@ export function InternalSwitch({ checked, onChange, disabled = false }: { checke
       <span className="internal-switch__text">
         <strong><T id="events.internal-switch.label">Internal event</T></strong>
         <small><T id="events.internal-switch.hint">Training, staff meals, pickups. No client, proposal or invoice; stays off Leads, Pipeline and Sales.</T></small>
+      </span>
+    </label>
+  );
+}
+
+// FLOW-790: the "Show on Marketing › Events" switch, on New event and in the
+// event page's Edit. The flag lists the event on that tab and adds its Poster
+// card; nothing else about the event changes.
+export function MarketingSwitch({ checked, onChange, disabled = false }: { checked: boolean; onChange: (checked: boolean) => void; disabled?: boolean }) {
+  return (
+    <label className="internal-switch" data-checked={checked || undefined}>
+      <RoundCheck role="switch" aria-label="Show on Marketing › Events" checked={checked} disabled={disabled}
+        onChange={(event) => onChange(event.target.checked)} />
+      <span className="internal-switch__text">
+        <strong><T id="events.marketing-switch.label">Show on Marketing › Events</T></strong>
+        <small><T id="events.marketing-switch.hint">Movie nights, pop-ups, open houses. Lists the event on that tab with its poster, menu and schedule.</T></small>
       </span>
     </label>
   );

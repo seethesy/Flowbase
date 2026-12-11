@@ -51,7 +51,7 @@ const appOn = (database: typeof db) => {
 };
 const admin = appOn(db);
 const sectionName = "FLOW-223 warehouse";
-const tables = sql`truncate table reservation_conflicts, reservations, jobs, audit_log, events, clients, stock_movements, inventory_stock, inventory_rental_details, master_inventory_items, bar_inventory_items, kitchen_ingredients, vendors cascade`;
+const tables = sql`truncate table marketing_orders, reservation_conflicts, reservations, jobs, audit_log, events, clients, stock_movements, inventory_stock, inventory_rental_details, master_inventory_items, bar_inventory_items, kitchen_ingredients, vendors cascade`;
 
 beforeAll(async () => { await migrate(db, { migrationsFolder: "drizzle" }); });
 let clientId = "";
