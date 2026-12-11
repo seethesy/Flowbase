@@ -99,7 +99,7 @@ const TemplatesPage = lazy(() => import("../features/documents/documents")
 const DocumentPage = lazy(() => import("../features/documents/document-page")
   .then((module) => ({ default: module.DocumentPage })));
 // Photo galleries (FLOW-271, FLOW-298).
-const MarketingPhotosPage = lazy(() => import("../features/documents/photos").then((module) => ({ default: module.MarketingPhotosPage })));
+const ContentLibraryPage = lazy(() => import("../features/home/content-library").then((module) => ({ default: module.ContentLibraryPage })));
 const KitchenPhotosPage = lazy(() => import("../features/documents/photos").then((module) => ({ default: module.KitchenPhotosPage })));
 const InventoryPhotosPage = lazy(() => import("../features/documents/photos").then((module) => ({ default: module.InventoryPhotosPage })));
 const StaffDetail = lazy(() =>
@@ -318,7 +318,8 @@ export const getRouter = () =>
         { path: "/notes/:id", element: <NoteDocPage /> },
         // Payroll (FLOW-270): Admin and Technical; the API refuses everyone else.
         { path: "/staffing/payroll", element: <PayrollPage /> },
-        { path: "/marketing", element: <MarketingPhotosPage /> },
+        // FLOW-789: the content library is Marketing › Content.
+        { path: "/marketing", element: <ContentLibraryPage /> },
         { path: "/kitchen/photos", element: <KitchenPhotosPage /> },
         { path: "/inventory/photos", element: <InventoryPhotosPage /> },
         { path: "/documents", element: <DocumentsPage /> },

@@ -61,7 +61,8 @@ import { can as roleCan, eventScope } from "../../../shared/policy";
 import { staffApi } from "../../services/staff";
 import { eventStaffApi } from "../../services/event-staff";
 import { formatBusinessWeekdayDate } from "../../../shared/time";
-import { Calendar, Clock, MapPin, Pencil, Users } from "lucide-react";
+import { Calendar, Clock, Image as ImageIcon, MapPin, Pencil, Users } from "lucide-react";
+import { eventAlbumId } from "../../../shared/content";
 import { actorFor } from "../../../shared/access";
 
 // The client and point of contact in the event page's Edit mode (FLOW-335),
@@ -711,6 +712,12 @@ export function EventDetail() {
           )}
         </LayoutItem>}
         <LayoutItem id="events.docs.menu" name="Documents"><EventDocsMenu eventId={e.id} /></LayoutItem>
+        {/* FLOW-789: this event's album in the content library. */}
+        {!editing && <LayoutItem id="events.detail.content-album" name="Photos and videos">
+          <Button variant="outline" asChild>
+            <Link to={`/marketing?album=${encodeURIComponent(eventAlbumId(e.id))}`}><ImageIcon size={14} aria-hidden /><T id="events.event-detail.photos-and-videos">Photos and videos</T></Link>
+          </Button>
+        </LayoutItem>}
         {/* FLOW-807: draft an email to the client from a template. */}
         {!editing && !internal && can("clients.read") && <LayoutItem id="events.detail.email" name="Email"><EmailButton eventId={e.id} /></LayoutItem>}
         {/* FLOW-667: Archive (Restore once archived) is back on the event page.

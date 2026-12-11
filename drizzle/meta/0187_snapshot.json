@@ -1,6 +1,6 @@
 {
-  "id": "951f02bf-7648-4b54-b321-18f6daf95fe8",
-  "prevId": "26f96628-dbc7-4a47-a388-315fcf058511",
+  "id": "58a48955-e3b3-4b89-bd81-33c7f45b8fa4",
+  "prevId": "951f02bf-7648-4b54-b321-18f6daf95fe8",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -747,6 +747,31 @@
           "primaryKey": false,
           "notNull": false
         },
+        "content_status": {
+          "name": "content_status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'new'"
+        },
+        "content_status_at": {
+          "name": "content_status_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "content_status_by": {
+          "name": "content_status_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "media_seconds": {
+          "name": "media_seconds",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "status": {
           "name": "status",
           "type": "text",
@@ -827,6 +852,10 @@
         "attachments_status_check": {
           "name": "attachments_status_check",
           "value": "\"attachments\".\"status\" in ('pending', 'ready')"
+        },
+        "attachments_content_status_check": {
+          "name": "attachments_content_status_check",
+          "value": "\"attachments\".\"content_status\" in ('new', 'ready_to_post', 'posted')"
         }
       },
       "isRLSEnabled": true

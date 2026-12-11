@@ -93,6 +93,7 @@ import {
 import { attachmentSchema, uploadTicketSchema } from "../../shared/attachments";
 import { documentSchema, documentUploadCancelSchema, documentUploadTicketSchema } from "../../shared/documents";
 import { photoFolderSchema, photoSchema } from "../../shared/photos";
+import { contentAlbumSchema, contentItemSchema } from "../../shared/content";
 import { communicationSchema } from "../../shared/communications";
 import { emailFillSchema, emailTemplateSchema } from "../../shared/email-templates";
 import { sopSchema, sopSummarySchema } from "../../shared/sops";
@@ -270,6 +271,11 @@ export function responseSchema(
       : !id ? photoSchema.array()
       : action === "archive" || action === "restore"
         ? z.object({ id: z.string(), restored: z.boolean() }) : photoSchema;
+  // The content library (FLOW-788).
+  if (resource === "content")
+    return id === "albums" ? contentAlbumSchema.array()
+      : id === "uploads" ? (action === "complete" ? contentItemSchema : uploadTicketSchema)
+      : contentItemSchema.array();
   if (resource === "communications")
     return method === "GET" ? communicationSchema.array() : communicationSchema;
   if (resource === "leads") {

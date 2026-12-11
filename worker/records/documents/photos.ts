@@ -95,7 +95,6 @@ async function toPhotos(db: DbLike, env: Partial<Bindings>, rows: Row[], now = n
         eventId,
         eventTitle: eventId ? titles.get(eventId) ?? null : null,
         tags: row.tags,
-        approvedForMarketing: row.approvedForMarketing,
         date: row.photoDate ?? utcToBusinessTime(row.createdAt).date,
         uploadedBy: row.createdBy,
         uploaderName: row.createdBy ? names.get(row.createdBy) ?? null : null,
@@ -190,7 +189,7 @@ async function checkTags(db: DbLike, tags: string[], current: string[]) {
 
 export async function changePhoto(db: Db, actor: Actor, env: Partial<Bindings>, id: string, change: PhotoChange) {
   const row = await findPhoto(db, actor, id);
-  if (change.approvedForMarketing !== undefined || change.tags !== undefined) assertCan(actor, "marketing.write");
+  if (change.tags !== undefined) assertCan(actor, "marketing.write");
   if (change.label !== undefined || change.date !== undefined) assertCan(actor, photoAreaActions[galleryOf(row)].write);
   if (change.folderId !== undefined) {
     assertCan(actor, "marketing.write");
@@ -205,7 +204,6 @@ export async function changePhoto(db: Db, actor: Actor, env: Partial<Bindings>, 
   await db
     .update(attachments)
     .set({
-      ...(change.approvedForMarketing !== undefined && { approvedForMarketing: change.approvedForMarketing }),
       ...(tags !== undefined && { tags }),
       ...(change.label !== undefined && { caption: change.label }),
       ...(change.date !== undefined && { photoDate: change.date }),

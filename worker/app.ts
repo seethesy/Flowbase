@@ -38,6 +38,7 @@ import { searchRoutes } from "./routes/home/search";
 import { attachmentRoutes } from "./routes/documents/attachments";
 import { documentRoutes } from "./routes/documents/documents";
 import { photoRoutes } from "./routes/documents/photos";
+import { contentRoutes } from "./routes/documents/content";
 import { timeTrackingRoutes } from "./routes/staff/time-tracking";
 import { settingsRoutes } from "./routes/settings/settings";
 import { copyRoutes } from "./routes/settings/copy";
@@ -445,6 +446,7 @@ export function createApp(options: Options = {}) {
   app.route("/api/attachments", attachmentRoutes(options));
   app.route("/api/documents", documentRoutes(options));
   app.route("/api/photos", photoRoutes(options));
+  app.route("/api/content", contentRoutes(options));
   app.route("/api/time", timeTrackingRoutes(options));
   app.route(
     "/api/ingest",

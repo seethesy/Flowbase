@@ -1,0 +1,166 @@
+import { z } from "zod";
+import { IMAGE_TYPES, MAX_VARIANT_BYTES, recordTypeSchema } from "./attachments";
+import { id, localDate, text, timestamp } from "./schema-primitives";
+
+// The content library (FLOW-788, FLOW-789): Marketing › Content. Every photo
+// and video the team uploads for posting, kept at full size, grouped in albums
+// by event, with a status that says what is ready to post. An item is the same
+// attachment row the Documents library lists (a Document of type Photo), never
+// a copy.
+
+// ---- Status ------------------------------------------------------------------
+
+// new → ready_to_post → posted. marketing.write sets it; everyone sees it.
+export const contentStatuses = ["new", "ready_to_post", "posted"] as const;
+export const contentStatusSchema = z.enum(contentStatuses);
+export type ContentStatus = z.infer<typeof contentStatusSchema>;
+export const contentStatusLabels: Record<ContentStatus, string> = {
+  new: "New",
+  ready_to_post: "Ready to post",
+  posted: "Posted",
+};
+// The filter buttons on the page: All, Ready to post, Posted (no New: Art).
+export const contentStatusFilters = ["ready_to_post", "posted"] as const satisfies readonly ContentStatus[];
+
+// ---- Files -------------------------------------------------------------------
+
+// Photos and videos up to 200 MB each (Q7 A; Supabase Pro, FLOW-787 raises
+// the bucket limits). The browser checks first, the Worker again.
+export const MAX_MEDIA_BYTES = 200 * 1024 * 1024;
+export const VIDEO_TYPES = ["video/mp4", "video/quicktime", "video/webm"];
+export const MEDIA_TYPES = [...IMAGE_TYPES, ...VIDEO_TYPES];
+export const isVideoType = (contentType: string) => VIDEO_TYPES.includes(contentType);
+export const MEDIA_TOO_LARGE = "Files can be at most 200 MB.";
+export const MEDIA_NOT_SUPPORTED = "Only photos (JPEG, PNG, WebP, HEIC) and videos (MP4, MOV, WebM) can be uploaded.";
+
+// The pre-upload check (FLOW-788 AC5): a message when the file can't be uploaded.
+export function checkMediaFile(file: { type: string; size: number }) {
+  if (!MEDIA_TYPES.includes(file.type)) return MEDIA_NOT_SUPPORTED;
+  return file.size > MAX_MEDIA_BYTES ? MEDIA_TOO_LARGE : undefined;
+}
+
+// ---- Albums ------------------------------------------------------------------
+
+// An item's album is its event; items with no event are in General, which
+// always exists; today's Photos folders (FLOW-359) are extra albums.
+export const GENERAL_ALBUM = "general";
+export type AlbumRef = { kind: "general" } | { kind: "event"; id: string } | { kind: "folder"; id: string };
+export const albumIdOf = (ref: AlbumRef) => (ref.kind === "general" ? GENERAL_ALBUM : `${ref.kind}:${ref.id}`);
+export const eventAlbumId = (eventId: string) => albumIdOf({ kind: "event", id: eventId });
+export function parseAlbumId(value: string): AlbumRef | null {
+  if (value === GENERAL_ALBUM) return { kind: "general" };
+  const [kind, albumId] = value.split(":");
+  if ((kind === "event" || kind === "folder") && id.safeParse(albumId).success) return { kind, id: albumId };
+  return null;
+}
+export const albumIdSchema = z.string().refine((value) => parseAlbumId(value) !== null, "Unknown album.");
+
+export const contentAlbumSchema = z.object({
+  id: z.string(),
+  kind: z.enum(["general", "event", "folder"]),
+  name: z.string(),
+  eventId: id.nullable(),
+  // The event's date; null for General and folders.
+  date: localDate.nullable(),
+  count: z.number().int().nonnegative(),
+  videoCount: z.number().int().nonnegative(),
+  readyCount: z.number().int().nonnegative(),
+  postedCount: z.number().int().nonnegative(),
+  // The newest item's thumbnail, when file storage is configured.
+  cover: z.string().url().nullable(),
+});
+export type ContentAlbum = z.infer<typeof contentAlbumSchema>;
+
+// General first, then event albums newest event first, then folders by name.
+export function sortAlbums<A extends Pick<ContentAlbum, "kind" | "name" | "date">>(albums: readonly A[]): A[] {
+  const rank: Record<ContentAlbum["kind"], number> = { general: 0, event: 1, folder: 2 };
+  return [...albums].sort(
+    (a, b) =>
+      rank[a.kind] - rank[b.kind] ||
+      (a.kind === "event" ? (b.date ?? "").localeCompare(a.date ?? "") : 0) ||
+      a.name.localeCompare(b.name),
+  );
+}
+
+// ---- Items -------------------------------------------------------------------
+
+export const contentItemSchema = z.object({
+  // The document id (FLOW-263); the latest version's attachment id is attachmentId.
+  id,
+  attachmentId: id,
+  kind: z.enum(["photo", "video"]),
+  title: z.string(),
+  fileName: z.string(),
+  recordType: recordTypeSchema,
+  recordId: id,
+  album: z.string(),
+  eventId: id.nullable(),
+  eventTitle: z.string().nullable(),
+  folderId: id.nullable(),
+  status: contentStatusSchema,
+  statusChangedAt: timestamp.nullable(),
+  statusChangedByName: z.string().nullable(),
+  // A video's length in seconds, read in the browser when it was uploaded.
+  seconds: z.number().nonnegative().nullable(),
+  date: localDate,
+  uploadedBy: id.nullable(),
+  uploaderName: z.string().nullable(),
+  createdAt: timestamp,
+  // thumb and display are the grid and lightbox pictures (a video's poster
+  // frame); original downloads the full-size file under its name.
+  urls: z.object({ thumb: z.string().url(), display: z.string().url(), original: z.string().url() }).nullable(),
+  urlsExpireAt: timestamp.nullable(),
+});
+export type ContentItem = z.infer<typeof contentItemSchema>;
+
+// Keeps only the items in a status; "" keeps every item.
+export const filterByStatus = <I extends { status: ContentStatus }>(items: readonly I[], status: ContentStatus | "") =>
+  status ? items.filter((item) => item.status === status) : [...items];
+
+// "0:24" for 24 seconds, "1:05:00" past an hour.
+export function formatSeconds(seconds: number) {
+  const whole = Math.max(0, Math.round(seconds));
+  const h = Math.floor(whole / 3600);
+  const m = Math.floor((whole % 3600) / 60);
+  const s = whole % 60;
+  const two = (n: number) => String(n).padStart(2, "0");
+  return h ? `${h}:${two(m)}:${two(s)}` : `${m}:${two(s)}`;
+}
+
+// ---- API inputs --------------------------------------------------------------
+
+const variantInput = z.object({ name: z.enum(["thumb", "display", "original"]), contentType: z.string(), size: z.number().int().positive() });
+// POST /api/content/uploads: a photo (resized copies plus the original) or a
+// video (the original plus its poster frame at the two sizes).
+export const contentUploadRequestSchema = z
+  .object({
+    album: albumIdSchema,
+    fileName: text(200).min(1),
+    seconds: z.number().nonnegative().max(86_400).optional(),
+    variants: z.array(variantInput).length(3),
+  })
+  .strict()
+  .superRefine((value, ctx) => {
+    const names = value.variants.map((variant) => variant.name).sort().join();
+    if (names !== "display,original,thumb")
+      return ctx.addIssue({ code: "custom", message: "Upload the file with its thumbnail and display copies." });
+    for (const variant of value.variants) {
+      if (variant.name === "original") {
+        if (!MEDIA_TYPES.includes(variant.contentType)) ctx.addIssue({ code: "custom", message: MEDIA_NOT_SUPPORTED });
+        if (variant.size > MAX_MEDIA_BYTES) ctx.addIssue({ code: "custom", message: MEDIA_TOO_LARGE });
+      } else {
+        if (!["image/jpeg", "image/webp", "image/png"].includes(variant.contentType))
+          ctx.addIssue({ code: "custom", message: "This file type isn't supported." });
+        if (variant.size > MAX_VARIANT_BYTES) ctx.addIssue({ code: "custom", message: "This file is too large." });
+      }
+    }
+  });
+export type ContentUploadRequest = z.input<typeof contentUploadRequestSchema>;
+
+export const MAX_BULK_ITEMS = 200;
+export const contentStatusChangeSchema = z
+  .object({ ids: z.array(id).min(1).max(MAX_BULK_ITEMS), status: contentStatusSchema })
+  .strict();
+export type ContentStatusChange = z.infer<typeof contentStatusChangeSchema>;
+export const contentMoveSchema = z.object({ ids: z.array(id).min(1).max(MAX_BULK_ITEMS), album: albumIdSchema }).strict();
+export type ContentMove = z.infer<typeof contentMoveSchema>;
