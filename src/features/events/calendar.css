@@ -156,10 +156,10 @@
 .calendar-panel .calendar-google .fc-event-time {
   color: #1a73e8;
 }
-.calendar-google-controls {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
+/* Google Calendar needs reconnecting: one line under the filter bar. */
+.calendar-google-notice {
+  margin: 0 0 var(--space-2);
+  color: var(--warning);
 }
 /* Layer colors (FLOW-408): each layer's entries and its swatch in the Layers
    filter share a color. Tasks keep their amber. */

@@ -3,8 +3,9 @@ import { useSearchParams } from "react-router-dom";
 import { usePermissions } from "../../app/permissions";
 import { T, useLiveEdit } from "../../app/copy";
 import { PageHeader, Tabs } from "../../components/shared";
-import { settingsView } from "../../../shared/settings-tabs";
-import { CompanyTab, NotificationsPage } from "./tabs/company";
+import { MY_SETTINGS_VIEW, settingsView } from "../../../shared/settings-tabs";
+import { CompanyTab } from "./tabs/company";
+import { MySettingsPage } from "./tabs/my-settings";
 import { StaffTab } from "./tabs/staff";
 import { useCanEditPermissions } from "../../app/roles-permissions";
 import { EventsSettingsTab, ImportsTab, InventorySettingsTab, ListsTab } from "./tabs/records";
@@ -38,11 +39,11 @@ export function SettingsPage() {
   const staff = permissions.can("users.manage") || editPermissions;
   const [params, setParams] = useSearchParams();
   const views = [
-    // FLOW-745: the Admin's Company tab has sub-tabs; everyone else's Settings
-    // is "My settings", with only their own notifications.
-    manage
-      ? { view: "company", name: "Company", page: <CompanyTab /> }
-      : { view: "notifications", name: "My notifications", page: <NotificationsPage /> },
+    // FLOW-745: the Admin's Company tab has sub-tabs.
+    ...(manage ? [{ view: "company", name: "Company", page: <CompanyTab /> }] : []),
+    // FLOW-814: everyone's own settings, after Company for the Admin and first
+    // for everyone else.
+    { view: MY_SETTINGS_VIEW, name: "My settings", page: <MySettingsPage /> },
     ...(staff ? [{ view: "staff", name: "Staff", page: <StaffTab /> }] : []),
     ...(manage ? [
       // FLOW-626: Records' cards, split into four tabs.
@@ -60,11 +61,12 @@ export function SettingsPage() {
     ...(arrange ? [{ view: "navigation", name: "Navigation", page: <NavigationTab /> }] : []),
   ];
   // FLOW-626: ?view=records (and ?view=records&card=<card>) open the tab that
-  // now holds that card, Lists by default.
+  // now holds that card, Lists by default. FLOW-814: the former Company ›
+  // Notifications sub-tab opens My settings.
   const requested = params.get("view");
-  const view = settingsView(requested, params.get("card"));
+  const view = settingsView(requested, params.get("card"), params.get("tab"));
   useEffect(() => {
-    if (requested === "records") setParams({ view: view ?? "lists" }, { replace: true });
+    if (requested && view && view !== requested) setParams({ view }, { replace: true });
   }, [requested, view, setParams]);
   const current = views.find((entry) => entry.view === view) ?? views[0];
   // FLOW-731: the tabs sit above the title, as every other section's do.
@@ -74,8 +76,8 @@ export function SettingsPage() {
         const next = views.find((entry) => entry.name === name) ?? views[0];
         setParams(next === views[0] ? {} : { view: next.view });
       }} />
-    <PageHeader pageKey={`settings.${current.view}`} title={manage ? titles[current.view] : titles.notifications}
-      subtitle={manage
+    <PageHeader pageKey={`settings.${current.view}`} title={manage ? titles[current.view] : titles[MY_SETTINGS_VIEW]}
+      subtitle={current.view !== MY_SETTINGS_VIEW
         ? <T id="settings.settings-page.how-flowbase-works-for-the">How Flowbase works for the business. Changes apply without a deploy.</T>
         : <T id="settings.settings-page.how-flowbase-works-for-you">How Flowbase works for you.</T>} />
     <div id="record-panel" role="tabpanel" aria-label={current.name}>{current.page}</div>

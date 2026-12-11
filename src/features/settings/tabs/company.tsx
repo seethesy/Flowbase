@@ -6,21 +6,20 @@ import { Block, PageGrid } from "../../../app/live-edit/page-grid";
 import { Button, FormField, Section, UnsavedLeaveGuard, UploadField } from "../../../components/shared";
 import { T } from "../../../app/copy";
 import { DefaultsCard, SmsSettingsCard } from "./defaults";
-import { EmailSettings } from "../../home/notifications";
 import { messageOf, SaveMessages, useSaveState } from "./common";
 import { SettingsFields } from "../settings-fields";
 import { LayoutRow } from "../../../app/live-edit/layout-row";
 import { SubTabs } from "./sub-tabs";
 
-// Settings › Company (FLOW-745, Admin): four sub-tabs, each its own page
-// layout with one Save: Company (the profile), Notifications (the Admin's own),
-// Defaults and SMS. Leaving one with unsaved changes asks first.
+// Settings › Company (FLOW-745, Admin): three sub-tabs, each its own page
+// layout with one Save: Company (the profile), Defaults and SMS. Leaving one
+// with unsaved changes asks first. The Admin's own notifications are in My
+// settings, as everyone's are.
 export function CompanyTab() {
   return <SubTabs copyKey="settings.company" tabs={[
     { tab: "company", name: "Company", page: <PageGrid pageKey="settings.company">
       <Block id="company" name="Company" h={14}><CompanySettings /></Block>
     </PageGrid> },
-    { tab: "notifications", name: "Notifications", page: <NotificationsPage /> },
     { tab: "defaults", name: "Defaults", page: <PageGrid pageKey="settings.defaults">
       <Block id="defaults" name="Defaults" h={16}><DefaultsCard /></Block>
     </PageGrid> },
@@ -28,16 +27,6 @@ export function CompanyTab() {
       <Block id="sms-settings" name="SMS settings" h={10}><SmsSettingsCard /></Block>
     </PageGrid> },
   ]} />;
-}
-
-// Each person's own Email and SMS choices (FLOW-745): the Admin's
-// Notifications sub-tab, and the only tab other roles have, "My notifications".
-export function NotificationsPage() {
-  return <PageGrid pageKey="settings.notifications">
-    <Block id="email-settings" name="My notifications" h={14}>
-      <EmailSettings guard collapsible title={<T id="settings.settings-page.email-settings">My notifications</T>} />
-    </Block>
-  </PageGrid>;
 }
 
 // Reads an image file, scales it to fit 600 × 240 and re-encodes it, so only a

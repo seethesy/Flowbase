@@ -25,12 +25,12 @@ Every area keeps the same folder name in `src/features/`, `worker/routes/`, `wor
 
 ### events
 
-- `src/features/events/`: address-input, calendar-entries, calendar-month, calendar-tooltip, calendar-week, calendar, event-activity, event-cards-menu, event-closeout, event-detail, event-docs, event-drinks-custom, event-drinks, event-form, event-format, event-glance, event-influencers, event-lead, event-list, event-notes, event-operations, event-payments, event-picker, event-planning, event-preparation, event-proposals, event-salesperson, event-staff, event-timeline, event-trucks, events-heading, internal-event, new-event, poster-card, production, quick-client, readiness-questions, record-confirm, record-warnings, unsent-check
+- `src/features/events/`: address-input, calendar-entries, calendar-month, calendar-tooltip, calendar-week, calendar, event-activity, event-cards-menu, event-closeout, event-detail, event-docs, event-drinks-custom, event-drinks, event-form, event-format, event-glance, event-influencers, event-lead, event-list, event-notes, event-operations, event-payments, event-picker, event-planning, event-preparation, event-proposals, event-salesperson, event-staff, event-timeline, event-trucks, events-heading, google-reconnect-notice, internal-event, new-event, poster-card, production, quick-client, readiness-questions, record-confirm, record-warnings, unsent-check
 - `worker/routes/events/`: calendar, event-staff, event-timeline, google-calendar, places, planning, preparation, production
 - `worker/records/events/`: calendar-views, calendar, closeout, drinks, event-cards, event-docs, event-staff, event-timeline, events, google-calendar, holds, internal-events, linked-inventory, planning-output-snapshot, planning-refresh, planning-stale, planning, production-alerts, production, pull-list, pull-sources, readiness, trucks
 - Tables: `worker/db/schema/events.ts`
 - Also owns: `src/services/closeout.ts`, `src/services/event-staff.ts`, `src/services/event-timeline.ts`, `src/services/google-calendar.ts`, `src/services/places.ts`, `src/services/planning.ts`, `src/services/preparation.ts`, `src/services/production.ts`, `shared/calendar.ts`, `shared/closeout.ts`, `shared/event-hub.ts`, `shared/event-lifecycle.ts`, `shared/event-staff.ts`, `shared/event-timeline.ts`, `shared/google-calendar.ts`, `shared/places.ts`, `shared/linked-inventory.ts`, `shared/planning.ts`, `shared/production.ts`, `shared/pull-list.ts`, `shared/readiness.ts`, `shared/rich-text-plain.ts`, `shared/trucks.ts`
-- Tests: `tests/events/` (25), `tests/db/events/` (18), `tests/e2e/events/` (32)
+- Tests: `tests/events/` (25), `tests/db/events/` (18), `tests/e2e/events/` (33)
 
 ### home
 
@@ -82,7 +82,7 @@ Every area keeps the same folder name in `src/features/`, `worker/routes/`, `wor
 - `worker/routes/settings/`: admin, copy, deletions, document-templates, email-templates, imports, layout-palette, layout, permissions, roles, settings, users
 - `worker/records/settings/`: archive, connections, copy, deleted, deletions, document-templates, email-templates, field-availability, import-event-owners, import-events, import-leads, imports, layout-palette, layout, nav-visibility, navigation-layout, permissions, purge, settings, system-health, usage, users
 - Also owns: `src/services/deletions.ts`, `src/services/import-files.ts`, `src/services/imports.ts`, `src/services/layout.ts`, `src/services/settings.ts`, `src/services/users.ts`, `shared/audit.ts`, `shared/copy.ts`, `shared/deletions.ts`, `shared/import-event-owners.ts`, `shared/import-events.ts`, `shared/import-file-match.ts`, `shared/import-recipes.ts`, `shared/imports.ts`, `shared/layout-deletion.ts`, `shared/layout-editability.ts`, `shared/settings-tabs.ts`, `shared/connections.ts`, `shared/system-health.ts`, `shared/backup-runs.ts`, `shared/navigation-layout.ts`, `shared/navigation-layout-schema.ts`, `shared/layout-palette.ts`, `shared/card-presets.ts`, `shared/table-filters.ts`, `shared/layout.ts`, `shared/live-edit-orphans.ts`, `shared/live-edit-renames.ts`, `shared/nav-visibility-schema.ts`, `shared/nav-visibility.ts`, `shared/glance.ts`, `shared/page-grid.ts`, `shared/page-grid-v4.ts`, `shared/grid-tracks.ts`, `shared/page-grid-edit.ts`, `shared/grid-tracks-edit.ts`, `shared/multi-select.ts`, `shared/organizer-grid.ts`, `shared/fold-placement.ts`, `shared/card-source.ts`, `shared/show-when.ts`, `shared/role-permissions.ts`, `shared/settings.ts`, `shared/users.ts`, `shared/field-availability.ts`, `src/services/field-availability.ts`, `src/services/document-templates.ts`, `shared/document-template.ts`
-- Tests: `tests/settings/` (85), `tests/db/settings/` (26), `tests/e2e/settings/` (69)
+- Tests: `tests/settings/` (86), `tests/db/settings/` (26), `tests/e2e/settings/` (70)
 
 ### staff
 
@@ -113,7 +113,7 @@ App-wide code every area uses. Changes here run the full Playwright suite.
 - `src/components/shared/`: auto-grow-textarea, card-fold, column-settings, date-time-cell, dialog, email-text, empty-box, error-text, index, loading, no-access, page-size, record-bubble, record-edit, row-delete, row-link, row-open, screen-scale, table-pager, table-scroll, table-search, table-selection-ui, table-selection, table-widths, time-input, upload-drop-zone, use-phone
 - `src/components/ui/`: Dropdown, button, people-picker, round-check, segmented-control, status-pill
 - Also: `src/app/live-edit/`, `src/components/`, `worker/*.ts`, `worker/db/`, `shared/generated/`
-- Tests: `tests/core/` (71), `tests/worker/` (56), `tests/e2e/core/` (24)
+- Tests: `tests/core/` (71), `tests/worker/` (57), `tests/e2e/core/` (24)
 
 Table files not named after an area: `worker/db/schema/access.ts`, `worker/db/schema/associated-items.ts`, `worker/db/schema/common.ts`, `worker/db/schema/marketing.ts`, `worker/db/schema/messages.ts`, `worker/db/schema/platform.ts`. Search `worker/db/schema/` for a table's `pgTable("name"`.
 

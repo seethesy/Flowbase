@@ -1,0 +1,3 @@
+[
+  { "kind": "Improved", "text": "Settings has a My settings tab for everyone, Admins included, with your own notifications and Google Calendar. Connect, reconnect or disconnect Google Calendar there; the calendar shows a short notice when it needs reconnecting.", "area": "Settings", "link": "/settings?view=notifications", "keys": ["FLOW-814"] }
+]

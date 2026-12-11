@@ -28,9 +28,19 @@ export const recordsTabs: readonly RecordsTab[] = [
   { view: "imports", pageKey: "settings.imports", blocks: ["imports"], fieldCards: [], tables: ["settings.import-log"] },
 ];
 
+// My settings: each person's own settings (notifications, Google Calendar,
+// appearance), for everyone, the Admin included. Its view keeps the id and page
+// layout (settings.notifications) of the "My notifications" tab it grew from,
+// so saved layouts and links still apply.
+export const MY_SETTINGS_VIEW = "notifications";
+export const mySettingsLink = `/settings?view=${MY_SETTINGS_VIEW}`;
+
 // The tab an old Records link opens: the tab holding `card` when it names one
-// of Records' cards, otherwise Lists. Any other view is returned as it is.
-export function settingsView(view: string | null, card: string | null = null): string | null {
+// of Records' cards, otherwise Lists. The Admin's former Company › Notifications
+// sub-tab (?view=company&tab=notifications) opens My settings. Any other view is
+// returned as it is.
+export function settingsView(view: string | null, card: string | null = null, tab: string | null = null): string | null {
+  if (view === "company" && tab === "notifications") return MY_SETTINGS_VIEW;
   if (view !== "records") return view;
   return recordsTabs.find((tab) => card !== null && tab.blocks.includes(card))?.view ?? "lists";
 }

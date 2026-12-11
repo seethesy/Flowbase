@@ -294,8 +294,8 @@ export const partBlocks: Record<string, PartKind> = {
   ...parts("settings.operations", "history", ["receipts"]),
   ...parts("settings.operations", "controls", ["system-status"]),
   ...parts("settings.sms-outbox", "history", ["sms"]),
-  // FLOW-745/746: the Company and Staff sub-tabs' editors with their own controls.
-  ...parts("settings.notifications", "controls", ["email-settings"]),
+  // FLOW-745/746: the Company and Staff sub-tabs' and My settings' editors with their own controls.
+  ...parts("settings.notifications", "controls", ["email-settings", "google-calendar"]),
   ...parts("settings.staff", "controls", ["time-tracking"]),
   ...parts("settings.roles", "controls", ["roles", "areas", "cards"]),
   ...parts("settings.staff-navigation", "controls", ["navigation"]),

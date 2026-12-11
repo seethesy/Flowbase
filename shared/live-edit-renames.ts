@@ -22,6 +22,10 @@ export type LiveEditRenames = {
 
 export const liveEditRenames: LiveEditRenames = {
   copy: {
+    // FLOW-814: Google Calendar's buttons moved from the calendar to My settings.
+    "calendar.google.connect": "settings.google-calendar.connect",
+    "calendar.google.reconnect": "settings.google-calendar.reconnect",
+    "calendar.google.disconnect": "settings.google-calendar.disconnect",
     // FLOW-605: the pull list cards' button is just Regenerate.
     "event-preparation.event-pull-list-section.regenerate-pull-list": "event-preparation.event-pull-list-section.regenerate",
     // FLOW-596: the Sales tracker and Invoices tables moved onto DataTable.
