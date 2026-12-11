@@ -5373,15 +5373,12 @@
     "labels.weekday.",
     "lead-dashboard.lead-dashboard-page.",
     "leads.inbox.column.",
-<<<<<<< HEAD
+    "marketing.events-table.",
     "marketing.influencer.events.",
     "marketing.influencers.",
-    "marketing.social-leads.",
-=======
-    "marketing.events-table.",
     "marketing.orders-table.",
     "marketing.partners-table.",
->>>>>>> pr/347
+    "marketing.social-leads.",
     "messages.emoji.group.",
     "notifications.settings.",
     "page-header.",
@@ -6370,15 +6367,12 @@
     "lead-dashboard.by-source",
     "lead-dashboard.by-status",
     "leads.inbox.table",
-<<<<<<< HEAD
+    "marketing.events-table",
     "marketing.influencer.events",
     "marketing.influencers",
-    "marketing.social-leads",
-=======
-    "marketing.events-table",
     "marketing.orders-table",
     "marketing.partners-table",
->>>>>>> pr/347
+    "marketing.social-leads",
     "payroll.exceptions",
     "payroll.pay",
     "purchasing.table",
