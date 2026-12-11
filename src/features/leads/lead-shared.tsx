@@ -1,9 +1,7 @@
-import { Dropdown } from "../../components/ui/Dropdown";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { type Lead, type LeadStatus } from "../../../shared/leads";
 import { StatusPill } from "../../components/ui/status-pill";
-import { useResource } from "../../app/useResource";
-import { leadsApi } from "../../services/leads";
+import { SalespeoplePicker } from "../events/event-salesperson";
 import { Button, FormField, ErrorText } from "../../components/shared";
 import { formatBusinessDate } from "../../../shared/time";
 
@@ -29,8 +27,9 @@ export const leadTitle = (lead: Lead) => lead.name || "Unnamed lead";
 export const valueOf = <T extends string>(labels: Record<T, string>, label: string) =>
   (Object.keys(labels) as T[]).find((key) => labels[key] === label);
 
-// Takes a salesperson's user id. There is no user directory until FLOW-37, so the
-// id is typed in; the API answers 403 for anyone but Admin.
+// FLOW-794: the selected leads' salespeople, chosen with the Salespeople
+// picker (FLOW-793's list, the first being the lead salesperson); the API
+// answers 403 for anyone but Admin.
 export function AssignForm({
   label,
   button,
@@ -38,20 +37,19 @@ export function AssignForm({
 }: {
   label: ReactNode;
   button: ReactNode;
-  onAssign: (salespersonId: string) => Promise<void>;
+  onAssign: (salespeopleIds: string[]) => Promise<void>;
 }) {
-  const [salespersonId, setSalespersonId] = useState("");
-  const owners = useResource(["lead-owners"], leadsApi.owners);
+  const [salespeopleIds, setSalespeopleIds] = useState<string[]>([]);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!salespersonId.trim()) return setError("Choose an owner.");
+    if (!salespeopleIds.length) return setError("Choose at least one salesperson.");
     setSaving(true);
     setError("");
     try {
-      await onAssign(salespersonId.trim());
-      setSalespersonId("");
+      await onAssign(salespeopleIds);
+      setSalespeopleIds([]);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -63,10 +61,7 @@ export function AssignForm({
       <ErrorText message={error} />
       <div className="filter-bar">
         <FormField label={label}>
-          <Dropdown value={salespersonId} onChange={(e) => setSalespersonId(e.target.value)}>
-            <option value="">Choose an owner</option>
-            {owners.data?.map((owner) => <option key={owner.id} value={owner.id}>{owner.name}</option>)}
-          </Dropdown>
+          <SalespeoplePicker value={salespeopleIds} onChange={setSalespeopleIds} label="Assign selected to" />
         </FormField>
         <Button type="submit" variant="outline" disabled={saving}>
           {button}

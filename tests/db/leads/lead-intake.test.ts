@@ -47,7 +47,7 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   await db.execute(
-    sql`truncate table collector_runs, lead_duplicates, leads, events, client_contacts, clients, ingest_receipts, jobs cascade`,
+    sql`truncate table collector_runs, lead_duplicates, leads, event_salespeople, events, client_contacts, clients, ingest_receipts, jobs cascade`,
   );
 });
 afterAll(async () => {

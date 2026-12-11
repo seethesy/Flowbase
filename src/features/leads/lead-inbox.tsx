@@ -66,6 +66,7 @@ import { MultiFilter, TableActions, paramFilters } from "../../components/filter
 import { FieldLabel, FieldValue } from "../../components/layout-fields";
 import { notesText, sortLeads } from "./lead-sort";
 import { LeadSourceBubble } from "./lead-source-bubble";
+import { SalespeopleNames, salespeopleText } from "../events/event-salesperson";
 
 // A lead's one-line summary, with its labels editable (FLOW-257).
 export function SummaryLine({ lead }: { lead: LeadSummary }) {
@@ -75,7 +76,7 @@ export function SummaryLine({ lead }: { lead: LeadSummary }) {
         lead.source,
         businessDate(lead.receivedAt),
         <LabelT id="labels.pipeline-status" value={lead.status}>{leadStatusLabels[lead.status]}</LabelT>,
-        lead.assignedSalespersonId ?? <T id="lead-inbox.summary-line.unassigned">Unassigned</T>,
+        salespeopleText(lead.salespeople) || <T id="lead-inbox.summary-line.unassigned">Unassigned</T>,
       ].map((part, index) => <Fragment key={index}>{index > 0 && " · "}{part}</Fragment>)}
     </>
   );
@@ -176,7 +177,7 @@ export function useLeadTable({ heading, statuses, shownByDefault = statuses }: L
     ...deletable,
     actions: (ids, clear) => <>
       <Allowed action="leads.assign"><AssignForm label={<T id="leads.inbox.assign-selected-to">Assign selected to</T>} button={<T id="leads.inbox.assign-selected">Assign selected</T>}
-        onAssign={async (owner) => { await leadsApi.bulkAssign(ids, owner); clear(); leads.reload(); }} /></Allowed>
+        onAssign={async (salespeople) => { await leadsApi.bulkAssign(ids, salespeople); clear(); leads.reload(); }} /></Allowed>
       <Dropdown variant="dark" aria-label="Change selected status" value="" onChange={async (event) => {
         const next = event.target.value as Lead["status"];
         if (!next) return;
@@ -220,6 +221,8 @@ export function useLeadTable({ heading, statuses, shownByDefault = statuses }: L
     } },
     { key: "notes", heading: "Notes", cell: (lead) => notesText(lead.notes) || "—" },
     { key: "source", heading: "Source", cell: (lead) => <LeadSourceBubble source={lead.source} url={lead.sourceLeadUrl} /> },
+    // FLOW-794: every salesperson as bubbles, two by name then "+N".
+    { key: "salespeople", heading: "Salespeople", cell: (lead) => <SalespeopleNames people={lead.salespeople} oneLine empty="—" /> },
     { key: "latestProposal", heading: "Proposal", cell: (lead) => lead.latestProposal ? <RecordBubble kind="proposal" id={lead.latestProposal.id} draggable={false}>{lead.latestProposal.title}</RecordBubble> : "—" },
     { key: "latestBeo", heading: "BEO", cell: (lead) => lead.latestBeo ? <RecordBubble kind="beo" to={`/events/${lead.latestBeo.eventId}/beo/${lead.latestBeo.id}`} draggable={false}><T id="leads.inbox.beo-version" values={{ version: lead.latestBeo.version }}>{"BEO v{version}"}</T></RecordBubble> : "—" },
   ];
@@ -317,9 +320,7 @@ function LeadCard({ lead, open }: { lead: Lead; open: () => void }) {
       <span className="phone-card-meta">
         {event && <span>{event}</span>}
         {startsAt && <span>{formatBusinessDate(startsAt)}</span>}
-        <span>{lead.assignedSalespersonId
-          ? <FieldValue source="leads" field="assignedSalespersonId" row={lead as unknown as Record<string, unknown>} />
-          : <T id="leads.inbox.owner.unassigned">Unassigned</T>}</span>
+        <span><SalespeopleNames people={lead.salespeople} empty={<T id="leads.inbox.owner.unassigned">Unassigned</T>} /></span>
       </span>
     </span>
     <LeadStatusBadge status={lead.status} />

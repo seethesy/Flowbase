@@ -130,6 +130,7 @@ describe("event chips and the side panel (FLOW-265)", () => {
         "end",
         "guestCount",
         "id",
+        "salespeople",
         "salespersonName",
         "staffCount",
         "start",

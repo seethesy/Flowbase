@@ -49,7 +49,7 @@ const as = (who: keyof typeof people) => {
 const admin = as("admin");
 const sue = as("sue");
 const sectionName = "FLOW-223 pantry";
-const tables = sql`truncate table jobs, audit_log, consumable_allocations, event_requirements, events, clients, stock_movements, inventory_stock, inventory_consumable_details, master_inventory_items, bar_inventory_items, kitchen_ingredients, vendors cascade`;
+const tables = sql`truncate table jobs, audit_log, consumable_allocations, event_requirements, event_salespeople, events, clients, stock_movements, inventory_stock, inventory_consumable_details, master_inventory_items, bar_inventory_items, kitchen_ingredients, vendors cascade`;
 
 beforeAll(async () => { await migrate(db, { migrationsFolder: "drizzle" }); });
 let clientId = "";

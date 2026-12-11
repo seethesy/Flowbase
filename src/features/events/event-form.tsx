@@ -10,6 +10,9 @@ import { useResource } from "../../app/useResource";
 import { useDebounced } from "../../app/paging";
 import { ErrorText, FormDrawer } from "../../components/shared";
 import { Plural, T, useCopy } from "../../app/copy";
+import { usePermissions } from "../../app/permissions";
+import { eventScope } from "../../../shared/policy";
+import { SalespeoplePicker } from "./event-salesperson";
 import "./new-event.css";
 
 // The draft the event page's Edit (FLOW-335, FLOW-694), the proposal page and
@@ -43,9 +46,10 @@ export const draftOf = (event?: FlowEvent, clientId = ""): Draft => ({
   // FLOW-678: edited in the Notes card, as rich text.
   eventNotes: event?.eventNotes ?? null,
   paymentMethod: event?.paymentMethod ?? null,
-  // FLOW-666: edited in the event page's Edit. A new event leaves it out, so
+  // FLOW-666/793: the salespeople, edited in the event page's Edit (the first
+  // is the lead salesperson). A new event leaves them out unless chosen, so
   // the API takes the client's salesperson.
-  ...(event ? { assignedSalespersonId: event.assignedSalespersonId } : {}),
+  ...(event ? { salespeopleIds: event.salespeople?.map((person) => person.id) ?? (event.assignedSalespersonId ? [event.assignedSalespersonId] : []) } : {}),
   status: event?.status ?? "inquiry",
   // FLOW-776: the Internal event switch (New event and the page's Edit).
   internal: event?.internal ?? false,
@@ -53,6 +57,23 @@ export const draftOf = (event?: FlowEvent, clientId = ""): Draft => ({
 
 export const countOf = (value: string) =>
   value.trim() === "" ? null : Math.max(0, Math.round(Number(value)));
+
+// FLOW-795: the client picker's first choice, "Internal (no client)": picking
+// it turns the Internal switch on (FLOW-776) and clears the client and point
+// of contact; while Internal is on the box reads "Internal". Picking a real
+// client turns Internal off again.
+export const INTERNAL_CLIENT = "__internal__";
+export function internalClientOption() {
+  return {
+    value: INTERNAL_CLIENT,
+    label: <span className="internal-client-option">
+      <T id="events.client.internal-option">Internal (no client)</T>
+      <small><T id="events.client.internal-hint">Training, staff meals, marketing events…</T></small>
+    </span>,
+    text: "Internal (no client) Training, staff meals, marketing events",
+  };
+}
+export const InternalClientText = () => <T id="events.client.internal">Internal</T>;
 
 // The New event form (FLOW-25, FLOW-693): a Required box (Title, Date, Start
 // time) and an Optional group (Client, End time, Venue, Address). Everything
@@ -64,6 +85,9 @@ const requiredFields: Required[] = ["title", "date", "startTime"];
 export function EventForm({ onClose, onSaved }: { onClose: () => void; onSaved: (event: FlowEvent) => void }) {
   const searchClients = useCopy("events.new-event.client.placeholder", "Search clients or contacts");
   const searchVenues = useCopy("events.new-event.venue.placeholder", "Search venues");
+  const { actor } = usePermissions();
+  // Only managers whose scope is every event pick the salespeople (FLOW-666).
+  const picksSalespeople = Boolean(actor && eventScope(actor) === "all");
   const [draft, setDraft] = useState<Draft>(() => ({ ...draftOf(), status: "closed" }));
   const [tried, setTried] = useState(false);
   const [error, setError] = useState("");
@@ -92,9 +116,12 @@ export function EventForm({ onClose, onSaved }: { onClose: () => void; onSaved: 
     const input: EventInput = {
       ...draft,
       title: draft.title.trim(),
-      clientId: draft.clientId || null,
+      clientId: draft.internal ? null : draft.clientId || null,
+      pocContactId: draft.internal ? null : draft.pocContactId ?? null,
       guestCount: null,
       servingsCount: null,
+      // FLOW-794: left empty, the API takes the client's salesperson.
+      salespeopleIds: draft.salespeopleIds?.length ? draft.salespeopleIds : undefined,
     };
     setSaving(true);
     setError("");
@@ -167,14 +194,18 @@ export function EventForm({ onClose, onSaved }: { onClose: () => void; onSaved: 
         </div>}
         <section className="new-event__optional" aria-labelledby="new-event-optional">
           <h3 className="new-event__group" id="new-event-optional"><T id="events.new-event.optional-heading">Optional</T></h3>
-          {!draft.internal && <div className="new-event__field">
+          {/* FLOW-795: "Internal (no client)" is the first choice; while Internal
+              is on (here or by the switch) the box reads "Internal". */}
+          <div className="new-event__field">
             <span className="new-event__label"><T id="events.event-form-fields.client">Client</T></span>
             <div className="new-event__client">
-              <Dropdown aria-label="Client" variant="field" searchable value={draft.clientId} placeholder={searchClients}
+              <Dropdown aria-label="Client" variant="field" searchable value={draft.internal ? INTERNAL_CLIENT : draft.clientId} placeholder={searchClients}
+                summary={draft.internal ? <InternalClientText /> : undefined}
                 onQueryChange={setClientSearch}
                 options={[
+                  internalClientOption(),
                   // "No client" only once one is chosen, so the box shows its placeholder.
-                  ...(draft.clientId ? [{ value: "", label: <T id="events.new-event.no-client">No client</T>, text: "No client" }] : []),
+                  ...(draft.clientId || draft.internal ? [{ value: "", label: <T id="events.new-event.no-client">No client</T>, text: "No client" }] : []),
                   ...clientOptions.map((client) => ({
                     value: client.id,
                     label: client.name,
@@ -182,14 +213,24 @@ export function EventForm({ onClose, onSaved }: { onClose: () => void; onSaved: 
                     text: [client.name, ...client.contacts.map((contact) => contact.name)].join(" · "),
                   }))]}
                 onValueChange={(value) => {
+                  if (value === INTERNAL_CLIENT) {
+                    setPicked(null);
+                    setDraft((current) => ({ ...current, internal: true, clientId: "", pocContactId: null }));
+                    return;
+                  }
                   setPicked(clientOptions.find((client) => client.id === value) ?? null);
-                  setDraft((current) => ({ ...current, clientId: value, pocContactId: null }));
+                  setDraft((current) => ({ ...current, internal: false, clientId: value, pocContactId: null }));
                 }} />
-              <QuickClient link onCreated={(client) => {
+              {!draft.internal && <QuickClient link onCreated={(client) => {
                 setCreated(client);
-                setDraft((current) => ({ ...current, clientId: client.id, pocContactId: client.contacts[0]?.id ?? null }));
-              }} />
+                setDraft((current) => ({ ...current, internal: false, clientId: client.id, pocContactId: client.contacts[0]?.id ?? null }));
+              }} />}
             </div>
+          </div>
+          {picksSalespeople && <div className="new-event__field">
+            <span className="new-event__label"><T id="events.event-form-fields.salespeople">Salespeople</T></span>
+            <SalespeoplePicker value={draft.salespeopleIds ?? []} onChange={(ids) => set("salespeopleIds", ids)} />
+            <small className="new-event__hint"><T id="events.new-event.salespeople-hint">{"Leave empty to use the client's salesperson. The first person is the lead salesperson."}</T></small>
           </div>}
           <div className="new-event__row">
             <div className="new-event__field">

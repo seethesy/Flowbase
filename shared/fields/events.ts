@@ -62,7 +62,9 @@ export const eventFields: SourceDef = {
     { key: "staff", label: "Staff", type: "text" },
     { key: "readiness", label: "Readiness", type: "text" },
     { key: "servingsCount", label: "Servings", type: "number", sortable: true, filterable: true },
-    { key: "assignedSalespersonId", label: "Salesperson", type: "person", sortable: true, filterable: true },
+    // FLOW-793: every salesperson (`salespeople`, in order); the lead salesperson alone is the older field.
+    { key: "salespeople", label: "Salespeople", type: "person", filterable: true },
+    { key: "assignedSalespersonId", label: "Lead salesperson", type: "person", sortable: true, filterable: true },
     { key: "productionLeadId", label: "Production Lead", type: "person", sortable: true, filterable: true },
     // FLOW-666: edited in Event details' Edit (the Staffing card no longer shows them).
     { key: "assistantLeadIds", label: "Assistants", type: "person" },

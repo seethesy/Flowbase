@@ -24,7 +24,7 @@ import { Dropdown } from "../../components/ui/Dropdown";
 import { useListLabels } from "../common/list-fields";
 import { SummaryLine } from "../leads/lead-inbox";
 import { businessDate, duration } from "../leads/lead-shared";
-import { SalespersonName, SalespersonPicker } from "./event-salesperson";
+import { SalespeopleNames, SalespeoplePicker } from "./event-salesperson";
 import { RecordWarnings } from "./record-warnings";
 import { EmailButton } from "../common/email-draft";
 import { LayoutItem } from "../../app/live-edit/layout-row";
@@ -335,20 +335,20 @@ export function useEventLeadCards(eventId: string, version: string, onChanged: (
       ),
       assignment: (
         <>
-        <Section title={<T id="lead-detail.lead-detail.assignment">Salesperson</T>}>
-          {/* FLOW-666: the person's name, never their id, and the same
-              salesperson picker as the event page's Edit. */}
+        <Section title={<T id="lead-detail.lead-detail.assignment">Salespeople</T>}>
+          {/* FLOW-666/794: the people's names as bubbles, never their ids, and
+              the same Salespeople picker as the event page's Edit; each change
+              saves at once. */}
           <p className="lead-salesperson">
-            <T id="lead-detail.lead-detail.salesperson">{"Salesperson: "}</T>
-            <SalespersonName id={l.assignedSalespersonId} />
+            <T id="lead-detail.lead-detail.salespeople">{"Salespeople: "}</T>
+            <SalespeopleNames people={l.salespeople} />
           </p>
           <Allowed action="leads.assign">
-            <FormField label={l.assignedSalespersonId ? <T id="lead-detail.lead-detail.reassign-to">Reassign to</T> : <T id="lead-detail.lead-detail.assign-to">Assign to</T>}>
-              <SalespersonPicker value={l.assignedSalespersonId} disabled={assigning}
-                onChange={(salespersonId) => {
-                  if (!salespersonId || salespersonId === l.assignedSalespersonId) return;
+            <FormField label={<T id="lead-detail.lead-detail.assign-to">Assign to</T>}>
+              <SalespeoplePicker value={(l.salespeople ?? []).map((person) => person.id)} disabled={assigning}
+                onChange={(ids) => {
                   setAssigning(true); setError("");
-                  void leadsApi.assign(l.id, salespersonId).then(saved, (cause: Error) => setError(cause.message)).finally(() => setAssigning(false));
+                  void leadsApi.assign(l.id, ids).then(saved, (cause: Error) => setError(cause.message)).finally(() => setAssigning(false));
                 }} />
             </FormField>
           </Allowed>

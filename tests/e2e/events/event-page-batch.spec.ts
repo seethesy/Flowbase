@@ -6,7 +6,6 @@ import { browserDb, seedRecords } from "../database";
 import { fallGala, juniper } from "../fixtures";
 import { startEditing, select, inspector, inspectorTab, saveAndExit } from "../live-edit";
 import { expectNoCrowding } from "../no-crowding";
-import { choose } from "../dropdown";
 import { cancelEvent, editEvent, eventBasics, saveEvent } from "../event-page";
 import { addLocalDays, businessTimeToUtc, utcToBusinessTime } from "../../../shared/time";
 import * as s from "../../../worker/db/schema";
@@ -129,9 +128,10 @@ test("FLOW-602/666/694: the page's Edit searches and saves the salesperson with 
   // the salesperson is in the line under the name.
   await expect(details.getByRole("button", { name: "Change", exact: true })).toHaveCount(0);
   await editEvent(page);
-  await eventBasics(page).getByRole("combobox", { name: "Choose salesperson" }).click();
-  await page.getByRole("searchbox", { name: "Search options" }).fill("jor");
-  await page.getByRole("option", { name: "Jordan Ellis", exact: true }).click();
+  // FLOW-794: the Salespeople picker searches as you type.
+  await eventBasics(page).getByRole("combobox", { name: "Salespeople" }).fill("jor");
+  await page.locator(".salespeople-popover").getByRole("option", { name: /Jordan Ellis/ }).click();
+  await page.keyboard.press("Escape");
   await saveEvent(page);
   await expect(eventBasics(page).locator(".event-salesperson-name").first()).toContainText("Jordan Ellis");
   // FLOW-662: the salesperson is a person bubble to their staff page.
@@ -143,9 +143,9 @@ test("FLOW-602/666/694: the page's Edit searches and saves the salesperson with 
   await expect(page.locator('[data-block-id="proposal"] .event-salesperson-name')).toContainText("Jordan Ellis");
   const history = await browserDb((db) => db.select().from(s.auditLog).where(eq(s.auditLog.entityId, fallGala().id)));
   expect(history.some((entry) => JSON.stringify(entry.changes).includes(salesperson.id))).toBe(true);
-  // AC4: clearing it saves "no salesperson".
+  // AC4: removing everyone saves "no salesperson".
   await editEvent(page);
-  await choose(eventBasics(page).getByRole("combobox", { name: "Choose salesperson" }), { label: "No salesperson" });
+  await eventBasics(page).getByRole("button", { name: "Remove Jordan Ellis" }).click();
   await saveEvent(page);
   await expect(eventBasics(page).locator(".event-salesperson-name")).toHaveCount(0);
   await expect.poll(() => browserDb(async (db) => (await db.select().from(s.events).where(eq(s.events.id, fallGala().id)))[0].assignedSalespersonId)).toBeNull();

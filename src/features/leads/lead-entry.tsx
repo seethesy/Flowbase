@@ -5,6 +5,9 @@ import { leadsApi } from "../../services/leads";
 import { FormDrawer, FormField } from "../../components/shared";
 import { useListLabels } from "../common/list-fields";
 import { T } from "../../app/copy";
+import { usePermissions } from "../../app/permissions";
+import { leadScope } from "../../../shared/policy";
+import { SalespeoplePicker } from "../events/event-salesperson";
 
 const wholeNumber = /^\d+$/;
 
@@ -32,6 +35,11 @@ export function NewLeadForm({
   const [eventType, setEventType] = useState("");
   const [budget, setBudget] = useState("");
   const [message, setMessage] = useState("");
+  // FLOW-794: the salespeople, for whoever sees every lead (a salesperson's
+  // own lead is theirs).
+  const [salespeopleIds, setSalespeopleIds] = useState<string[]>([]);
+  const { actor } = usePermissions();
+  const picksSalespeople = Boolean(actor && leadScope(actor) === "all");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const submit = async () => {
@@ -55,6 +63,7 @@ export function NewLeadForm({
           // FLOW-435: any text, as the client put it.
           budget,
           message,
+          ...(picksSalespeople && salespeopleIds.length ? { salespeopleIds } : {}),
         }),
       );
       onClose();
@@ -134,6 +143,11 @@ export function NewLeadForm({
           />
         </FormField>
       </div>
+      {picksSalespeople && (
+        <FormField label={<T id="lead-entry.new-lead-form.salespeople">Salespeople</T>}>
+          <SalespeoplePicker value={salespeopleIds} onChange={setSalespeopleIds} />
+        </FormField>
+      )}
       <FormField label={<T id="lead-entry.new-lead-form.notes">Notes</T>}>
         <textarea
           rows={4}
