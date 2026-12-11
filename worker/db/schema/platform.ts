@@ -1,5 +1,6 @@
 // App-wide tables: settings and lists, jobs, audit, imports, notifications, usage, live-edit wording and layouts, deletions and attachments.
 import { sql } from "drizzle-orm";
+import { contentStatuses } from "../../../shared/content";
 import { bigint, boolean, date, index, integer, jsonb, numeric, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { type StoredLayoutDoc } from "../../../shared/layout";
 import { listKeys, storedSettingKeys } from "../../../shared/settings";
@@ -176,12 +177,20 @@ export const attachments = pgTable(
     protected: boolean("protected").notNull().default(false),
     caption: text("caption").notNull().default(""),
     sortOrder: integer("sort_order").notNull().default(0),
-    // Photo galleries (FLOW-271, FLOW-298): Marketing's approval and tags, and
-    // the photo's own date (null means the upload date).
+    // Photo galleries (FLOW-271, FLOW-298): tags and the photo's own date (null
+    // means the upload date). approved_for_marketing is retired (FLOW-788:
+    // content_status replaced it; migration 0183 copied it); a later release
+    // drops the column.
     approvedForMarketing: boolean("approved_for_marketing").notNull().default(false),
     tags: jsonb("tags").$type<string[]>().notNull().default([]),
     photoDate: date("photo_date", { mode: "string" }),
     photoFolderId: uuid("photo_folder_id").references(() => photoFolders.id),
+    // Content library (FLOW-788): where an item is on its way to being posted,
+    // who moved it there and when; a video's length in seconds.
+    contentStatus: text("content_status", { enum: contentStatuses }).notNull().default("new"),
+    contentStatusAt: timestamptz("content_status_at"),
+    contentStatusBy: uuid("content_status_by"),
+    mediaSeconds: integer("media_seconds"),
     status: text("status", { enum: attachmentStatuses })
       .notNull()
       .default("pending"),
@@ -191,6 +200,7 @@ export const attachments = pgTable(
     index("attachments_record_idx").on(table.recordType, table.recordId),
     index("attachments_document_idx").on(table.documentId, table.versionNumber),
     oneOf("attachments_status_check", table.status, attachmentStatuses),
+    oneOf("attachments_content_status_check", table.contentStatus, contentStatuses),
   ],
 ).enableRLS();
 // Notifications (FLOW-43): one row per recipient per domain event. source_key is

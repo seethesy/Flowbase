@@ -189,7 +189,7 @@ export function scanNavigation(text) {
     let tabs = tabsProperty?.initializer;
     if (tabs && ts.isCallExpression(tabs) && tabs.expression.getText() === "withOverview") {
       keys.push(`${groupId}.overview`);
-      tabs = tabs.arguments[tabs.arguments.length - 1];
+      tabs = tabs.arguments.find((argument) => ts.isArrayLiteralExpression(argument));
     }
     if (!tabs || !ts.isArrayLiteralExpression(tabs)) continue;
     for (const tab of tabs.elements) {

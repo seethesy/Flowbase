@@ -136,11 +136,12 @@ it("creates Marketing folders and keeps old photos in Unsorted (FLOW-359)", asyn
 });
 const loose = () => ({ recordType: "document", recordId: crypto.randomUUID() });
 
-it("shows every photo the viewer can see in Marketing, with approval and tags that persist (FLOW-271)", async () => {
+it("shows every photo the viewer can see in Marketing, with tags that persist (FLOW-271)", async () => {
   await upload(admin, { recordType: "event", recordId: eventA });
   await upload(admin, { recordType: "event", recordId: eventB });
   expect(typeof (await upload(sam, { ...loose(), group: "marketing" }))).toBe("string");
-  // Staff read Marketing photos but don't upload or change them.
+  // Staff read Marketing photos; the record-attachment route still needs
+  // marketing.write to upload (the content library's own route is open to all).
   expect(await upload(stan, { ...loose(), group: "marketing" })).toBe(403);
 
   const all = await gallery(admin, "marketing");
@@ -154,14 +155,15 @@ it("shows every photo the viewer can see in Marketing, with approval and tags th
   const photoA = all.find((photo) => photo.eventId === eventA)!;
   // Staff can't change a photo they see, and an event photo they can't see is hidden.
   const loosePhoto = all.find((photo) => photo.eventId === null)!;
-  expect((await stan("PATCH", `/api/photos/${loosePhoto.id}`, { approvedForMarketing: true })).status).toBe(403);
-  expect((await stan("PATCH", `/api/photos/${photoA.id}`, { approvedForMarketing: true })).status).toBe(404);
-  const approved = await sam("PATCH", `/api/photos/${photoA.id}`, { approvedForMarketing: true, tags: ["Food", "Food", "Team"] });
-  expect(approved.status).toBe(200);
-  expect(await approved.json()).toMatchObject({ approvedForMarketing: true, tags: ["Food", "Team"] });
+  expect((await stan("PATCH", `/api/photos/${loosePhoto.id}`, { tags: ["Food"] })).status).toBe(403);
+  expect((await stan("PATCH", `/api/photos/${photoA.id}`, { tags: ["Food"] })).status).toBe(404);
+  // FLOW-788: "Approved for marketing" is gone; the content library's status replaced it.
+  expect((await sam("PATCH", `/api/photos/${photoA.id}`, { approvedForMarketing: true })).status).toBe(400);
+  const tagged = await sam("PATCH", `/api/photos/${photoA.id}`, { tags: ["Food", "Food", "Team"] });
+  expect(tagged.status).toBe(200);
+  expect(await tagged.json()).toMatchObject({ tags: ["Food", "Team"] });
   expect((await sam("PATCH", `/api/photos/${photoA.id}`, { tags: ["Not a tag"] })).status).toBe(400);
   const reloaded = await gallery(admin, "marketing");
-  expect(reloaded.filter((photo) => photo.approvedForMarketing).map((photo) => photo.id)).toEqual([photoA.id]);
   expect(reloaded.find((photo) => photo.id === photoA.id)?.tags).toEqual(["Food", "Team"]);
   // A photo is one Document of type Photo, not a copy.
   const documents = (await (await admin("GET", "/api/documents?docType=photo")).json()) as { id: string }[];

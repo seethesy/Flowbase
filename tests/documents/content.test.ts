@@ -1,0 +1,74 @@
+import { describe, expect, it } from "vitest";
+import {
+  albumIdOf,
+  checkMediaFile,
+  contentUploadRequestSchema,
+  eventAlbumId,
+  filterByStatus,
+  formatSeconds,
+  MAX_MEDIA_BYTES,
+  parseAlbumId,
+  sortAlbums,
+} from "../../shared/content";
+
+// The content library's shared rules (FLOW-788, FLOW-789).
+const MB = 1024 * 1024;
+const eventA = "71000000-0000-4000-8000-0000000000e1";
+const folder = "71000000-0000-4000-8000-0000000000f1";
+
+describe("content library (FLOW-788, FLOW-789)", () => {
+  it("names albums: General, an event's, a folder's (AC4)", () => {
+    expect(albumIdOf({ kind: "general" })).toBe("general");
+    expect(eventAlbumId(eventA)).toBe(`event:${eventA}`);
+    expect(parseAlbumId("general")).toEqual({ kind: "general" });
+    expect(parseAlbumId(`event:${eventA}`)).toEqual({ kind: "event", id: eventA });
+    expect(parseAlbumId(`folder:${folder}`)).toEqual({ kind: "folder", id: folder });
+    expect(parseAlbumId("event:not-a-uuid")).toBeNull();
+    expect(parseAlbumId("garage")).toBeNull();
+  });
+
+  it("orders albums General first, then events newest first, then folders (FLOW-789 AC1)", () => {
+    const sorted = sortAlbums([
+      { kind: "folder", name: "Team", date: null },
+      { kind: "event", name: "Older", date: "2026-10-04" },
+      { kind: "folder", name: "Food", date: null },
+      { kind: "general", name: "General", date: null },
+      { kind: "event", name: "Newer", date: "2026-11-22" },
+    ]);
+    expect(sorted.map((album) => album.name)).toEqual(["General", "Newer", "Older", "Food", "Team"]);
+  });
+
+  it("accepts a 150 MB video and refuses 250 MB or an unsupported file (AC5)", () => {
+    expect(checkMediaFile({ type: "video/mp4", size: 150 * MB })).toBeUndefined();
+    expect(checkMediaFile({ type: "image/jpeg", size: MAX_MEDIA_BYTES })).toBeUndefined();
+    expect(checkMediaFile({ type: "video/mp4", size: 250 * MB })).toBe("Files can be at most 200 MB.");
+    expect(checkMediaFile({ type: "application/pdf", size: MB })).toMatch(/Only photos .* and videos/);
+  });
+
+  it("checks the upload request's three pieces and the 200 MB limit", () => {
+    const request = (size: number, type = "video/mp4") => ({
+      album: "general",
+      fileName: "clip.mp4",
+      seconds: 24,
+      variants: [
+        { name: "thumb", contentType: "image/jpeg", size: 18_000 },
+        { name: "display", contentType: "image/jpeg", size: 240_000 },
+        { name: "original", contentType: type, size },
+      ],
+    });
+    expect(contentUploadRequestSchema.safeParse(request(150 * MB)).success).toBe(true);
+    expect(contentUploadRequestSchema.safeParse(request(250 * MB)).success).toBe(false);
+    expect(contentUploadRequestSchema.safeParse(request(MB, "application/pdf")).success).toBe(false);
+    expect(contentUploadRequestSchema.safeParse({ ...request(MB), variants: request(MB).variants.slice(0, 2) }).success).toBe(false);
+    expect(contentUploadRequestSchema.safeParse({ ...request(MB), album: "nowhere" }).success).toBe(false);
+  });
+
+  it("filters by status and shows a video's length", () => {
+    const items = [{ status: "new" as const }, { status: "ready_to_post" as const }, { status: "posted" as const }];
+    expect(filterByStatus(items, "")).toHaveLength(3);
+    expect(filterByStatus(items, "ready_to_post")).toEqual([{ status: "ready_to_post" }]);
+    expect(formatSeconds(24)).toBe("0:24");
+    expect(formatSeconds(65.4)).toBe("1:05");
+    expect(formatSeconds(3600)).toBe("1:00:00");
+  });
+});

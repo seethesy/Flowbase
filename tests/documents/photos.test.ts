@@ -36,7 +36,7 @@ const photo = (overrides: Partial<Photo>): Photo =>
   });
 
 describe("photo galleries (FLOW-271, FLOW-298)", () => {
-  const food = photo({ id: "71000000-0000-4000-8000-000000000002", tags: ["Food"], approvedForMarketing: true });
+  const food = photo({ id: "71000000-0000-4000-8000-000000000002", tags: ["Food"] });
   const team = photo({
     id: "71000000-0000-4000-8000-000000000003",
     tags: ["Team"],
@@ -46,13 +46,13 @@ describe("photo galleries (FLOW-271, FLOW-298)", () => {
   });
   const all = [food, team];
 
-  it("filters by event, tag, uploader and approval (AC2)", () => {
+  // FLOW-788: the approval filter is gone; the content library's status took its place.
+  it("filters by event, tag and uploader (AC2)", () => {
     expect(filterPhotos(all, {})).toEqual(all);
     expect(filterPhotos(all, { eventId: food.eventId! })).toEqual([food]);
     expect(filterPhotos(all, { tag: "Team" })).toEqual([team]);
     expect(filterPhotos(all, { uploadedBy: "71000000-0000-4000-8000-0000000000a2" })).toEqual([team]);
-    expect(filterPhotos(all, { approvedOnly: true })).toEqual([food]);
-    expect(filterPhotos(all, { tag: "Team", approvedOnly: true })).toEqual([]);
+    expect(filterPhotos(all, { tag: "Team", uploadedBy: "71000000-0000-4000-8000-0000000000a1" })).toEqual([]);
   });
 
   it("captions a tile as event · tag · uploader, date", () => {

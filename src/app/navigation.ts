@@ -44,14 +44,17 @@ export const navKey = (copyId: string) => `nav.${copyId}`;
 // The Overview tab that opens a heading (FLOW-295): shown to anyone who may
 // open another tab under it, so a heading with nothing else for a role stays
 // hidden. That counts the role's hidden tabs (FLOW-284) as closed. Its copyId is
-// the Dashboard's, so the name is edited in one place.
-const withOverview = (groupId: string, to: string, tabs: NavTab[]): NavTab[] => [
+// the Dashboard's, so the name is edited in one place. `opens` (FLOW-789) is an
+// action the Overview needs as well, for a heading with a tab everyone may
+// open (Marketing › Content) but an Overview that is still the heading's own.
+const withOverview = (groupId: string, to: string, tabs: NavTab[], opens?: Action): NavTab[] => [
   {
     copyId: "overview",
     name: "Overview",
     to,
     opener: true,
-    visible: (actor) => tabs.some((tab) => canSee(tab, actor) && !navHides(navHidden(), roleKeyOf(actor), groupId, tab.copyId)),
+    visible: (actor) => (!opens || can(actor, opens))
+      && tabs.some((tab) => canSee(tab, actor) && !navHides(navHidden(), roleKeyOf(actor), groupId, tab.copyId)),
   },
   ...tabs,
 ];
@@ -167,10 +170,12 @@ export const navigationGroups: NavGroup[] = [
   {
     copyId: "marketing",
     name: "Marketing",
+    // Overview keeps marketing.read even though Content (FLOW-789) is for everyone.
     tabs: withOverview("marketing", "/marketing/overview", [
       { copyId: "socials", name: "Socials", to: "/marketing/socials", visible: "marketing.read" },
       { copyId: "influencers", name: "Influencers", to: "/marketing/influencers", visible: "marketing.read" },
-      { copyId: "content", name: "Content", to: "/marketing", visible: "marketing.read" },
+      // FLOW-789: the content library is for everyone signed in (Q6 A).
+      { copyId: "content", name: "Content", to: "/marketing", visible: "auth.read" },
       { copyId: "partners", name: "Partners", to: "/marketing/partners", visible: "marketing.read" },
       { copyId: "events", name: "Events", to: "/marketing/events", visible: "marketing.read" },
       { copyId: "orders", name: "Orders", to: "/marketing/orders", visible: "marketing.read" },
@@ -179,7 +184,7 @@ export const navigationGroups: NavGroup[] = [
       // The same page as Sales › Analytics › Marketing analytics (FLOW-341 A1).
       { copyId: "analytics", name: "Analytics", to: "/marketing/analytics", visible: "marketing.read" },
       { copyId: "notes", name: "Notes", to: "/marketing/notes", visible: "marketing.read" },
-    ]),
+    ], "marketing.read"),
   },
   // Messages (FLOW-803): one page, so the heading opens it; the sidebar shows
   // its unread count (AppShell). Everyone who signs in may use it.
