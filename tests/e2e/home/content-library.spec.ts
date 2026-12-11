@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Page } from "@playwright/test";
-import { test, expect, mockBrowserAuth } from "../auth-fixture";
+import { test, expect, databaseTest, mockBrowserAuth } from "../auth-fixture";
 import { seedUsers } from "../../../worker/db/seed";
 import { seedRecords } from "../database";
 import { fallGala, juniper } from "../fixtures";
@@ -201,7 +201,9 @@ test("FLOW-789 AC2: select four items (shift-click for a range), Mark ready to p
   await expect(page.getByRole("heading", { name: "Content", level: 1 })).toBeVisible();
 });
 
-test("FLOW-789 AC3: a staff user opens Marketing › Content, uploads to General and downloads, with no status buttons", async ({ page, isMobile }) => {
+// databaseTest, not test: `test` signs in as the Admin first, and a second
+// mockBrowserAuth would be ignored.
+databaseTest("FLOW-789 AC3: a staff user opens Marketing › Content, uploads to General and downloads, with no status buttons", async ({ page, isMobile }) => {
   const items = sample();
   await mockContent(page, items);
   await mockBrowserAuth(page, { userId: staffUser().id });
