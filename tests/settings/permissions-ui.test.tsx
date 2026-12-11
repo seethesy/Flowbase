@@ -28,6 +28,7 @@ it("keeps lead assignment out of the salesperson's inbox", async () => {
         receivedAt: "2026-10-20T00:00:00.000Z",
         channel: "webhook",
         source: "Bark",
+        socialHandle: "",
         sourceLeadId: "1",
         sourceLeadUrl: "",
         purchased: false,

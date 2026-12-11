@@ -44,6 +44,9 @@ export const blockParts: Record<string, { tables?: string[]; fieldCards?: string
   "beos.library/files": { tables: ["beo-list.table"] },
   "beos.list/list": { tables: ["beo-list.table"] },
   "calendar.page/events": { tables: ["events.event-table"] },
+  // FLOW-782/783: the Influencers tab's one block holds either table.
+  "marketing.influencers/list": { tables: ["marketing.influencers", "marketing.social-leads"] },
+  "marketing.influencer/events": { tables: ["marketing.influencer.events"] },
   "clients.list/list": { tables: ["clients.client-list"] },
   "documents.library/documents-table": { tables: ["documents.library"] },
   "documents.templates/documents-table": { tables: ["documents.library"] },
@@ -151,7 +154,7 @@ export const partBlocks: Record<string, PartKind> = {
   ...parts("events.closeout", "no-source", ["sub-rentals"]),
   ...parts("events.detail", "record", ["client", "event-notes", "venue", "at-a-glance"]),
   ...parts("events.detail", "planning", ["drinks", "production", "rental-pull-list", "bar-pull-list", "misc-pull-list", "staff"]),
-  ...parts("events.detail", "no-source", ["kitchen-menu", "payments", "canva-designs"]),
+  ...parts("events.detail", "no-source", ["kitchen-menu", "payments", "canva-designs", "influencers"]),
   ...parts("events.operations", "beo", ["beo"]),
   ...parts("events.operations", "record", ["event-notes", "closeout", "lead-contact", "lead-source", "lead-payload"]),
   // FLOW-718: the Staffing tile counts the event's slots; the folded Lead card
@@ -208,6 +211,10 @@ export const partBlocks: Record<string, PartKind> = {
     .map((page) => [`marketing.${page}/canva-designs`, "no-source" as PartKind])),
   // FLOW-779: every Marketing tab's shared Notes card.
   ...parts("marketing.influencers", "notes", ["notes"]),
+  // FLOW-782/784/809: the influencer page's profile, facts, notes and activity.
+  ...parts("marketing.influencer", "record", ["profile", "facts"]),
+  ...parts("marketing.influencer", "notes", ["notes"]),
+  ...parts("marketing.influencer", "history", ["activity"]),
   ...parts("marketing.partners", "notes", ["notes"]),
   ...parts("marketing.events", "notes", ["notes"]),
   ...parts("marketing.orders", "notes", ["notes"]),

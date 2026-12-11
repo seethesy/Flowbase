@@ -8,6 +8,7 @@ import {
   type EmailTemplate,
   type EmailTemplateInput,
 } from "../../../shared/email-templates";
+import { handleLabel } from "../../../shared/influencers";
 import { formatBusinessDate, formatBusinessTime } from "../../../shared/time";
 import { writeAudit } from "../../audit/log";
 import type { Db, DbLike } from "../../db/client";
@@ -15,6 +16,7 @@ import { clientContacts, emailTemplates, events, users } from "../../db/schema";
 import { ApiError, forbidden, notFound } from "../../hono";
 import { can } from "../../policy";
 import { findVisibleEvent, getEvent } from "../events/events";
+import { addInfluencerActivity, getInfluencer } from "../home/influencers";
 import { logCommunication } from "../sales/communications";
 import { getCachedSettings } from "./settings";
 
@@ -167,14 +169,54 @@ export async function emailFillForEvent(db: Db, actor: Actor, eventId: string): 
   };
 }
 
+// What an influencer fills into an Influencers template (FLOW-809). The
+// handle is the largest channel's; the email is filled only for those who may
+// see contact details. Event fields stay highlighted for the sender to type in.
+export async function emailFillForInfluencer(db: Db, actor: Actor, influencerId: string): Promise<EmailFill> {
+  if (!canUseEmailTemplates(actor, "influencers")) throw forbidden();
+  const influencer = await getInfluencer(db, actor, influencerId);
+  const [sender] = await db.select({ name: users.name }).from(users).where(eq(users.id, actor.userId));
+  const settings = await getCachedSettings(db);
+  return {
+    to: influencer.email ?? "",
+    values: {
+      influencer_name: influencer.name,
+      influencer_handle: influencer.largest ? handleLabel(influencer.largest.handle) : (influencer.channels[0] ? handleLabel(influencer.channels[0].handle) : ""),
+      event_name: "",
+      event_date: "",
+      venue: "",
+      sender_name: sender?.name ?? "",
+      company_name: settings.company.name,
+    },
+  };
+}
+
+async function usableTemplate(db: Db, actor: Actor, id: string, audience: EmailAudience) {
+  const [row] = await db.select().from(emailTemplates)
+    .where(and(eq(emailTemplates.id, id), isNull(emailTemplates.archivedAt), visible(actor)));
+  if (!row) throw notFound("Email template");
+  if (row.audience !== audience) {
+    throw new ApiError(400, "INVALID_REQUEST", audience === "clients"
+      ? "Only Clients templates are drafted from an event."
+      : "Only Influencers templates are drafted from an influencer.");
+  }
+  return row;
+}
+
 // Using a template notes "Email drafted from <template>" on the event's
 // communication log, for those who can log there.
 export async function noteEmailDrafted(db: Db, actor: Actor, id: string, eventId: string) {
   if (!can(actor, "clients.write")) throw forbidden();
-  const [row] = await db.select().from(emailTemplates)
-    .where(and(eq(emailTemplates.id, id), isNull(emailTemplates.archivedAt), visible(actor)));
-  if (!row) throw notFound("Email template");
-  if (row.audience !== "clients") throw new ApiError(400, "INVALID_REQUEST", "Only Clients templates are drafted from an event.");
+  const row = await usableTemplate(db, actor, id, "clients");
   await findVisibleEvent(db, actor, eventId);
   return logCommunication(db, actor, { eventId, kind: "email", summary: `Email drafted from ${row.name}` });
+}
+
+// The same note on an influencer's activity (FLOW-809), for anyone who may
+// read Marketing: drafting an email changes nothing else about the influencer.
+export async function noteInfluencerEmailDrafted(db: Db, actor: Actor, id: string, influencerId: string) {
+  if (!can(actor, "marketing.read")) throw forbidden();
+  const row = await usableTemplate(db, actor, id, "influencers");
+  await getInfluencer(db, actor, influencerId);
+  return db.transaction((tx) => addInfluencerActivity(tx, actor, influencerId, "email", `Email drafted from ${row.name}`));
 }

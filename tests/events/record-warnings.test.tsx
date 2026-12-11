@@ -27,6 +27,7 @@ const lead = (overrides: Partial<Lead> = {}): Lead => ({
   receivedAt: "2026-11-30T15:00:00.000Z",
   channel: "manual",
   source: "Phone",
+  socialHandle: "",
   sourceLeadId: "",
   sourceLeadUrl: "",
   purchased: false,

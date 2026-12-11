@@ -46,11 +46,11 @@ beforeAll(async () => {
   await migrate(db, { migrationsFolder: "drizzle" });
 });
 beforeEach(async () => {
-  await db.execute(sql`truncate table canva_designs, role_nav_hidden, audit_log cascade`);
+  await db.execute(sql`truncate table influencer_posts, event_influencers, influencer_activity, influencer_channels, influencers, canva_designs, role_nav_hidden, audit_log cascade`);
   await db.execute(sql`delete from settings where key = 'socials'`);
 });
 afterAll(async () => {
-  await db.execute(sql`truncate table canva_designs, role_nav_hidden, audit_log cascade`);
+  await db.execute(sql`truncate table influencer_posts, event_influencers, influencer_activity, influencer_channels, influencers, canva_designs, role_nav_hidden, audit_log cascade`);
   await db.execute(sql`delete from settings where key = 'socials'`);
   await client.end();
 });

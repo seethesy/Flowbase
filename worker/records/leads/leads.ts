@@ -101,6 +101,7 @@ function toLead(row: LeadRow, actor: Actor, withRawPayload = false): Lead {
     notes: row.notes,
     budget: row.budget,
     message: row.message,
+    socialHandle: row.socialHandle,
     status: row.status,
     lostReason: row.lostReason,
     firstRespondedAt: row.firstRespondedAt?.toISOString() ?? null,
@@ -164,6 +165,7 @@ function updatedFromSource(lead: ParsedIntake, current: LeadRow) {
     notes: lead.notes ?? undefined,
     budget: given(intakeBudget(lead)),
     message: given(lead.message),
+    socialHandle: given(lead.socialHandle),
     ...(lead.rawPayload !== undefined && { rawPayload: lead.rawPayload }),
   };
 }
@@ -232,6 +234,7 @@ export async function createLead(
         notes: lead.notes,
         budget: intakeBudget(lead),
         message: lead.message,
+        socialHandle: lead.socialHandle,
         rawPayload: lead.rawPayload ?? null,
         status: pastLost ? "lost" : "inquiry",
         lostReason: pastLost ? pastImportLostReason : "",

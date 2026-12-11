@@ -16,6 +16,7 @@ export const eventCardGroups = [
   "Inventory",
   "Pull lists",
   "Operations",
+  "Marketing",
   "Files & history",
 ] as const;
 export type EventCardGroup = (typeof eventCardGroups)[number];
@@ -36,6 +37,8 @@ export const eventCards: readonly EventCard[] = [
   { id: "misc-pull-list", name: "Misc Pull List", group: "Pull lists" },
   { id: "production", name: "Production", group: "Operations" },
   { id: "staff", name: "Staff", group: "Operations" },
+  // FLOW-784: who was tagged on the event and the posts they made.
+  { id: "influencers", name: "Influencers", group: "Marketing" },
 ];
 export const eventCardIds = eventCards.map((card) => card.id);
 // Always shown and never listed.

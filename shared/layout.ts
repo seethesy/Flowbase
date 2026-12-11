@@ -747,6 +747,12 @@ export const layoutTables: Record<string, LayoutTable> = {
   "time-tracking.by-date": { title: "By date", source: null, locked: [], code: [] },
   // FLOW-744: Version, Guests, Last edited by and Saved PDF are added in Columns.
   "beo-list.table": { title: "BEOs", source: null, locked: [], code: [], codePicker: true },
+  // FLOW-782/783/784: Marketing › Influencers, its Social leads view and the
+  // influencer page's Events table. Email, Phone, Total revenue and Added on
+  // are left out of the Influencers table until an Admin adds them.
+  "marketing.influencers": { title: "Influencers", source: null, locked: ["favorite", "name"], code: [], codePicker: true },
+  "marketing.social-leads": { title: "Social leads", source: null, locked: ["handle"], code: [], codePicker: true },
+  "marketing.influencer.events": { title: "Events", source: null, locked: ["title"], code: [], codePicker: true },
   // FLOW-596: the Sales tracker and Invoices tables moved onto DataTable.
   "sales.sales-tracker.table": { title: "Sales tracker", source: null, locked: [], code: [] },
   "invoices.table": { title: "Invoices", source: null, locked: [], code: [] },

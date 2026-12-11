@@ -181,18 +181,7 @@ export function MarketingSocials() {
   );
 }
 
-export function MarketingInfluencers() {
-  return (
-    <>
-      <PageHeader pageKey="marketing.influencers" title={<T id="marketing-area.influencers.title">Influencers</T>} eyebrow={marketingEyebrow} />
-      <PageGrid pageKey="marketing.influencers">
-        <Block id="notes" name="Notes" h={12}><AreaNotesCard noteKey="marketing.influencers" /></Block>
-        <ComingHere><T id="marketing-area.influencers.empty">Influencers and social leads will be listed here.</T></ComingHere>
-        <Block id="canva-designs" name="Canva designs" h={8}><CanvaDesignsCard tab="influencers" /></Block>
-      </PageGrid>
-    </>
-  );
-}
+// Influencers (FLOW-782) lives in influencers.tsx.
 
 export function MarketingPartners() {
   return (

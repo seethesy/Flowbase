@@ -83,6 +83,7 @@ import { homeRoutes } from "./routes/home/home";
 import { areaNoteRoutes } from "./routes/home/area-notes";
 import { helpGuideRoutes } from "./routes/home/help-guides";
 import { marketingRoutes } from "./routes/home/marketing";
+import { eventInfluencerRoutes, influencerRoutes } from "./routes/home/influencers";
 import { vendorRoutes } from "./routes/inventory/vendors";
 import { deletionRoutes } from "./routes/settings/deletions";
 import { orderListRoutes } from "./routes/inventory/order-lists";
@@ -404,6 +405,8 @@ export function createApp(options: Options = {}) {
   app.route("/api/schedule", scheduleRoutes(options));
   app.route("/api/places", placesRoutes(options));
   app.route("/api/events", eventStaffRoutes(options));
+  // FLOW-784: the event page's Influencers card.
+  app.route("/api/events", eventInfluencerRoutes(options));
   app.route("/api/events", eventTimelineRoutes(options));
   app.route("/api/events", preparationRoutes(options));
   app.route("/api/events", beoRoutes(options));
@@ -433,6 +436,8 @@ export function createApp(options: Options = {}) {
   // Help guides (FLOW-800).
   app.route("/api/help-guides", helpGuideRoutes(options));
   app.route("/api/marketing", marketingRoutes(options));
+  // Influencers (FLOW-782).
+  app.route("/api/influencers", influencerRoutes(options));
   app.route("/api/vendors", vendorRoutes(options));
   app.route("/api/deletions", deletionRoutes(options));
   app.route("/api", planningRoutes(options));

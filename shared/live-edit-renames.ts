@@ -146,6 +146,8 @@ export const liveEditRenames: LiveEditRenames = {
       "marketing-area.movies.title",
       "marketing-area.other-events.title",
       "photos.marketing.title",
+      // FLOW-782: the Influencers tab's placeholder line gave way to the list.
+      "marketing-area.influencers.empty",
       // FLOW-777/778: the Leads tables' and My Leads' badge words and "Unnamed
       // lead" give way to an empty cell and a warning triangle; the record
       // page's "n warnings" text is the triangle's accessible name.

@@ -77,7 +77,8 @@ const SalesTimeTrackingPage = lazy(() => import("../features/sales/time-tracking
 const MarketingAnalytics = lazy(() => import("../features/home/heading-overview").then((module) => ({ default: module.MarketingAnalytics })));
 const MarketingOverview = lazy(() => import("../features/home/heading-overview").then((module) => ({ default: module.MarketingOverview })));
 const MarketingSocials = lazy(() => import("../features/home/heading-overview").then((module) => ({ default: module.MarketingSocials })));
-const MarketingInfluencers = lazy(() => import("../features/home/heading-overview").then((module) => ({ default: module.MarketingInfluencers })));
+const MarketingInfluencers = lazy(() => import("../features/home/influencers").then((module) => ({ default: module.MarketingInfluencers })));
+const InfluencerPage = lazy(() => import("../features/home/influencer-page").then((module) => ({ default: module.InfluencerPage })));
 const MarketingPartners = lazy(() => import("../features/home/heading-overview").then((module) => ({ default: module.MarketingPartners })));
 const MarketingEvents = lazy(() => import("../features/home/heading-overview").then((module) => ({ default: module.MarketingEvents })));
 const MarketingOrders = lazy(() => import("../features/home/heading-overview").then((module) => ({ default: module.MarketingOrders })));
@@ -258,6 +259,8 @@ export const getRouter = () =>
         // Marketing's working areas (FLOW-341, FLOW-779).
         { path: "/marketing/socials", element: <MarketingSocials /> },
         { path: "/marketing/influencers", element: <MarketingInfluencers /> },
+        // FLOW-782: an influencer's page.
+        { path: "/marketing/influencers/:id", element: <InfluencerPage /> },
         { path: "/marketing/partners", element: <MarketingPartners /> },
         { path: "/marketing/events", element: <MarketingEvents /> },
         { path: "/marketing/orders", element: <MarketingOrders /> },

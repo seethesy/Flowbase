@@ -1,6 +1,6 @@
 import { createContext, useContext, type MouseEvent, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { BookOpen, Building2, CalendarDays, ChefHat, ClipboardList, FileText, Inbox, MapPin, Package, Receipt, SquareCheck, Truck, User, type LucideIcon } from "lucide-react";
+import { BookOpen, Building2, CalendarDays, ChefHat, ClipboardList, FileText, Inbox, MapPin, Megaphone, Package, Receipt, SquareCheck, Truck, User, type LucideIcon } from "lucide-react";
 import { proposalPath } from "../../../shared/proposals";
 import "./record-bubble.css";
 
@@ -10,8 +10,8 @@ import "./record-bubble.css";
 // never a link. Buttons, tabs, plain values and links that leave Flowbase stay
 // as they are.
 
-// FLOW-676: recipes, vendors and SOPs bubble too.
-export const recordKinds = ["event", "client", "venue", "person", "proposal", "beo", "invoice", "document", "task", "lead", "item", "recipe", "vendor", "sop"] as const;
+// FLOW-676: recipes, vendors and SOPs bubble too. FLOW-782: influencers.
+export const recordKinds = ["event", "client", "venue", "person", "proposal", "beo", "invoice", "document", "task", "lead", "item", "recipe", "vendor", "sop", "influencer"] as const;
 export type RecordKind = (typeof recordKinds)[number];
 
 const icons: Record<RecordKind, LucideIcon> = {
@@ -29,6 +29,7 @@ const icons: Record<RecordKind, LucideIcon> = {
   recipe: ChefHat,
   vendor: Truck,
   sop: BookOpen,
+  influencer: Megaphone,
 };
 
 // The page a record of each kind opens. A BEO lives under its event, so it
@@ -50,6 +51,7 @@ export function recordHref(kind: Exclude<RecordKind, "beo">, id: string): string
     case "recipe": return `/recipes/${key}`;
     case "vendor": return `/vendors/${key}`;
     case "sop": return `/sops/${key}`;
+    case "influencer": return `/marketing/influencers/${key}`;
   }
 }
 
@@ -63,6 +65,7 @@ export function recordKindOf(href: string): RecordKind {
     recipes: "recipe", vendors: "vendor", sops: "sop",
   };
   if (href.startsWith("/sales/invoices/")) return "invoice";
+  if (href.startsWith("/marketing/influencers/")) return "influencer";
   return byArea[area] ?? "document";
 }
 

@@ -7,7 +7,9 @@ import {
   gmailComposeUrl,
   missingFields,
   previewParts,
+  emailAudienceOf,
   type EmailFill,
+  type EmailTarget,
   type EmailTemplate,
 } from "../../../shared/email-templates";
 import { T, useCopy } from "../../app/copy";
@@ -23,14 +25,18 @@ import "./email-draft.css";
 // "[Event date]", highlighted in the preview), edit the text, then Open in
 // Gmail (its compose window, in a new tab) or Copy. Nothing is sent from the
 // app. Each draft is noted in the event's communication log.
+// FLOW-809: the same button on an influencer's page offers the Influencers
+// templates, fills the influencer's name and handle, and notes the draft in
+// the influencer's activity.
 
-export function EmailButton({ eventId }: { eventId: string }) {
+export function EmailButton(target: EmailTarget) {
   const { can } = usePermissions();
   const [open, setOpen] = useState(false);
-  if (!can("clients.read")) return null;
+  const audience = emailAudienceOf(target);
+  if (!can(audience === "clients" ? "clients.read" : "marketing.read")) return null;
   return <>
     <Button variant="outline" onClick={() => setOpen(true)}><Mail size={14} aria-hidden /><T id="email-draft.open">Email</T></Button>
-    {open && <EmailDraftCard eventId={eventId} onClose={() => setOpen(false)} />}
+    {open && <EmailDraftCard target={target} onClose={() => setOpen(false)} />}
   </>;
 }
 
@@ -48,11 +54,13 @@ export function FilledPreview({ text }: { text: string }) {
     : <span key={index}>{part.text}</span>)}</>;
 }
 
-function EmailDraftCard({ eventId, onClose }: { eventId: string; onClose: () => void }) {
+function EmailDraftCard({ target, onClose }: { target: EmailTarget; onClose: () => void }) {
   const { can } = usePermissions();
   const client = useQueryClient();
-  const templates = useResource(["email-templates", "clients"], () => emailTemplatesApi.list("clients"));
-  const fill = useResource(["email-fill", eventId], () => emailTemplatesApi.fill(eventId));
+  const audience = emailAudienceOf(target);
+  const targetId = target.influencerId ?? target.eventId;
+  const templates = useResource(["email-templates", audience], () => emailTemplatesApi.list(audience));
+  const fill = useResource(["email-fill", audience, targetId], () => emailTemplatesApi.fill(target));
   const [templateId, setTemplateId] = useState("");
   const [draft, setDraft] = useState<Draft | null>(null);
   const [notice, setNotice] = useState("");
@@ -69,12 +77,14 @@ function EmailDraftCard({ eventId, onClose }: { eventId: string; onClose: () => 
   };
   const set = (key: keyof Draft, value: string) => setDraft((current) => (current ? { ...current, [key]: value } : current));
   // Logged once per template: "Email drafted from Proposal sent".
+  const canNote = audience === "clients" ? can("clients.write") : can("marketing.read");
   const noteUse = async () => {
-    if (!template || !can("clients.write") || logged.current.has(template.id)) return;
+    if (!template || !canNote || logged.current.has(template.id)) return;
     logged.current.add(template.id);
     try {
-      await emailTemplatesApi.used(template.id, eventId);
-      void client.invalidateQueries({ queryKey: ["communications", "eventId", eventId] });
+      await emailTemplatesApi.used(template.id, target);
+      if (target.influencerId) void client.invalidateQueries({ queryKey: ["influencer-activity", target.influencerId] });
+      else void client.invalidateQueries({ queryKey: ["communications", "eventId", target.eventId] });
     } catch (cause) {
       logged.current.delete(template.id);
       setError((cause as Error).message);
@@ -102,7 +112,9 @@ function EmailDraftCard({ eventId, onClose }: { eventId: string; onClose: () => 
   return (
     <DetailDrawer open card="lg" onClose={onClose}
       title={<T id="email-draft.title">Draft an email</T>}
-      description={<T id="email-draft.description">Pick a template. The fields fill in from this event; edit anything before you send it from Gmail.</T>}
+      description={audience === "clients"
+        ? <T id="email-draft.description">Pick a template. The fields fill in from this event; edit anything before you send it from Gmail.</T>
+        : <T id="email-draft.description-influencer">Pick a template. The fields fill in from this influencer; type the event details, then send it from Gmail.</T>}
       footer={<>
         {draft && !gmail && <span className="form-actions__note"><T id="email-draft.too-long">Too long for a Gmail link. Copy it instead.</T></span>}
         <Button variant="outline" type="button" disabled={!draft} onClick={() => void copy()}><Copy size={14} aria-hidden /><T id="email-draft.copy">Copy</T></Button>
