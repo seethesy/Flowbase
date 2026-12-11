@@ -249,12 +249,22 @@ export async function setInfluencerArchived(db: Db, actor: Actor, id: string, ar
 
 // ---- Activity (FLOW-809) -------------------------------------------------------
 
-export async function addInfluencerActivity(tx: DbLike, actor: Actor, influencerId: string, kind: "email" | "event" | "note", summary: string) {
+// Writes one entry and answers it in the Activity list's shape, actor's name
+// included, so the Email card can show it straight away.
+export async function addInfluencerActivity(tx: DbLike, actor: Actor, influencerId: string, kind: "email" | "event" | "note", summary: string): Promise<InfluencerActivity> {
   const [row] = await tx.insert(influencerActivity)
     .values({ influencerId, kind, summary, createdBy: actor.userId, updatedBy: actor.userId })
     .returning();
-  return row;
+  const [who] = await tx.select({ name: users.name }).from(users).where(eq(users.id, actor.userId)).limit(1);
+  return activityEntry(row, who?.name ?? null);
 }
+const activityEntry = (entry: typeof influencerActivity.$inferSelect, actorName: string | null): InfluencerActivity => ({
+  id: entry.id,
+  kind: entry.kind,
+  summary: entry.summary,
+  actorName,
+  at: entry.createdAt.toISOString(),
+});
 
 export async function listInfluencerActivity(db: DbLike, actor: Actor, id: string): Promise<InfluencerActivity[]> {
   await getInfluencer(db, actor, id);
@@ -265,13 +275,7 @@ export async function listInfluencerActivity(db: DbLike, actor: Actor, id: strin
     .where(and(eq(influencerActivity.influencerId, id), live(influencerActivity)))
     .orderBy(desc(influencerActivity.createdAt), desc(influencerActivity.id))
     .limit(200);
-  return rows.map(({ entry, actorName }) => ({
-    id: entry.id,
-    kind: entry.kind,
-    summary: entry.summary,
-    actorName,
-    at: entry.createdAt.toISOString(),
-  }));
+  return rows.map(({ entry, actorName }) => activityEntry(entry, actorName));
 }
 
 // ---- Event links (FLOW-784) ------------------------------------------------------
