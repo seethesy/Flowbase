@@ -11,7 +11,7 @@ const url = process.env.DATABASE_URL;
 if (!url) throw new Error("DATABASE_URL must point to the disposable CI Postgres service.");
 const client = postgres(url, { max: 1 });
 const db = drizzle(client, { schema });
-const clear = sql`truncate table reservations, vendor_orders, order_lists, events, clients, master_inventory_items, bar_inventory_items, kitchen_ingredients cascade`;
+const clear = sql`truncate table reservations, vendor_orders, order_lists, event_salespeople, events, clients, master_inventory_items, bar_inventory_items, kitchen_ingredients cascade`;
 beforeAll(async () => { await migrate(db, { migrationsFolder: "drizzle" }); });
 beforeEach(async () => { await db.execute(clear); });
 afterAll(async () => { await db.execute(clear); await client.end(); });

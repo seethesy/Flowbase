@@ -27,7 +27,7 @@ test("New event creates a Closed event from the required fields, picking the cli
   await expect(form.locator(".drawer-foot").getByRole("button")).toHaveText(["Cancel", "Create event"]);
   // AC1: exactly these fields.
   await expect(form.getByRole("region", { name: "Required" }).locator(".new-event__label")).toHaveText([/^Title/, /^Date/, /^Start time/]);
-  await expect(form.getByRole("region", { name: "Optional" }).locator(".new-event__label")).toHaveText(["Client", "End time", "Venue", "Address"]);
+  await expect(form.getByRole("region", { name: "Optional" }).locator(".new-event__label")).toHaveText(["Client", "Salespeople", "End time", "Venue", "Address"]);
   await expect(form.getByText("Point of contact", { exact: true })).toHaveCount(0);
   await expect(form.getByRole("combobox", { name: "Status" })).toHaveCount(0);
 

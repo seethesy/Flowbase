@@ -844,7 +844,8 @@ export const builtinCards: Record<string, CardConfig> = {
   "dashboard.home/my-leads": {
     title: "My Leads",
     source: { type: "list", list: "leads" },
-    filters: [{ field: "assignedSalespersonId", op: "is_me" }],
+    // FLOW-793: a lead with the viewer among its salespeople.
+    filters: [{ field: "salespeople", op: "is_me" }],
     sort: { field: "eventDate", dir: "asc" },
     limit: 10,
     display: { type: "table", columns: [{ key: "name" }, { key: "eventName" }, { key: "eventDate" }, { key: "status" }] },

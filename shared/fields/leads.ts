@@ -78,7 +78,9 @@ export const leadFields: SourceDef = {
       sortable: true,
       filterable: true,
     },
-    { key: "assignedSalespersonId", label: "Owner", type: "person", sortable: true, filterable: true },
+    // FLOW-793: every salesperson (`salespeople`, in order); the lead salesperson alone is the older field.
+    { key: "salespeople", label: "Salespeople", type: "person", filterable: true },
+    { key: "assignedSalespersonId", label: "Lead salesperson", type: "person", sortable: true, filterable: true },
     { key: "message", label: "Message", type: "text", editable: true },
     {
       key: "latestProposal",

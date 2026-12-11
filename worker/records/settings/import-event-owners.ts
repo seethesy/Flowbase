@@ -12,14 +12,15 @@ import { events, users } from "../../db/schema";
 import { ApiError } from "../../hono";
 import { emitDomainEvent } from "../../jobs/queue";
 import { auditLead, leadSnapshot } from "../leads/lead-audit";
-import { salespersonUsers } from "../sales/salespeople";
+import { salespersonIdsOf, salespersonUsers, writeEventSalespeople } from "../sales/salespeople";
 import { defineImportModule } from "./imports";
 
 // The Event owners importer (FLOW-686), in Settings › Imports. Sets only the
-// Owner (Salesperson, `events.assigned_salesperson_id`) of existing Events
-// records from an events export, matched by name and date; it never creates an
-// event and changes nothing else, whatever the event's status, contract or BEO.
-// The file's owner replaces any current one.
+// Owner (the salespeople list, FLOW-793, with `events.assigned_salesperson_id`
+// as its first entry) of existing Events records from an events export,
+// matched by name and date; it never creates an event and changes nothing
+// else, whatever the event's status, contract or BEO. The file's owner replaces
+// every current salesperson: the list becomes that one person.
 
 type Person = { id: string; name: string };
 
@@ -106,22 +107,24 @@ export const eventOwnersImporter = defineImportModule<EventOwnerImportRow>({
   wouldChange: async (db, _actor, eventId, row) => {
     const owner = ownerOf(row, (await resolveNames(db, row.names)).matched);
     if (!owner) return true;
-    const [event] = await db.select({ ownerId: events.assignedSalespersonId }).from(events).where(eq(events.id, eventId));
-    return event?.ownerId !== owner.id;
+    // FLOW-793: a list of several people changes to the one owner too.
+    return (await salespersonIdsOf(db, eventId)).join(",") !== owner.id;
   },
   // Only the owner, recorded and notified as a reassignment is (bulkAssignLeads).
   update: async (tx, actor, eventId, row) => {
     const owner = ownerOf(row, (await resolveNames(tx, row.names)).matched);
     if (!owner) throw new ApiError(400, "INVALID_ROW", `Choose who owns "${row.title}": ${row.names.join(" or ")}.`);
     const [event] = await tx.select({ ownerId: events.assignedSalespersonId }).from(events).where(eq(events.id, eventId)).for("update");
-    if (!event || event.ownerId === owner.id) return;
+    if (!event) return;
     const before = await leadSnapshot(tx, eventId);
-    await tx.update(events).set({ assignedSalespersonId: owner.id, updatedBy: actor.userId }).where(eq(events.id, eventId));
+    const { previous, next } = await writeEventSalespeople(tx, actor, eventId, [owner.id]);
+    if (previous.join(",") === next.join(",")) return;
     await auditLead(tx, actor, eventId, before);
-    await emitDomainEvent(tx, {
-      name: "lead.assigned",
-      entityId: eventId,
-      data: { assignedSalespersonId: owner.id, previousSalespersonId: event.ownerId },
-    });
+    if (!previous.includes(owner.id))
+      await emitDomainEvent(tx, {
+        name: "lead.assigned",
+        entityId: eventId,
+        data: { assignedSalespersonId: owner.id, previousSalespersonId: event.ownerId, salespeopleIds: next },
+      });
   },
 });

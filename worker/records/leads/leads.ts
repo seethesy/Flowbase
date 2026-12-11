@@ -13,7 +13,7 @@ import {
 } from "drizzle-orm";
 import type { z } from "zod";
 import type { Actor } from "../../../shared/access";
-import { salespersonUsers } from "../sales/salespeople";
+import { hasAnySalesperson, hasSalesperson, noSalesperson, requireSalespeople, salespeopleOf, salespersonUsers, writeEventSalespeople, type SalespersonRef } from "../sales/salespeople";
 import {
   isOpenLeadStatus,
   leadChannelSchema,
@@ -71,7 +71,8 @@ export const notInternal: SQL = eq(events.internal, false);
 export function visibleLeads(actor: Actor): SQL | undefined {
   const scope = leadScope(actor);
   if (scope === "all") return undefined;
-  if (scope === "own") return eq(events.assignedSalespersonId, actor.userId);
+  // FLOW-793: any of the record's salespeople sees it.
+  if (scope === "own") return or(eq(events.assignedSalespersonId, actor.userId), hasSalesperson(actor.userId));
   return sql`false`;
 }
 
@@ -81,7 +82,7 @@ function requireLeadAccess(actor: Actor): Scope {
   return scope;
 }
 
-function toLead(row: LeadRow, actor: Actor, withRawPayload = false): Lead {
+function toLead(row: LeadRow, actor: Actor, withRawPayload = false, salespeople: SalespersonRef[] = []): Lead {
   return serializeFields<Lead>(actor, "lead", {
     id: row.id,
     receivedAt: row.receivedAt.toISOString(),
@@ -114,6 +115,8 @@ function toLead(row: LeadRow, actor: Actor, withRawPayload = false): Lead {
         )
       : null,
     assignedSalespersonId: row.assignedSalespersonId,
+    // FLOW-793: every salesperson, in order.
+    salespeople,
     convertedClientId: row.clientId,
     convertedEventId: row.id,
     needsReview: !row.internal && leadNeedsReview(row),
@@ -283,16 +286,20 @@ export async function createManualLead(
   input: LeadManualInput,
 ): Promise<Lead> {
   const scope = requireLeadAccess(actor);
-  const lead = leadManualSchema.parse(input);
+  const { salespeopleIds, ...lead } = leadManualSchema.parse(input);
   const id = await db.transaction(async (tx) => {
+    // FLOW-794: the form's salespeople; someone with their own leads is the one.
+    const salespeople = scope === "own" ? [actor.userId] : salespeopleIds;
+    if (scope !== "own" && salespeople?.length) await requireSalespeople(tx, salespeople);
     const created = await createLead(
       tx,
       { ...lead, channel: "manual" },
       {
         createdBy: actor.userId,
-        assignedSalespersonId: scope === "own" ? actor.userId : undefined,
+        assignedSalespersonId: salespeople?.[0],
       },
     );
+    if (salespeople && salespeople.length > 1) await writeEventSalespeople(tx, actor, created.id, salespeople);
     await writeAudit(tx, actor, {
       entityType: "lead",
       entityId: created.id,
@@ -420,9 +427,10 @@ export async function listLeads(
         statuses ? inArray(events.status, statuses as Lead["status"][]) : undefined,
         sources?.length ? inArray(events.source, sources) : undefined,
         channel?.success ? eq(events.channel, channel.data) : undefined,
+        // FLOW-793: an owner matches a record when any of its salespeople is picked.
         assigned?.length ? or(
-          assigned.includes("unassigned") ? isNull(events.assignedSalespersonId) : undefined,
-          assigned.some((value) => value !== "unassigned") ? inArray(events.assignedSalespersonId, assigned.filter((value) => value !== "unassigned")) : undefined,
+          assigned.includes("unassigned") ? and(isNull(events.assignedSalespersonId), noSalesperson) : undefined,
+          assigned.some((value) => value !== "unassigned") ? hasAnySalesperson(assigned.filter((value) => value !== "unassigned")) : undefined,
         ) : undefined,
         // FLOW-436: a dismissed Needs review isn't listed.
         filter.needsReview ? needsReviewFilter : undefined,
@@ -467,7 +475,8 @@ export async function listLeads(
   // FLOW-436: the row's warning icon follows dismissals. FLOW-777: each row
   // carries its warnings (kind and causes) for the table's triangle tooltip.
   const warnings = await leadWarnings(db, rows);
-  return paging.page(rows, (kept) => kept.map((row) => ({ ...toLead(row, actor),
+  const salespeople = await salespeopleOf(db, ids);
+  return paging.page(rows, (kept) => kept.map((row) => ({ ...toLead(row, actor, false, salespeople.get(row.id)),
     clientName: (row.clientId && clientNames.get(row.clientId)) || null,
     latestProposal: latestProposal.get(row.id) ?? null,
     latestBeo: latestBeo.get(row.id) ?? null,
@@ -539,7 +548,7 @@ export async function getLead(
   );
   const warnings = (await leadWarnings(db, [row])).get(row.id) ?? [];
   return {
-    ...toLead(row, actor, true),
+    ...toLead(row, actor, true, (await salespeopleOf(db, [row.id])).get(row.id)),
     ...warningFlags(warnings),
     warnings,
     sourceLinks: await sourceLinksFor(db, row),
@@ -579,20 +588,17 @@ const requireOpen = (row: { status: LeadRow["status"] }) => {
     );
 };
 
-// Assigns a salesperson to the leads, all or nothing. Admin only (FLOW-111). Each
-// lead whose salesperson changes emits lead.assigned, which is how the salesperson
-// is notified.
+// Sets the leads' salespeople (FLOW-793: the whole list, in order; the first
+// is the lead salesperson), all or nothing. Admin only (FLOW-111). Each lead
+// whose list changes writes an audit row, and each person newly on it gets
+// lead.assigned, which is how they are notified.
 export async function bulkAssignLeads(
   db: Db,
   actor: Actor,
   leadIds: string[],
-  salespersonId: string,
+  salespeopleIds: readonly string[],
 ): Promise<Lead[]> {
   requireAssign(actor);
-  const [owner] = await db.select({ id: users.id }).from(users).where(and(
-    eq(users.id, salespersonId), salespersonUsers(),
-  ));
-  if (!owner) throw new ApiError(400, "INVALID_OWNER", "Choose an active person whose role can own Leads or Events.");
   const ids = [...new Set(leadIds)];
   const updated = await db.transaction(async (tx) => {
     // Locked in id order (FLOW-199), so a status change that commits first is
@@ -605,32 +611,21 @@ export async function bulkAssignLeads(
       .for("update");
     if (rows.length !== ids.length) throw notFound("Lead");
     rows.forEach(requireOpen);
-    const changing = rows.filter(
-      (row) => row.assignedSalespersonId !== salespersonId,
-    );
-    const before = new Map<string, Record<string, unknown>>();
-    for (const row of changing)
-      before.set(row.id, await leadSnapshot(tx, row.id));
-    if (changing.length)
-      await tx
-        .update(events)
-        .set({ assignedSalespersonId: salespersonId, updatedBy: actor.userId })
-        .where(
-          inArray(
-            events.id,
-            changing.map((row) => row.id),
-          ),
-        );
-    for (const row of changing) {
-      await auditLead(tx, actor, row.id, before.get(row.id)!);
-      await emitDomainEvent(tx, {
-        name: "lead.assigned",
-        entityId: row.id,
-        data: {
-          assignedSalespersonId: salespersonId,
-          previousSalespersonId: row.assignedSalespersonId,
-        },
-      });
+    for (const row of rows) {
+      const before = await leadSnapshot(tx, row.id);
+      const { previous, next } = await writeEventSalespeople(tx, actor, row.id, salespeopleIds, { validate: true });
+      if (previous.join(",") === next.join(",")) continue;
+      await auditLead(tx, actor, row.id, before);
+      for (const person of next.filter((id) => !previous.includes(id)))
+        await emitDomainEvent(tx, {
+          name: "lead.assigned",
+          entityId: row.id,
+          data: {
+            assignedSalespersonId: person,
+            previousSalespersonId: previous[0] ?? null,
+            salespeopleIds: next,
+          },
+        });
     }
     return ids;
   });
@@ -638,7 +633,8 @@ export async function bulkAssignLeads(
     .where(inArray(events.id, updated))
     .orderBy(desc(events.receivedAt));
   const warnings = await leadWarnings(db, rows);
-  return rows.map((row) => ({ ...toLead(row, actor), ...warningFlags(warnings.get(row.id)) }));
+  const salespeople = await salespeopleOf(db, updated);
+  return rows.map((row) => ({ ...toLead(row, actor, false, salespeople.get(row.id)), ...warningFlags(warnings.get(row.id)) }));
 }
 
 export async function listLeadOwners(db: DbLike) {
@@ -651,10 +647,10 @@ export async function assignLead(
   db: Db,
   actor: Actor,
   id: string,
-  salespersonId: string,
+  salespeopleIds: readonly string[],
 ): Promise<Lead> {
   const row = await findVisibleLead(db, actor, id);
-  await bulkAssignLeads(db, actor, [row.id], salespersonId);
+  await bulkAssignLeads(db, actor, [row.id], salespeopleIds);
   return getLead(db, actor, row.id);
 }
 
@@ -664,7 +660,8 @@ export async function updateLead(db: Db, actor: Actor, id: string, input: LeadUp
     const row = await lockVisibleLead(tx, actor, recordId);
     // FLOW-334: the budget is a financial; whoever can't see it can't set it.
     if (input.budget !== undefined &&
-      !canSeeField(actor, "financials", { assignedSalespersonId: row.assignedSalespersonId })) throw forbidden();
+      !canSeeField(actor, "financials", { assignedSalespersonId: row.assignedSalespersonId,
+        salespersonIds: (await salespeopleOf(tx, [recordId])).get(recordId)?.map((person) => person.id) })) throw forbidden();
     if (input.lostReason !== undefined) {
       if (row.status !== "lost") throw new ApiError(400, "INVALID_REQUEST", "Only a lost lead has a lost reason.");
     }

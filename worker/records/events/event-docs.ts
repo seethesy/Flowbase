@@ -30,14 +30,14 @@ const none = (allowed: boolean, creatable = false): EventDocLink => ({ allowed, 
 
 // FLOW-681: who may make each document from the Documents menu: whoever could
 // make it today (a new proposal, Generate BEO, an invoice).
-type EventForDocs = { assignedSalespersonId: string | null };
+type EventForDocs = { assignedSalespersonId: string | null; salespersonIds?: readonly string[] | null };
 const mayCreate: Record<CreatableEventDocType, (actor: Actor, event: EventForDocs) => boolean> = {
   proposal: (actor) => can(actor, "proposals.read") && can(actor, "proposals.write"),
   beo: (actor) => can(actor, "beos.read") && can(actor, "events.write"),
   invoice: (actor, event) => invoiceAllowed(actor, event),
 };
 const invoiceAllowed = (actor: Actor, event: EventForDocs) =>
-  can(actor, "payments.record") && canSeePayments(actor, { assignedSalespersonId: event.assignedSalespersonId });
+  can(actor, "payments.record") && canSeePayments(actor, { assignedSalespersonId: event.assignedSalespersonId, salespersonIds: event.salespersonIds });
 
 const beoUrl = (eventId: string, id: string) => `/events/${eventId}/beo/${id}`;
 const invoiceUrl = (id: string) => `/sales/invoices/${id}`;
@@ -93,7 +93,7 @@ export async function getEventDocs(db: Db, actor: Actor, eventId: string): Promi
     if (signedContract) contract = { allowed: true, url: `/documents/${signedContract.documentId ?? signedContract.id}`, external: false };
   }
 
-  const paymentAllowed = canSeePayments(actor, { assignedSalespersonId: event.assignedSalespersonId });
+  const paymentAllowed = canSeePayments(actor, { assignedSalespersonId: event.assignedSalespersonId, salespersonIds: event.salespeople?.map((person) => person.id) });
   let payment = none(paymentAllowed);
   if (paymentAllowed) {
     const [scheduled] = await db.select({ id: paymentScheduleItems.id }).from(paymentScheduleItems)

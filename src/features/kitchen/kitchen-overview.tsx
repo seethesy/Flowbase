@@ -9,6 +9,7 @@ import { DataTable, LoadingSkeleton, ErrorText, RecordBubble, SearchInput } from
 import { kitchenApi } from "../../services/kitchen";
 import { time } from "../events/event-format";
 import { KitchenHeading } from "./kitchen-screen";
+import { SalespeopleNames } from "../events/event-salesperson";
 
 // Kitchen › Overview (FLOW-293, FLOW-621): the kitchen's list of upcoming events,
 // one row per event in the next 14 days with Event, Date (today's marked
@@ -47,7 +48,11 @@ export function KitchenOverviewPage() {
       cell: ({ row }) => time(row.original.foodReadyTime),
       meta: { csv: (row) => row.foodReadyTime },
     },
-    { id: "sales", header: "Sales manager", accessorFn: (row) => row.salesManager ?? "—" },
+    // FLOW-794: every salesperson as bubbles (the text sorts, searches and exports).
+    { id: "sales", header: "Sales manager", accessorFn: (row) => row.salesManager ?? "—",
+      cell: ({ row }) => row.original.salespeople
+        ? <SalespeopleNames people={row.original.salespeople} oneLine empty="—" />
+        : (row.original.salesManager ?? "—"), meta: { csv: (row) => row.salesManager ?? "" } },
   ];
   const needle = search.trim().toLowerCase();
   const rows = (data?.rows ?? []).filter(

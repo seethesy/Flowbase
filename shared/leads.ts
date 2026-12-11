@@ -3,7 +3,7 @@ import { z } from "zod";
 import { paymentMethodSchema } from "./payments.ts";
 import { email, id, localDate, text, timestamp } from "./schema-primitives.ts";
 import { sopContentSchema } from "./sops.ts";
-import { eventStatusLabels, eventStatusSchema, eventStatuses, localTime, type EventStatus } from "./core-records.ts";
+import { eventStatusLabels, eventStatusSchema, eventStatuses, localTime, salespersonRefSchema, type EventStatus } from "./core-records.ts";
 
 // Leads (FLOW-100 inbox, FLOW-111 triage and status, FLOW-112 conversion), shared by
 // the API and the app. Every lead source (collector, webhook, manual entry, import)
@@ -188,6 +188,8 @@ export const leadSummarySchema = z.object({
   receivedAt: timestamp,
   eventDate: z.string().nullable(),
   assignedSalespersonId: id.nullable(),
+  // FLOW-793: every salesperson, when the summary carries them.
+  salespeople: salespersonRefSchema.array().optional(),
 });
 export type LeadSummary = z.infer<typeof leadSummarySchema>;
 
@@ -275,7 +277,11 @@ export const leadSchema = z.object({
   firstRespondedAt: timestamp.nullable(),
   // Seconds from received to the first move to "contacted".
   firstResponseSeconds: z.number().nullable(),
+  // FLOW-793: the lead salesperson (the first of `salespeople`), kept for one
+  // release.
   assignedSalespersonId: id.nullable(),
+  // FLOW-793: every salesperson on the record, in order. Empty when none.
+  salespeople: salespersonRefSchema.array().optional(),
   // The record's client (FLOW-375: set on the record, no conversion step) and the
   // record itself, kept for screens that link a lead to its event.
   convertedClientId: id.nullable(),
@@ -330,10 +336,27 @@ export const leadManualSchema = leadIntakeSchema
     message: true,
     socialHandle: true,
   })
-  .extend({ name: text(200).min(1, "Name is required.") });
+  .extend({
+    name: text(200).min(1, "Name is required."),
+    // FLOW-794: the New lead form's Salespeople (ignored for a viewer whose
+    // leads are their own: the lead is theirs).
+    salespeopleIds: z.array(id).max(20).optional(),
+  });
 export type LeadManualInput = z.input<typeof leadManualSchema>;
 
-export const leadAssignSchema = z.object({ assignedSalespersonId: id });
+// FLOW-793: Assign takes the whole list (`salespeopleIds`, in order, empty
+// allowed); `assignedSalespersonId` alone still means a list of one.
+const assignTarget = {
+  assignedSalespersonId: id.optional(),
+  salespeopleIds: z.array(id).max(20).optional(),
+};
+const oneTarget = (value: { assignedSalespersonId?: string; salespeopleIds?: string[] }) =>
+  value.salespeopleIds !== undefined || value.assignedSalespersonId !== undefined;
+export const leadAssignSchema = z.object(assignTarget).refine(oneTarget, "Choose who to assign.");
+export type LeadAssignInput = z.input<typeof leadAssignSchema>;
+// The list an assign input names.
+export const assignedIds = (input: { assignedSalespersonId?: string; salespeopleIds?: string[] }): string[] =>
+  input.salespeopleIds ?? (input.assignedSalespersonId ? [input.assignedSalespersonId] : []);
 // The lead page's Edit mode (FLOW-334): every stored field the page shows. The
 // status moves through POST /:id/status; calculated values (first response,
 // needs review, linked events) are never accepted: .strict() answers 400.
@@ -363,8 +386,8 @@ export const leadUpdateSchema = z.object({
 export type LeadUpdateInput = z.infer<typeof leadUpdateSchema>;
 export const leadBulkAssignSchema = z.object({
   leadIds: z.array(id).min(1, "Pick at least one lead.").max(200),
-  assignedSalespersonId: id,
-});
+  ...assignTarget,
+}).refine(oneTarget, "Choose who to assign.");
 
 // Lead dashboard (FLOW-113): which sources are worth paying for, over a date range of
 // received dates (New York days, inclusive). FLOW-435 Q1 B (Ash, 2026-12-02):

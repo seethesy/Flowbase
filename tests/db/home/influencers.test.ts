@@ -210,7 +210,7 @@ describe("social leads (FLOW-783)", () => {
     expect(changed.socialHandle).toBe("@sunny.eats.nyc");
   });
 
-  it("seeds Instagram, Facebook, TikTok and LinkedIn as lead sources (migration 0183)", async () => {
+  it("seeds Instagram, Facebook, TikTok and LinkedIn as lead sources (migration 0185)", async () => {
     const rows = await db.execute<{ label: string }>(sql`select label from list_values where list_key = 'lead_source' and archived_at is null order by sort_order`);
     const values = rows.map((row) => row.label);
     for (const source of ["Instagram", "Facebook", "TikTok", "LinkedIn"]) expect(values).toContain(source);

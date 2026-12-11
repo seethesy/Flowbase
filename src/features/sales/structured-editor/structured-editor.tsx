@@ -60,7 +60,7 @@ const move = <Item,>(list: Item[], index: number, by: number) => {
   next.splice(index + by, 0, item);
   return next;
 };
-const eventDraftOf = (event: FlowEvent): EventDraft => ({ ...draftOf(event), assignedSalespersonId: event.assignedSalespersonId });
+const eventDraftOf = (event: FlowEvent): EventDraft => draftOf(event);
 
 export function StructuredEditor({ proposalId, fresh, userId }: { proposalId: string; fresh: boolean; userId: string }) {
   const navigate = useNavigate();

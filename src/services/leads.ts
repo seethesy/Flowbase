@@ -37,14 +37,16 @@ export const leadsApi = {
   update: (id: string, input: LeadUpdateInput) => request(leadSchema, at("leads", id), "PUT", input),
   // The BEO of each of the lead's events, newest first (FLOW-264).
   beos: (id: string) => request(leadBeoSchema.array(), at("leads", id, "beos")),
-  assign: (id: string, assignedSalespersonId: string) =>
+  // FLOW-793: the whole list of salespeople, in order (the first is the lead
+  // salesperson; empty clears them all).
+  assign: (id: string, salespeopleIds: string[]) =>
     request(leadSchema, at("leads", id, "assign"), "POST", {
-      assignedSalespersonId,
+      salespeopleIds,
     }),
-  bulkAssign: (leadIds: string[], assignedSalespersonId: string) =>
+  bulkAssign: (leadIds: string[], salespeopleIds: string[]) =>
     request(leadSchema.array(), "/api/leads/assign", "POST", {
       leadIds,
-      assignedSalespersonId,
+      salespeopleIds,
     }),
   setStatus: (id: string, change: LeadStatusChange) =>
     request(leadSchema, at("leads", id, "status"), "POST", change),

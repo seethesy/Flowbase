@@ -48,6 +48,16 @@ export const confirmMakeInternal = (archived: string) =>
     cancelLabel: <T id="events.confirm-internal.cancel">Cancel</T>,
   });
 
+// FLOW-795: picking a real client for an internal event turns Internal off;
+// on an existing event that asks first. True to go ahead.
+export const confirmClientEvent = () =>
+  confirmDialog({
+    title: <T id="events.confirm-client-event.title">Make this a client event?</T>,
+    body: <p><T id="events.confirm-client-event.body">It stops being internal: it can have proposals, an invoice and payments again, and shows on Leads, Pipeline and Sales.</T></p>,
+    confirmLabel: <T id="events.confirm-client-event.confirm">Make it a client event</T>,
+    cancelLabel: <T id="events.confirm-client-event.cancel">Keep it internal</T>,
+  });
+
 // True when turning Internal on may go ahead: nothing to archive, or the
 // person confirmed what will be.
 export async function confirmInternalSwitch(eventId: string) {
