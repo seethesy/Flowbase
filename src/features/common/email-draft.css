@@ -26,6 +26,7 @@ mark.email-missing { background: #fde68a; color: #78350f; border-radius: 3px; pa
 }
 .email-templates-group li > div { display: grid; gap: 2px; min-width: 0; }
 .email-templates-group small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.email-templates-group li > .email-templates-actions { display: flex; gap: 4px; flex-shrink: 0; align-items: center; }
 .email-template-subject { display: flex; gap: 8px; align-items: center; }
 .email-template-subject input { flex: 1; min-width: 0; }
 .email-template-shared { display: flex; gap: 8px; align-items: center; }

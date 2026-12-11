@@ -135,3 +135,76 @@ test("1280×800 with the editor open: the event header's Email button doesn't cr
   await expect(email).toBeVisible();
   await expectNoCrowding(email.locator("xpath=ancestor::*[@data-header-action][1]/.."));
 });
+
+// Your fields: the sign-off is whoever drafts, not the event's salesperson.
+databaseTest("Your fields: a Sales Manager drafts Proposal sent and it signs off as them", async ({ page }) => {
+  await seed();
+  const manager = seedUsers.find((user) => user.role === "sales_manager")!;
+  await mockBrowserAuth(page, { userId: manager.id });
+  await page.goto(`/#/events/${fallGala().id}`);
+  await expect(page.getByRole("heading", { name: "Fall gala", level: 1 })).toBeVisible();
+  await header(page).getByRole("button", { name: "Email", exact: true }).click();
+  const card = page.getByRole("dialog", { name: "Draft an email" });
+  await choose(card.getByRole("combobox", { name: "Template" }), "Proposal sent");
+  const preview = card.getByRole("region", { name: "Preview" });
+  await expect(preview).toContainText(manager.name);
+  await expect(preview).toContainText(manager.email);
+  await expect(preview).toContainText(manager.mobile);
+  // The event's salesperson (the signed-in test Admin) isn't the sign-off.
+  await expect(preview).not.toContainText("Test Admin");
+});
+
+test("Your fields in the Insert field menu; 1280×800 with the editor open the menu doesn't crowd", async ({ page }) => {
+  await seed();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/#/settings?view=templates");
+  await startEditing(page);
+  const section = page.getByRole("region", { name: "Email templates" });
+  await section.getByRole("button", { name: "New email template" }).click();
+  const card = page.getByRole("dialog", { name: "New email template" });
+  const insert = card.getByRole("combobox", { name: "Insert field in subject" });
+  await expect(insert).toBeVisible();
+  await expectNoCrowding(insert.locator(".."));
+  await choose(insert, "Your name");
+  await expect(card.getByRole("textbox", { name: "Subject" })).toHaveValue("{{your_name}}");
+});
+
+// Personal templates: everyone who drafts keeps their own beside the company's.
+databaseTest("a Salesperson makes a personal template in Settings › Templates and drafts from it", async ({ page }) => {
+  const seller = seedUsers.find((user) => user.role === "salesperson")!;
+  await seedRecords({ clients: [juniper()], events: [{ ...fallGala(), assignedSalespersonId: seller.id }] });
+  await mockBrowserAuth(page, { userId: seller.id });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/#/settings?view=templates");
+  await expect(page.getByRole("tab", { name: "Templates" })).toBeVisible();
+  const section = page.getByRole("region", { name: "Email templates" });
+  // Company templates are read-only for them, with Make my copy.
+  const company = section.getByRole("group", { name: "Company templates" });
+  await expect(company.getByText("Proposal sent")).toBeVisible();
+  await expect(company.getByRole("button", { name: "Edit Proposal sent" })).toHaveCount(0);
+  await company.getByRole("button", { name: "Make my copy of Proposal sent" }).click();
+  const card = page.getByRole("dialog", { name: "New email template" });
+  // A personal template: no Shared choice for them.
+  await expect(card.getByRole("checkbox", { name: "Shared with everyone" })).toHaveCount(0);
+  await card.getByRole("textbox", { name: "Name" }).fill("My proposal note");
+  await card.getByRole("button", { name: "Save template" }).click();
+  await expect(card).toHaveCount(0);
+  const mine = section.getByRole("group", { name: "My templates" });
+  await expect(mine.getByText("My proposal note")).toBeVisible();
+  // 1280×800 with the editor open, the row's buttons don't crowd.
+  await startEditing(page);
+  await expectNoCrowding(company.getByRole("listitem").filter({ hasText: "Proposal sent" }));
+  await expectNoCrowding(mine.getByRole("listitem").filter({ hasText: "My proposal note" }));
+
+  await page.goto(`/#/events/${fallGala().id}`);
+  await header(page).getByRole("button", { name: "Email", exact: true }).click();
+  const draft = page.getByRole("dialog", { name: "Draft an email" });
+  const picker = draft.getByRole("combobox", { name: "Template" });
+  await picker.click();
+  // My templates first, then Company templates.
+  const groups = page.getByRole("listbox").last().getByRole("group");
+  await expect(groups.first()).toHaveAttribute("aria-label", "My templates");
+  await expect(groups.nth(1)).toHaveAttribute("aria-label", "Company templates");
+  await page.getByRole("listbox").last().getByRole("option", { name: "My proposal note" }).click();
+  await expect(draft.getByRole("region", { name: "Preview" })).toContainText("Your proposal for Fall gala");
+});

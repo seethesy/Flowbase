@@ -185,10 +185,19 @@ export const documentTemplates = pgTable(
     isDefault: boolean("is_default").notNull().default(false),
     draft: jsonb("draft").$type<TemplateContent>().notNull(),
     liveVersionId: uuid("live_version_id"),
+    // A personal proposal template's owner; null for a company template. Only
+    // company templates are ever the default, so the index below is one
+    // default company template per type.
+    ownerId: uuid("owner_id"),
+    // The company template a personal copy was made from, whose style it follows.
+    sourceTemplateId: uuid("source_template_id").references((): AnyPgColumn => documentTemplates.id),
   },
   (table) => [
     oneOf("document_templates_document_type_check", table.documentType, documentTypes),
     uniqueIndex("document_templates_default_idx").on(table.documentType).where(sql`${table.isDefault} and ${table.archivedAt} is null`),
+    index("document_templates_owner_idx").on(table.ownerId),
+    index("document_templates_source_idx").on(table.sourceTemplateId),
+    check("document_templates_personal_check", sql`${table.ownerId} is null or (${table.documentType} = 'proposal' and not ${table.isDefault})`),
   ],
 ).enableRLS();
 export const documentTemplateVersions = pgTable(

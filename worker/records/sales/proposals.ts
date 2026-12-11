@@ -1,5 +1,5 @@
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
-import { hasDefaultTemplate, publishedTemplateVersion } from "../settings/document-templates";
+import { hasDefaultTemplate, publishedTemplateVersion, templateVersionOwner } from "../settings/document-templates";
 import { rentalItems, writeLinkedFromProposal } from "../events/linked-inventory";
 import { checkEventDrinks, savedValue as savedEventDrinks, writeEventDrinks } from "../events/drinks";
 import { structuredDocumentSchema, structuredPricing } from "../../../shared/structured-document";
@@ -36,6 +36,7 @@ import {
   attachments,
   beos,
   contracts,
+  documentTemplateVersions,
   events,
   approvalRequests,
   proposalMappings,
@@ -747,6 +748,15 @@ export const mayUpload = (stage: ProposalStage) =>
 // Starts a version upload (FLOW-123): records it as pending and returns signed PUT
 // URLs for its .docx, its PDF, or both (FLOW-443). Object keys are generated here; file
 // names never become storage paths.
+// Whether one of the proposal's versions was made from a template.
+async function usedTemplateBefore(db: Db, proposalId: string, templateId: string) {
+  const [row] = await db.select({ id: proposalVersions.id }).from(proposalVersions)
+    .innerJoin(documentTemplateVersions, eq(documentTemplateVersions.id, proposalVersions.templateVersionId))
+    .where(and(eq(proposalVersions.proposalId, proposalId), eq(documentTemplateVersions.templateId, templateId)))
+    .limit(1);
+  return Boolean(row);
+}
+
 export async function startProposalUpload(
   db: Db,
   actor: Actor,
@@ -776,6 +786,13 @@ export async function startProposalUpload(
   if (input.document) {
     const template = await publishedTemplateVersion(db, input.document.templateVersionId).catch(() => null);
     if (!template || template.number !== input.document.templateVersion || template.templateId !== input.document.templateId)
+      throw new ApiError(400, "VALIDATION_ERROR", "This document's template version wasn't found. Reload the editor and save again.");
+    if (template.documentType !== "proposal")
+      throw new ApiError(400, "VALIDATION_ERROR", "A proposal is made from a proposal template.");
+    // Someone's personal template: its owner starts from it; anyone else only
+    // continues a proposal already made from it.
+    const owner = await templateVersionOwner(db, template.id);
+    if (owner && owner !== actor.userId && !(await usedTemplateBefore(db, id, template.templateId)))
       throw new ApiError(400, "VALIDATION_ERROR", "This document's template version wasn't found. Reload the editor and save again.");
     // FLOW-518: its Rentals become the event's linked inventory items when the
     // version is saved, so each must be a live rental item, once.

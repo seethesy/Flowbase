@@ -14,15 +14,21 @@ export const emailAudienceSchema = z.enum(emailAudiences);
 export type EmailAudience = z.infer<typeof emailAudienceSchema>;
 export const emailAudienceLabels: Record<EmailAudience, string> = { clients: "Clients", influencers: "Influencers" };
 
-// Fill-in fields, written {{key}} in a subject or body.
+// Fill-in fields, written {{key}} in a subject or body. Salesperson fields are
+// the event's salesperson; Your fields are whoever is signed in and drafting.
+export const yourEmailFields = ["your_name", "your_email", "your_phone", "your_title"] as const;
 export const clientEmailFields = [
   "client_first_name", "client_name", "event_name", "event_date", "event_time", "venue", "guest_count",
-  "salesperson_name", "salesperson_email", "salesperson_phone", "company_name", "proposal_link",
+  "salesperson_name", "salesperson_email", "salesperson_phone", ...yourEmailFields, "company_name", "proposal_link",
 ] as const;
 export const influencerEmailFields = [
-  "influencer_name", "influencer_handle", "event_name", "event_date", "venue", "sender_name", "company_name",
+  "influencer_name", "influencer_handle", "event_name", "event_date", "venue", ...yourEmailFields, "company_name",
 ] as const;
-export type EmailField = (typeof clientEmailFields)[number] | (typeof influencerEmailFields)[number];
+// Fields no longer in the Insert field menu that saved templates may still
+// hold, and the field each now fills from: Sender name was always the person
+// drafting, so it is Your name.
+export const emailFieldAliases = { sender_name: "your_name" } as const;
+export type EmailField = (typeof clientEmailFields)[number] | (typeof influencerEmailFields)[number] | keyof typeof emailFieldAliases;
 export const emailFieldLabels: Record<EmailField, string> = {
   client_first_name: "Client first name",
   client_name: "Client name",
@@ -34,11 +40,15 @@ export const emailFieldLabels: Record<EmailField, string> = {
   salesperson_name: "Salesperson name",
   salesperson_email: "Salesperson email",
   salesperson_phone: "Salesperson phone",
+  your_name: "Your name",
+  your_email: "Your email",
+  your_phone: "Your phone",
+  your_title: "Your title",
   company_name: "Company name",
   proposal_link: "Proposal link",
   influencer_name: "Influencer name",
   influencer_handle: "Influencer handle",
-  sender_name: "Sender name",
+  sender_name: "Your name",
 };
 export const emailFieldsFor = (audience: EmailAudience): readonly EmailField[] =>
   audience === "clients" ? clientEmailFields : influencerEmailFields;
@@ -50,10 +60,14 @@ export const emailTemplateInputSchema = z.object({
   audience: emailAudienceSchema,
   subject: text(300).default(""),
   body: emailBodySchema,
-  // false keeps the template to its owner.
+  // true: a company template, for everyone who drafts that audience's emails
+  // (kept by its managers); false: the owner's personal template.
   shared: z.boolean().default(true),
 });
 export type EmailTemplateInput = z.input<typeof emailTemplateInputSchema>;
+export const emailTemplateGroups = ["mine", "company", "others"] as const;
+export const emailTemplateGroupSchema = z.enum(emailTemplateGroups);
+export type EmailTemplateGroup = z.infer<typeof emailTemplateGroupSchema>;
 export const emailTemplateSchema = z.object({
   id,
   name: z.string(),
@@ -63,6 +77,9 @@ export const emailTemplateSchema = z.object({
   shared: z.boolean(),
   ownerId: id.nullable(),
   ownerName: z.string().nullable(),
+  // Where the viewer sees it: their own personal templates, the company's, or
+  // (the Admin only) someone else's personal one.
+  group: emailTemplateGroupSchema,
   // Whether the viewer may edit or delete it.
   canEdit: z.boolean(),
   updatedAt: timestamp,
@@ -100,7 +117,8 @@ export const missingField = (field: string) => `[${emailFieldLabels[field as Ema
 
 export function fillText(source: string, values: Record<string, string>): string {
   return source.replace(tokenPattern, (_whole, key: string) => {
-    const value = values[key]?.trim();
+    const alias = emailFieldAliases[key as keyof typeof emailFieldAliases];
+    const value = (values[key] ?? (alias && values[alias]))?.trim();
     return value ? value : missingField(key);
   });
 }
@@ -192,7 +210,7 @@ export const seededEmailTemplates: { key: string; name: string; audience: EmailA
       p("Thank you for reaching out about {{event_name}} on {{event_date}}. We'd love to help make it a great day."),
       p("Do you have a few minutes this week to talk through your guest count, the venue and the menu you have in mind?"),
       p("Best,"),
-      p("{{salesperson_name}}\n{{company_name}}\n{{salesperson_phone}}"),
+      p("{{your_name}}\n{{company_name}}\n{{your_phone}}"),
     ),
   },
   {
@@ -205,7 +223,7 @@ export const seededEmailTemplates: { key: string; name: string; audience: EmailA
       p("Your proposal for {{event_name}} on {{event_date}} is ready: {{proposal_link}}"),
       p("Have a look and let me know about any changes. I'm happy to walk you through it."),
       p("Best,"),
-      p("{{salesperson_name}}\n{{salesperson_email}} · {{salesperson_phone}}"),
+      p("{{your_name}}\n{{your_email}} · {{your_phone}}"),
     ),
   },
   {
@@ -218,7 +236,7 @@ export const seededEmailTemplates: { key: string; name: string; audience: EmailA
       p("A friendly reminder that the deposit for {{event_name}} on {{event_date}} holds your date with us."),
       p("Reply here with any questions about payment."),
       p("Thank you,"),
-      p("{{salesperson_name}}\n{{company_name}}"),
+      p("{{your_name}}\n{{company_name}}"),
     ),
   },
   {
@@ -231,7 +249,7 @@ export const seededEmailTemplates: { key: string; name: string; audience: EmailA
       p("We love what you share as {{influencer_handle}}, and we'd like to invite you to {{event_name}} on {{event_date}} at {{venue}}."),
       p("Let us know if you can make it and how many guests you'd bring."),
       p("Warmly,"),
-      p("{{sender_name}}\n{{company_name}}"),
+      p("{{your_name}}\n{{company_name}}"),
     ),
   },
   {
@@ -244,7 +262,7 @@ export const seededEmailTemplates: { key: string; name: string; audience: EmailA
       p("Thank you for joining us at {{event_name}}. Your posts reached so many people, and we're grateful."),
       p("We'd love to work together again soon."),
       p("Warmly,"),
-      p("{{sender_name}}\n{{company_name}}"),
+      p("{{your_name}}\n{{company_name}}"),
     ),
   },
 ];

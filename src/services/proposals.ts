@@ -20,6 +20,7 @@ import { at, query, request } from "./core";
 import { putToStorage } from "./attachments";
 import { beoViewSchema } from "../../shared/beo";
 import type { EventDrinksInput } from "../../shared/drinks";
+import { proposalTemplateChoiceSchema } from "../../shared/document-template";
 import { structuredCatalogSchema, structuredContextSchema, structuredDrinksSchema, structuredRentalsSchema, type RentalLine, type StructuredDocument } from "../../shared/structured-document";
 import type { ProposalGenerateInput } from "../../shared/proposal-pricing";
 import { proposalCatalogSchema, proposalMappingSchema, type ProposalMapping } from "../../shared/proposal-mapping";
@@ -32,7 +33,10 @@ export const proposalsApi = {
   get: (id: string) => request(proposalDetailSchema, at("proposals", id)),
   // FLOW-517: the structured editor's document; a fresh one from the default template.
   structured: (id: string) => request(structuredContextSchema, at("proposals", id, "structured")),
-  newStructured: (id: string) => request(structuredContextSchema, at("proposals", id, "structured/new"), "POST", {}),
+  newStructured: (id: string, templateId?: string | null) =>
+    request(structuredContextSchema, at("proposals", id, "structured/new"), "POST", templateId ? { templateId } : {}),
+  // What New from template may start from.
+  structuredTemplates: (id: string) => request(proposalTemplateChoiceSchema.array(), at("proposals", id, "structured/templates")),
   // FLOW-518: the Add item / Add rental options, and Rentals with the menu
   // items' associated rentals brought in.
   structuredCatalog: (id: string) => request(structuredCatalogSchema, at("proposals", id, "structured/catalog")),

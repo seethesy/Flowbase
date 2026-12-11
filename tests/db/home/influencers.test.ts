@@ -8,7 +8,7 @@ import { createApp } from "../../../worker/app";
 import type { RunWithDb } from "../../../worker/hono";
 import type { Actor, Role } from "../../../shared/access";
 import type { EventInfluencer, Influencer, InfluencerActivity, InfluencerEvent, SocialLead } from "../../../shared/influencers";
-import type { EmailFill, EmailTemplate } from "../../../shared/email-templates";
+import { fillText, type EmailFill, type EmailTemplate } from "../../../shared/email-templates";
 
 // Influencers (FLOW-782), their event tags and posts (FLOW-784), the Social
 // leads view (FLOW-783) and the influencer Email button's fill and activity
@@ -227,7 +227,9 @@ describe("the influencer Email button (FLOW-809)", () => {
     // Without Contact details, To stays empty.
     const fill = await partTimer.send<EmailFill>("GET", `/api/email-templates/fill?influencerId=${influencer.id}`);
     expect(fill.to).toBe("");
-    expect(fill.values).toMatchObject({ influencer_name: "Sunny Eats", influencer_handle: "@sunny.eats", event_name: "", sender_name: "Synthetic Part-timer" });
+    expect(fill.values).toMatchObject({ influencer_name: "Sunny Eats", influencer_handle: "@sunny.eats", event_name: "", sender_name: "Synthetic Part-timer", your_name: "Synthetic Part-timer" });
+    // FLOW-817 AC4: a template saved with {{sender_name}} still fills it.
+    expect(fillText("Warmly, {{sender_name}}", fill.values)).toBe("Warmly, Synthetic Part-timer");
     // Those who see Contact details get the email filled in.
     expect((await marketer.send<EmailFill>("GET", `/api/email-templates/fill?influencerId=${influencer.id}`)).to).toBe("sunny@example.com");
 

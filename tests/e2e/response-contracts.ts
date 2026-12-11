@@ -1,7 +1,7 @@
 import { systemStatusSchema } from "../../shared/system-health";
 import { invoiceSchema } from "../../shared/invoices";
 import { noteDocSchema, noteDocSummarySchema } from "../../shared/notes";
-import { documentTemplateSchema, templateSummarySchema } from "../../shared/document-template";
+import { documentTemplateSchema, proposalTemplateChoiceSchema, templateSummarySchema } from "../../shared/document-template";
 import { structuredCatalogSchema, structuredContextSchema, structuredDocumentSchema, structuredDrinksSchema, structuredRentalsSchema } from "../../shared/structured-document";
 import { z } from "zod";
 import { skillCatalogSchema, skillCategorySchema, skillSchema, staffSkillSchema } from "../../shared/skills";
@@ -429,6 +429,8 @@ export function responseSchema(
     if (action === "structured" && path.split("/")[5] === "rentals") return structuredRentalsSchema;
     // FLOW-519: the Drinks section for drinks not saved yet.
     if (action === "structured" && path.split("/")[5] === "drinks") return structuredDrinksSchema;
+    // New from template's choices: company proposal templates and the person's own.
+    if (action === "structured" && path.split("/")[5] === "templates") return proposalTemplateChoiceSchema.array();
     if (action === "structured") return structuredContextSchema;
     // FLOW-400: Delete.
     if (method === "DELETE" && !action) return proposalDeleteResultSchema;
@@ -579,7 +581,10 @@ export function responseSchema(
     if (action === "history") return historyEntrySchema.array();
     return !id && method === "GET" ? invoiceSchema.array() : invoiceSchema;
   }
-  if (resource === "document-templates") return !id && method === "GET" ? templateSummarySchema.array() : documentTemplateSchema;
+  if (resource === "document-templates") {
+    if (action === "archive") return z.null();
+    return !id && method === "GET" ? templateSummarySchema.array() : documentTemplateSchema;
+  }
   // Influencers (FLOW-782), their events and activity (FLOW-784/809).
   if (resource === "influencers") {
     if (action === "archive" || action === "restore") return z.object({ id: z.string().uuid() });

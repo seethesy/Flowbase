@@ -22,6 +22,7 @@ import {
   type TemplateBlock,
   type TemplateContent,
   type TemplateStyle,
+  type TemplateSummary,
 } from "../../../../shared/document-template";
 import { formatBusinessDateTime } from "../../../../shared/time";
 import { T, useCopy } from "../../../app/copy";
@@ -29,7 +30,7 @@ import { Block, PageGrid } from "../../../app/live-edit/page-grid";
 import { useResource } from "../../../app/useResource";
 import { usePermissions } from "../../../app/permissions";
 import { Link } from "react-router-dom";
-import { Button, EmptyState, ErrorText, LoadingSkeleton } from "../../../components/shared";
+import { Button, EmptyState, ErrorText, LoadingSkeleton, confirmDialog } from "../../../components/shared";
 import { Dropdown } from "../../../components/ui/Dropdown";
 import { RoundCheck } from "../../../components/ui/round-check";
 import { uploadAttachment } from "../../../services/attachments";
@@ -42,13 +43,16 @@ import type { DocImage } from "../../documents/export/doc-model";
 import { RichField } from "../../sales/structured-editor/rich-field";
 import { RichView } from "../../sales/structured-editor/rich-view";
 import { SaveMessages, useSaveState } from "./common";
-import { EmailTemplatesSection } from "./email-templates";
+import { EmailTemplatesSection, companyEmailAudiences } from "./email-templates";
+import type { Action } from "../../../../shared/policy";
 import "../../sales/structured-editor/structured-editor.css";
 import "./templates.css";
 
 // FLOW-515: Settings › Templates (Admin). The templates (left), the selected
 // template's blocks in order (center) and the selected block's settings
-// (right). Edits make a draft; Publish makes it the live version. Each document
+// (right). Anyone else who writes proposals gets My proposal templates: their
+// own copies of company proposal templates in the same builder, without the
+// style settings (a copy's style follows its company template). Edits make a draft; Publish makes it the live version. Each document
 // type has one default. Preview with a sample event renders the draft as the
 // client will receive it (FLOW-516).
 
@@ -67,13 +71,29 @@ const listName = (block: Parameters<typeof blockTitle>[0]) => {
   const title = blockTitle(block);
   return title === title.toUpperCase() ? title.charAt(0) + title.slice(1).toLowerCase() : title;
 };
+// Who gets Settings › Templates: the Admin (document templates), anyone who
+// writes proposals (their own proposal templates), and everyone who keeps
+// email templates: whoever drafts client emails (clients.read) or keeps an
+// audience's company templates. Marketing is readable by everyone, so reading
+// it alone doesn't bring the tab.
+export const showsTemplatesTab = (can: (action: Action) => boolean) =>
+  can("settings.manage") || can("proposals.write") || can("clients.read") || companyEmailAudiences(can).length > 0;
+
 export function TemplatesTab() {
   const { can } = usePermissions();
-  // FLOW-807: Sales Managers and Marketing see only the email templates.
+  // The Admin keeps the company's document templates; anyone else who writes
+  // proposals sees My proposal templates; everyone here, the email templates.
   const documents = can("settings.manage");
-  const list = useResource(["document-templates"], documents ? documentTemplatesApi.list : async () => []);
+  const personal = !documents && can("proposals.write");
+  const list = useResource(["document-templates"], documents || personal ? documentTemplatesApi.list : async () => []);
   const [selected, setSelected] = useState<string | null>(null);
-  const current = selected ?? list.data?.[0]?.id ?? null;
+  const company = (list.data ?? []).filter((one) => !one.owner);
+  const owned = (list.data ?? []).filter((one) => one.owner);
+  const current = selected ?? (documents ? company[0]?.id : owned[0]?.id) ?? null;
+  const picked = (id: string | null) => { list.reload(); setSelected(id); };
+  const builder = current
+    ? <TemplateBuilder key={current} id={current} onChanged={() => list.reload()} onRemoved={() => picked(null)} onPromoted={picked} />
+    : null;
   return (
     <PageGrid pageKey="settings.templates">
       {documents && <Block id="templates" name="Templates" h={14}>
@@ -81,38 +101,94 @@ export function TemplatesTab() {
           <h2><T id="templates.list.title">Templates</T></h2>
           {/* FLOW-753: uploaded template files live in Documents › Templates. */}
           {can("attachments.read") && <Link className="template-list-files" to="/documents/templates"><T id="templates.list.files-link">Uploaded template files</T></Link>}
-          {list.error ? <ErrorText message={list.error} /> : !list.data ? <LoadingSkeleton compact /> : (
-            documentTypes.map((type) => (
+          {list.error ? <ErrorText message={list.error} /> : !list.data ? <LoadingSkeleton compact /> : <>
+            {documentTypes.map((type) => (
               <div key={type}>
                 <h3>{documentTypeLabels[type]}</h3>
-                <ul>
-                  {list.data!.filter((one) => one.documentType === type).map((one) => (
-                    <li key={one.id}>
-                      <button type="button" className={`template-list-item${one.id === current ? " is-selected" : ""}`} aria-current={one.id === current || undefined}
-                        onClick={() => setSelected(one.id)}>
-                        <span>{one.name}</span>
-                        <small className="muted">
-                          {one.isDefault && <><Star size={12} aria-hidden /> <T id="templates.list.default">Default</T> · </>}
-                          {one.liveNumber ? <T id="templates.list.live" values={{ number: one.liveNumber }}>{"Live v{number}"}</T> : <T id="templates.list.unpublished">Not published</T>}
-                          {one.unpublished && one.liveNumber ? <> · <T id="templates.list.draft">Draft changes</T></> : null}
-                        </small>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
+                <TemplateList rows={company.filter((one) => one.documentType === type)} current={current} onPick={setSelected} />
               </div>
-            ))
-          )}
-          <NewTemplate onCreated={(id) => { list.reload(); setSelected(id); }} templates={list.data ?? []} />
+            ))}
+            {/* Everyone's personal proposal templates, owner shown. */}
+            {owned.length > 0 && <div>
+              <h3><T id="templates.list.personal">Personal proposal templates</T></h3>
+              <TemplateList rows={owned} current={current} onPick={setSelected} showOwner />
+            </div>}
+          </>}
+          <NewTemplate onCreated={(id) => picked(id)} templates={company} />
         </section>
       </Block>}
       {documents && <Block id="builder" name="Template builder" h={40}>
-        {current ? <TemplateBuilder key={current} id={current} onChanged={() => list.reload()} /> : <EmptyState title={<T id="templates.builder.none">Pick a template</T>} />}
+        {builder ?? <EmptyState title={<T id="templates.builder.none">Pick a template</T>} />}
+      </Block>}
+      {personal && <Block id="my-proposal-templates" name="My proposal templates" h={10}>
+        <section className="template-list" aria-label="My proposal templates">
+          <h2><T id="templates.mine.title">My proposal templates</T></h2>
+          <p className="muted"><T id="templates.mine.hint">Your own wording for proposals, in the company's style. New from template offers them under My templates.</T></p>
+          {list.error ? <ErrorText message={list.error} /> : !list.data ? <LoadingSkeleton compact /> : owned.length
+            ? <TemplateList rows={owned} current={current} onPick={setSelected} />
+            : <p className="muted"><T id="templates.mine.none">No proposal templates of your own yet. Make your copy of a company template to start one.</T></p>}
+          <MakeMyCopy templates={company.filter((one) => one.documentType === "proposal" && one.liveNumber)} onCreated={picked} />
+        </section>
+      </Block>}
+      {personal && builder && <Block id="my-template-builder" name="My template builder" h={40}>
+        {builder}
       </Block>}
       <Block id="email-templates" name="Email templates" h={18}>
         <EmailTemplatesSection />
       </Block>
     </PageGrid>
+  );
+}
+
+function TemplateList({ rows, current, onPick, showOwner = false }: { rows: TemplateSummary[]; current: string | null; onPick: (id: string) => void; showOwner?: boolean }) {
+  return (
+    <ul>
+      {rows.map((one) => (
+        <li key={one.id}>
+          <button type="button" className={`template-list-item${one.id === current ? " is-selected" : ""}`} aria-current={one.id === current || undefined}
+            onClick={() => onPick(one.id)}>
+            <span>{one.name}</span>
+            <small className="muted">
+              {showOwner && one.owner && <>{one.owner.name} · </>}
+              {one.isDefault && <><Star size={12} aria-hidden /> <T id="templates.list.default">Default</T> · </>}
+              {one.liveNumber ? <T id="templates.list.live" values={{ number: one.liveNumber }}>{"Live v{number}"}</T> : <T id="templates.list.unpublished">Not published</T>}
+              {one.unpublished && one.liveNumber ? <> · <T id="templates.list.draft">Draft changes</T></> : null}
+            </small>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+// Make my copy: a personal proposal template from a published company one.
+function MakeMyCopy({ templates, onCreated }: { templates: TemplateSummary[]; onCreated: (id: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState("");
+  const [from, setFrom] = useState("");
+  const save = useSaveState();
+  const namePlaceholder = useCopy("templates.copy.name.placeholder", "Name of your template");
+  const source = from || templates[0]?.id || "";
+  if (!templates.length) return null;
+  if (!open)
+    return <Button variant="outline" onClick={() => setOpen(true)}><Copy size={14} aria-hidden /><T id="templates.copy.open">Make my copy</T></Button>;
+  return (
+    <form className="template-new" onSubmit={(event) => {
+      event.preventDefault();
+      void save.run(async () => {
+        const made = await documentTemplatesApi.copy(source, { name });
+        setOpen(false);
+        setName("");
+        onCreated(made.id);
+      }, "Your copy is ready.");
+    }}>
+      <Dropdown aria-label="Copy of" value={source} onChange={(event) => setFrom(event.target.value)}
+        options={templates.map((one) => ({ value: one.id, label: one.name, text: one.name }))} />
+      <input aria-label="Name of your template" placeholder={namePlaceholder} data-copy-id="templates.copy.name.placeholder" value={name} maxLength={120} onChange={(event) => setName(event.target.value)} />
+      <Button type="submit" disabled={save.busy || !name.trim() || !source}><T id="templates.copy.create">Make my copy</T></Button>
+      <Button type="button" variant="ghost" onClick={() => setOpen(false)}><T id="templates.copy.cancel">Cancel</T></Button>
+      <SaveMessages error={save.error} notice={save.notice} />
+    </form>
   );
 }
 
@@ -150,7 +226,8 @@ function NewTemplate({ onCreated, templates }: { onCreated: (id: string) => void
   );
 }
 
-function TemplateBuilder({ id, onChanged }: { id: string; onChanged: () => void }) {
+export function TemplateBuilder({ id, onChanged, onRemoved, onPromoted }: { id: string; onChanged: () => void; onRemoved: () => void; onPromoted: (id: string) => void }) {
+  const { can } = usePermissions();
   const loaded = useResource(["document-template", id], () => documentTemplatesApi.get(id));
   const [template, setTemplate] = useState<DocumentTemplate | null>(null);
   const [name, setName] = useState("");
@@ -217,6 +294,21 @@ function TemplateBuilder({ id, onChanged }: { id: string; onChanged: () => void 
     accept(await documentTemplatesApi.makeDefault(id));
     onChanged();
   }, "This is now the default template.");
+  // A personal template: its owner deletes it; the Admin may make it a company one.
+  const remove = async () => {
+    const sure = await confirmDialog({
+      title: <T id="templates.builder.delete.title">Delete this template?</T>,
+      body: <T id="templates.builder.delete.body">New from template won't offer it after this. Proposal versions already made from it don't change.</T>,
+      confirmLabel: <T id="templates.builder.delete.confirm">Delete</T>,
+      tone: "danger",
+    });
+    if (sure && await save.run(() => documentTemplatesApi.archive(id), "Deleted.")) onRemoved();
+  };
+  const promote = () => save.run(async () => {
+    const made = await documentTemplatesApi.promote(id);
+    onPromoted(made.id);
+  }, "Made a company template.");
+  const mine = template.canEdit;
 
   if (preview)
     return (
@@ -232,8 +324,9 @@ function TemplateBuilder({ id, onChanged }: { id: string; onChanged: () => void 
   return (
     <div className="template-builder">
       <div className="template-builder-head">
-        <input aria-label="Template name" className="template-name" value={name} maxLength={120} onChange={(event) => { setName(event.target.value); setDirty(true); }} />
+        <input aria-label="Template name" className="template-name" value={name} maxLength={120} readOnly={!mine} onChange={(event) => { setName(event.target.value); setDirty(true); }} />
         <span className="muted">
+          {template.owner && !mine && <><T id="templates.builder.owner" values={{ owner: template.owner.name }}>{"{owner}'s template"}</T> · </>}
           {documentTypeLabels[template.documentType]}
           {template.isDefault && <> · <T id="templates.builder.is-default">Default</T></>}
           {" · "}
@@ -241,9 +334,13 @@ function TemplateBuilder({ id, onChanged }: { id: string; onChanged: () => void 
           {(dirty || template.unpublished) && <> · <T id="templates.builder.draft">Draft not published</T></>}
         </span>
         <div className="template-builder-actions">
-          <Button variant="outline" disabled={save.busy || !dirty || problems.length > 0} onClick={() => void saveDraft()}><T id="templates.builder.save">Save draft</T></Button>
-          <Button disabled={save.busy || problems.length > 0 || (!dirty && !template.unpublished)} onClick={() => void publish()}><T id="templates.builder.publish">Publish</T></Button>
-          <Button variant="outline" disabled={save.busy || template.isDefault || !template.liveVersion} onClick={() => void makeDefault()}><Star size={14} aria-hidden /><T id="templates.builder.make-default">Make default</T></Button>
+          {mine && <>
+            <Button variant="outline" disabled={save.busy || !dirty || problems.length > 0} onClick={() => void saveDraft()}><T id="templates.builder.save">Save draft</T></Button>
+            <Button disabled={save.busy || problems.length > 0 || (!dirty && !template.unpublished)} onClick={() => void publish()}><T id="templates.builder.publish">Publish</T></Button>
+          </>}
+          {!template.owner && <Button variant="outline" disabled={save.busy || template.isDefault || !template.liveVersion} onClick={() => void makeDefault()}><Star size={14} aria-hidden /><T id="templates.builder.make-default">Make default</T></Button>}
+          {template.owner && can("settings.manage") && <Button variant="outline" disabled={save.busy} onClick={() => void promote()}><T id="templates.builder.make-company">Make company template</T></Button>}
+          {template.owner && mine && <Button variant="destructive-outline" disabled={save.busy} onClick={() => void remove()}><Trash2 size={14} aria-hidden /><T id="templates.builder.delete">Delete</T></Button>}
           <Button variant="ghost" disabled={problems.length > 0} onClick={() => setPreview(true)}><T id="templates.builder.preview">Preview with a sample event</T></Button>
         </div>
       </div>
@@ -290,9 +387,12 @@ function TemplateBuilder({ id, onChanged }: { id: string; onChanged: () => void 
         </section>
         <section className="template-settings" aria-label="Block settings">
           {block ? <BlockSettings block={block} documentType={template.documentType} onChange={updateBlock} /> : <p className="muted"><T id="templates.settings.pick">Pick a block to see its settings.</T></p>}
-          <StyleSettings templateId={id} style={content.style} pictureUrls={pictureUrls}
-            onPicture={(attachmentId, url) => setPictureUrls((urls) => ({ ...urls, [attachmentId]: url }))}
-            onChange={(style) => edit({ ...content, style })} />
+          {/* A personal copy's style follows its company template. */}
+          {template.styleFrom
+            ? <p className="muted template-style-follows"><T id="templates.style.follows" values={{ name: template.styleFrom.name }}>{"Style follows {name}"}</T></p>
+            : <StyleSettings templateId={id} style={content.style} pictureUrls={pictureUrls}
+              onPicture={(attachmentId, url) => setPictureUrls((urls) => ({ ...urls, [attachmentId]: url }))}
+              onChange={(style) => edit({ ...content, style })} />}
           <Versions template={template} />
         </section>
       </div>
@@ -536,6 +636,8 @@ function SamplePreview({ template, content, pictureUrls }: { template: DocumentT
       title: SAMPLE_EVENT_VALUES.eventTitle,
       guestCount: 45,
       salesperson: SAMPLE_SALESPERSON,
+      // The Your fields use the same invented person.
+      you: SAMPLE_SALESPERSON,
       images: { logo: picture(parsed.style.logo), watermark: picture(parsed.style.watermark), photos: new Map() },
     });
   }, [pictures, content, template.id, template.documentType, template.liveVersion?.number]);
