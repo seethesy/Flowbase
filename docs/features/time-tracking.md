@@ -1,6 +1,6 @@
 ## Time tracking
 
-Automatic activity time tracking (FLOW-119) measures in-app time per record and per type of work, without a timer. Schemas and constants live in `shared/time-tracking.ts`, the browser logic in `src/services/time-tracking.ts` (`ActivityTracker`) and `src/app/useActivityTracking.ts`, and the API in `worker/routes/time-tracking.ts` with logic in `worker/records/time-tracking.ts`.
+Automatic activity time tracking (FLOW-119) measures in-app time per record and per type of work, without a timer. Schemas and constants live in `shared/time-tracking.ts`, the browser logic in `src/services/time-tracking.ts` (`ActivityTracker`) and `src/app/useActivityTracking.ts`, and the API in `worker/routes/staff/time-tracking.ts` with logic in `worker/records/staff/time-tracking.ts`.
 
 | Route | Purpose |
 | --- | --- |

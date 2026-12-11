@@ -1,6 +1,6 @@
 ## Notifications
 
-In-app and email notifications (FLOW-43, ADR-12; catalog in `shared/notifications.ts`, fan-out in `worker/notifications/fanout.ts`, API `worker/routes/notifications.ts`). Each notification type subscribes to one domain event through the job registry:
+In-app and email notifications (FLOW-43, ADR-12; catalog in `shared/notifications.ts`, fan-out in `worker/notifications/fanout.ts`, API `worker/routes/home/notifications.ts`). Each notification type subscribes to one domain event through the job registry:
 
 | Type | Domain event | Who is told |
 | --- | --- | --- |
