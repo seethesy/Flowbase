@@ -48,20 +48,37 @@ type Caller = typeof admin;
 const MB = 1024 * 1024;
 
 const ownIds = Object.values(ids);
-const clearOwn = () =>
-  db.execute(sql`delete from attachments where created_by in ${sql.raw(`(${ownIds.map((id) => `'${id}'`).join(", ")})`)}`);
+const ownList = sql.raw(`(${ownIds.map((id) => `'${id}'`).join(", ")})`);
+const clearOwn = () => db.execute(sql`delete from attachments where created_by in ${ownList}`);
+// The synthetic events, with the shift and slot a test adds (neither cascades).
+const clearEvents = async () => {
+  await db.execute(sql`delete from event_staff_slots where shift_id in
+    (select id from event_shifts where event_id in (select id from events where title like 'Synthetic content event%'))`);
+  await db.execute(sql`delete from event_shifts where event_id in (select id from events where title like 'Synthetic content event%')`);
+  await db.execute(sql`delete from events where title like 'Synthetic content event%'`);
+};
 
 let eventA: string;
 let eventB: string;
 
 beforeAll(async () => {
   await migrate(db, { migrationsFolder: "drizzle" });
+  // The callers exist as users: a staffing slot's assignee is a users row.
+  await db
+    .insert(schema.users)
+    .values([
+      { id: ids.admin, email: "admin@flow-788.example", name: "Synthetic Admin", role: "admin", mobile: "2025557881", status: "active" as const },
+      { id: ids.sam, email: "sam@flow-788.example", name: "Synthetic Sam", role: "salesperson", mobile: "2025557882", status: "active" as const },
+      { id: ids.stan, email: "stan@flow-788.example", name: "Synthetic Stan", role: "staff", mobile: "2025557883", status: "active" as const },
+      { id: ids.mia, email: "mia@flow-788.example", name: "Synthetic Mia", role: "marketing", mobile: "2025557884", status: "active" as const },
+    ])
+    .onConflictDoNothing();
 });
 beforeEach(async () => {
   stored.clear();
   await clearOwn();
   await db.execute(sql`delete from photo_folders where name like 'Synthetic content folder%'`);
-  await db.execute(sql`delete from events where title like 'Synthetic content event%'`);
+  await clearEvents();
   [{ id: eventA }, { id: eventB }] = await db
     .insert(schema.events)
     .values([
@@ -73,7 +90,8 @@ beforeEach(async () => {
 afterAll(async () => {
   await clearOwn();
   await db.execute(sql`delete from photo_folders where name like 'Synthetic content folder%'`);
-  await db.execute(sql`delete from events where title like 'Synthetic content event%'`);
+  await clearEvents();
+  await db.execute(sql`delete from users where id in ${ownList}`);
   await client.end();
 });
 
