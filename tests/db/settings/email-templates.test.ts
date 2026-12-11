@@ -8,7 +8,7 @@ import { createApp } from "../../../worker/app";
 import type { RunWithDb } from "../../../worker/hono";
 import type { Role } from "../../../shared/access";
 import type { Communication } from "../../../shared/communications";
-import type { EmailFill, EmailTemplate } from "../../../shared/email-templates";
+import { bodyText, fillText, missingFields, type EmailFill, type EmailTemplate } from "../../../shared/email-templates";
 
 // Email templates (FLOW-807) through the real API and database: the seeded
 // templates, who may change each audience, personal templates, filling from an
@@ -68,12 +68,13 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   await db.execute(sql`truncate table marketing_orders, email_templates, communications, audit_log, event_salespeople, events, client_contacts, clients, users cascade`);
-  await db.insert(schema.users).values(directory.map(([who, role, name]) => ({
+  await db.insert(schema.users).values(directory.map(([who, role, name], index) => ({
     id: people[who],
     email: `${who}@templates.example`,
     name,
     role,
-    mobile: "(202) 555-0199",
+    mobile: `(202) 555-019${index}`,
+    proposalTitle: who === "manager" ? "Sales Manager" : "",
     status: "active" as const,
   })));
   await db.insert(schema.clients).values({ id: clientId, name: "Reyes Family", kind: "person", assignedSalespersonId: people.sam });
@@ -155,6 +156,30 @@ describe("drafting from an event", () => {
       proposal_link: "",
     });
     expect(fill.values.event_date).toMatch(/2027$/);
+  });
+
+  it("FLOW-817 AC1: a Sales Manager's draft signs off as them; Salesperson fields stay the event's salesperson", async () => {
+    const fill = await as("manager").fill(eventId);
+    expect(fill.values).toMatchObject({
+      your_name: "Mona Manager",
+      your_email: "manager@templates.example",
+      your_phone: "(202) 555-0191",
+      your_title: "Sales Manager",
+      salesperson_name: "Sam Seller",
+      salesperson_email: "sam@templates.example",
+      salesperson_phone: "(202) 555-0192",
+    });
+    const [proposal] = (await as("manager").list("?audience=clients")).filter((one) => one.name === "Proposal sent");
+    const text = fillText(bodyText(proposal.body), fill.values);
+    expect(text).toContain("Mona Manager\nmanager@templates.example · (202) 555-0191");
+    expect(fillText("{{salesperson_name}}", fill.values)).toBe("Sam Seller");
+  });
+
+  it("FLOW-817: an empty profile field leaves its Your field highlighted", async () => {
+    await db.update(schema.users).set({ mobile: "" }).where(sql`${schema.users.id} = ${people.manager}`);
+    const fill = await as("manager").fill(eventId);
+    expect(fill.values.your_phone).toBe("");
+    expect(missingFields(fillText("{{your_phone}}", fill.values))).toEqual(["Your phone"]);
   });
 
   it("Staff without clients access can't fill from an event", async () => {

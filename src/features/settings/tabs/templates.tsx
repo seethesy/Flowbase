@@ -536,6 +536,8 @@ function SamplePreview({ template, content, pictureUrls }: { template: DocumentT
       title: SAMPLE_EVENT_VALUES.eventTitle,
       guestCount: 45,
       salesperson: SAMPLE_SALESPERSON,
+      // The Your fields use the same invented person.
+      you: SAMPLE_SALESPERSON,
       images: { logo: picture(parsed.style.logo), watermark: picture(parsed.style.watermark), photos: new Map() },
     });
   }, [pictures, content, template.id, template.documentType, template.liveVersion?.number]);

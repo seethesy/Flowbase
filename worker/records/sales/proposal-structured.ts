@@ -33,15 +33,19 @@ import { findVisibleProposal, mayUpload, uploadRefusal } from "./proposals";
 // proposal template (nothing is stored until Save as new version, which uploads
 // the document with the files the renderer made, FLOW-516).
 
+// A person's details as proposals print them (FLOW-513: the proposal title from
+// their staff profile).
+export const profileOf = (db: DbLike, userId: string) =>
+  db.select({ name: users.name, title: users.proposalTitle, email: users.email, phone: users.mobile }).from(users).where(eq(users.id, userId));
+
 async function context(db: Db, actor: Actor, id: string) {
   const proposal = await findVisibleProposal(db, actor, id);
   const [event] = await db
     .select({ title: events.title, guestCount: events.guestCount, salespersonId: events.assignedSalespersonId })
     .from(events).where(eq(events.id, proposal.eventId));
   const values = (await draftValuesFor(db, [proposal.eventId])).get(proposal.eventId) ?? {};
-  const [person] = event?.salespersonId
-    ? await db.select({ name: users.name, email: users.email, phone: users.mobile, title: users.proposalTitle }).from(users).where(eq(users.id, event.salespersonId))
-    : [];
+  const [person] = event?.salespersonId ? await profileOf(db, event.salespersonId) : [];
+  const [you] = await profileOf(db, actor.userId);
   return {
     proposal,
     base: {
@@ -51,8 +55,9 @@ async function context(db: Db, actor: Actor, id: string) {
       eventTitle: event?.title ?? proposal.title,
       values: values as Record<string, string>,
       guestCount: event?.guestCount ?? null,
-      // FLOW-513: the salesperson's proposal title from their staff profile.
-      salesperson: person ? { name: person.name, title: person.title, email: person.email, phone: person.phone } : null,
+      salesperson: person ?? null,
+      // The Your fields: whoever is signed in generates the version.
+      you: you ?? null,
     },
   };
 }

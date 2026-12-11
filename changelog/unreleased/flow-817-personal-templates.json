@@ -1,0 +1,3 @@
+[
+  { "kind": "New", "text": "Email and proposal templates have Your name, email, phone and title fields that fill in from whoever is signed in, and the starter emails sign off with them.", "area": "Settings", "link": "/settings?view=templates", "keys": ["FLOW-817"] }
+]

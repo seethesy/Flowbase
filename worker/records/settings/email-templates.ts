@@ -127,6 +127,14 @@ export async function archiveEmailTemplate(db: Db, actor: Actor, id: string) {
   });
 }
 
+// The Your fields: whoever is signed in and drafting, from their staff profile
+// (the title is the one proposals print).
+async function yourFill(db: DbLike, actor: Actor) {
+  const [you] = await db.select({ name: users.name, email: users.email, mobile: users.mobile, title: users.proposalTitle })
+    .from(users).where(eq(users.id, actor.userId));
+  return { your_name: you?.name ?? "", your_email: you?.email ?? "", your_phone: you?.mobile ?? "", your_title: you?.title ?? "" };
+}
+
 // What an event or lead fills into a Clients template. The client's email is
 // filled only for those who may see contact details (FLOW-688).
 export async function emailFillForEvent(db: Db, actor: Actor, eventId: string): Promise<EmailFill> {
@@ -161,6 +169,7 @@ export async function emailFillForEvent(db: Db, actor: Actor, eventId: string): 
       salesperson_name: salesperson?.name ?? "",
       salesperson_email: salesperson?.email ?? "",
       salesperson_phone: salesperson?.mobile ?? "",
+      ...(await yourFill(db, actor)),
       company_name: settings.company.name,
       // No client-facing proposal link exists yet: the field stays highlighted
       // for the salesperson to paste one in.
@@ -175,7 +184,7 @@ export async function emailFillForEvent(db: Db, actor: Actor, eventId: string): 
 export async function emailFillForInfluencer(db: Db, actor: Actor, influencerId: string): Promise<EmailFill> {
   if (!canUseEmailTemplates(actor, "influencers")) throw forbidden();
   const influencer = await getInfluencer(db, actor, influencerId);
-  const [sender] = await db.select({ name: users.name }).from(users).where(eq(users.id, actor.userId));
+  const you = await yourFill(db, actor);
   const settings = await getCachedSettings(db);
   return {
     to: influencer.email ?? "",
@@ -185,7 +194,9 @@ export async function emailFillForInfluencer(db: Db, actor: Actor, influencerId:
       event_name: "",
       event_date: "",
       venue: "",
-      sender_name: sender?.name ?? "",
+      ...you,
+      // Templates saved before Your name was a field.
+      sender_name: you.your_name,
       company_name: settings.company.name,
     },
   };

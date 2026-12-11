@@ -135,3 +135,36 @@ test("1280×800 with the editor open: the event header's Email button doesn't cr
   await expect(email).toBeVisible();
   await expectNoCrowding(email.locator("xpath=ancestor::*[@data-header-action][1]/.."));
 });
+
+// Your fields: the sign-off is whoever drafts, not the event's salesperson.
+databaseTest("Your fields: a Sales Manager drafts Proposal sent and it signs off as them", async ({ page }) => {
+  await seed();
+  const manager = seedUsers.find((user) => user.role === "sales_manager")!;
+  await mockBrowserAuth(page, { userId: manager.id });
+  await page.goto(`/#/events/${fallGala().id}`);
+  await expect(page.getByRole("heading", { name: "Fall gala", level: 1 })).toBeVisible();
+  await header(page).getByRole("button", { name: "Email", exact: true }).click();
+  const card = page.getByRole("dialog", { name: "Draft an email" });
+  await choose(card.getByRole("combobox", { name: "Template" }), "Proposal sent");
+  const preview = card.getByRole("region", { name: "Preview" });
+  await expect(preview).toContainText(manager.name);
+  await expect(preview).toContainText(manager.email);
+  await expect(preview).toContainText(manager.mobile);
+  // The event's salesperson (the signed-in test Admin) isn't the sign-off.
+  await expect(preview).not.toContainText("Test Admin");
+});
+
+test("Your fields in the Insert field menu; 1280×800 with the editor open the menu doesn't crowd", async ({ page }) => {
+  await seed();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/#/settings?view=templates");
+  await startEditing(page);
+  const section = page.getByRole("region", { name: "Email templates" });
+  await section.getByRole("button", { name: "New email template" }).click();
+  const card = page.getByRole("dialog", { name: "New email template" });
+  const insert = card.getByRole("combobox", { name: "Insert field in subject" });
+  await expect(insert).toBeVisible();
+  await expectNoCrowding(insert.locator(".."));
+  await choose(insert, "Your name");
+  await expect(card.getByRole("textbox", { name: "Subject" })).toHaveValue("{{your_name}}");
+});

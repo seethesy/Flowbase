@@ -40,8 +40,10 @@ export const blockKindLabels: Record<BlockKind, string> = {
 
 // The event values a template can show: the generator's keys (shared/proposal-drafts.ts),
 // so the old .docx generator and this model agree.
-// Plus the salesperson's profile details, for the page header (FLOW-516).
-export const profileKeys = ["salespersonTitle", "salespersonEmail", "salespersonPhone"] as const;
+// Plus the salesperson's profile details, for the page header (FLOW-516), and
+// the same details of the person who generates the version (Your fields).
+export const yourKeys = ["yourName", "yourTitle", "yourEmail", "yourPhone"] as const;
+export const profileKeys = ["salespersonTitle", "salespersonEmail", "salespersonPhone", ...yourKeys] as const;
 export type FieldKey = DraftValueKey | (typeof profileKeys)[number];
 export const fieldKeys = [...draftValueKeys, ...profileKeys] as const;
 export const fieldLabels: Record<FieldKey, string> = {
@@ -62,6 +64,10 @@ export const fieldLabels: Record<FieldKey, string> = {
   salespersonTitle: "Salesperson's title",
   salespersonEmail: "Salesperson's email",
   salespersonPhone: "Salesperson's phone",
+  yourName: "Your name",
+  yourTitle: "Your title",
+  yourEmail: "Your email",
+  yourPhone: "Your phone",
 };
 
 // {guestCount}, {# of Guests}, {event date}: a key, or a wording the generator

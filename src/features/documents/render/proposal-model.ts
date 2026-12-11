@@ -45,6 +45,8 @@ export type RenderInput = {
   title: string;
   guestCount: number | null;
   salesperson?: { name: string; title: string; email: string; phone: string } | null;
+  // Whoever generates the version: the Your fields.
+  you?: { name: string; title: string; email: string; phone: string } | null;
   images?: RenderImages;
   // FLOW-521: a BEO's parts changed since its approval (structured.* change
   // keys without the prefix), marked on their headings.
@@ -426,8 +428,9 @@ function fillRuns(blocks: DocBlock[], values: Partial<Record<string, string>>): 
 
 export const contentWidthPt = (style: TemplateStyle) => 8.5 * PT_PER_IN - 2 * style.margins.side * PT_PER_IN;
 
-// The values a render prints: the event's, plus the salesperson's profile.
-export function renderValues(input: Pick<RenderInput, "values" | "salesperson">) {
+// The values a render prints: the event's, plus the salesperson's profile and
+// the profile of the person generating it (Your fields).
+export function renderValues(input: Pick<RenderInput, "values" | "salesperson" | "you">) {
   return {
     ...input.values,
     ...(input.salesperson && {
@@ -435,6 +438,12 @@ export function renderValues(input: Pick<RenderInput, "values" | "salesperson">)
       salespersonTitle: input.salesperson.title,
       salespersonEmail: input.salesperson.email,
       salespersonPhone: input.salesperson.phone,
+    }),
+    ...(input.you && {
+      yourName: input.you.name,
+      yourTitle: input.you.title,
+      yourEmail: input.you.email,
+      yourPhone: input.you.phone,
     }),
   };
 }

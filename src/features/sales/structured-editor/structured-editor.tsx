@@ -30,7 +30,7 @@ import { DownloadMenu } from "../../documents/export/download-menu";
 import { saveBlob } from "../../documents/export/download";
 import { proposalFileName, type ExportFormat } from "../../documents/export/file-names";
 import { DocumentPreview } from "../../documents/render/document-preview";
-import { buildProposalModel } from "../../documents/render/proposal-model";
+import { buildProposalModel, renderValues } from "../../documents/render/proposal-model";
 import { loadPictures, renderInputOf, structuredFiles } from "../../documents/render/structured-files";
 import type { DocImage } from "../../documents/export/doc-model";
 import { DOCX_TYPE } from "../../../../shared/proposals";
@@ -126,7 +126,7 @@ export function StructuredEditor({ proposalId, fresh, userId }: { proposalId: st
   // The event's values after a field was saved to the event (AC2).
   const refreshValues = useCallback(async () => {
     const latest = context?.versionId && !fresh ? await proposalsApi.structured(proposalId) : await proposalsApi.newStructured(proposalId);
-    setContext((current) => current && { ...current, values: latest.values, guestCount: latest.guestCount, salesperson: latest.salesperson, eventTitle: latest.eventTitle });
+    setContext((current) => current && { ...current, values: latest.values, guestCount: latest.guestCount, salesperson: latest.salesperson, you: latest.you, eventTitle: latest.eventTitle });
   }, [context?.versionId, fresh, proposalId]);
 
   const input = useMemo(() => (context && document ? renderInputOf(context, { ...document, values: context.values }, pictures) : null), [context, document, pictures]);
@@ -271,7 +271,7 @@ function BlockEditor(props: BlockProps) {
       return frame(
         <>
           <p className="structured-lock-label"><Lock size={12} aria-hidden /> <T id="structured-editor.locked.hint">Locked client text: edited only in Settings › Templates.</T></p>
-          <RichView doc={block.content} values={{ ...context.values, ...(context.salesperson && { salesperson: context.salesperson.name || context.values.salesperson, salespersonTitle: context.salesperson.title, salespersonEmail: context.salesperson.email, salespersonPhone: context.salesperson.phone }) }} />
+          <RichView doc={block.content} values={renderValues(context)} />
         </>,
       );
     case "fields":

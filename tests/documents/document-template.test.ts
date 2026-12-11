@@ -3,10 +3,12 @@ import {
   baseBeoContent,
   baseProposalContent,
   blockKinds,
+  fieldLabels,
   fillTokens,
   newBlock,
   rich,
   templateContentSchema,
+  tokenKey,
 } from "../../shared/document-template";
 
 // FLOW-515 AC6: the template model accepts only the typed blocks, the priced
@@ -42,5 +44,13 @@ describe("FLOW-515 template model", () => {
 
   it("fills known tokens and leaves the rest", () => {
     expect(fillTokens("For {guestCount} guests on {date}", { guestCount: "45" })).toContain("For 45 guests");
+  });
+
+  it("knows the Your fields beside the salesperson's", () => {
+    for (const key of ["yourName", "yourTitle", "yourEmail", "yourPhone", "salespersonTitle"]) expect(tokenKey(key)).toBe(key);
+    expect(fieldLabels.yourName).toBe("Your name");
+    const block = { id: "sign", kind: "locked", content: rich.doc(rich.p("{yourName}, {yourTitle} · {yourEmail} · {yourPhone}")) };
+    expect(withBlocks([block]).success).toBe(true);
+    expect(fillTokens("{yourName} for {salesperson}", { yourName: "Mona Manager", salesperson: "Sam Seller" })).toBe("Mona Manager for Sam Seller");
   });
 });

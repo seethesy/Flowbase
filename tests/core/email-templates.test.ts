@@ -3,6 +3,7 @@ import {
   GMAIL_URL_LIMIT,
   bodyText,
   clientEmailFields,
+  emailFieldLabels,
   emailFieldsFor,
   emailTemplateInputSchema,
   fillText,
@@ -23,6 +24,10 @@ const values = {
   salesperson_name: "Jamie Cole",
   salesperson_email: "jamie@example.com",
   salesperson_phone: "",
+  your_name: "Mona Manager",
+  your_email: "mona@example.com",
+  your_phone: "(202) 555-0142",
+  your_title: "Sales Manager",
   proposal_link: "",
 };
 const seeded = (name: string) => seededEmailTemplates.find((one) => one.name === name)!;
@@ -33,9 +38,45 @@ describe("filling", () => {
     const body = fillText(bodyText(template.body), values);
     expect(body).toContain("Hi Olivia,");
     expect(body).toContain("on Saturday, October 10, 2026");
-    expect(body).toContain("Jamie Cole");
     expect(body).not.toMatch(/\{\{/);
     expect(fillText(template.subject, values)).toBe("Your proposal for Fall gala");
+  });
+
+  it("signs the starter emails off with whoever drafts, not the event's salesperson", () => {
+    const body = fillText(bodyText(seeded("Proposal sent").body), values);
+    expect(body).toContain("Mona Manager\nmona@example.com · (202) 555-0142");
+    expect(body).not.toContain("Jamie Cole");
+    for (const name of ["Follow-up after inquiry", "Proposal sent", "Deposit reminder"]) {
+      const text = bodyText(seeded(name).body);
+      expect(text).toContain("{{your_name}}");
+      expect(text).not.toMatch(/\{\{salesperson_/);
+    }
+    // A Salesperson field in the same template is still the event's salesperson.
+    expect(fillText("{{salesperson_name}} / {{your_name}}", values)).toBe("Jamie Cole / Mona Manager");
+  });
+
+  it("AC2: both audiences offer Your name, email, phone and title", () => {
+    for (const audience of ["clients", "influencers"] as const) {
+      const offered = emailFieldsFor(audience);
+      expect(offered).toEqual(expect.arrayContaining(["your_name", "your_email", "your_phone", "your_title"]));
+      expect(offered.map((field) => emailFieldLabels[field])).toEqual(expect.arrayContaining(["Your name", "Your email", "Your phone", "Your title"]));
+    }
+    // Sender name is now Your name, so it isn't offered twice.
+    expect(emailFieldsFor("influencers")).not.toContain("sender_name");
+  });
+
+  it("AC4: a template saved with {{sender_name}} still fills it, as Your name", () => {
+    expect(fillText("Warmly, {{sender_name}}", { your_name: "Maria Market" })).toBe("Warmly, Maria Market");
+    expect(fillText("Warmly, {{sender_name}}", { sender_name: "Maria Market" })).toBe("Warmly, Maria Market");
+    const empty = fillText("Warmly, {{sender_name}}", {});
+    expect(empty).toBe("Warmly, [Your name]");
+    expect(missingFields(empty)).toEqual(["Your name"]);
+  });
+
+  it("a Your field with no value is highlighted like any other", () => {
+    const filled = fillText("Call {{your_phone}}", { ...values, your_phone: "" });
+    expect(filled).toBe("Call [Your phone]");
+    expect(previewParts(filled)).toEqual([{ text: "Call ", missing: false }, { text: "[Your phone]", missing: true }]);
   });
 
   it("AC4: a field with no value shows as its label and is highlighted", () => {

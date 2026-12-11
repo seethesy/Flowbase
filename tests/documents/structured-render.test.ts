@@ -7,6 +7,7 @@ import { layoutText } from "../../src/features/documents/render/layout";
 import { buildProposalModel, compactTime, CUSTOM_ITEM_NOTES_COLOR, CUSTOM_ITEM_NOTES_SIZE } from "../../src/features/documents/render/proposal-model";
 import { prepare, renderPdf } from "../../src/features/documents/render/pdf";
 import { nodeFonts, sampleInput } from "../fixtures/proposals/structured-sample";
+import { rich } from "../../shared/document-template";
 
 // FLOW-516: one renderer for the client preview, PDF and Word. The model is
 // checked for the base template's content (AC1, AC3–AC5); the PDF's text layer
@@ -119,6 +120,20 @@ describe("FLOW-516 structured proposal model", () => {
   it("fills the contract's field tokens", () => {
     const lines = texts(buildProposalModel(sampleInput()));
     expect(lines).toContain("This agreement is between the caterer and Robin Example for Juniper Winter Gala on December 5, 2026 at 12 Sample Street, Washington, DC for 45 guests.");
+  });
+
+  it("fills the Your fields from whoever generates the version, beside the salesperson's", () => {
+    const input = sampleInput();
+    const signed = {
+      ...input,
+      template: { content: { ...input.template.content, blocks: [{ id: "sign", kind: "locked" as const, name: "", repeat: false, content: rich.doc(rich.p("{yourName} ({yourTitle}) for {salesperson}"), rich.p("{yourEmail} {yourPhone}")) }] } },
+      you: { name: "Mona Manager", title: "Sales Manager", email: "mona@example.com", phone: "(202) 555-0142" },
+    };
+    const lines = texts(buildProposalModel(signed));
+    expect(lines).toContain("Mona Manager (Sales Manager) for Sam Sample");
+    expect(lines).toContain("mona@example.com (202) 555-0142");
+    // Nobody signed in (a test render): the tokens print nothing.
+    expect(texts(buildProposalModel({ ...signed, you: null })).some((line) => line.trim() === "() for Sam Sample")).toBe(true);
   });
 
   it("is pure: the same input gives the same model", () => {
