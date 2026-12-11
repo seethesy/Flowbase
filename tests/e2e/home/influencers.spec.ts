@@ -71,7 +71,7 @@ test("FLOW-782 AC1-AC4: an influencer with two channels is listed with the large
   await expect(table.getByRole("row", { name: /Sunny Eats/ })).toBeVisible();
 
   // The row opens the influencer's page.
-  await sunny.getByRole("cell", { name: /Sunny Eats/ }).click();
+  await sunny.getByRole("cell", { name: /^Sunny Eats/ }).click();
   await expect(page).toHaveURL(/\/marketing\/influencers\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("heading", { name: "Sunny Eats", level: 1 })).toBeVisible();
   await expect(page.getByRole("button", { name: "Unstar Sunny Eats" })).toBeVisible();
@@ -182,7 +182,7 @@ test("FLOW-784 AC1-AC4: an influencer is tagged on an event with posts, and the 
 test("FLOW-809 AC1-AC3: Email on the influencer page offers Influencers templates, fills them and notes the draft", async ({ page }) => {
   await page.goto("/#/marketing/influencers");
   await addInfluencer(page, "Sunny Eats", [{ platform: "Instagram", handle: "@sunny.eats", followers: "48200" }]);
-  await influencersTable(page).getByRole("cell", { name: /Sunny Eats/ }).click();
+  await influencersTable(page).getByRole("cell", { name: /^Sunny Eats/ }).click();
   await expect(page.getByRole("heading", { name: "Sunny Eats", level: 1 })).toBeVisible();
   await page.evaluate(() => {
     (window as unknown as { opened: string[] }).opened = [];
@@ -216,7 +216,7 @@ test("FLOW-782/784: Influencers, an influencer's page and the event card at 1280
   await expectNoCrowding(influencersTable(page));
   await cancelEditing(page);
 
-  await influencersTable(page).getByRole("cell", { name: /Sunny Eats/ }).click();
+  await influencersTable(page).getByRole("cell", { name: /^Sunny Eats/ }).click();
   await expect(page.getByRole("heading", { name: "Sunny Eats", level: 1 })).toBeVisible();
   await startEditing(page);
   await expectNoCrowding(page.locator('[data-page-header="marketing.influencer"]').first());

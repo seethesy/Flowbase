@@ -205,7 +205,10 @@ function InfluencersTable({ list }: { list: Loaded<Influencer[]> }) {
     (!platforms.length || row.channels.some((channel) => platforms.includes(channel.platform))) &&
     (!favorites || row.favorite) &&
     hasAtLeast(row, followers) &&
-    (!search.trim() || `${row.name} ${row.niche} ${row.area} ${row.channels.map((channel) => channel.handle).join(" ")}`.toLowerCase().includes(search.trim().toLowerCase())));
+    (!search.trim() || `${row.name} ${row.niche} ${row.area} ${row.channels.map((channel) => channel.handle).join(" ")}`.toLowerCase().includes(search.trim().toLowerCase())))
+    // Favorites first, then by name, as the server sends them; kept after a
+    // star changes in place.
+    .sort((a, b) => Number(b.favorite) - Number(a.favorite) || a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
   const replaceRow = (next: Influencer) => source.replace((source.data ?? []).map((row) => (row.id === next.id ? next : row)));
   const columns: ColumnDef<Influencer, unknown>[] = [
     {
@@ -349,6 +352,9 @@ function SocialLeadsTable({ list }: { list: Loaded<SocialLead[]> }) {
       id: "handle",
       header: "Handle",
       accessorFn: (row) => handleLabel(row.handle) || row.source,
+      // The cell holds the channel link, so it isn't wrapped in the row's link
+      // too (one link per handle; the row still opens the lead).
+      meta: { opensRecord: true },
       cell: ({ row }) => {
         const lead = row.original;
         const body = <><PlatformIcon platform={lead.platform} /> <span>{lead.handle ? handleLabel(lead.handle) : lead.source}</span></>;
