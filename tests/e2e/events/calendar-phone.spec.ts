@@ -152,3 +152,116 @@ test("at 1280px an event chip still opens the event at once, uncrowded with the 
   await startEditing(page);
   await expectNoCrowding(page.locator(".calendar-toolbar"));
 });
+
+// FLOW-821: a Schedule view beside Month, Week and Day, and names instead of
+// dots in a phone's month cells when they fit.
+const on = (id: string, title: string, date: string, startTime: string) => ({ ...at(id, title, startTime), date });
+const longName = (n: number) => `Harvest celebration dinner number ${n} for the whole family`;
+
+test("Schedule lists the month's entries by day, stays on reload, and Next moves a month (FLOW-821 AC1, AC2)", async ({ page }) => {
+  await seedRecords({
+    clients: [juniper()],
+    events: [
+      gala(),
+      breakfast(),
+      on("e0000000-0000-4000-8000-000000008211", "Autumn tasting", "2026-09-20", "18:30"),
+      on("e0000000-0000-4000-8000-000000008212", "October dinner", "2026-10-08", "19:00"),
+    ],
+  });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/#/events/overview?date=2026-09-17");
+  const views = page.getByRole("group", { name: "View" });
+  await views.getByRole("button", { name: "Schedule" }).click();
+  await expect(page).toHaveURL(/view=schedule/);
+  const schedule = page.getByTestId("calendar-schedule");
+  await expect(page.getByRole("heading", { name: "September 2026" })).toBeVisible();
+  // Only the days with entries, in order, each row with time, name and status.
+  await expect(schedule.getByRole("heading")).toHaveText(["Thu, Sep 17, 2026", "Sun, Sep 20, 2026"]);
+  const rows = schedule.getByRole("link");
+  await expect(rows).toHaveCount(3);
+  await expect(rows.nth(0)).toContainText(/8:30\s?AM\s*Board breakfast\s*Closed/);
+  await expect(rows.nth(1)).toContainText(/5:00\s?PM\s*Fall gala\s*Closed/);
+  await expect(rows.nth(2)).toContainText(/6:30\s?PM\s*Autumn tasting/);
+  await expect(schedule).not.toContainText("October dinner");
+  await expect(page.locator(".fc-dayGridMonth-view")).toHaveCount(0);
+  // Reloading keeps Schedule.
+  await page.reload();
+  await expect(views.getByRole("button", { name: "Schedule" })).toHaveAttribute("aria-pressed", "true");
+  await expect(schedule.getByRole("heading")).toHaveText(["Thu, Sep 17, 2026", "Sun, Sep 20, 2026"]);
+  // AC2: Next shows the next month's entries.
+  await page.getByRole("button", { name: "Next month" }).click();
+  await expect(page.getByRole("heading", { name: "October 2026" })).toBeVisible();
+  await expect(page).toHaveURL(/view=schedule/);
+  await expect(schedule.getByRole("heading")).toHaveText(["Thu, Oct 8, 2026"]);
+  await expect(schedule.getByRole("link", { name: /October dinner/ })).toHaveAttribute("href", "#/events/e0000000-0000-4000-8000-000000008212");
+  await expect(schedule).not.toContainText("Fall gala");
+  // A row opens the event.
+  await schedule.getByRole("link", { name: /October dinner/ }).click();
+  await expect(page).toHaveURL(/#\/events\/e0000000-0000-4000-8000-000000008212$/);
+});
+
+test("Schedule's toolbar is uncrowded with the editor open (FLOW-821)", async ({ page, isMobile }) => {
+  test.skip(isMobile, "The editor is a desktop tool.");
+  await seedRecords({ clients: [juniper()], events: [gala()] });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/#/events/overview?date=2026-09-17&view=schedule");
+  await expect(page.getByTestId("calendar-schedule").getByRole("link", { name: /Fall gala/ })).toBeVisible();
+  await startEditing(page);
+  await expectNoCrowding(page.getByRole("group", { name: "View" }));
+  await expectNoCrowding(page.locator(".calendar-toolbar"));
+});
+
+test("at 390px a month cell shows two names cut with …, then +N (FLOW-821 AC3)", async ({ page }) => {
+  await seedRecords({
+    clients: [juniper()],
+    events: [
+      on("e0000000-0000-4000-8000-000000008221", longName(1), "2026-09-15", "12:00"),
+      on("e0000000-0000-4000-8000-000000008222", longName(2), "2026-09-15", "18:00"),
+      ...[3, 4, 5, 6].map((n) => on(`e0000000-0000-4000-8000-00000000823${n}`, longName(n), "2026-09-22", `1${n}:00`)),
+    ],
+  });
+  await page.setViewportSize(phone);
+  await page.goto("/#/events/overview?date=2026-09-17");
+  await expect(page.locator(".calendar-panel")).toHaveClass(/calendar-month-names/);
+  const two = day(page, "2026-09-15");
+  const names = two.locator(".fc-daygrid-event-harness .fc-event-title:visible");
+  await expect(names).toHaveCount(2);
+  for (const name of await names.all()) {
+    expect(await name.evaluate((el) => getComputedStyle(el).textOverflow)).toBe("ellipsis");
+    expect(await name.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+  }
+  await expect(two.locator(".fc-daygrid-more-link")).toHaveCount(0);
+  const four = day(page, "2026-09-22");
+  await expect(four.locator(".fc-daygrid-event-harness .fc-event-title:visible")).toHaveCount(2);
+  await expect(four.locator(".fc-daygrid-more-link")).toHaveText("+2");
+});
+
+test("at 320px month cells show dots (FLOW-821 AC4)", async ({ page }) => {
+  await seedRecords({ clients: [juniper()], events: [gala(), breakfast()] });
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto("/#/events/overview?date=2026-09-17");
+  await expect(page.locator(".calendar-panel")).toHaveClass(/calendar-month-small/);
+  const dot = day(page, "2026-09-17").locator(".fc-event:visible").first();
+  await expect(dot).toBeVisible();
+  const box = (await dot.boundingBox())!;
+  expect(box.width).toBeLessThanOrEqual(10);
+  await expect(day(page, "2026-09-17").locator(".fc-event-title:visible")).toHaveCount(0);
+});
+
+test("at 390px Month, Week, Day and Schedule sit on one row clear of the date title (FLOW-821 AC5)", async ({ page }) => {
+  await page.setViewportSize(phone);
+  await page.goto("/#/events/overview?date=2026-09-17");
+  const buttons = page.getByRole("group", { name: "View" }).getByRole("button");
+  await expect(buttons).toHaveText(["Month", "Week", "Day", "Schedule"]);
+  const title = (await page.getByRole("heading", { name: "September 2026" }).boundingBox())!;
+  const boxes = await Promise.all((await buttons.all()).map(async (button) => (await button.boundingBox())!));
+  const overlaps = (a: typeof title, b: typeof title) =>
+    a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+  for (const box of boxes) {
+    expect(Math.abs(box.y - boxes[0].y)).toBeLessThanOrEqual(1);
+    expect(overlaps(box, title)).toBe(false);
+    expect(box.x + box.width).toBeLessThanOrEqual(390);
+  }
+  for (let n = 1; n < boxes.length; n++) expect(boxes[n].x).toBeGreaterThanOrEqual(boxes[n - 1].x + boxes[n - 1].width - 1);
+  await expectNoCrowding(page.getByRole("group", { name: "View" }));
+});

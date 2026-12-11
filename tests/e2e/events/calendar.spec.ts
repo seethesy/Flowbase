@@ -65,13 +65,13 @@ test("the sidebar opens the calendar", async ({ page, isMobile }) => {
   await expect(tabs.getByRole("link")).toHaveText(["Overview", "Production", "BEOs"]);
 });
 
-// FLOW-294 AC1, AC4: Month, Week and Day only; no List, no Day-of tab. The
-// old Calendar and Day-of addresses are gone (FLOW-616).
-test("offers Month, Week and Day, and no Day-of tab", async ({ page }) => {
+// FLOW-294 AC1, AC4: Month, Week, Day and Schedule (FLOW-821); no List, no
+// Day-of tab. The old Calendar and Day-of addresses are gone (FLOW-616).
+test("offers Month, Week, Day and Schedule, and no Day-of tab", async ({ page }) => {
   await seedRecords({ clients: [juniper()], events: [gala()] });
   await page.goto("/#/events/overview?date=2026-09-17");
   const views = page.getByRole("group", { name: "View" });
-  await expect(views.getByRole("button")).toHaveText(["Month", "Week", "Day"]);
+  await expect(views.getByRole("button")).toHaveText(["Month", "Week", "Day", "Schedule"]);
 
   await views.getByRole("button", { name: "Week" }).click();
   await expect(page).toHaveURL(/view=week/);
@@ -443,13 +443,17 @@ test("draws the month grid with 4:3 day cells and \"+N more\" on a busy day; Wee
   const column = (await page.locator('.fc-timegrid-col[data-date="2026-09-17"]').boundingBox())!;
   expect(column.height).toBeGreaterThan(column.width * 2);
   await expect(page.locator(".fc-timegrid-more-link")).toHaveCount(0);
-  // A phone keeps seven 4:3 columns.
-  await page.setViewportSize({ width: 390, height: 844 });
+  // A narrow phone keeps seven 4:3 columns of dots; a 390px one shows two
+  // names, then "+N" (FLOW-821, calendar-phone.spec.ts).
+  await page.setViewportSize({ width: 320, height: 700 });
   await page.goto("/#/events/overview?date=2026-09-17");
   const firstWeek = page.locator(".fc-daygrid-body tr").first().locator(".fc-daygrid-day");
   await expect(firstWeek).toHaveCount(7);
   expect(ratio((await firstWeek.nth(3).locator(".fc-daygrid-day-frame").boundingBox())!)).toBeLessThanOrEqual(1);
   await expect(page.locator('.fc-daygrid-day[data-date="2026-09-17"] .fc-daygrid-more-link')).toHaveText(/^\+\d+$/);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator(".fc-daygrid-body tr").first().locator(".fc-daygrid-day")).toHaveCount(7);
+  await expect(page.locator('.fc-daygrid-day[data-date="2026-09-17"] .fc-daygrid-more-link')).toHaveText("+10");
 });
 
 // FLOW-348 AC1: an event in the month grid's trailing days is in the table too.

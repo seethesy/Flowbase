@@ -5,11 +5,12 @@ import { calendarLayerLabels, calendarStatusGroupLabels } from "../../../shared/
 import { formatBusinessTime, formatBusinessWeekdayDate } from "../../../shared/time";
 import { Button } from "../../components/shared";
 import { LabelT, T } from "../../app/copy";
-import { dayRows, type DayRow } from "./calendar-days";
+import { dayRows, monthDays, scheduleDays, type DayRow } from "./calendar-days";
 
-// The phone month grid's day panel: a tap on a day selects it and lists its
-// entries under the grid, each a real link that opens the entry as the grid's
-// chips do (event page, task, Google event in a new tab).
+// The phone month grid's day panel (FLOW-820): a tap on a day selects it and
+// lists its entries under the grid, each a real link that opens the entry as
+// the grid's chips do (event page, task, Google event in a new tab). The
+// Schedule view (FLOW-821) lists the month's days the same way.
 
 function When({ when }: { when: DayRow["when"] }) {
   if (when.kind === "time") return <>{formatBusinessTime(when.time)}</>;
@@ -81,5 +82,25 @@ export function CalendarDayPanel({ day, entries, onClose }: { day: string; entri
         <p className="muted"><T id="calendar.day-panel.empty">Nothing on this day</T></p>
       )}
     </section>
+  );
+}
+
+// The Schedule view: the month's entries (after the filters and layers) under
+// a heading per day that has any.
+export function CalendarSchedule({ date, entries, ready }: { date: string; entries: readonly EventInput[]; ready: boolean }) {
+  const { from, to } = monthDays(date);
+  const days = scheduleDays(entries, from, to);
+  return (
+    <div className="calendar-panel calendar-schedule" data-testid="calendar-schedule">
+      {days.map(({ day, rows }) => (
+        <section key={day} className="calendar-schedule-day" aria-labelledby={`calendar-schedule-${day}`}>
+          <h3 id={`calendar-schedule-${day}`}>{formatBusinessWeekdayDate(day)}</h3>
+          <CalendarDayRows rows={rows} />
+        </section>
+      ))}
+      {ready && !days.length && (
+        <p className="muted"><T id="calendar.schedule.empty">Nothing this month</T></p>
+      )}
+    </div>
   );
 }

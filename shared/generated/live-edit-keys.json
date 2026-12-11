@@ -320,6 +320,7 @@
       "role"
     ],
     "calendar.calendar-page.saved-views": [],
+    "calendar.calendar-page.schedule": [],
     "calendar.calendar-page.show-layers.one": [
       "count"
     ],
@@ -338,6 +339,7 @@
     "calendar.google.disconnect": [],
     "calendar.google.my-google-calendar": [],
     "calendar.google.reconnect": [],
+    "calendar.schedule.empty": [],
     "calendar.week-card.count.one": [
       "count"
     ],

@@ -1,9 +1,19 @@
 import { describe, expect, it } from "vitest";
 import type { Calendar } from "../../shared/calendar";
-import { toCalendarEntries } from "../../src/features/events/calendar-entries";
-import { dayOfTap, dayParamForTap, dayRows, selectedCalendarDay } from "../../src/features/events/calendar-days";
+import { calendarRange, toCalendarEntries } from "../../src/features/events/calendar-entries";
+import {
+  calendarViewOf,
+  dayOfTap,
+  dayParamForTap,
+  dayRows,
+  monthDays,
+  scheduleDays,
+  selectedCalendarDay,
+} from "../../src/features/events/calendar-days";
+import { maxEntries, monthCellLook, monthCells } from "../../src/features/events/calendar-month";
 
-// The phone month grid's day selection and day panel rows.
+// The phone month grid's day selection and day panel rows (FLOW-820), the
+// Schedule view and the phone's names in month cells (FLOW-821).
 
 const event = (id: string, title: string, start: string, status: "closed" | "negotiation" | "finished" = "closed") => ({
   id,
@@ -118,5 +128,57 @@ describe("a day's rows", () => {
     ]);
     expect(day[0]).toMatchObject({ layer: "google", href: "https://calendar.google.com/a", path: null });
     expect(dayRows(entries, "2026-09-18")).toEqual([]);
+  });
+});
+
+describe("the Schedule view (FLOW-821)", () => {
+  it("reads view=schedule from the address and keeps the other views and older names", () => {
+    expect(calendarViewOf("schedule")).toBe("schedule");
+    expect(calendarViewOf("week")).toBe("week");
+    expect(calendarViewOf("timeGridDay")).toBe("day");
+    expect(calendarViewOf("list")).toBe("month");
+    expect(calendarViewOf(null)).toBe("month");
+  });
+
+  it("shows and steps by month, like Month view (AC2)", () => {
+    const schedule = calendarRange("schedule", "2026-09-17");
+    expect(schedule).toEqual(calendarRange("month", "2026-09-17"));
+    expect(schedule.next).toBe("2026-10-01");
+    expect(schedule.previous).toBe("2026-08-01");
+    expect(monthDays("2026-09-17")).toEqual({ from: "2026-09-01", to: "2026-09-30" });
+    expect(monthDays("2028-02-10")).toEqual({ from: "2028-02-01", to: "2028-02-29" });
+  });
+
+  it("groups the month's entries by day, only days that have any, in time order (AC1)", () => {
+    const entries = toCalendarEntries(calendar, new Set(["tasks"]));
+    const days = scheduleDays(entries, "2026-09-01", "2026-09-30");
+    expect(days.map((day) => day.day)).toEqual(["2026-09-17", "2026-09-18"]);
+    expect(days[0].rows.map((row) => row.title)[0]).toBe("Breakfast meeting with the whole planning committee");
+    expect(days[1].rows.map((row) => [row.title, row.group])).toEqual([["Other day", "confirmed"]]);
+    expect(scheduleDays(entries, "2026-10-01", "2026-10-31")).toEqual([]);
+  });
+});
+
+describe("a phone's month cells (FLOW-821)", () => {
+  it("shows names in cells at least 48px wide on a phone, and dots below (AC3, AC4)", () => {
+    expect(monthCellLook(49, true)).toBe("names");
+    expect(monthCellLook(48, true)).toBe("names");
+    expect(monthCellLook(47.9, true)).toBe("dots");
+    expect(monthCellLook(39, true)).toBe("dots");
+  });
+
+  it("keeps wider screens as they were: chips, and dots below 64px", () => {
+    expect(monthCellLook(160, false)).toBe("chips");
+    expect(monthCellLook(63, false)).toBe("dots");
+    expect(monthCellLook(0, true)).toBe("chips");
+  });
+
+  it("shows two names, then +N, in Month only", () => {
+    // A 346px grid (390px phone): 49px columns.
+    expect(monthCells("month", 346, true)).toEqual({ look: "names", maxEvents: 2 });
+    // A 276px grid (320px phone): dots, as many as fit.
+    expect(monthCells("month", 276, true)).toEqual({ look: "dots", maxEvents: maxEntries("month", 276) });
+    expect(monthCells("month", 1120, false)).toEqual({ look: "chips", maxEvents: maxEntries("month", 1120) });
+    expect(monthCells("week", 346, true)).toEqual({ look: "chips", maxEvents: false });
   });
 });

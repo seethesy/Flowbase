@@ -32,7 +32,9 @@ export function calendarWhen(event: { start: string }): string {
   return `${weekday(event.start.slice(0, 10))}, ${clock(event.start)}`;
 }
 
-export type CalendarView = "month" | "week" | "day";
+// Schedule (FLOW-821) lists the month's entries by day, so it shows, fetches and
+// steps like Month.
+export type CalendarView = "month" | "week" | "day" | "schedule";
 const monthTitle = formatBusinessMonth;
 const shiftMonth = (month: string, by: number) => {
   const [year, number] = month.split("-").map(Number);

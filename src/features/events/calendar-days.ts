@@ -1,6 +1,17 @@
 import type { EventInput } from "@fullcalendar/core";
 import type { CalendarLayer, CalendarStatusGroup } from "../../../shared/calendar";
 import { addLocalDays } from "../../../shared/time";
+import type { CalendarView } from "./calendar-entries";
+
+// The calendar's view from the address (`?view=`). Older links used
+// FullCalendar's view names, or the removed List view; Schedule is the list
+// of the month's entries by day.
+export function calendarViewOf(value: string | null): CalendarView {
+  if (value === "week" || value === "timeGridWeek") return "week";
+  if (value === "day" || value === "timeGridDay") return "day";
+  if (value === "schedule") return "schedule";
+  return "month";
+}
 
 const isDate = (value: string | null | undefined): value is string =>
   typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && addLocalDays(value, 0) === value;
@@ -86,6 +97,24 @@ export function dayRows(entries: readonly EventInput[], day: string): DayRow[] {
     });
   }
   return rows.sort((a, b) => a.sort.localeCompare(b.sort) || a.title.localeCompare(b.title));
+}
+
+// The Schedule view: the days from `from` to `to` that have entries, each
+// with its rows.
+export function scheduleDays(entries: readonly EventInput[], from: string, to: string): { day: string; rows: DayRow[] }[] {
+  const days: { day: string; rows: DayRow[] }[] = [];
+  for (let day = from; day <= to; day = addLocalDays(day, 1)) {
+    const rows = dayRows(entries, day);
+    if (rows.length) days.push({ day, rows });
+  }
+  return days;
+}
+
+// The first and last day of the month holding `date`.
+export function monthDays(date: string): { from: string; to: string } {
+  const [year, month] = date.split("-").map(Number);
+  const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  return { from: `${date.slice(0, 7)}-01`, to: `${date.slice(0, 7)}-${String(last).padStart(2, "0")}` };
 }
 
 // The day cell a tap landed in on the month grid (its `data-date`), if any.
