@@ -143,7 +143,8 @@ async function seedSchedules() {
 }
 
 // FLOW-614: an event opens its page; no panel slides in.
-test("clicking a calendar event opens its page, and Ctrl-click a new tab (FLOW-614 AC1, AC3)", async ({ page }) => {
+test("clicking a calendar event opens its page, and Ctrl-click a new tab (FLOW-614 AC1, AC3)", async ({ page, isMobile }) => {
+  test.skip(isMobile, "On a phone a tap selects the day instead (calendar-phone.spec.ts).");
   await seedSchedules();
   await page.goto("/#/events/overview?date=2026-09-17");
   const chip = page.locator('.fc-daygrid-day[data-date="2026-09-17"] .calendar-event');
@@ -486,7 +487,8 @@ test("ends December 2026 with the week of Jan 2, its event in the grid and the t
 });
 
 // FLOW-437: hovering or tabbing to an entry shows its full name.
-test("hovering or tabbing to a calendar entry shows its full name and time (FLOW-437)", async ({ page }) => {
+test("hovering or tabbing to a calendar entry shows its full name and time (FLOW-437)", async ({ page, isMobile }) => {
+  test.skip(isMobile, "On a phone a tap selects the day instead (calendar-phone.spec.ts).");
   const title = "Anniversary dinner for the whole extended family and friends";
   const long = { ...gala(), id: "e0000000-0000-4000-8000-0000000005f1", title };
   await seedRecords({ clients: [juniper()], events: [long] });

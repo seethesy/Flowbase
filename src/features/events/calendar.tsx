@@ -42,6 +42,9 @@ import { Dropdown } from "../../components/ui/Dropdown";
 import { T, LabelT, Plural } from "../../app/copy";
 import { calendarRange, calendarScrollTime, calendarWhenParts, toCalendarEntries, type CalendarView } from "./calendar-entries";
 import { useMonthCells } from "./calendar-month";
+import { CalendarDayPanel } from "./calendar-day-panel";
+import { DAY_CLOSED, dayOfTap, dayParamForTap, selectedCalendarDay } from "./calendar-days";
+import { usePhone } from "../../components/shared/use-phone";
 import { useEntryTooltip } from "./calendar-tooltip";
 import { weekRange, type WeekRange } from "./calendar-week";
 import { EventTable } from "./event-list";
@@ -189,6 +192,12 @@ export function CalendarPage() {
   const date = /^\d{4}-\d{2}-\d{2}$/.test(params.get("date") ?? "") ? params.get("date")! : today;
   const view = viewOf(params.get("view"));
   const range = calendarRange(view, date);
+  // FLOW-820: on a phone's month grid a tap anywhere in a day cell selects the
+  // day (kept as ?day=) and opens the day panel under the grid; the dots and
+  // "+N" open nothing on their own. Changing month clears it.
+  const phone = usePhone();
+  const dayTaps = phone && view === "month";
+  const selectedDay = selectedCalendarDay({ param: params.get("day"), date, today, grid: range.fetch });
   // Default views (FLOW-66): with no filter in the address, the calendar shows
   // the Admin's default for the viewer's role, else the built-in one, without
   // writing it into the address. Changing any filter then writes
@@ -532,9 +541,9 @@ export function CalendarPage() {
         <LayoutRow rowKey="calendar.toolbar">
         <LayoutItem id="calendar.toolbar.nav" name="Date navigation">
         <div className="calendar-toolbar-nav">
-          <Button variant="outline" size="icon" aria-label={`Previous ${view}`} onClick={() => set({ date: range.previous })}>‹</Button>
-          <Button variant="outline" onClick={() => set({ date: "" })}><T id="calendar.calendar-page.today">Today</T></Button>
-          <Button variant="outline" size="icon" aria-label={`Next ${view}`} onClick={() => set({ date: range.next })}>›</Button>
+          <Button variant="outline" size="icon" aria-label={`Previous ${view}`} onClick={() => set({ date: range.previous, day: "" })}>‹</Button>
+          <Button variant="outline" onClick={() => set({ date: "", day: "" })}><T id="calendar.calendar-page.today">Today</T></Button>
+          <Button variant="outline" size="icon" aria-label={`Next ${view}`} onClick={() => set({ date: range.next, day: "" })}>›</Button>
           <h2>{range.title}</h2>
         </div>
         </LayoutItem>
@@ -559,6 +568,17 @@ export function CalendarPage() {
       <div
         ref={cells.ref}
         className={view === "month" ? `calendar-panel calendar-month${cells.small ? " calendar-month-small" : ""}` : "calendar-panel"}
+        onClickCapture={
+          dayTaps
+            ? (tap) => {
+                const day = dayOfTap(tap.target);
+                if (!day) return;
+                tap.preventDefault();
+                tap.stopPropagation();
+                set({ day: dayParamForTap(day, selectedDay) });
+              }
+            : undefined
+        }
       >
         <FullCalendar
           ref={calendarRef}
@@ -580,8 +600,14 @@ export function CalendarPage() {
           eventDidMount={tooltip.didMount}
           eventWillUnmount={tooltip.willUnmount}
           eventClick={open}
+          dayCellClassNames={(cell: { date: Date }) =>
+            dayTaps && cell.date.toISOString().slice(0, 10) === selectedDay ? ["calendar-day-selected"] : []
+          }
         />
       </div>
+      {dayTaps && selectedDay && (
+        <CalendarDayPanel day={selectedDay} entries={entries} onClose={() => set({ day: DAY_CLOSED })} />
+      )}
       {/* The status legend under the month grid (FLOW-613). */}
       {view === "month" && (
         <p className="calendar-legend" data-testid="calendar-legend">

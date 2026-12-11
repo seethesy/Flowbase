@@ -328,6 +328,12 @@
     ],
     "calendar.calendar-page.today": [],
     "calendar.calendar-page.week": [],
+    "calendar.day-panel.all-day": [],
+    "calendar.day-panel.empty": [],
+    "calendar.day-panel.google": [],
+    "calendar.day-panel.until": [
+      "time"
+    ],
     "calendar.google.connect": [],
     "calendar.google.disconnect": [],
     "calendar.google.my-google-calendar": [],

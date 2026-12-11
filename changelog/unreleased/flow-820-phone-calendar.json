@@ -1,0 +1,3 @@
+[
+  { "kind": "Improved", "text": "On a phone, tapping a day on the events calendar opens that day under the month with its events in full; tap one to open it.", "area": "Events", "link": "/events/overview", "keys": ["FLOW-820"] }
+]
