@@ -1,6 +1,6 @@
 # Changelog entries
 
-Staff read what changed in Help › What's new (FLOW-798). Every PR that changes something a user can see adds **one new file** here, in `changelog/unreleased/`, named after its keys (`flow-123-short-slug.json`). One file per PR means parallel PRs never edit the same lines. The rule, with examples, is in [docs/agents-workflow.md](../docs/agents-workflow.md) §4.3.
+Staff read what changed in Help › What's new. Every PR that changes something a user can see adds **one new file** here, in `changelog/unreleased/`, named after its keys (`flow-123-short-slug.json`). One file per PR means parallel PRs never edit the same lines. The rule, with examples, is in [docs/agents-workflow.md](../docs/agents-workflow.md) §4.3.
 
 A file holds one entry, or a list of entries when a batch PR delivers several visible changes:
 
@@ -20,4 +20,4 @@ The schema is `unreleasedFileSchema` in [shared/changelog.ts](../shared/changelo
 
 A PR that changes nothing a user can see (tests, CI, docs, refactors) adds no file. If it touches `src/` or `worker/routes/`, give it the `no-changelog` label so the check passes.
 
-The Release workflow (GitHub › Actions › Release, FLOW-797) moves every entry here under the new version in [shared/changelog.json](../shared/changelog.json), which the app shows, and deletes these files. Never edit released versions by hand except to fix a typo.
+The Release workflow (GitHub › Actions › Release) moves every entry here under the new version in [shared/changelog.json](../shared/changelog.json), which the app shows, and deletes these files. Never edit released versions by hand except to fix a typo.

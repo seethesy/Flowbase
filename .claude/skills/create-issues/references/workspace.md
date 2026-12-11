@@ -2,7 +2,7 @@
 
 Read from the Linear workspace on 2026-12-11. Lines marked *(inferred)* come from the pattern in recent issues, not from a stated rule; confirm them with the user if they matter to the task. Look values up again before writing, since statuses and labels change.
 
-The developer (Art in chat, Sean in Linear) set the rules under "Flowbase rules" below. They win over SKILL.md and `publishing.md` wherever those differ. `docs/agents-workflow.md` §1 has the workspace, the developer's Linear user id and the history (every FLOW key before FLOW-754 came from Jira with the same key; Jira is a read-only archive, never write to it), and its §3 hard rules apply here too.
+The developer (Art in chat, Sean in Linear) set the rules under "Flowbase rules" below. They win over SKILL.md and `publishing.md` wherever those differ. `docs/agents-workflow.md` §1 has the workspace, the developer's Linear user id and the history (every FLOW key from before the move to Linear came from Jira with the same key; Jira is a read-only archive, never write to it), and its §3 hard rules apply here too.
 
 ## Where issues go
 
@@ -41,7 +41,7 @@ Objective, Requirements, Acceptance Criteria (numbered `AC1:`, `AC2:`, ...), Tec
 - **Verification** names the tests to add (Vitest in `tests/`, Playwright in `tests/e2e/`) and manual checks; it does not restate the CI pipeline. A UI issue includes the 1280×800 editor-open Playwright check with `expectNoCrowding` (`docs/agents-workflow.md` §4.3).
 - **Dependencies** names the prerequisite issue and what it provides, in addition to the native "blocked by" relation.
 - Decisions settled in a question round are cited inline by question number and chosen option, for example "(Q7 A)". Keep doing this so a reader can trace a requirement to the answer behind it.
-- Refer to other issues by identifier (`FLOW-782`); Linear turns them into links.
+- Refer to other issues by identifier (`FLOW-123`); Linear turns them into links.
 - Write in plain product language, using the names people see in the app (README, UI labels, type names).
 - Rules already in `docs/agents-workflow.md` (branches, tests to run, changelog, PR format) are not repeated in issues.
 

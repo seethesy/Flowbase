@@ -19,7 +19,7 @@ Where to look for evidence that a manual step happened, from a cloud session or 
 | --- | --- | --- |
 | Secret scanning, push protection, Dependabot security updates | `gh api repos/seethesy/Flowbase --jq .security_and_analysis` | Dependabot *alerts* endpoint is refused by the cloud proxy |
 | Rulesets | `gh api repos/seethesy/Flowbase/rulesets`, then `.../rulesets/<id>` | Check `target` (`branch` or `tag`) and `conditions.ref_name.include` (`refs/heads/…` vs `refs/tags/…`) |
-| Tags | `gh api repos/seethesy/Flowbase/git/matching-refs/tags/ops` | `ops-v1` should be gone after FLOW-653 |
+| Tags | `gh api repos/seethesy/Flowbase/git/matching-refs/tags/ops` | `ops-v1` should be gone once the ops repo runs pinned commits |
 | What the ops repo runs | `gh api repos/seethesy/flowbase-ops/contents/.github/workflows/<file> --jq .content \| base64 -d \| grep -n "ref:\|secrets\."` | `ref: ops-v1` = old setup; a 40-character SHA = pinned. The secret names it reads show which setup is installed |
 | Ops runs | `gh api "repos/seethesy/flowbase-ops/actions/runs?per_page=10" --jq '.workflow_runs[] \| "\(.name) \(.event) \(.conclusion) \(.created_at)"'` | Ops secret names and values are refused by the cloud proxy: can't read |
 | Ops commits | `gh api "repos/seethesy/flowbase-ops/commits?per_page=8"` | When the workflows were last changed |
@@ -41,7 +41,7 @@ The cloud proxy blocks `acecrm.cloud`; open these in the built-in browser on the
 
 | Page | Shows |
 | --- | --- |
-| `https://acecrm.cloud/api/health` | `database`, `jobs` (FLOW-654 health) |
+| `https://acecrm.cloud/api/health` | `database`, `jobs` (the health check) |
 | `https://acecrm.cloud/api/ingest/website/config` | `enabled:true` and a `siteKey` once both Turnstile secrets are set |
 
 Signed-in screens (for the developer's checks, not for the agent): Settings → **Connections** (`/settings?view=connections`, Admin) shows the System status card (web address, database, background jobs, **Nightly backup**, **Restore check**, **Email**) and each connection (DocuSign, Square, Eventbrite, Bark, Eventective, ZoomInfo, **Gmail lead mailbox**) with its last activity. Initials (top right) → **Manage users** lists Pending invites with **Resend invite**. **Calendar** shows **Connect Google Calendar** only when the calendar secrets exist.

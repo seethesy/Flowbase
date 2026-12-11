@@ -32,6 +32,7 @@
 - Changelog: a user-visible change adds one file in `changelog/unreleased/`; a change to `src/` or `worker/routes/` with nothing visible gets the `no-changelog` label (§4.3).
 - Never merge, and never move a Linear status: merging is the developer's, and the Linear GitHub app moves issues (§2).
 - Partial delivery (§6): one follow-up issue for the undelivered ACs, written with the `create-issues` skill and its `references/workspace.md`, "related" to the original (not "blocks" it); ` → moved to FLOW-n` after each moved AC; name partly delivered issues without a closing word.
+- Docs you change describe the rule in place and cite no FLOW keys (§4.3, "No Linear keys in docs"); keys go in commits, the PR and Linear.
 - After the PR merges or closes, clean up (§4.8).
 
 ## Reporting to the developer
