@@ -123,7 +123,9 @@
 .salespeople-foot { padding: 2px 8px 0; color: var(--muted); font-size: 0.72rem; }
 
 /* The names elsewhere: two bubbles then "+N" (its title lists the rest). */
-.salespeople-names { gap: 4px; }
+/* Its own layout, so a page without the event page's styles (Sales, Clients)
+   keeps the bubbles in line and inside their cell. */
+.salespeople-names { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px; max-width: 100%; }
 .salespeople-names--one-line { flex-wrap: nowrap; }
 .salespeople-more {
   display: inline-flex;

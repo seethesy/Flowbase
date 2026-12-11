@@ -24,14 +24,15 @@ test("FLOW-811 AC1: the Admin sets two salespeople; both show on the client page
   await seedRecords({ clients: [{ ...juniper(), assignedSalespersonId: jamie.id }] });
   await page.goto(`/#/clients/${juniper().id}`);
   const facts = page.locator(".account-info");
-  expect(await chosenSalespeople(facts)).toEqual([jamie.name]);
+  const names = (within: typeof facts) => within.locator(".salespeople-bubble .salespeople-bubble__name");
+  await expect(names(facts)).toHaveText([jamie.name]);
   await pickSalespeople(facts, [jenna.name]);
   await expect.poll(() => clientSalespeople(juniper().id)).toEqual([jamie.id, jenna.id]);
   expect(await chosenSalespeople(facts)).toEqual([jamie.name, jenna.name]);
   await expect(facts.locator(".salespeople-bubble.is-lead")).toContainText(jamie.name);
 
   await page.reload();
-  expect(await chosenSalespeople(page.locator(".account-info"))).toEqual([jamie.name, jenna.name]);
+  await expect(names(page.locator(".account-info"))).toHaveText([jamie.name, jenna.name]);
 
   await page.goto("/#/clients");
   const row = page.getByRole("row", { name: /Juniper & Co\./ });
