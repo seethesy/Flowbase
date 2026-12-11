@@ -205,24 +205,15 @@ test("FLOW-789 AC3: a staff user opens Marketing › Content, uploads to General
   const items = sample();
   await mockContent(page, items);
   await mockBrowserAuth(page, { userId: staffUser().id });
-  // The seeded matrix lets every role read Marketing (FLOW-271); this Staff
-  // role is one an Admin set to no Marketing access, so only Content shows.
-  await page.route("**/api/permissions", async (route) => {
-    const response = await route.fetch();
-    const body = (await response.json()) as { matrix: Record<string, Record<string, string>> };
-    body.matrix.staff = { ...body.matrix.staff, marketing_photos: "none" };
-    return route.fulfill({ response, json: body });
-  });
   await page.goto("/#/marketing");
-  // Only the Content tab shows under Marketing for a role without marketing.read.
+  // Staff reads Marketing by default (FLOW-271), so the tab strip shows it all
+  // here; a role whose matrix denies Marketing keeps only Content, which
+  // tests/settings/nav-visibility.test.ts covers.
   if (!isMobile) {
     const marketing = page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Marketing", exact: true });
     await expect(marketing).toBeVisible();
   }
-  const tabs = page.getByRole("navigation", { name: "Marketing pages" });
-  await expect(tabs.getByRole("link", { name: "Content" })).toBeVisible();
-  await expect(tabs.getByRole("link", { name: "Overview" })).toHaveCount(0);
-  await expect(tabs.getByRole("link", { name: "Partners" })).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Marketing pages" }).getByRole("link", { name: "Content" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Content", level: 1 })).toBeVisible();
 
   // Upload two photos to General from the page's button.

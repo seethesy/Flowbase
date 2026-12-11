@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import * as RadixDialog from "@radix-ui/react-dialog";
 import { Link, useSearchParams } from "react-router-dom";
 import { clsx } from "clsx";
@@ -180,11 +180,20 @@ export function ContentLibraryPage() {
   const step = (by: 1 | -1) => {
     if (shown.length) setOpenId(shown[(index + by + shown.length) % shown.length].id);
   };
-  const onLightboxKey = (event: KeyboardEvent<HTMLDivElement>) => {
-    if ((event.target as HTMLElement).closest("input, textarea, video, [role='combobox'], [role='listbox']")) return;
-    if (event.key === "ArrowRight") { event.preventDefault(); step(1); }
-    else if (event.key === "ArrowLeft") { event.preventDefault(); step(-1); }
-  };
+  // Arrow keys move between items while the lightbox is open. On the window,
+  // not the dialog: a button that turns disabled while busy (Download, Mark)
+  // drops focus to the body, and the keys must keep working.
+  useEffect(() => {
+    if (!current || moving) return;
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      const target = event.target instanceof HTMLElement ? event.target : null;
+      if (target?.closest("input, textarea, video, [role='combobox'], [role='listbox']")) return;
+      if (event.key === "ArrowRight") { event.preventDefault(); step(1); }
+      else if (event.key === "ArrowLeft") { event.preventDefault(); step(-1); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
 
   const title = album ? albumLabel(album) : <T id="content.page.title">Content</T>;
   const inAlbum = Boolean(albumId);
@@ -333,7 +342,7 @@ export function ContentLibraryPage() {
         <RadixDialog.Portal>
           <RadixDialog.Overlay className="dialog-overlay" />
           {current && (
-            <RadixDialog.Content className="content-lightbox" aria-describedby={undefined} onKeyDown={onLightboxKey}>
+            <RadixDialog.Content className="content-lightbox" aria-describedby={undefined}>
               <div className="content-lightbox__stage">
                 <Button variant="outline" aria-label="Previous item" onClick={() => step(-1)}><ChevronLeft size={18} /></Button>
                 {!current.urls ? <p><T id="content.lightbox.unavailable">This file can't be shown right now.</T></p>
