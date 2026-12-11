@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { usePermissions } from "../../app/permissions";
@@ -163,12 +163,6 @@ export function ReportsOverview() {
 // shows on that tab only, and each starts with the shared Notes card (A2),
 // its own text per tab. The tabs need marketing.read.
 const marketingEyebrow = <T id="heading-overview.marketing.eyebrow">Marketing</T>;
-
-// FLOW-779: a new tab says what it will hold until its own issue fills it. Not
-// a block: it shows only while the page has no saved layout.
-function ComingHere({ children }: { children: ReactNode }) {
-  return <p className="marketing-coming">{children}</p>;
-}
 
 export function MarketingSocials() {
   return (
