@@ -2,7 +2,10 @@ import { test, expect, mockBrowserAuth } from "../auth-fixture";
 import * as s from "../../../worker/db/schema";
 import { seedUsers } from "../../../worker/db/seed";
 import { emptyLayout, type LayoutDoc } from "../../../shared/layout";
+import { noteFromText } from "../../../shared/notes";
 import { browserDb } from "../database";
+import { startEditing } from "../live-edit";
+import { expectNoCrowding } from "../no-crowding";
 
 // Notes docs (FLOW-355/356): the Notes tab on Staffing, Marketing and
 // Documents, the pinned Notes cards, and a live-edit Note edited in normal
@@ -93,4 +96,71 @@ test("a Note the Admin let Marketing edit is edited in normal mode, autosaved an
   await expect(page.getByRole("status").filter({ hasText: "Saved at" })).toBeVisible();
   await page.reload();
   await expect(page.getByRole("textbox", { name: "Socials plan" })).toContainText("Post on Fridays and Tuesdays.");
+});
+
+// Note History (FLOW-812): a note with an earlier version in its audit log, as
+// saved before History existed (AC5).
+async function noteWithHistory(editRoles: string[] | null) {
+  const id = crypto.randomUUID();
+  const author = seedUsers.find((user) => user.role === "sales_manager")!;
+  const hour = 60 * 60_000;
+  await browserDb(async (db) => {
+    await db.insert(s.notesDocs).values({ id, title: "Opening checklist", content: noteFromText("Unlock the side door"), editRoles, createdBy: author.id, updatedBy: author.id });
+    await db.insert(s.auditLog).values([
+      { entityType: "notes_doc", entityId: id, action: "create", changes: { content: { before: null, after: noteFromText("Unlock the front door") } }, createdBy: author.id, createdAt: new Date(Date.now() - 3 * hour) },
+      { entityType: "notes_doc", entityId: id, action: "update", changes: { content: { before: noteFromText("Unlock the front door"), after: noteFromText("Unlock the side door") } }, createdBy: author.id, createdAt: new Date(Date.now() - hour) },
+    ]);
+  });
+  return id;
+}
+
+test("a note's History views an older version and restores it, and the restore can be undone (FLOW-812 AC2, AC3, AC5)", async ({ page, isMobile }) => {
+  test.skip(isMobile, "One viewport is enough.");
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const id = await noteWithHistory(null);
+  await page.goto(`/#/notes/${id}`);
+  const history = page.locator('[data-block-id="history"]');
+  const entries = history.getByRole("list", { name: "Versions" }).getByRole("listitem");
+  await expect(entries).toHaveCount(2);
+  await expect(entries.first()).toContainText("Edited the body");
+  await expect(entries.first()).toContainText("Current");
+  await expect(entries.nth(1)).toContainText("Created the note");
+  await entries.nth(1).getByRole("button", { name: "View" }).click();
+  const view = page.getByRole("dialog", { name: /^Version from/ });
+  await expect(view.locator(".note-doc-view")).toHaveText("Unlock the front door");
+  await view.getByRole("button", { name: "Restore", exact: true }).click();
+  await expect(view).toHaveCount(0);
+  const body = page.getByRole("textbox", { name: "Opening checklist" });
+  await expect(body).toHaveText("Unlock the front door");
+  await expect(entries).toHaveCount(3);
+  await expect(entries.first()).toContainText("Restored a version from");
+  // Restoring the entry before it brings the newer text back.
+  await entries.nth(1).getByRole("button", { name: "Restore", exact: true }).click();
+  await expect(body).toHaveText("Unlock the side door");
+  await expect(entries).toHaveCount(4);
+  // 1280×800 with the editor open: the History card's rows don't crowd.
+  await startEditing(page);
+  await expectNoCrowding(history.locator(".version-history__entry").first());
+});
+
+test("someone who reads a note opens its History from the Notes tab and views versions, with no Restore (FLOW-812 AC4)", async ({ page, isMobile }) => {
+  test.skip(isMobile, "One viewport is enough.");
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await noteWithHistory(["admin"]);
+  const marketer = seedUsers.find((user) => user.role === "marketing")!;
+  await mockBrowserAuth(page, { userId: marketer.id });
+  await page.goto("/#/marketing/notes");
+  const row = page.getByRole("list", { name: "Notes" }).getByRole("listitem").filter({ hasText: "Opening checklist" });
+  await expect(row.getByRole("button", { name: "Rename" })).toHaveCount(0);
+  await row.getByRole("button", { name: "History" }).click();
+  const dialog = page.getByRole("dialog", { name: "History: Opening checklist" });
+  const entries = dialog.getByRole("listitem");
+  await expect(entries).toHaveCount(2);
+  await expect(dialog.getByRole("button", { name: "View" })).toHaveCount(2);
+  await expect(dialog.getByRole("button", { name: "Restore", exact: true })).toHaveCount(0);
+  await expectNoCrowding(entries.first());
+  await entries.nth(1).getByRole("button", { name: "View" }).click();
+  const view = page.getByRole("dialog", { name: /^Version from/ });
+  await expect(view.locator(".note-doc-view")).toHaveText("Unlock the front door");
+  await expect(view.getByRole("button", { name: "Restore", exact: true })).toHaveCount(0);
 });

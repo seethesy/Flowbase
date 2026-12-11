@@ -5078,6 +5078,15 @@ button.layout-box-remove { color: var(--info); }
 .note-doc-stale { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 6px; background: var(--soft); }
 .note-doc-stale p { margin: 0; flex-basis: 100%; }
 .note-doc-page { display: grid; gap: 12px; }
+/* Note History (FLOW-812/813): saved versions, grouped by person and sitting. */
+.note-doc-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
+.version-history { display: grid; gap: 8px; }
+.version-history__list { list-style: none; margin: 0; padding: 0; display: grid; }
+.version-history__entry { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; padding: 8px 0; border-bottom: var(--hairline); }
+.version-history__entry:last-child { border-bottom: 0; }
+.version-history__text { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; min-width: 0; }
+.version-history__text small { flex-basis: 100%; }
+.version-history__actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .layout-note-settings { display: grid; gap: 8px; margin-top: 8px; }
 .layout-note-roles { display: flex; flex-wrap: wrap; gap: 6px 14px; border: 0; padding: 0; margin: 0; }
 .layout-note-roles legend { font-weight: 600; margin-bottom: 4px; }
