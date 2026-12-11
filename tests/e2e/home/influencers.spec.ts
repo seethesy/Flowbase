@@ -197,7 +197,8 @@ test("FLOW-809 AC1-AC3: Email on the influencer page offers Influencers template
   const preview = card.getByRole("region", { name: "Preview" });
   await expect(preview).toContainText("Hi Sunny Eats,");
   await expect(preview).toContainText("@sunny.eats");
-  await expect(preview.locator("mark.email-missing", { hasText: "[Event name]" })).toBeVisible();
+  // The subject and the body both name the event, so both are marked.
+  await expect(preview.locator("mark.email-missing", { hasText: "[Event name]" })).toHaveCount(2);
   await card.getByRole("button", { name: "Open in Gmail" }).click();
   const [opened] = await page.evaluate(() => (window as unknown as { opened: string[] }).opened);
   expect(new URL(opened).searchParams.get("body")).toContain("Hi Sunny Eats,");
