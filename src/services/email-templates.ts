@@ -1,9 +1,9 @@
 import { z } from "zod";
-import { communicationSchema } from "../../shared/communications";
 import {
   emailFillSchema,
   emailTemplateSchema,
   type EmailAudience,
+  type EmailTarget,
   type EmailTemplateInput,
 } from "../../shared/email-templates";
 import { request, requestOrNone } from "./core";
@@ -16,6 +16,10 @@ export const emailTemplatesApi = {
   create: (input: EmailTemplateInput) => request(emailTemplateSchema, path(), "POST", input),
   update: (id: string, input: EmailTemplateInput) => request(emailTemplateSchema, path(id), "PUT", input),
   archive: (id: string) => requestOrNone(z.null(), path(id, "archive"), "POST", {}),
-  fill: (eventId: string) => request(emailFillSchema, `/api/email-templates/fill?eventId=${encodeURIComponent(eventId)}`),
-  used: (id: string, eventId: string) => request(communicationSchema, path(id, "used"), "POST", { eventId }),
+  fill: (target: EmailTarget) => request(emailFillSchema, target.influencerId
+    ? `/api/email-templates/fill?influencerId=${encodeURIComponent(target.influencerId)}`
+    : `/api/email-templates/fill?eventId=${encodeURIComponent(target.eventId ?? "")}`),
+  // An event's draft comes back as the communication logged; an influencer's as
+  // the activity entry (FLOW-809).
+  used: (id: string, target: EmailTarget) => request(z.unknown(), path(id, "used"), "POST", target),
 };

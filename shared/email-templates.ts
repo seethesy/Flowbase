@@ -69,17 +69,26 @@ export const emailTemplateSchema = z.object({
 });
 export type EmailTemplate = z.infer<typeof emailTemplateSchema>;
 
-// What an event fills in (GET /api/email-templates/fill?eventId=): the client's
-// email when the viewer may see contact details, and each field's value, ""
-// when there is none.
+// What an event (GET /api/email-templates/fill?eventId=) or an influencer
+// (?influencerId=, FLOW-809) fills in: the recipient's email when the viewer
+// may see contact details, and each field's value, "" when there is none.
 export const emailFillSchema = z.object({
   to: z.string(),
   values: z.record(z.string(), z.string()),
 });
 export type EmailFill = z.infer<typeof emailFillSchema>;
 
-// POST /api/email-templates/<id>/used: the event's activity notes the draft.
-export const emailUsedSchema = z.object({ eventId: id });
+// POST /api/email-templates/<id>/used: the event's communication log, or the
+// influencer's activity (FLOW-809), notes the draft. One of the two.
+export const emailUsedSchema = z.union([
+  z.object({ eventId: id }),
+  z.object({ influencerId: id }),
+]);
+export type EmailUsed = z.infer<typeof emailUsedSchema>;
+// Where an email is drafted from: an event (Clients templates) or an
+// influencer (Influencers templates).
+export type EmailTarget = { eventId: string; influencerId?: undefined } | { influencerId: string; eventId?: undefined };
+export const emailAudienceOf = (target: EmailTarget): EmailAudience => (target.influencerId ? "influencers" : "clients");
 
 // ---- Filling ------------------------------------------------------------------
 

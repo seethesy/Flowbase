@@ -67,6 +67,8 @@ export const leadFields: SourceDef = {
       sortable: true,
     },
     { key: "source", label: "Source", type: "text", editable: true, sortable: true, filterable: true },
+    // FLOW-783: the person's handle on a social source.
+    { key: "socialHandle", label: "Handle", type: "text", editable: true, sortable: true },
     {
       key: "channel",
       label: "Channel",

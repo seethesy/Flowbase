@@ -56,6 +56,7 @@ import { QuickClient } from "./quick-client";
 import { confirmArchive, confirmClientEvent, confirmInternalSwitch } from "./record-confirm";
 import { usePermissions } from "../../app/permissions";
 import { CanvaDesignsCard, useCanvaDesigns } from "../home/marketing-cards";
+import { EventInfluencersCard } from "./event-influencers";
 import { can as roleCan, eventScope } from "../../../shared/policy";
 import { staffApi } from "../../services/staff";
 import { eventStaffApi } from "../../services/event-staff";
@@ -749,10 +750,10 @@ export function EventDetail() {
       <RecordPageLayout pageKey="events.detail">
       <PageGrid
         pageKey="events.detail"
-        columns={{ columns: [["event-details", "proposal", "kitchen-menu", "drinks", "production", "payments"], ["client", "event-notes", "venue", "canva-designs", "staff", "rental-pull-list", "bar-pull-list", "misc-pull-list"]], above: ["at-a-glance"], weights: [2, 1] }}
+        columns={{ columns: [["event-details", "proposal", "kitchen-menu", "drinks", "production", "payments"], ["client", "event-notes", "venue", "canva-designs", "influencers", "staff", "rental-pull-list", "bar-pull-list", "misc-pull-list"]], above: ["at-a-glance"], weights: [2, 1] }}
         record={{ source: "events", id: e.id, row: e as unknown as Record<string, unknown> }}
         // The hub's sections, as block ids (FLOW-277 key manifest).
-        blockIds={["at-a-glance", "venue", "event-details", "event-notes", "client", "proposal", "payments", "rental-pull-list", "bar-pull-list", "misc-pull-list", "kitchen-menu", "drinks", "production", "staff", "canva-designs"]}
+        blockIds={["at-a-glance", "venue", "event-details", "event-notes", "client", "proposal", "payments", "rental-pull-list", "bar-pull-list", "misc-pull-list", "kitchen-menu", "drinks", "production", "staff", "canva-designs", "influencers"]}
         hiddenHere={hiddenHere}
         onVisibleIds={setVisibleIds}
       >
@@ -762,6 +763,8 @@ export function EventDetail() {
           <p>{e.address || notSet}</p>
         </Section></FoldableSections></Block>}
         {Boolean(designs.data?.length) && <Block id="canva-designs" name="Canva designs" h={4}><CanvaDesignsCard eventId={e.id} /></Block>}
+        {/* FLOW-784: who was tagged on this event; Marketing readers see it, writers tag. */}
+        {can("marketing.read") && <Block id="influencers" name="Influencers" h={6}><EventInfluencersCard eventId={e.id} /></Block>}
         {sections.filter((section) => ["details", "client", "proposal", "payments", "pull_list", "kitchen_menu", "production", "staff"].includes(section)).flatMap((section) => section === "details"
           ? detailBlocks.map((block) => (
             <Block key={block.id} id={block.id} name={block.name} h={block.h}>

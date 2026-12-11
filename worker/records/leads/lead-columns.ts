@@ -30,6 +30,8 @@ export const leadColumns = {
   notes: events.notes,
   budget: events.budget,
   message: events.message,
+  // FLOW-783: their social handle.
+  socialHandle: events.socialHandle,
   rawPayload: events.rawPayload,
   status: events.status,
   lostReason: events.lostReason,

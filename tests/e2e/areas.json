@@ -328,6 +328,8 @@
         "shared/area-notes.ts",
         "src/services/area-notes.ts",
         "src/services/marketing.ts",
+        "src/services/influencers.ts",
+        "shared/influencers.ts",
         "shared/marketing.ts"
       ],
       "specs": [

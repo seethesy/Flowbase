@@ -1,14 +1,16 @@
 import { Hono } from "hono";
 import { emailAudienceSchema, emailTemplateInputSchema, emailUsedSchema } from "../../../shared/email-templates";
 import { id as uuid } from "../../../shared/schema-primitives";
-import { requireActor, requireAnyPermission, requirePermission, type ResolveActor } from "../../auth";
+import { requireActor, requireAnyPermission, type ResolveActor } from "../../auth";
 import { ApiError, idParam, parseBody, queryParam, recordRunner, type AppContext, type AppEnv, type RunWithDb } from "../../hono";
 import {
   archiveEmailTemplate,
   createEmailTemplate,
   emailFillForEvent,
+  emailFillForInfluencer,
   listEmailTemplates,
   noteEmailDrafted,
+  noteInfluencerEmailDrafted,
   updateEmailTemplate,
 } from "../../records/settings/email-templates";
 
@@ -31,7 +33,15 @@ export function emailTemplateRoutes(options: { withDb?: RunWithDb; resolveActor?
     if (audience && !audience.success) throw new ApiError(400, "INVALID_REQUEST", "Unknown audience.");
     return c.json(await record(c, (db, actor) => listEmailTemplates(db, actor, audience?.data)));
   });
-  routes.get("/fill", requirePermission("clients.read"), async (c) => {
+  // ?eventId= fills a Clients template; ?influencerId= an Influencers one
+  // (FLOW-809). The record functions check the audience's own permission.
+  routes.get("/fill", reader, async (c) => {
+    const influencerId = c.req.query("influencerId");
+    if (influencerId !== undefined) {
+      const id = uuid.safeParse(influencerId);
+      if (!id.success) throw new ApiError(400, "INVALID_REQUEST", "Invalid influencer id.");
+      return c.json(await record(c, (db, actor) => emailFillForInfluencer(db, actor, id.data)));
+    }
     const eventId = uuid.safeParse(c.req.query("eventId"));
     if (!eventId.success) throw new ApiError(400, "INVALID_REQUEST", "Invalid event id.");
     return c.json(await record(c, (db, actor) => emailFillForEvent(db, actor, eventId.data)));
@@ -50,10 +60,13 @@ export function emailTemplateRoutes(options: { withDb?: RunWithDb; resolveActor?
     await record(c, (db, actor) => archiveEmailTemplate(db, actor, id));
     return c.body(null, 204);
   });
-  routes.post("/:id/used", requirePermission("clients.write"), async (c) => {
+  routes.post("/:id/used", requireAnyPermission("clients.write", "marketing.read"), async (c) => {
     const id = templateId(c);
-    const { eventId } = await parseBody(c, emailUsedSchema);
-    return c.json(await record(c, (db, actor) => noteEmailDrafted(db, actor, id, eventId)), 201);
+    const used = await parseBody(c, emailUsedSchema);
+    if ("influencerId" in used) {
+      return c.json(await record(c, (db, actor) => noteInfluencerEmailDrafted(db, actor, id, used.influencerId)), 201);
+    }
+    return c.json(await record(c, (db, actor) => noteEmailDrafted(db, actor, id, used.eventId)), 201);
   });
   return routes;
 }

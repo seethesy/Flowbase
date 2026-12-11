@@ -33,7 +33,17 @@ export const defaultLeadSources = [
   "Walk-in",
   "Email inquiry",
   "Other",
+  // FLOW-783: leads that come in through social media (Social leads on
+  // Marketing › Influencers). Migration 0183 adds them to a saved list.
+  "Instagram",
+  "Facebook",
+  "TikTok",
+  "LinkedIn",
 ] as const;
+export const socialLeadSources = ["Instagram", "Facebook", "TikTok", "LinkedIn"] as const;
+export type SocialLeadSource = (typeof socialLeadSources)[number];
+// FLOW-783: a lead's social handle ("@name"), kept bare of the "@".
+export const SOCIAL_HANDLE_MAX = 120;
 
 // A lead is an Events record (FLOW-375): its status is the record's status.
 export const leadStatusSchema = eventStatusSchema;
@@ -142,6 +152,9 @@ export const leadIntakeSchema = z.object({
   // is given.
   budgetCents: z.number().int().min(0).max(1_000_000_000).nullable().optional(),
   message: text(10_000).default(""),
+  // FLOW-783: their social handle, for a lead from Instagram, Facebook, TikTok
+  // or LinkedIn.
+  socialHandle: text(SOCIAL_HANDLE_MAX).default(""),
   rawPayload: z.unknown().optional(),
   // FLOW-625: sent by the one-time import of past lead emails. A new lead whose
   // event date has passed arrives Lost with pastImportLostReason; one with a
@@ -250,6 +263,8 @@ export const leadSchema = z.object({
   // FLOW-435: text as typed; "" when none.
   budget: z.string(),
   message: z.string(),
+  // FLOW-783: "" when none.
+  socialHandle: z.string(),
   status: leadStatusSchema,
   eventName: z.string().optional(),
   latestEvent: z.object({ id, title: z.string(), startsAt: timestamp }).nullable().optional(),
@@ -319,6 +334,7 @@ export const leadManualSchema = leadIntakeSchema
     notes: true,
     budget: true,
     message: true,
+    socialHandle: true,
   })
   .extend({
     name: text(200).min(1, "Name is required."),
@@ -357,6 +373,7 @@ export const leadUpdateSchema = z.object({
   // Financials: only someone who may see the lead's budget may set it.
   budget: text(BUDGET_MAX).optional(),
   message: text(10_000).optional(),
+  socialHandle: text(SOCIAL_HANDLE_MAX).optional(),
   source: z.string().trim().min(1, "Source is required.").max(100).optional(),
   channel: leadChannelSchema.optional(),
   receivedAt: timestamp.optional(),

@@ -31,6 +31,14 @@ const owns: Record<string, Link[]> = {
     ].map((table) => ({ table, column: "event_id" })),
     { table: "lead_duplicates", column: "lead_id" },
     { table: "communications", column: "lead_id" },
+    // FLOW-784: the event's influencer tags, and their posts with them.
+    { table: "event_influencers", column: "event_id" },
+  ],
+  event_influencers: [{ table: "influencer_posts", column: "event_influencer_id" }],
+  influencers: [
+    { table: "influencer_channels", column: "influencer_id" },
+    { table: "event_influencers", column: "influencer_id" },
+    { table: "influencer_activity", column: "influencer_id" },
   ],
   event_shifts: [{ table: "event_staff_slots", column: "shift_id" }],
   pull_lists: [{ table: "pull_list_lines", column: "pull_list_id" }],

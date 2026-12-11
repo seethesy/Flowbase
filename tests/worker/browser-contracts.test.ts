@@ -1,7 +1,16 @@
 import { expect, it } from "vitest";
+import type { z } from "zod";
 import { areaNoteSchema } from "../../shared/area-notes";
 import { guideSchema, guideSummarySchema } from "../../shared/help-guides";
 import { canvaDesignListSchema, canvaDesignSchema, socialLinksSchema } from "../../shared/marketing";
+import {
+  eventInfluencerListSchema,
+  influencerActivityListSchema,
+  influencerEventListSchema,
+  influencerListSchema,
+  influencerSchema,
+  socialLeadListSchema,
+} from "../../shared/influencers";
 import { responseSchema } from "../e2e/response-contracts";
 import { juniper } from "../e2e/fixtures";
 import { productionListSchema, productionOverviewSchema } from "../../shared/production";
@@ -65,6 +74,23 @@ it("maps Marketing's social links and Canva designs to their contracts (FLOW-780
   expect(responseSchema(`/api/marketing/designs/${id}/archive`, "POST", 200).parse({ id })).toEqual({ id });
 });
 
+it("maps the influencers, event tags and social leads to their contracts (FLOW-782/783/784/809)", () => {
+  const id = "f0000000-0000-4000-8000-000000000001";
+  expect(responseSchema("/api/influencers", "GET", 200)).toBe(influencerListSchema);
+  expect(responseSchema("/api/influencers", "POST", 201)).toBe(influencerSchema);
+  expect(responseSchema(`/api/influencers/${id}`, "GET", 200)).toBe(influencerSchema);
+  expect(responseSchema(`/api/influencers/${id}`, "PATCH", 200)).toBe(influencerSchema);
+  expect(responseSchema(`/api/influencers/${id}/favorite`, "POST", 200)).toBe(influencerSchema);
+  expect(responseSchema(`/api/influencers/${id}/archive`, "POST", 200).parse({ id })).toEqual({ id });
+  expect(responseSchema(`/api/influencers/${id}/events`, "GET", 200)).toBe(influencerEventListSchema);
+  expect(responseSchema(`/api/influencers/${id}/activity`, "GET", 200)).toBe(influencerActivityListSchema);
+  expect(responseSchema(`/api/events/${id}/influencers`, "GET", 200)).toBe(eventInfluencerListSchema);
+  expect(responseSchema(`/api/events/${id}/influencers`, "POST", 201)).toBe(eventInfluencerListSchema);
+  expect(responseSchema(`/api/events/${id}/influencers/${id}`, "PATCH", 200)).toBe(eventInfluencerListSchema);
+  expect(responseSchema(`/api/events/${id}/influencers/${id}/posts`, "POST", 201)).toBe(eventInfluencerListSchema);
+  expect(responseSchema("/api/marketing/social-leads", "GET", 200)).toBe(socialLeadListSchema);
+});
+
 it("maps the skills responses to their shared contracts (FLOW-805/806)", () => {
   const someId = "e0000000-0000-4000-8000-000000000001";
   expect(responseSchema("/api/skills", "GET", 200)).toBe(skillCatalogSchema);
@@ -88,5 +114,7 @@ it("maps the email template responses to their shared contracts (FLOW-807)", asy
   expect(responseSchema("/api/email-templates", "POST", 201)).toBe(emailTemplateSchema);
   expect(responseSchema(`/api/email-templates/${templateId}`, "PUT", 200)).toBe(emailTemplateSchema);
   expect(responseSchema("/api/email-templates/fill", "GET", 200)).toBe(emailFillSchema);
-  expect(responseSchema(`/api/email-templates/${templateId}/used`, "POST", 201)).toBe(communicationSchema);
+  // FLOW-809: an event's draft answers the communication, an influencer's the activity entry.
+  const used = responseSchema(`/api/email-templates/${templateId}/used`, "POST", 201) as z.ZodUnion<[z.ZodTypeAny, z.ZodTypeAny]>;
+  expect(used.options).toContain(communicationSchema);
 });

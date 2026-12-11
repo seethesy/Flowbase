@@ -99,6 +99,9 @@ export const events = pgTable(
     // Closing (optional). Pre-selects the method when a payment is recorded.
     paymentMethod: text("payment_method", { enum: paymentMethods }),
     message: text("message").notNull().default(""),
+    // FLOW-783: the lead's social handle (bare, no "@") for a lead from
+    // Instagram, Facebook, TikTok or LinkedIn; "" otherwise.
+    socialHandle: text("social_handle").notNull().default(""),
     rawPayload: jsonb("raw_payload"),
     lostReason: text("lost_reason").notNull().default(""),
     firstRespondedAt: timestamptz("first_responded_at"),

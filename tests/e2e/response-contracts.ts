@@ -155,6 +155,15 @@ import { roleHolderSchema, roleInfoSchema } from "../../shared/access";
 import { areaNoteSchema } from "../../shared/area-notes";
 import { guideSchema, guideSummarySchema } from "../../shared/help-guides";
 import { canvaDesignListSchema, canvaDesignSchema, socialLinksSchema } from "../../shared/marketing";
+import {
+  eventInfluencerListSchema,
+  influencerActivityListSchema,
+  influencerActivitySchema,
+  influencerEventListSchema,
+  influencerListSchema,
+  influencerSchema,
+  socialLeadListSchema,
+} from "../../shared/influencers";
 
 export function responseSchema(
   path: string,
@@ -339,6 +348,8 @@ export function responseSchema(
     if (["roster", "shifts", "slots", "staffing"].includes(action)) return eventRosterSchema;
     // Timeline (FLOW-126) and payments (FLOW-131): whole-page answers.
     if (action === "timeline") return eventTimelineSchema;
+    // FLOW-784: the event's tagged influencers, whole list on every change.
+    if (action === "influencers") return eventInfluencerListSchema;
     if (action === "payments") return eventPaymentsSchema;
     if (action === "rental-requests") return rentalRequestSchema.array();
     // Preparation progress (FLOW-606: retry a failed step), pull list and kitchen menu
@@ -534,6 +545,8 @@ export function responseSchema(
   // Marketing's social links (FLOW-780) and Canva designs (FLOW-781).
   if (resource === "marketing") {
     if (id === "socials") return socialLinksSchema;
+    // FLOW-783: the Social leads view.
+    if (id === "social-leads") return socialLeadListSchema;
     const [, , , , , designAction] = path.split("/");
     if (designAction === "archive" || designAction === "restore") return z.object({ id: z.string().uuid() });
     return method === "GET" ? canvaDesignListSchema : canvaDesignSchema;
@@ -554,10 +567,17 @@ export function responseSchema(
     return !id && method === "GET" ? invoiceSchema.array() : invoiceSchema;
   }
   if (resource === "document-templates") return !id && method === "GET" ? templateSummarySchema.array() : documentTemplateSchema;
-  // Email templates and drafting from an event (FLOW-807).
+  // Influencers (FLOW-782), their events and activity (FLOW-784/809).
+  if (resource === "influencers") {
+    if (action === "archive" || action === "restore") return z.object({ id: z.string().uuid() });
+    if (action === "events") return influencerEventListSchema;
+    if (action === "activity") return influencerActivityListSchema;
+    return !id && method === "GET" ? influencerListSchema : influencerSchema;
+  }
+  // Email templates and drafting from an event or an influencer (FLOW-807/809).
   if (resource === "email-templates") {
     if (id === "fill") return emailFillSchema;
-    if (action === "used") return communicationSchema;
+    if (action === "used") return z.union([communicationSchema, influencerActivitySchema]);
     return !id && method === "GET" ? emailTemplateSchema.array() : emailTemplateSchema;
   }
   throw new Error(`Missing shared response contract for ${method} ${path}`);

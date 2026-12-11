@@ -26,6 +26,7 @@ const audited = [
   "eventType",
   "budget",
   "message",
+  "socialHandle",
   "status",
   "lostReason",
   "firstRespondedAt",

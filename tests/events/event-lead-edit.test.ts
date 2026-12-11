@@ -12,6 +12,7 @@ const lead: Lead = {
   source: "Bark",
   sourceLeadId: "bark-1001",
   sourceLeadUrl: "https://bark.example/leads/1001",
+  socialHandle: "",
   purchased: true,
   name: "Maya Ortiz",
   email: "maya@example.com",

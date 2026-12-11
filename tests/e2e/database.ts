@@ -269,6 +269,7 @@ export async function seedLeads(
         eventType: row.eventType,
         budget: row.budget,
         message: row.message,
+        socialHandle: row.socialHandle ?? "",
         status: row.status,
         lostReason: row.lostReason,
         firstRespondedAt: row.firstRespondedAt

@@ -105,7 +105,11 @@ export type AuditEntity =
   | "truck"
   | "truck_assignment"
   // Marketing's Canva design links (FLOW-781).
-  | "canva_design";
+  | "canva_design"
+  // Influencers (FLOW-782), their event tags and posts (FLOW-784).
+  | "influencer"
+  | "event_influencer"
+  | "influencer_post";
 export type HistoryEntry = {
   id: string;
   action: "create" | "update" | "archive" | "restore";

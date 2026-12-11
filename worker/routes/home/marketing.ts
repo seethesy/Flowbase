@@ -5,6 +5,7 @@ import { id as uuid } from "../../../shared/schema-primitives";
 import { ApiError, archiveRoutes, idParam, notFound, parseBody, queryParam, recordRunner, type AppEnv, type RunWithDb } from "../../hono";
 import { createCanvaDesign, listCanvaDesigns, setCanvaDesignArchived, updateCanvaDesign } from "../../records/home/canva-designs";
 import { getSocialLinks, saveSocialLinks } from "../../records/home/marketing-socials";
+import { listSocialLeads } from "../../records/home/influencers";
 
 // Marketing's own records (E19): the social channel links (FLOW-780) and the
 // Canva design links (FLOW-781). marketing.read reads them; marketing.write
@@ -20,6 +21,12 @@ export function marketingRoutes(options: { withDb?: RunWithDb; resolveActor?: Re
     const input = await parseBody(c, socialLinksInputSchema);
     return c.json(await record(c, (db, actor) => saveSocialLinks(db, actor, input)));
   });
+
+  // Social leads (FLOW-783): leads whose source is a social channel, shown on
+  // the Influencers tab. Marketing roles see them all; lead-scoped roles see
+  // the leads they may see anyway.
+  routes.get("/social-leads", requirePermission("marketing.read"), async (c) =>
+    c.json(await record(c, (db, actor) => listSocialLeads(db, actor))));
 
   // ?tab=<Marketing tab> or ?eventId=<event>: one of the two.
   routes.get("/designs", requirePermission("marketing.read"), async (c) => {
