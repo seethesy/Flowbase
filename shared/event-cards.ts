@@ -16,6 +16,7 @@ export const eventCardGroups = [
   "Inventory",
   "Pull lists",
   "Operations",
+  "Marketing",
   "Files & history",
 ] as const;
 export type EventCardGroup = (typeof eventCardGroups)[number];
@@ -26,6 +27,9 @@ export type EventCard = { id: string; name: string; group: EventCardGroup };
 export const eventCards: readonly EventCard[] = [
   { id: "event-notes", name: "Notes", group: "Event" },
   { id: "venue", name: "Venue", group: "Event" },
+  // FLOW-790: the poster card. With no choice it follows the event: shown on
+  // a marketing event, hidden on the others (hiddenCardsOf).
+  { id: "poster", name: "Poster", group: "Event" },
   { id: "client", name: "Client", group: "Event" },
   { id: "proposal", name: "Proposals", group: "Sales" },
   { id: "payments", name: "Payments", group: "Sales" },
@@ -36,6 +40,8 @@ export const eventCards: readonly EventCard[] = [
   { id: "misc-pull-list", name: "Misc Pull List", group: "Pull lists" },
   { id: "production", name: "Production", group: "Operations" },
   { id: "staff", name: "Staff", group: "Operations" },
+  // FLOW-784: who was tagged on the event and the posts they made.
+  { id: "influencers", name: "Influencers", group: "Marketing" },
 ];
 export const eventCardIds = eventCards.map((card) => card.id);
 // Always shown and never listed.

@@ -28,6 +28,7 @@ const lead = (overrides: Partial<Lead> = {}): Lead => ({
   eventType: "Wedding",
   budget: "",
   message: "",
+  socialHandle: "",
   status: "p_creation",
   lostReason: "",
   firstRespondedAt: null,

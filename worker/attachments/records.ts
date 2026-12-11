@@ -101,7 +101,7 @@ export async function requireParent(
   }
 }
 
-async function toAttachment(
+export async function toAttachment(
   row: AttachmentRow,
   env: Partial<Bindings>,
   now: Date,
@@ -125,9 +125,9 @@ async function toAttachment(
     group: row.group,
     fileName: row.fileName,
     caption: row.caption,
-    kind: row.variants.some((variant) => variant.name === "original")
-      ? "document"
-      : "photo",
+    // A content library item (FLOW-788) keeps its original beside the
+    // resized copies and is still a photo.
+    kind: row.variants.some((variant) => variant.name === "thumb") ? "photo" : "document",
     urls,
     urlsExpireAt: storage
       ? new Date(now.getTime() + DOWNLOAD_URL_SECONDS * 1000).toISOString()
@@ -136,10 +136,15 @@ async function toAttachment(
   };
 }
 
-const extensions: Record<string, string> = {
+export const extensions: Record<string, string> = {
   "image/jpeg": "jpg",
   "image/png": "png",
   "image/webp": "webp",
+  "image/heic": "heic",
+  // Content library videos (FLOW-788).
+  "video/mp4": "mp4",
+  "video/quicktime": "mov",
+  "video/webm": "webm",
   "application/pdf": "pdf",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document":
     "docx",

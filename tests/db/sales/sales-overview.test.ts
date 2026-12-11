@@ -55,7 +55,7 @@ async function record(options: {
   return event;
 }
 
-const tables = sql`truncate table invoices, contracts, addendums, event_status_history, proposal_versions, proposals, payments, payment_schedule_items, audit_log, event_salespeople, events cascade`;
+const tables = sql`truncate table marketing_orders, invoices, contracts, addendums, event_status_history, proposal_versions, proposals, payments, payment_schedule_items, audit_log, event_salespeople, events cascade`;
 beforeAll(async () => {
   await migrate(db, { migrationsFolder: "drizzle" });
 });

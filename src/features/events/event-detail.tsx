@@ -47,7 +47,8 @@ import { legacyProposalRedirect } from "../../../shared/proposals";
 import { paymentMethodLabels, paymentMethods, type PaymentMethod } from "../../../shared/payments";
 import { StatusPill, StatusSelect } from "../../components/ui/status-pill";
 import { statusLabels, when } from "./event-list";
-import { countOf, draftOf, INTERNAL_CLIENT, InternalClientText, internalClientOption, InternalSwitch, type EventDraft } from "./event-form";
+import { countOf, draftOf, INTERNAL_CLIENT, InternalClientText, internalClientOption, InternalSwitch, MarketingSwitch, type EventDraft } from "./event-form";
+import { PosterCard } from "./poster-card";
 import { askStatusReason, InternalTag, statusOptionsFor } from "./internal-event";
 import { RecordWarnings } from "./record-warnings";
 import { leadsApi } from "../../services/leads";
@@ -56,11 +57,13 @@ import { QuickClient } from "./quick-client";
 import { confirmArchive, confirmClientEvent, confirmInternalSwitch } from "./record-confirm";
 import { usePermissions } from "../../app/permissions";
 import { CanvaDesignsCard, useCanvaDesigns } from "../home/marketing-cards";
+import { EventInfluencersCard } from "./event-influencers";
 import { can as roleCan, eventScope } from "../../../shared/policy";
 import { staffApi } from "../../services/staff";
 import { eventStaffApi } from "../../services/event-staff";
 import { formatBusinessWeekdayDate } from "../../../shared/time";
-import { Calendar, Clock, MapPin, Pencil, Users } from "lucide-react";
+import { Calendar, Clock, Image as ImageIcon, MapPin, Pencil, Users } from "lucide-react";
+import { eventAlbumId } from "../../../shared/content";
 import { actorFor } from "../../../shared/access";
 
 // The client and point of contact in the event page's Edit mode (FLOW-335),
@@ -692,7 +695,9 @@ export function EventDetail() {
         belowTitle={<>{headerLine}{editErrors && <p className="error-message" role="alert">{requiredText}</p>}
           {/* FLOW-776: Edit can turn Internal on or off; on asks first when it archives anything. */}
           {draft && <InternalSwitch checked={Boolean(draft.internal)}
-            onChange={(next) => setDraft((current) => (current ? { ...current, internal: next, ...(next && { clientId: "", pocContactId: null }) } : current))} />}</>}>
+            onChange={(next) => setDraft((current) => (current ? { ...current, internal: next, ...(next && { clientId: "", pocContactId: null }) } : current))} />}
+          {/* FLOW-790: lists the event on Marketing › Events and shows its Poster card. */}
+          {draft && <MarketingSwitch checked={Boolean(draft.marketing)} onChange={(next) => set("marketing", next)} />}</>}>
         {/* FLOW-720: Operations is a link on the title row, not the back row. */}
         <LayoutItem id="events.detail.operations" name="Operations">
           <Link className="page-header-link" to={`/events/${id}/operations`}><T id="events.navigation.operations">Operations</T></Link>
@@ -710,6 +715,12 @@ export function EventDetail() {
           )}
         </LayoutItem>}
         <LayoutItem id="events.docs.menu" name="Documents"><EventDocsMenu eventId={e.id} /></LayoutItem>
+        {/* FLOW-789: this event's album in the content library. */}
+        {!editing && <LayoutItem id="events.detail.content-album" name="Photos and videos">
+          <Button variant="outline" asChild>
+            <Link to={`/marketing?album=${encodeURIComponent(eventAlbumId(e.id))}`}><ImageIcon size={14} aria-hidden /><T id="events.event-detail.photos-and-videos">Photos and videos</T></Link>
+          </Button>
+        </LayoutItem>}
         {/* FLOW-807: draft an email to the client from a template. */}
         {!editing && !internal && can("clients.read") && <LayoutItem id="events.detail.email" name="Email"><EmailButton eventId={e.id} /></LayoutItem>}
         {/* FLOW-667: Archive (Restore once archived) is back on the event page.
@@ -749,10 +760,10 @@ export function EventDetail() {
       <RecordPageLayout pageKey="events.detail">
       <PageGrid
         pageKey="events.detail"
-        columns={{ columns: [["event-details", "proposal", "kitchen-menu", "drinks", "production", "payments"], ["client", "event-notes", "venue", "canva-designs", "staff", "rental-pull-list", "bar-pull-list", "misc-pull-list"]], above: ["at-a-glance"], weights: [2, 1] }}
+        columns={{ columns: [["event-details", "proposal", "kitchen-menu", "drinks", "production", "payments"], ["client", "event-notes", "venue", "poster", "canva-designs", "influencers", "staff", "rental-pull-list", "bar-pull-list", "misc-pull-list"]], above: ["at-a-glance"], weights: [2, 1] }}
         record={{ source: "events", id: e.id, row: e as unknown as Record<string, unknown> }}
         // The hub's sections, as block ids (FLOW-277 key manifest).
-        blockIds={["at-a-glance", "venue", "event-details", "event-notes", "client", "proposal", "payments", "rental-pull-list", "bar-pull-list", "misc-pull-list", "kitchen-menu", "drinks", "production", "staff", "canva-designs"]}
+        blockIds={["at-a-glance", "venue", "event-details", "event-notes", "client", "proposal", "payments", "rental-pull-list", "bar-pull-list", "misc-pull-list", "kitchen-menu", "drinks", "production", "staff", "poster", "canva-designs", "influencers"]}
         hiddenHere={hiddenHere}
         onVisibleIds={setVisibleIds}
       >
@@ -761,7 +772,11 @@ export function EventDetail() {
           {e.venue ? <RecordBubble kind="venue" id={e.venue.id}>{e.venue.name}</RecordBubble> : <T id="events.event-detail.no-venue">No venue</T>}
           <p>{e.address || notSet}</p>
         </Section></FoldableSections></Block>}
+        {/* FLOW-790: the poster of an event on Marketing › Events (hidden by default elsewhere; the Cards menu shows it). */}
+        {<Block id="poster" name="Poster" h={4}><PosterCard event={e} onChanged={setEvent} canEdit={canEdit || can("marketing.write")} /></Block>}
         {Boolean(designs.data?.length) && <Block id="canva-designs" name="Canva designs" h={4}><CanvaDesignsCard eventId={e.id} /></Block>}
+        {/* FLOW-784: who was tagged on this event; Marketing readers see it, writers tag. */}
+        {can("marketing.read") && <Block id="influencers" name="Influencers" h={6}><EventInfluencersCard eventId={e.id} /></Block>}
         {sections.filter((section) => ["details", "client", "proposal", "payments", "pull_list", "kitchen_menu", "production", "staff"].includes(section)).flatMap((section) => section === "details"
           ? detailBlocks.map((block) => (
             <Block key={block.id} id={block.id} name={block.name} h={block.h}>

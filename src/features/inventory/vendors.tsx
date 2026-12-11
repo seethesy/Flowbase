@@ -3,7 +3,7 @@ import { TrailBackLink } from "../../app/navigation-trail";
 import { useDeletable } from "../../app/live-edit/deletable";
 import { formatPhone } from "../../../shared/phone";
 import { Dropdown } from "../../components/ui/Dropdown";
-import { Allowed, usePermissions } from "../../app/permissions";
+import { usePermissions } from "../../app/permissions";
 import { InventoryHeading } from "./inventory-screen";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { FieldCard, useShownFields } from "../../app/live-edit/field-card";
@@ -13,6 +13,10 @@ import { useNavigate, useParams } from "react-router-dom";
 import { Plus, Archive, RotateCcw, ExternalLink } from "lucide-react";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
+  isPartnerType,
+  partnerVendorTypes,
+  vendorMarketingStatusLabels,
+  vendorMarketingStatusSchema,
   vendorTypeLabels,
   vendorTypeSchema,
   weekdayLabels,
@@ -20,10 +24,13 @@ import {
   type Vendor,
   type VendorContactInput,
   type VendorDetail as VendorRecord,
+  type VendorHandle,
   type VendorInput,
+  type VendorMarketingStatus,
   type VendorType,
   type Weekday,
 } from "../../../shared/vendors";
+import { HandleChips, HandleRows } from "./vendor-handles";
 import { vendorsApi } from "../../services/vendors";
 import { useResource } from "../../app/useResource";
 import { useOpenFor } from "../../app/useOpenFor";
@@ -180,12 +187,13 @@ export function VendorList() {
   return (
     <>
       <InventoryHeading tab="vendors">
-        <Allowed action="inventory.write">
+        {/* FLOW-791: marketing.write adds partner vendors (the form limits the type). */}
+        {(can("inventory.write") || can("marketing.write")) && (
           <Button onClick={() => setCreate(true)}>
             <Plus size={16} />
             <T id="vendors.vendor-list.new-vendor">New vendor</T>
           </Button>
-        </Allowed>
+        )}
       </InventoryHeading>
       <PageGrid pageKey="vendors.list">
         <Block id="list" name="List" h={24}>
@@ -226,6 +234,7 @@ export function VendorList() {
       </PageGrid>
       {create && (
         <VendorForm
+          partner={!can("inventory.write")}
           onClose={() => setCreate(false)}
           onSaved={(vendor) => navigate(`/vendors/${vendor.id}`)}
         />
@@ -342,6 +351,9 @@ type VendorDraft = {
   orderingInstructions: string;
   notes: string;
   contacts: VendorContactRow[] | null;
+  // FLOW-791: the partner fields.
+  handles: VendorHandle[];
+  marketingStatus: VendorMarketingStatus;
 };
 const vendorDraftOf = (vendor: VendorRecord): VendorDraft => ({
   name: vendor.name,
@@ -355,10 +367,13 @@ const vendorDraftOf = (vendor: VendorRecord): VendorDraft => ({
   orderingInstructions: vendor.orderingInstructions,
   notes: vendor.notes,
   contacts: vendor.contacts?.map((contact) => ({ ...contact, key: contact.id })) ?? null,
+  handles: vendor.handles.map((handle) => ({ ...handle })),
+  marketingStatus: vendor.marketingStatus,
 });
 const vendorDraftProblem = (draft: VendorDraft) => {
   if (!draft.name.trim()) return "Name is required.";
   if (draft.contacts?.some((contact) => !contact.name.trim())) return "Every contact needs a name.";
+  if (draft.handles.some((handle) => !handle.handle.trim())) return "Every handle needs a name or link.";
   return null;
 };
 const saveVendorDraft = (vendor: VendorRecord, draft: VendorDraft) =>
@@ -372,23 +387,37 @@ const saveVendorDraft = (vendor: VendorRecord, draft: VendorDraft) =>
     leadTimeDays: draft.leadTimeDays.trim() ? Number(draft.leadTimeDays) : null,
     orderingInstructions: draft.orderingInstructions,
     notes: draft.notes,
+    handles: draft.handles,
+    marketingStatus: draft.marketingStatus,
     ...(draft.accountNumber !== null && { accountNumber: draft.accountNumber }),
     ...(draft.contacts !== null && {
       contacts: draft.contacts.map(({ id, name, role, email, phone }) => ({ id, name, role, email, phone })),
     }),
   });
 
-function VendorForm({
+export function VendorForm({
   vendor,
   onClose,
   onSaved,
+  partner = false,
 }: {
   vendor?: VendorRecord;
   onClose: () => void;
   onSaved: (vendor: VendorRecord) => void;
+  // FLOW-791: only the partner types (Marketing › Partners' Add partner, and
+  // marketing.write without vendors.write).
+  partner?: boolean;
 }) {
   const shownFacts = useShownFields("vendors.detail", "vendor-facts");
-  const shows = (field: string) => !vendor || shownFacts(field);
+  const [type, setType] = useState<VendorType>(
+    vendor?.type ?? (partner ? "photographer" : "food_distributor"),
+  );
+  // FLOW-791: a partner has no ordering, so those fields stay out of the form.
+  const partnerType = isPartnerType(type);
+  const shows = (field: string) => !partnerType && (!vendor || shownFacts(field));
+  const typeOptions = partner ? partnerVendorTypes : vendorTypeSchema.options;
+  const [handles, setHandles] = useState<VendorHandle[]>(vendor?.handles.map((handle) => ({ ...handle })) ?? []);
+  const [marketingStatus, setMarketingStatus] = useState<VendorMarketingStatus>(vendor?.marketingStatus ?? "potential");
   const [fields, setFields] = useState({
     name: vendor?.name ?? "",
     portalUrl: vendor?.portalUrl ?? "",
@@ -401,9 +430,6 @@ function VendorForm({
     orderingInstructions: vendor?.orderingInstructions ?? "",
     notes: vendor?.notes ?? "",
   });
-  const [type, setType] = useState<VendorType>(
-    vendor?.type ?? "food_distributor",
-  );
   const [deliveryDays, setDeliveryDays] = useState<Weekday[]>(
     vendor?.deliveryDays ?? [],
   );
@@ -430,9 +456,13 @@ function VendorForm({
     if (!fields.name.trim()) return setError("Name is required.");
     if (contacts?.some((contact) => !contact.name.trim()))
       return setError("Every contact needs a name.");
+    if (handles.some((handle) => !handle.handle.trim()))
+      return setError("Every handle needs a name or link.");
     const input: VendorInput = {
       name: fields.name,
       type,
+      handles,
+      marketingStatus,
       portalUrl: fields.portalUrl,
       orderCutoff: fields.orderCutoff,
       deliveryDays: weekdaySchema.options.filter((day) =>
@@ -495,7 +525,7 @@ function VendorForm({
           value={type}
           onChange={(e) => setType(vendorTypeSchema.parse(e.target.value))}
         >
-          {vendorTypeSchema.options.map((option) => (
+          {typeOptions.map((option) => (
             <option key={option} value={option}>
               {vendorTypeLabels[option]}
             </option>
@@ -528,7 +558,20 @@ function VendorForm({
         </FormField>
         )}
       </div>
-      <fieldset className="form-group">
+      {partnerType && (
+        <FormField label={<T id="vendors.vendor-form.marketing-status">Status for Marketing</T>}>
+          <Dropdown aria-label="Status for Marketing" variant="field" value={marketingStatus}
+            options={vendorMarketingStatusSchema.options.map((option) => ({ value: option, label: vendorMarketingStatusLabels[option] }))}
+            onValueChange={(next) => setMarketingStatus(vendorMarketingStatusSchema.parse(next))} />
+        </FormField>
+      )}
+      {partnerType && (
+        <fieldset className="form-group">
+          <legend><T id="vendors.vendor-form.handles">Handles</T></legend>
+          <HandleRows handles={handles} onChange={setHandles} />
+        </fieldset>
+      )}
+      {!partnerType && <fieldset className="form-group">
         <legend><T id="vendors.vendor-form.delivery-days">Delivery days</T></legend>
         {weekdaySchema.options.map((day) => (
           <label className="checkbox-filter" key={day}>
@@ -545,7 +588,7 @@ function VendorForm({
             <LabelT id="labels.weekday" value={day}>{weekdayLabels[day]}</LabelT>
           </label>
         ))}
-      </fieldset>
+      </fieldset>}
       {shows("orderingInstructions") && (<FormField label={<T id="vendors.vendor-form.ordering-instructions">Ordering instructions</T>}>
         <textarea
           rows={3}
@@ -554,7 +597,7 @@ function VendorForm({
         />
       </FormField>
       )}
-      {shows("notes") && (<FormField label={<T id="vendors.vendor-form.notes">Notes</T>}>
+      {(partnerType || shows("notes")) && (<FormField label={<T id="vendors.vendor-form.notes">Notes</T>}>
         <textarea
           rows={2}
           value={fields.notes}
@@ -570,6 +613,7 @@ function VendorForm({
 
 export function VendorDetail() {
   const { id = "" } = useParams();
+  const { can } = usePermissions();
   const navigate = useNavigate();
   const vendor = useResource(["vendors", id], () => vendorsApi.get(id));
   const [archive, setArchive] = useOpenFor(id);
@@ -593,6 +637,10 @@ export function VendorDetail() {
   const v = vendor.data;
   if (!v) return <LoadingSkeleton />;
   const { draft, set, setDraft } = edit;
+  // FLOW-791: a partner (photographer, videographer, event partner) has a
+  // Marketing card and no ordering; marketing.write edits it too.
+  const partner = isPartnerType(v.type);
+  const canWrite = can("inventory.write") || (partner && can("marketing.write"));
   const text = (key: "name" | "portalUrl" | "orderCutoff" | "orderingInstructions" | "notes", label: string, rows = 0) =>
     draft &&
     (rows ? (
@@ -637,6 +685,11 @@ export function VendorDetail() {
         ),
         orderingInstructions: text("orderingInstructions", "Ordering instructions", 3),
         notes: text("notes", "Notes", 2),
+        marketingStatus: (
+          <Dropdown aria-label="Status for Marketing" variant="field" value={draft.marketingStatus}
+            options={vendorMarketingStatusSchema.options.map((option) => ({ value: option, label: vendorMarketingStatusLabels[option] }))}
+            onValueChange={(next) => set("marketingStatus", vendorMarketingStatusSchema.parse(next))} />
+        ),
         updatedAt: null,
       }
     : {};
@@ -644,10 +697,8 @@ export function VendorDetail() {
   // form; one draft, saved through the vendor's own update.
   const editor = draft ? recordFieldEditor({ source: "vendors", inputs }) : null;
   const factInput = (field: string) => (field in inputs ? (inputs[field] ?? undefined) : undefined);
-  const cardActions = (card: string) => (
-    <Allowed action="inventory.write">
-      <CardEditActions edit={edit} card={card} onSave={() => void edit.submit(vendorDraftProblem)} />
-    </Allowed>
+  const cardActions = (card: string) => canWrite && (
+    <CardEditActions edit={edit} card={card} onSave={() => void edit.submit(vendorDraftProblem)} />
   );
   const row = v as unknown as Record<string, unknown>;
   const editingFacts = Boolean(draft) && edit.editingCard("vendor-facts");
@@ -661,8 +712,8 @@ export function VendorDetail() {
           {v.archivedAt && <span className="badge error"><T id="vendors.vendor-detail.archived">Archived</T></span>}
         </>}>
         <div className="page-actions">
-          <Allowed action="inventory.write">
-            {edit.editing ? null : v.archivedAt ? (
+          {canWrite && (
+            edit.editing ? null : v.archivedAt ? (
               <Button
                 variant="outline"
                 onClick={async () =>
@@ -677,15 +728,15 @@ export function VendorDetail() {
                 <Archive size={14} />
                 <T id="vendors.vendor-detail.archive">Archive</T>
               </Button>
-            )}
-          </Allowed>
+            )
+          )}
         </div></PageHeader>
       </div>
       <ErrorText message={edit.error} />
       <RecordPageLayout pageKey="vendors.detail">
         <RecordEditing source="vendors" editor={null}>
         <PageGrid pageKey="vendors.detail" record={{ source: "vendors", id: v.id, row }}
-          columns={{ above: ["at-a-glance"], columns: [["vendor-items"], ["ordering-instructions", "vendor-facts", "vendor-contacts"]], weights: [2, 1] }}>
+          columns={{ above: ["at-a-glance"], columns: [["vendor-items"], ["vendor-marketing", "ordering-instructions", "vendor-facts", "vendor-contacts"]], weights: [2, 1] }}>
         <Block id="at-a-glance" name="At a glance" h={4}>
           <AtAGlance source="vendors" row={row} values={{
             orderCutoff: v.orderCutoff || "—",
@@ -694,7 +745,29 @@ export function VendorDetail() {
             leadTimeDays: leadTimeLabel(v.leadTimeDays),
           }} />
         </Block>
-        <Block id="ordering-instructions" name="Ordering instructions" w={6} h={8}>
+        {partner && <Block id="vendor-marketing" name="Marketing" w={6} h={8}>
+        <RecordEditing source="vendors" editor={draft && edit.editingCard("vendor-marketing") ? editor : null}>
+        <Section title={<T id="vendors.vendor-detail.marketing">Marketing</T>} action={cardActions("vendor-marketing")}>
+          {draft && edit.editingCard("vendor-marketing") ? (
+            <div className="info-grid">
+              <InfoItem label={<T id="vendors.vendor-form.marketing-status">Status for Marketing</T>} editing input={factInput("marketingStatus")}>
+                {vendorMarketingStatusLabels[v.marketingStatus]}
+              </InfoItem>
+              <InfoItem wide label={<T id="vendors.vendor-form.handles">Handles</T>} editing
+                input={<HandleRows handles={draft.handles} onChange={(handles) => set("handles", handles)} />}>
+                <HandleChips handles={v.handles} />
+              </InfoItem>
+            </div>
+          ) : (<>
+            <small><T id="vendors.vendor-form.marketing-status">Status for Marketing</T></small>
+            <p><span className="badge neutral"><LabelT id="labels.vendor-marketing-status" value={v.marketingStatus}>{vendorMarketingStatusLabels[v.marketingStatus]}</LabelT></span></p>
+            <small><T id="vendors.vendor-form.handles">Handles</T></small>
+            <HandleChips handles={v.handles} />
+          </>)}
+        </Section>
+        </RecordEditing>
+        </Block>}
+        {!partner && <Block id="ordering-instructions" name="Ordering instructions" w={6} h={8}>
         <RecordEditing source="vendors" editor={draft && edit.editingCard("ordering-instructions") ? editor : null}>
         <Section title={<T id="vendors.vendor-detail.ordering-instructions">Ordering instructions</T>} action={cardActions("ordering-instructions")}>
           {draft && edit.editingCard("ordering-instructions") ? (
@@ -704,8 +777,8 @@ export function VendorDetail() {
           )}
         </Section>
         </RecordEditing>
-        </Block>
-        <Block id="vendor-facts" name="Ordering facts" w={6} h={16}>
+        </Block>}
+        <Block id="vendor-facts" name={partner ? "Facts" : "Ordering facts"} w={6} h={16}>
         <RecordEditing source="vendors" editor={editingFacts ? editor : null}>
         <FieldCard cardKey="vendor-facts" source="vendors" row={row}
           title={<T id="vendors.vendor-detail.ordering">Ordering facts</T>}
@@ -716,6 +789,7 @@ export function VendorDetail() {
             <div className="info-grid">
               <InfoItem label={<T id="vendors.vendor-form.name">Name *</T>} editing input={factInput("name")}>{v.name}</InfoItem>
               <InfoItem label={<T id="vendors.vendor-form.type">Type</T>} editing input={factInput("type")}>{vendorTypeLabels[v.type]}</InfoItem>
+              {!partner && <>
               <InfoItem label={<T id="vendors.vendor-detail.vendor-portal">Vendor portal</T>} editing input={factInput("portalUrl")}>{v.portalUrl || "—"}</InfoItem>
               <InfoItem label={<T id="vendors.vendor-detail.account-number">Account number</T>} editing input={factInput("accountNumber")}>
                 {v.accountNumber === null ? <span className="muted">{hiddenNote}</span> : v.accountNumber || "—"}
@@ -724,9 +798,12 @@ export function VendorDetail() {
               <InfoItem label={<T id="vendors.vendor-detail.minimum-order">Minimum order</T>} editing input={factInput("minimumOrderCents")}>{centsLabel(v.minimumOrderCents)}</InfoItem>
               <InfoItem label={<T id="vendors.vendor-detail.lead-time">Lead time</T>} editing input={factInput("leadTimeDays")}>{leadTimeLabel(v.leadTimeDays)}</InfoItem>
               <InfoItem wide label={<T id="vendors.vendor-detail.delivery-days">Delivery days</T>} editing input={factInput("deliveryDays")}><DaysText days={v.deliveryDays} /></InfoItem>
+              </>}
               <InfoItem wide label={<T id="vendors.vendor-detail.notes">Notes</T>} editing input={factInput("notes")}>{v.notes || "—"}</InfoItem>
             </div>
           ) : (<>
+          {/* FLOW-791: a partner has no ordering facts. */}
+          {!partner && <>
           <small><T id="vendors.vendor-detail.vendor-portal">Vendor portal</T></small>
           <p>
             {v.portalUrl ? (
@@ -754,6 +831,7 @@ export function VendorDetail() {
           <p>{centsLabel(v.minimumOrderCents)}</p></UnlessInGlance>
           <UnlessInGlance source="vendors" field="leadTimeDays"><small><T id="vendors.vendor-detail.lead-time">Lead time</T></small>
           <p>{leadTimeLabel(v.leadTimeDays)}</p></UnlessInGlance>
+          </>}
           <small><T id="vendors.vendor-detail.notes">Notes</T></small>
           <p className="vendor-text">{v.notes || "—"}</p>
           </>)}

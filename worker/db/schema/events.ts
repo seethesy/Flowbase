@@ -1,6 +1,6 @@
 // Events, staffing, timeline, planning, trucks, pull lists, closeout and Google Calendar copies.
 import { sql } from "drizzle-orm";
-import { boolean, check, index, integer, jsonb, pgTable, text, uniqueIndex, uuid, type AnyPgColumn } from "drizzle-orm/pg-core";
+import { boolean, check, date, index, integer, jsonb, pgTable, text, uniqueIndex, uuid, type AnyPgColumn } from "drizzle-orm/pg-core";
 import { type JSONContent } from "@tiptap/core";
 import { roles } from "../../../shared/access";
 import type { CalendarFilter } from "../../../shared/calendar";
@@ -14,6 +14,7 @@ import { linkedInventorySources } from "../../../shared/linked-inventory";
 import { type RentalRequestSettings } from "../../../shared/rental-requests";
 import { truckStatuses } from "../../../shared/trucks";
 import { designTabs } from "../../../shared/marketing";
+import { marketingOrderStatuses } from "../../../shared/marketing-orders";
 import { paymentMethods } from "../../../shared/payments";
 import { baseColumns, moneyCents, oneOf, timestamptz } from "../conventions";
 import { users } from "./access";
@@ -54,6 +55,11 @@ export const events = pgTable(
     // (a prep day), the phases as free-text lines ("7AM–10AM Early load-in") and
     // the staffing notes.
     internal: boolean("internal").notNull().default(false),
+    // FLOW-790: "Show on Marketing › Events", and the event's current poster:
+    // one of its file attachments (attachments.id; no key, because attachments
+    // point at their record by (record_type, record_id) without one either).
+    marketing: boolean("marketing").notNull().default(false),
+    posterAttachmentId: uuid("poster_attachment_id"),
     staffingPhases: jsonb("staffing_phases").$type<string[]>().notNull().default([]),
     staffingNotes: text("staffing_notes").notNull().default(""),
     // A free-text note beside the start and end times, e.g. "guests 6:30, band
@@ -99,6 +105,9 @@ export const events = pgTable(
     // Closing (optional). Pre-selects the method when a payment is recorded.
     paymentMethod: text("payment_method", { enum: paymentMethods }),
     message: text("message").notNull().default(""),
+    // FLOW-783: the lead's social handle (bare, no "@") for a lead from
+    // Instagram, Facebook, TikTok or LinkedIn; "" otherwise.
+    socialHandle: text("social_handle").notNull().default(""),
     rawPayload: jsonb("raw_payload"),
     lostReason: text("lost_reason").notNull().default(""),
     firstRespondedAt: timestamptz("first_responded_at"),
@@ -110,6 +119,7 @@ export const events = pgTable(
   },
   (table) => [
     index("events_starts_at_idx").on(table.startsAt),
+    index("events_marketing_idx").on(table.startsAt).where(sql`${table.marketing} and ${table.archivedAt} is null`),
     index("events_received_at_idx").on(table.receivedAt),
     index("events_status_idx").on(table.status),
     index("events_source_idx").on(table.source, table.sourceLeadId),
@@ -630,5 +640,31 @@ export const canvaDesigns = pgTable(
     oneOf("canva_designs_tab_check", table.tab, designTabs),
     index("canva_designs_tab_idx").on(table.tab).where(sql`${table.archivedAt} is null`),
     index("canva_designs_event_idx").on(table.eventId).where(sql`${table.archivedAt} is null`),
+  ],
+).enableRLS();
+// Marketing › Orders (FLOW-792, Art's Q12 A): UPS orders for prints, signs and
+// merch, typed by hand (no UPS API). Who picks it up is a user; the event is
+// an optional tag; the cost is optional.
+export const marketingOrders = pgTable(
+  "marketing_orders",
+  {
+    ...baseColumns(),
+    title: text("title").notNull(),
+    placed: boolean("placed").notNull().default(false),
+    placedOn: date("placed_on", { mode: "string" }),
+    orderedFrom: text("ordered_from").notNull().default(""),
+    trackingNumber: text("tracking_number").notNull().default(""),
+    status: text("status", { enum: marketingOrderStatuses }).notNull().default("not_placed"),
+    pickupById: uuid("pickup_by_id").references(() => users.id),
+    pickupDate: date("pickup_date", { mode: "string" }),
+    eventId: uuid("event_id").references(() => events.id),
+    costCents: moneyCents("cost_cents"),
+    notes: text("notes").notNull().default(""),
+  },
+  (table) => [
+    oneOf("marketing_orders_status_check", table.status, marketingOrderStatuses),
+    index("marketing_orders_status_idx").on(table.status).where(sql`${table.archivedAt} is null`),
+    index("marketing_orders_pickup_idx").on(table.pickupById).where(sql`${table.archivedAt} is null`),
+    index("marketing_orders_event_idx").on(table.eventId).where(sql`${table.archivedAt} is null`),
   ],
 ).enableRLS();

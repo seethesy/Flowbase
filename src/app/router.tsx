@@ -77,7 +77,8 @@ const SalesTimeTrackingPage = lazy(() => import("../features/sales/time-tracking
 const MarketingAnalytics = lazy(() => import("../features/home/heading-overview").then((module) => ({ default: module.MarketingAnalytics })));
 const MarketingOverview = lazy(() => import("../features/home/heading-overview").then((module) => ({ default: module.MarketingOverview })));
 const MarketingSocials = lazy(() => import("../features/home/heading-overview").then((module) => ({ default: module.MarketingSocials })));
-const MarketingInfluencers = lazy(() => import("../features/home/heading-overview").then((module) => ({ default: module.MarketingInfluencers })));
+const MarketingInfluencers = lazy(() => import("../features/home/influencers").then((module) => ({ default: module.MarketingInfluencers })));
+const InfluencerPage = lazy(() => import("../features/home/influencer-page").then((module) => ({ default: module.InfluencerPage })));
 const MarketingPartners = lazy(() => import("../features/home/heading-overview").then((module) => ({ default: module.MarketingPartners })));
 const MarketingEvents = lazy(() => import("../features/home/heading-overview").then((module) => ({ default: module.MarketingEvents })));
 const MarketingOrders = lazy(() => import("../features/home/heading-overview").then((module) => ({ default: module.MarketingOrders })));
@@ -98,7 +99,7 @@ const TemplatesPage = lazy(() => import("../features/documents/documents")
 const DocumentPage = lazy(() => import("../features/documents/document-page")
   .then((module) => ({ default: module.DocumentPage })));
 // Photo galleries (FLOW-271, FLOW-298).
-const MarketingPhotosPage = lazy(() => import("../features/documents/photos").then((module) => ({ default: module.MarketingPhotosPage })));
+const ContentLibraryPage = lazy(() => import("../features/home/content-library").then((module) => ({ default: module.ContentLibraryPage })));
 const KitchenPhotosPage = lazy(() => import("../features/documents/photos").then((module) => ({ default: module.KitchenPhotosPage })));
 const InventoryPhotosPage = lazy(() => import("../features/documents/photos").then((module) => ({ default: module.InventoryPhotosPage })));
 const StaffDetail = lazy(() =>
@@ -258,6 +259,8 @@ export const getRouter = () =>
         // Marketing's working areas (FLOW-341, FLOW-779).
         { path: "/marketing/socials", element: <MarketingSocials /> },
         { path: "/marketing/influencers", element: <MarketingInfluencers /> },
+        // FLOW-782: an influencer's page.
+        { path: "/marketing/influencers/:id", element: <InfluencerPage /> },
         { path: "/marketing/partners", element: <MarketingPartners /> },
         { path: "/marketing/events", element: <MarketingEvents /> },
         { path: "/marketing/orders", element: <MarketingOrders /> },
@@ -315,7 +318,8 @@ export const getRouter = () =>
         { path: "/notes/:id", element: <NoteDocPage /> },
         // Payroll (FLOW-270): Admin and Technical; the API refuses everyone else.
         { path: "/staffing/payroll", element: <PayrollPage /> },
-        { path: "/marketing", element: <MarketingPhotosPage /> },
+        // FLOW-789: the content library is Marketing › Content.
+        { path: "/marketing", element: <ContentLibraryPage /> },
         { path: "/kitchen/photos", element: <KitchenPhotosPage /> },
         { path: "/inventory/photos", element: <InventoryPhotosPage /> },
         { path: "/documents", element: <DocumentsPage /> },

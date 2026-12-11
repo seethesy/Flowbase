@@ -7,7 +7,7 @@ import type { Lead } from "../../shared/leads";
 const lead = (id: string, overrides: Partial<Lead>): Lead => ({
   id, name: "", email: "", phone: "", source: "", status: "inquiry", receivedAt: "2026-10-01T14:00:00.000Z",
   updatedAt: "2026-10-01T14:00:00.000Z", createdAt: "2026-10-01T14:00:00.000Z", guestCount: null, eventDate: null,
-  location: "", eventType: "", budget: "", message: "", lostReason: "", firstRespondedAt: null, assignedSalespersonId: null,
+  location: "", eventType: "", budget: "", message: "", socialHandle: "", lostReason: "", firstRespondedAt: null, assignedSalespersonId: null,
   needsReview: false, ...overrides,
 } as Lead);
 const ids = (list: Lead[]) => list.map((entry) => entry.id);

@@ -38,7 +38,7 @@ const sam = as("sam");
 const mia = as("mia");
 const kit = as("kit");
 
-const tables = sql`truncate table proposal_edit_locks, approval_requests, proposal_mappings, proposal_change_log, proposal_version_mappings, contracts, addendums, proposal_versions, proposal_stage_history, proposals, audit_log, event_status_history, event_salespeople, events, client_contacts, clients, jobs cascade`;
+const tables = sql`truncate table marketing_orders, proposal_edit_locks, approval_requests, proposal_mappings, proposal_change_log, proposal_version_mappings, contracts, addendums, proposal_versions, proposal_stage_history, proposals, audit_log, event_status_history, event_salespeople, events, client_contacts, clients, jobs cascade`;
 beforeAll(async () => {
   await migrate(db, { migrationsFolder: "drizzle" });
   await db.insert(users).values([

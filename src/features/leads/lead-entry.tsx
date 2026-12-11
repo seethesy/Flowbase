@@ -1,10 +1,10 @@
 import { Dropdown } from "../../components/ui/Dropdown";
 import { useState } from "react";
-import { BUDGET_MAX, defaultLeadSources, type Lead } from "../../../shared/leads";
+import { BUDGET_MAX, SOCIAL_HANDLE_MAX, defaultLeadSources, socialLeadSources, type Lead } from "../../../shared/leads";
 import { leadsApi } from "../../services/leads";
 import { FormDrawer, FormField } from "../../components/shared";
 import { useListLabels } from "../common/list-fields";
-import { T } from "../../app/copy";
+import { T, useCopy } from "../../app/copy";
 import { usePermissions } from "../../app/permissions";
 import { leadScope } from "../../../shared/policy";
 import { SalespeoplePicker } from "../events/event-salesperson";
@@ -14,18 +14,27 @@ const wholeNumber = /^\d+$/;
 // Manual lead entry (FLOW-101): a quick form for referrals, phone calls and
 // walk-ins, laid out to work on a phone. Duplicate checks run when it is saved
 // (FLOW-110); possible duplicates then show in the Duplicates tab.
+// FLOW-783: a social source (Instagram, Facebook, TikTok, LinkedIn) asks for
+// the person's handle too; `initialSource` presets the source ("New social
+// lead" on Marketing › Influencers).
 export function NewLeadForm({
   onClose,
   onCreated,
+  initialSource,
 }: {
   onClose: () => void;
   onCreated: (lead: Lead) => void;
+  initialSource?: string;
 }) {
   const listed = useListLabels("lead_source");
   const sources = listed.length ? listed : [...defaultLeadSources];
   const [source, setSource] = useState(
-    sources.find((value) => value === "Phone") ?? sources[0] ?? "",
+    (initialSource && sources.includes(initialSource) ? initialSource : undefined)
+      ?? sources.find((value) => value === "Phone") ?? sources[0] ?? "",
   );
+  const social = (socialLeadSources as readonly string[]).includes(source);
+  const [socialHandle, setSocialHandle] = useState("");
+  const handlePlaceholder = useCopy("lead-entry.new-lead-form.social-handle.placeholder", "@name");
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
@@ -63,6 +72,7 @@ export function NewLeadForm({
           // FLOW-435: any text, as the client put it.
           budget,
           message,
+          socialHandle: social ? socialHandle : "",
           ...(picksSalespeople && salespeopleIds.length ? { salespeopleIds } : {}),
         }),
       );
@@ -95,6 +105,16 @@ export function NewLeadForm({
         <FormField label={<T id="lead-entry.new-lead-form.name">Name *</T>}>
           <input value={name} onChange={(e) => setName(e.target.value)} />
         </FormField>
+        {social && (
+          <FormField label={<T id="lead-entry.new-lead-form.social-handle">Handle</T>}>
+            <input
+              maxLength={SOCIAL_HANDLE_MAX}
+              placeholder={handlePlaceholder} data-copy-id="lead-entry.new-lead-form.social-handle.placeholder"
+              value={socialHandle}
+              onChange={(e) => setSocialHandle(e.target.value)}
+            />
+          </FormField>
+        )}
         <FormField label={<T id="lead-entry.new-lead-form.phone">Phone</T>}>
           <input
             type="tel"

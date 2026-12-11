@@ -1,0 +1,251 @@
+import { readFileSync } from "node:fs";
+import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
+import postgres from "postgres";
+import { sql } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/postgres-js";
+import { migrate } from "drizzle-orm/postgres-js/migrator";
+import * as schema from "../../../worker/db/schema";
+import { createApp } from "../../../worker/app";
+import type { RunWithDb } from "../../../worker/hono";
+import type { Actor, Role } from "../../../shared/access";
+import type { UploadTicket } from "../../../shared/attachments";
+import { eventAlbumId, type ContentAlbum, type ContentItem } from "../../../shared/content";
+
+// The content library (FLOW-788) against the real schema and routes: albums,
+// uploads with originals and videos, the status, access per role, size limits.
+const url = process.env.DATABASE_URL;
+if (!url) throw new Error("DATABASE_URL must point to the disposable CI Postgres service.");
+const client = postgres(url, { max: 1 });
+const db = drizzle(client, { schema });
+const withDb: RunWithDb = (_env, run) => run(db);
+const stored = new Map<string, number>();
+const env = {
+  ASSETS: { fetch },
+  STORAGE_BUCKET: "files",
+  SUPABASE_S3_ENDPOINT: "https://test.storage.supabase.co/storage/v1/s3",
+  SUPABASE_S3_REGION: "us-east-1",
+  SUPABASE_S3_ACCESS_KEY_ID: "key",
+  SUPABASE_S3_SECRET_ACCESS_KEY: "secret",
+  FILES: { head: async (key: string) => (stored.has(key) ? { size: stored.get(key) ?? 0 } : null) },
+};
+const signedIn = (userId: string, role: Role) => {
+  const actor: Actor = { userId, role };
+  const app = createApp({ withDb, resolveActor: async () => actor });
+  return (method: string, path: string, body?: unknown) =>
+    app.request(path, { method, ...(body !== undefined && { body: JSON.stringify(body) }) }, env);
+};
+const ids = {
+  admin: "b7100000-0000-4000-8000-000000000001",
+  sam: "b7100000-0000-4000-8000-000000000002",
+  stan: "b7100000-0000-4000-8000-000000000003",
+  mia: "b7100000-0000-4000-8000-000000000004",
+};
+const admin = signedIn(ids.admin, "admin");
+const sam = signedIn(ids.sam, "salesperson");
+const stan = signedIn(ids.stan, "staff");
+const mia = signedIn(ids.mia, "marketing");
+type Caller = typeof admin;
+const MB = 1024 * 1024;
+
+const ownIds = Object.values(ids);
+const ownList = sql.raw(`(${ownIds.map((id) => `'${id}'`).join(", ")})`);
+const clearOwn = () => db.execute(sql`delete from attachments where created_by in ${ownList}`);
+// The synthetic events, with the shift and slot a test adds and the
+// salespeople list FLOW-793's trigger fills in (none of them cascades).
+const clearEvents = async () => {
+  await db.execute(sql`delete from event_salespeople where event_id in (select id from events where title like 'Synthetic content event%')`);
+  await db.execute(sql`delete from event_staff_slots where shift_id in
+    (select id from event_shifts where event_id in (select id from events where title like 'Synthetic content event%'))`);
+  await db.execute(sql`delete from event_shifts where event_id in (select id from events where title like 'Synthetic content event%')`);
+  await db.execute(sql`delete from events where title like 'Synthetic content event%'`);
+};
+
+let eventA: string;
+let eventB: string;
+
+beforeAll(async () => {
+  await migrate(db, { migrationsFolder: "drizzle" });
+  // The callers exist as users: a staffing slot's assignee is a users row.
+  await db
+    .insert(schema.users)
+    .values([
+      { id: ids.admin, email: "admin@flow-788.example", name: "Synthetic Admin", role: "admin", mobile: "2025557881", status: "active" as const },
+      { id: ids.sam, email: "sam@flow-788.example", name: "Synthetic Sam", role: "salesperson", mobile: "2025557882", status: "active" as const },
+      { id: ids.stan, email: "stan@flow-788.example", name: "Synthetic Stan", role: "staff", mobile: "2025557883", status: "active" as const },
+      { id: ids.mia, email: "mia@flow-788.example", name: "Synthetic Mia", role: "marketing", mobile: "2025557884", status: "active" as const },
+    ])
+    .onConflictDoNothing();
+});
+beforeEach(async () => {
+  stored.clear();
+  await clearOwn();
+  await db.execute(sql`delete from photo_folders where name like 'Synthetic content folder%'`);
+  await clearEvents();
+  [{ id: eventA }, { id: eventB }] = await db
+    .insert(schema.events)
+    .values([
+      { title: "Synthetic content event A", startsAt: new Date("2026-12-05T23:00:00Z"), assignedSalespersonId: ids.sam },
+      { title: "Synthetic content event B", startsAt: new Date("2026-12-20T23:00:00Z") },
+    ])
+    .returning({ id: schema.events.id });
+});
+afterAll(async () => {
+  await clearOwn();
+  await db.execute(sql`delete from photo_folders where name like 'Synthetic content folder%'`);
+  await clearEvents();
+  await db.execute(sql`delete from users where id in ${ownList}`);
+  await client.end();
+});
+
+// Uploads one item through /api/content/uploads and completes it.
+async function upload(
+  caller: Caller,
+  album: string,
+  file: { type?: string; size?: number; name?: string; seconds?: number } = {},
+) {
+  const type = file.type ?? "image/jpeg";
+  const started = await caller("POST", "/api/content/uploads", {
+    album,
+    fileName: file.name ?? (type.startsWith("video/") ? "clip.mp4" : "photo.jpg"),
+    ...(file.seconds !== undefined && { seconds: file.seconds }),
+    variants: [
+      { name: "thumb", contentType: "image/jpeg", size: 18_000 },
+      { name: "display", contentType: "image/jpeg", size: 240_000 },
+      { name: "original", contentType: type, size: file.size ?? 3 * MB },
+    ],
+  });
+  if (started.status !== 201) return started.status;
+  const ticket = (await started.json()) as UploadTicket;
+  expect(ticket.uploads.map((entry) => entry.name).sort()).toEqual(["display", "original", "thumb"]);
+  for (const entry of ticket.uploads)
+    stored.set(
+      decodeURIComponent(new URL(entry.url).pathname.replace("/storage/v1/s3/files/", "")),
+      entry.name === "thumb" ? 18_000 : entry.name === "display" ? 240_000 : file.size ?? 3 * MB,
+    );
+  const done = await caller("POST", `/api/content/uploads/${ticket.attachment.id}/complete`);
+  expect(done.status).toBe(200);
+  return ((await done.json()) as ContentItem).id;
+}
+const albums = async (caller: Caller) => {
+  const response = await caller("GET", "/api/content/albums");
+  expect(response.status).toBe(200);
+  return (await response.json()) as ContentAlbum[];
+};
+const items = async (caller: Caller, album: string, status?: string) => {
+  const response = await caller("GET", `/api/content/items?album=${encodeURIComponent(album)}${status ? `&status=${status}` : ""}`);
+  expect(response.status).toBe(200);
+  return (await response.json()) as ContentItem[];
+};
+
+it("lets staff upload to an event album and download the original (AC1), but not set the status (AC2)", async () => {
+  // Staff upload to General and to an event they can open; event B is not theirs.
+  const general = await upload(stan, "general");
+  expect(typeof general).toBe("string");
+  expect(await upload(stan, eventAlbumId(eventB))).toBe(404);
+  const [shift] = await db.insert(schema.eventShifts).values({ eventId: eventA, kind: "event_day",
+    startsAt: new Date("2026-12-05T22:00:00Z"), endsAt: new Date("2026-12-06T02:00:00Z") }).returning();
+  await db.insert(schema.eventStaffSlots).values({ shiftId: shift.id, position: "Server", department: "service", assigneeId: ids.stan });
+  const onEvent = await upload(stan, eventAlbumId(eventA));
+  expect(typeof onEvent).toBe("string");
+
+  const listed = await items(stan, eventAlbumId(eventA));
+  expect(listed.map((item) => item.id)).toEqual([onEvent]);
+  expect(listed[0]).toMatchObject({ kind: "photo", status: "new", album: eventAlbumId(eventA), eventTitle: "Synthetic content event A" });
+  expect(listed[0].urls?.original).toMatch(/original\.jpg/);
+  expect(listed[0].urls?.original).toMatch(/response-content-disposition=inline/);
+  expect(listed[0].urls?.thumb).toMatch(/thumb\.jpg/);
+
+  // AC2: staff can't set the status; marketing.write can, for several at once.
+  expect((await stan("POST", "/api/content/status", { ids: [general, onEvent], status: "ready_to_post" })).status).toBe(403);
+  const marked = await mia("POST", "/api/content/status", { ids: [general, onEvent], status: "ready_to_post" });
+  expect(marked.status).toBe(200);
+  const changed = (await marked.json()) as ContentItem[];
+  expect(changed.map((item) => item.status)).toEqual(["ready_to_post", "ready_to_post"]);
+  expect(changed[0].statusChangedAt).not.toBeNull();
+  expect((await items(admin, "general", "ready_to_post")).map((item) => item.id)).toEqual([general]);
+  expect(await items(admin, "general", "posted")).toEqual([]);
+  // An id the caller can't see fails the whole change.
+  expect((await mia("POST", "/api/content/status", { ids: [general, crypto.randomUUID()], status: "posted" })).status).toBe(404);
+  expect((await items(admin, "general"))[0].status).toBe("ready_to_post");
+});
+
+it("sets approved photos to Ready to post (AC3: migration 0187) and leaves the rest New", async () => {
+  const approved = await upload(admin, "general");
+  const plain = await upload(admin, "general");
+  await db.execute(sql`update attachments set approved_for_marketing = true where document_id = ${approved}`);
+  await db.execute(sql.raw(readFileSync("drizzle/0187_flow_788_content_status.sql", "utf8")));
+  const listed = await items(admin, "general");
+  expect(listed.find((item) => item.id === approved)?.status).toBe("ready_to_post");
+  expect(listed.find((item) => item.id === plain)?.status).toBe("new");
+});
+
+it("lists General first with event albums newest first and the folders after; General can't be deleted (AC4)", async () => {
+  const [folder] = await db.insert(schema.photoFolders).values({ name: "Synthetic content folder" }).returning();
+  await upload(admin, "general");
+  await upload(admin, eventAlbumId(eventA));
+  await upload(admin, eventAlbumId(eventB), { type: "video/mp4", seconds: 24.4 });
+  await upload(admin, `folder:${folder.id}`);
+  const listed = (await albums(admin)).filter((album) => album.kind === "general" || album.name.startsWith("Synthetic content"));
+  expect(listed.map((album) => album.name)).toEqual(["General", "Synthetic content event B", "Synthetic content event A", "Synthetic content folder"]);
+  expect(listed[0]).toMatchObject({ id: "general", kind: "general", eventId: null, date: null });
+  expect(listed[0].count).toBeGreaterThanOrEqual(1);
+  expect(listed[1]).toMatchObject({ kind: "event", eventId: eventB, date: "2026-12-20", count: 1, videoCount: 1, readyCount: 0 });
+  expect(listed[1].cover).toMatch(/thumb\.jpg/);
+  expect(listed[3]).toMatchObject({ kind: "folder", count: 1 });
+  // A salesperson sees their own event's album, not the other's.
+  const sams = (await albums(sam)).filter((album) => album.kind === "event" && album.name.startsWith("Synthetic content"));
+  expect(sams.map((album) => album.eventId)).toEqual([eventA]);
+  // General has no delete or rename: there is no such route.
+  expect((await admin("DELETE", "/api/content/albums/general")).status).toBe(404);
+  expect((await admin("PATCH", "/api/content/albums/general", { name: "Other" })).status).toBe(404);
+  // The video keeps its length and plays from its original.
+  const [video] = await items(admin, eventAlbumId(eventB));
+  expect(video).toMatchObject({ kind: "video", seconds: 24, fileName: "clip.mp4" });
+  expect(video.urls?.original).toMatch(/original\.mp4/);
+});
+
+it("accepts a 150 MB video and refuses a 250 MB file or an unsupported type (AC5)", async () => {
+  expect(typeof (await upload(stan, "general", { type: "video/quicktime", size: 150 * MB, name: "clip.mov" }))).toBe("string");
+  expect(await upload(stan, "general", { type: "video/mp4", size: 250 * MB })).toBe(400);
+  expect(await upload(stan, "general", { type: "application/pdf", size: MB, name: "notes.pdf" })).toBe(400);
+  // Two pieces only is the record-attachment shape, not the library's.
+  const twoOnly = await stan("POST", "/api/content/uploads", {
+    album: "general", fileName: "photo.jpg",
+    variants: [{ name: "thumb", contentType: "image/jpeg", size: 18_000 }, { name: "display", contentType: "image/jpeg", size: 240_000 }],
+  });
+  expect(twoOnly.status).toBe(400);
+  // Only the uploader completes their pending upload, and only once the files are in storage.
+  const started = await stan("POST", "/api/content/uploads", {
+    album: "general", fileName: "photo.jpg",
+    variants: [
+      { name: "thumb", contentType: "image/jpeg", size: 18_000 },
+      { name: "display", contentType: "image/jpeg", size: 240_000 },
+      { name: "original", contentType: "image/jpeg", size: MB },
+    ],
+  });
+  const ticket = (await started.json()) as UploadTicket;
+  expect((await admin("POST", `/api/content/uploads/${ticket.attachment.id}/complete`)).status).toBe(404);
+  expect((await stan("POST", `/api/content/uploads/${ticket.attachment.id}/complete`)).status).toBe(404);
+});
+
+it("moves items between albums and deletes with marketing.write only", async () => {
+  const id = await upload(stan, "general");
+  expect((await stan("POST", "/api/content/move", { ids: [id], album: eventAlbumId(eventA) })).status).toBe(403);
+  const moved = await admin("POST", "/api/content/move", { ids: [id], album: eventAlbumId(eventA) });
+  expect(moved.status).toBe(200);
+  expect(((await moved.json()) as ContentItem[])[0]).toMatchObject({ album: eventAlbumId(eventA), recordType: "event", recordId: eventA });
+  expect((await items(admin, "general")).map((item) => item.id)).not.toContain(id);
+  // Back to General, then into a folder that doesn't exist.
+  expect((await admin("POST", "/api/content/move", { ids: [id], album: "general" })).status).toBe(200);
+  expect((await items(admin, "general")).map((item) => item.id)).toContain(id);
+  expect((await admin("POST", "/api/content/move", { ids: [id], album: `folder:${crypto.randomUUID()}` })).status).toBe(404);
+  // Delete is the photo archive route: staff can't, Marketing can, and Undo restores.
+  expect((await stan("POST", `/api/photos/${id}/archive`)).status).toBe(403);
+  expect((await mia("POST", `/api/photos/${id}/archive`)).status).toBe(200);
+  expect((await items(admin, "general")).map((item) => item.id)).not.toContain(id);
+  expect((await mia("POST", `/api/photos/${id}/restore`)).status).toBe(200);
+  expect((await items(admin, "general")).map((item) => item.id)).toContain(id);
+  // The item is one Document of type Photo in the library, not a copy.
+  const documents = (await (await admin("GET", "/api/documents?docType=photo")).json()) as { id: string }[];
+  expect(documents.map((document) => document.id)).toContain(id);
+});

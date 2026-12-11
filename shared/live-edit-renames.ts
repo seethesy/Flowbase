@@ -136,6 +136,38 @@ export const liveEditRenames: LiveEditRenames = {
       "events.salesperson.choose",
       "events.salesperson.none",
       "lead-detail.lead-detail.reassign-to",
+      // FLOW-788/789: Marketing › Content is the content library; the old
+      // gallery's folders, approval, event picker and Undo wording are gone.
+      "photos.folders.add",
+      "photos.folders.back",
+      "photos.folders.cancel",
+      "photos.folders.count.one",
+      "photos.folders.count.other",
+      "photos.folders.edit-title",
+      "photos.folders.empty",
+      "photos.folders.empty-description",
+      "photos.folders.move",
+      "photos.folders.name",
+      "photos.folders.new-title",
+      "photos.folders.next",
+      "photos.folders.page",
+      "photos.folders.previous",
+      "photos.folders.rename",
+      "photos.folders.save",
+      "photos.folders.unsorted",
+      "photos.folders.upload",
+      "photos.gallery.approve-for-marketing",
+      "photos.gallery.approved",
+      "photos.gallery.approved-for-marketing-only",
+      "photos.gallery.deleted.one",
+      "photos.gallery.deleted.other",
+      "photos.gallery.undo",
+      "photos.lightbox.approve",
+      "photos.lightbox.remove-approval",
+      "photos.marketing.content-title",
+      "photos.marketing.subtitle",
+      "photos.upload.event",
+      "photos.upload.find-event.placeholder",
       // FLOW-800: Help's How do I… lines are help guides now, written by the
       // Admins (their titles and areas are data, not wording).
       "help.how-to.lead",
@@ -155,6 +187,8 @@ export const liveEditRenames: LiveEditRenames = {
       "marketing-area.movies.title",
       "marketing-area.other-events.title",
       "photos.marketing.title",
+      // FLOW-782: the Influencers tab's placeholder line gave way to the list.
+      "marketing-area.influencers.empty",
       // FLOW-777/778: the Leads tables' and My Leads' badge words and "Unnamed
       // lead" give way to an empty cell and a warning triangle; the record
       // page's "n warnings" text is the triangle's accessible name.
@@ -1001,6 +1035,11 @@ export const liveEditRenames: LiveEditRenames = {
       // the Workload table.
       "time-tracking.time-reports.summary-view",
       "time-tracking.time-reports.workload",
+      // FLOW-790/791/792: the Events, Partners and Orders tabs' "will be listed
+      // here" lines gave way to their tables.
+      "marketing-area.events.empty",
+      "marketing-area.orders.empty",
+      "marketing-area.partners.empty",
     ],
     blocks: [
       // FLOW-779: Movies and Other Events are Marketing › Events.

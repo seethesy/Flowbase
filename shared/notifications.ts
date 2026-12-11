@@ -31,6 +31,8 @@ export const notificationTypes = [
   "beo_changed",
   "availability_conflict",
   "announcement",
+  "pickup_assigned",
+  "pickup_ready",
 ] as const;
 export const notificationTypeSchema = z.enum(notificationTypes);
 export type NotificationType = z.infer<typeof notificationTypeSchema>;
@@ -157,6 +159,18 @@ export const notificationCatalog: Record<NotificationType, NotificationTypeInfo>
     label: "Announcement",
     description: "An Admin posts an announcement to everyone in Messages.",
     event: "messages.announcement_posted",
+  },
+  // FLOW-792: Marketing › Orders names you as the one picking an order up,
+  // and again when the order is ready for pickup.
+  pickup_assigned: {
+    label: "Order pickup",
+    description: "You're named to pick up a Marketing order.",
+    event: "marketing.pickup_assigned",
+  },
+  pickup_ready: {
+    label: "Order ready for pickup",
+    description: "A Marketing order you're picking up is ready.",
+    event: "marketing.pickup_ready",
   },
 };
 

@@ -234,7 +234,9 @@
         "src/services/attachments.ts",
         "src/services/documents.ts",
         "src/services/photos.ts",
+        "src/services/content.ts",
         "shared/attachments.ts",
+        "shared/content.ts",
         "shared/documents.ts",
         "shared/file-names.ts",
         "shared/photos.ts",
@@ -328,7 +330,11 @@
         "shared/area-notes.ts",
         "src/services/area-notes.ts",
         "src/services/marketing.ts",
-        "shared/marketing.ts"
+        "src/services/influencers.ts",
+        "shared/influencers.ts",
+        "shared/marketing.ts",
+        "shared/marketing-events.ts",
+        "shared/marketing-orders.ts"
       ],
       "specs": [
         "tests/e2e/home/**/*.spec.ts"

@@ -10,6 +10,3 @@
 .recent-documents li:last-child { border-bottom: 0; }
 .recent-documents a { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .recent-documents__when { color: var(--muted); font-size: 0.875rem; white-space: nowrap; }
-
-/* A new Marketing tab's line under its Notes card (FLOW-779). */
-.marketing-coming { margin: 12px 0 0; color: var(--muted); }

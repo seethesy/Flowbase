@@ -9,6 +9,7 @@ import {
   assignedElsewhereMessage,
   BUDGET_MAX,
   defaultLeadSources,
+  socialLeadSources,
   leadChannelLabels,
   leadChannelSchema,
   leadDuplicateReasonLabels,
@@ -19,6 +20,7 @@ import {
 import { businessTimeToUtc, utcToBusinessTime } from "../../../shared/time";
 import { leadsApi } from "../../services/leads";
 import { useResource } from "../../app/useResource";
+import { handleLabel } from "../../../shared/influencers";
 import { Button, Section, InfoItem, ErrorText, FormField, RecordBubble } from "../../components/shared";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { useListLabels } from "../common/list-fields";
@@ -50,6 +52,8 @@ type LeadDraft = {
   budget: string;
   message: string;
   source: string;
+  // FLOW-783: the person's handle on a social source.
+  socialHandle: string;
   channel: LeadChannel;
   // "YYYY-MM-DDTHH:mm", New York time.
   received: string;
@@ -67,6 +71,7 @@ export const leadDraft = (lead: Lead): LeadDraft => {
     budget: lead.budget ?? "",
     message: lead.message,
     source: lead.source,
+    socialHandle: lead.socialHandle ?? "",
     channel: lead.channel,
     received: `${received.date}T${received.time}`,
     sourceLeadId: lead.sourceLeadId,
@@ -78,7 +83,7 @@ export const leadDraft = (lead: Lead): LeadDraft => {
 export function leadChanges(before: LeadDraft, after: LeadDraft, status: Lead["status"]): LeadUpdateInput {
   const changed = (key: keyof LeadDraft) => JSON.stringify(before[key]) !== JSON.stringify(after[key]);
   const input: LeadUpdateInput = {};
-  for (const key of ["name", "email", "phone", "message", "source", "sourceLeadId", "sourceLeadUrl"] as const)
+  for (const key of ["name", "email", "phone", "message", "source", "socialHandle", "sourceLeadId", "sourceLeadUrl"] as const)
     if (changed(key)) input[key] = after[key].trim();
   if (changed("channel")) input.channel = after.channel;
   // FLOW-435: any text, as typed.
@@ -138,7 +143,7 @@ export function useEventLeadCards(eventId: string, version: string, onChanged: (
   const dirty = editing && JSON.stringify(draft) !== JSON.stringify(original);
   const set = <K extends keyof LeadDraft>(key: K, value: LeadDraft[K]) =>
     setDraft((current) => (current ? { ...current, [key]: value } : current));
-  const field = (key: "name" | "email" | "phone" | "sourceLeadId", label: string, type = "text") => (
+  const field = (key: "name" | "email" | "phone" | "sourceLeadId" | "socialHandle", label: string, type = "text") => (
     <input aria-label={label} type={type} value={draft?.[key] ?? ""} onChange={(event) => set(key, event.target.value)} />
   );
   // Contact details the viewer may not see come back empty (null): not editable.
@@ -266,6 +271,12 @@ export function useEventLeadCards(eventId: string, version: string, onChanged: (
             {avail("source") && <InfoItem label={<T id="lead-detail.lead-detail.source">Source</T>} editing={editing}
               input={<Dropdown aria-label="Source" variant="field" value={draft?.source ?? l.source}
                 options={sources.map((value) => ({ value, label: value }))} onValueChange={(value) => set("source", value)} />}>{l.source}</InfoItem>}
+            {/* FLOW-783: a social lead's handle, under its source. */}
+            {(socialLeadSources as readonly string[]).includes(draft?.source ?? l.source) && (
+              <InfoItem label={<T id="lead-detail.lead-detail.social-handle">Handle</T>} editing={editing} input={field("socialHandle", "Handle")}>
+                {l.socialHandle ? handleLabel(l.socialHandle) : "—"}
+              </InfoItem>
+            )}
             {avail("channel") && <InfoItem label={<T id="lead-detail.lead-detail.channel">Channel</T>} editing={editing}
               input={<Dropdown aria-label="Channel" variant="field" value={draft?.channel ?? l.channel}
                 options={leadChannelSchema.options.map((value) => ({

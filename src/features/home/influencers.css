@@ -1,0 +1,68 @@
+/* Marketing › Influencers (FLOW-782/783/784/809). Shared tokens and components
+   stay in src/styles/globals.css. */
+
+/* The favorite star: a big, easy target (Art, Q20), yellow when set. */
+.influencer-star { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; }
+.influencer-star:hover { background: var(--soft); color: var(--text); }
+.influencer-star[aria-pressed="true"] { color: #e0a800; }
+.influencer-star[aria-pressed="true"] svg { fill: currentColor; }
+.influencer-star--large { width: 44px; height: 44px; }
+.influencer-star--large svg { width: 26px; height: 26px; }
+.influencer-star:disabled { cursor: default; opacity: 0.6; }
+
+/* Name cell: the name, then niche · area in small text. */
+.influencer-name { display: grid; gap: 2px; min-width: 0; }
+.influencer-name small { color: var(--muted); }
+
+/* Channel chips: an icon, the handle, the follower count. */
+.channel-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.channel-chip {
+  display: inline-flex; align-items: center; gap: 5px; min-height: 28px; padding: 2px 10px;
+  border: 1px solid var(--border); border-radius: 999px; background: var(--surface);
+  color: var(--text); font-size: 0.8125rem; text-decoration: none; white-space: nowrap;
+}
+.channel-chip:is(a):hover { border-color: var(--primary); color: var(--primary); }
+.channel-chip small { color: var(--muted); }
+.channel-chip--largest { font-weight: 600; }
+
+/* The page's profile card. */
+.influencer-profile { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+.influencer-photo, .influencer-photo--placeholder {
+  flex: 0 0 auto; width: 96px; height: 96px; border: 1px solid var(--border); border-radius: 50%; object-fit: cover; background: var(--soft);
+}
+.influencer-photo--placeholder { display: grid; place-items: center; color: var(--primary); font-size: 1.75rem; font-weight: 600; }
+.influencer-profile__body { display: grid; gap: 8px; flex: 1 1 240px; min-width: 0; }
+.influencer-profile__body p { margin: 0; white-space: pre-wrap; }
+.influencer-profile__meta { color: var(--muted); }
+.influencer-text { white-space: pre-wrap; }
+
+/* Activity list. */
+.influencer-activity { margin: 0; padding: 0; list-style: none; }
+.influencer-activity li { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.influencer-activity li:last-child { border-bottom: 0; }
+.influencer-activity small { color: var(--muted); }
+
+/* The form's channel rows: platform, handle, followers, read on, link, remove. */
+.channel-rows { display: grid; gap: 10px; }
+.channel-row { display: grid; grid-template-columns: minmax(120px, 0.9fr) minmax(0, 1.2fr) minmax(90px, 0.7fr) minmax(130px, 0.8fr) auto; gap: 8px; align-items: end; }
+.channel-row--link { grid-template-columns: minmax(120px, 0.9fr) minmax(0, 1.2fr) minmax(90px, 0.7fr) minmax(130px, 0.8fr) minmax(0, 1.4fr) auto; }
+.channel-row .form-field { margin: 0; }
+.channel-row input { width: 100%; }
+@media (max-width: 760px) {
+  .channel-row, .channel-row--link { grid-template-columns: 1fr 1fr; }
+}
+
+/* The event page's Influencers card (FLOW-784). */
+.event-influencers { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.event-influencer { display: grid; gap: 6px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.event-influencer:last-child { border-bottom: 0; }
+.event-influencer__head { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+.event-influencer__head .badge { text-transform: none; }
+.event-influencer__note { margin: 0; color: var(--muted); white-space: pre-wrap; }
+.event-influencer__posts { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.event-influencer__posts li { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; font-size: 0.875rem; }
+.event-influencer__posts small { color: var(--muted); }
+.event-influencer__actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.event-influencer__totals { color: var(--muted); font-size: 0.8125rem; }
+.influencer-roles { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.post-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; }

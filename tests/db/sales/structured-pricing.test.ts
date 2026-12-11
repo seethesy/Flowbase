@@ -44,7 +44,7 @@ const send = async <T>(method: string, path: string, body?: unknown, status = 20
   return (await response.json()) as T;
 };
 
-const tables = sql`truncate table event_inventory_links, associated_items, recipes, inventory_rental_details, master_inventory_items, proposal_edit_locks, proposal_versions, proposal_stage_history, proposals, audit_log, event_status_history, event_salespeople, events, client_contacts, clients, attachments, jobs cascade`;
+const tables = sql`truncate table marketing_orders, event_inventory_links, associated_items, recipes, inventory_rental_details, master_inventory_items, proposal_edit_locks, proposal_versions, proposal_stage_history, proposals, audit_log, event_status_history, event_salespeople, events, client_contacts, clients, attachments, jobs cascade`;
 beforeAll(async () => { await migrate(db, { migrationsFolder: "drizzle" }); });
 beforeEach(async () => {
   stored.clear();

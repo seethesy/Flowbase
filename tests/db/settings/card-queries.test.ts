@@ -46,7 +46,7 @@ beforeAll(async () => {
   await migrate(db, { migrationsFolder: "drizzle" });
 });
 beforeEach(async () => {
-  await db.execute(sql`truncate table leads, event_salespeople, events, audit_log, jobs, users cascade`);
+  await db.execute(sql`truncate table marketing_orders, leads, event_salespeople, events, audit_log, jobs, users cascade`);
   await db.insert(schema.users).values(
     ([["admin", "admin"], ["sam", "salesperson"], ["riley", "salesperson"]] as const).map(([name, role], i) => ({
       id: people[name],

@@ -220,6 +220,7 @@ export const lead = (overrides: Partial<Lead> = {}): Lead => {
     eventType: "Wedding",
     budget: "",
     message: "",
+    socialHandle: "",
     status: "inquiry",
     lostReason: "",
     firstRespondedAt: null,

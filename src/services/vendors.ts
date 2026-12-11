@@ -9,7 +9,8 @@ import { at, query, request, requestPage } from "./core";
 export const vendorsApi = {
   list: (
     // FLOW-586: any of these types.
-    filter: { archived?: boolean; search?: string; type?: string[]; tableWhere?: string } = {},
+    // FLOW-791: marketingStatus narrows Marketing › Partners.
+    filter: { archived?: boolean; search?: string; type?: string[]; marketingStatus?: string[]; tableWhere?: string } = {},
     cursor?: string,
   ) => requestPage(vendorSchema, `/api/vendors${query({ ...filter, cursor })}`),
   get: (id: string) => request(vendorDetailSchema, at("vendors", id)),

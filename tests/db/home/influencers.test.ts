@@ -1,0 +1,242 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import postgres from "postgres";
+import { sql } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/postgres-js";
+import { migrate } from "drizzle-orm/postgres-js/migrator";
+import * as schema from "../../../worker/db/schema";
+import { createApp } from "../../../worker/app";
+import type { RunWithDb } from "../../../worker/hono";
+import type { Actor, Role } from "../../../shared/access";
+import type { EventInfluencer, Influencer, InfluencerActivity, InfluencerEvent, SocialLead } from "../../../shared/influencers";
+import type { EmailFill, EmailTemplate } from "../../../shared/email-templates";
+
+// Influencers (FLOW-782), their event tags and posts (FLOW-784), the Social
+// leads view (FLOW-783) and the influencer Email button's fill and activity
+// note (FLOW-809), through the real API and database. Synthetic people only.
+
+const url = process.env.DATABASE_URL;
+if (!url) throw new Error("DATABASE_URL must point to the disposable CI Postgres service.");
+const client = postgres(url, { max: 1 });
+const db = drizzle(client, { schema });
+const withDb: RunWithDb = (_env, run) => run(db);
+const env = { ASSETS: { fetch } };
+
+const as = (userId: string, role: Role) => {
+  const actor: Actor = { userId, role };
+  const app = createApp({ withDb, resolveActor: async () => actor });
+  const call = (method: string, path: string, body?: unknown) =>
+    app.request(path, {
+      method,
+      ...(body !== undefined && { body: JSON.stringify(body), headers: { "Content-Type": "application/json" } }),
+    }, env);
+  const send = async <T>(method: string, path: string, body?: unknown, status = 200) => {
+    const response = await call(method, path, body);
+    expect(response.status, await response.clone().text()).toBe(status);
+    return (await response.json()) as T;
+  };
+  return { call, send };
+};
+const ids = {
+  admin: "c7820000-0000-4000-8000-000000000001",
+  marketer: "c7820000-0000-4000-8000-000000000002",
+  partTimer: "c7820000-0000-4000-8000-000000000003",
+  seller: "c7820000-0000-4000-8000-000000000004",
+  otherSeller: "c7820000-0000-4000-8000-000000000005",
+};
+const admin = as(ids.admin, "admin");
+const marketer = as(ids.marketer, "marketing");
+// Part Time Staff: marketing.read like every role, but no Contact details,
+// no financials and no marketing.write.
+const partTimer = as(ids.partTimer, "part_time_staff");
+const seller = as(ids.seller, "salesperson");
+
+const sunny = {
+  name: "Sunny Eats",
+  niche: "Food",
+  area: "Brooklyn",
+  email: "sunny@example.com",
+  phone: "202-555-0134",
+  channels: [
+    { platform: "instagram", handle: "@sunny.eats", followers: 48_200, followersReadOn: "2026-12-01" },
+    { platform: "tiktok", handle: "sunny.eats", followers: 12_000 },
+  ],
+};
+
+const tables = "influencer_posts, event_influencers, influencer_activity, influencer_channels, influencers, events, communications, audit_log";
+beforeAll(async () => {
+  await migrate(db, { migrationsFolder: "drizzle" });
+  await db.execute(sql`truncate table ${sql.raw(tables)} cascade`);
+  await db.insert(schema.users).values([
+    { id: ids.admin, authId: "a7820000-0000-4000-8000-000000000001", email: "admin.influencers@example.com", name: "Synthetic Admin", role: "admin", mobile: "" },
+    { id: ids.marketer, authId: "a7820000-0000-4000-8000-000000000002", email: "marketer.influencers@example.com", name: "Synthetic Marketer", role: "marketing", mobile: "" },
+    { id: ids.partTimer, authId: "a7820000-0000-4000-8000-000000000003", email: "parttime.influencers@example.com", name: "Synthetic Part-timer", role: "part_time_staff", mobile: "" },
+    { id: ids.seller, authId: "a7820000-0000-4000-8000-000000000004", email: "seller.influencers@example.com", name: "Synthetic Seller", role: "salesperson", mobile: "" },
+    { id: ids.otherSeller, authId: "a7820000-0000-4000-8000-000000000005", email: "other.influencers@example.com", name: "Other Seller", role: "salesperson", mobile: "" },
+  ]).onConflictDoNothing();
+});
+beforeEach(async () => {
+  await db.execute(sql`truncate table ${sql.raw(tables)} cascade`);
+});
+afterAll(async () => {
+  await db.execute(sql`truncate table ${sql.raw(tables)} cascade`);
+  await db.execute(sql`delete from users where id in (${sql.join(Object.values(ids).map((id) => sql`${id}`), sql`, `)})`);
+  await client.end();
+});
+
+const newEvent = async (title: string, extra: Partial<typeof schema.events.$inferInsert> = {}) => {
+  const [row] = await db.insert(schema.events).values({ title, startsAt: new Date("2026-12-20T23:00:00Z"), ...extra }).returning();
+  return row.id;
+};
+
+describe("influencers (FLOW-782)", () => {
+  it("adds an influencer with channels, names the largest channel, and stars it (AC1-AC3)", async () => {
+    const created = await marketer.send<Influencer>("POST", "/api/influencers", sunny, 201);
+    expect(created).toMatchObject({ name: "Sunny Eats", niche: "Food", favorite: false, workedWithUs: false, eventCount: 0, canEdit: true });
+    expect(created.channels.map((channel) => [channel.platform, channel.handle, channel.followers])).toEqual([
+      ["instagram", "sunny.eats", 48_200], ["tiktok", "sunny.eats", 12_000],
+    ]);
+    expect(created.largest).toMatchObject({ platform: "instagram", followers: 48_200, url: "https://www.instagram.com/sunny.eats/" });
+
+    const plain = await marketer.send<Influencer>("POST", "/api/influencers", { name: "Quiet Creator" }, 201);
+    const starred = await marketer.send<Influencer>("POST", `/api/influencers/${plain.id}/favorite`, { favorite: true });
+    expect(starred.favorite).toBe(true);
+    // Favorites first, then by name.
+    const list = await marketer.send<Influencer[]>("GET", "/api/influencers");
+    expect(list.map((one) => one.name)).toEqual(["Quiet Creator", "Sunny Eats"]);
+
+    // Edit replaces the channels and keeps the rest.
+    const edited = await marketer.send<Influencer>("PATCH", `/api/influencers/${created.id}`, {
+      area: "Queens", channels: [{ platform: "youtube", handle: "https://www.youtube.com/@sunny.eats", followers: 500 }],
+    });
+    expect(edited).toMatchObject({ area: "Queens", niche: "Food" });
+    expect(edited.channels.map((channel) => [channel.platform, channel.handle])).toEqual([["youtube", "sunny.eats"]]);
+    expect(edited.largest?.platform).toBe("youtube");
+
+    // Archive takes it off the list; Show archived and Restore bring it back.
+    await marketer.send("POST", `/api/influencers/${plain.id}/archive`, {});
+    expect((await marketer.send<Influencer[]>("GET", "/api/influencers")).map((one) => one.name)).toEqual(["Sunny Eats"]);
+    expect((await marketer.send<Influencer[]>("GET", "/api/influencers?archived=true")).map((one) => one.name)).toEqual(["Quiet Creator"]);
+    await marketer.send("POST", `/api/influencers/${plain.id}/restore`, {});
+    expect((await marketer.send<Influencer[]>("GET", "/api/influencers")).length).toBe(2);
+  });
+
+  it("lets every Marketing reader see them, hides contact details by role, and keeps writes to marketing.write", async () => {
+    const created = await admin.send<Influencer>("POST", "/api/influencers", sunny, 201);
+    const seen = await partTimer.send<Influencer>("GET", `/api/influencers/${created.id}`);
+    expect(seen).toMatchObject({ name: "Sunny Eats", email: null, phone: null, canEdit: false, totalRevenueCents: null });
+    expect((await admin.send<Influencer>("GET", `/api/influencers/${created.id}`)).email).toBe("sunny@example.com");
+    expect((await partTimer.call("POST", "/api/influencers", { name: "Mine" })).status).toBe(403);
+    expect((await partTimer.call("PATCH", `/api/influencers/${created.id}`, { name: "Mine" })).status).toBe(403);
+    expect((await partTimer.call("POST", `/api/influencers/${created.id}/favorite`, { favorite: true })).status).toBe(403);
+    expect((await marketer.call("POST", "/api/influencers", { name: "" })).status).toBe(400);
+    expect((await marketer.call("GET", "/api/influencers/00000000-0000-4000-8000-000000000000")).status).toBe(404);
+  });
+});
+
+describe("event tags and posts (FLOW-784)", () => {
+  it("tags an influencer on an event, sums their posts and lists the event on their page", async () => {
+    const influencer = await marketer.send<Influencer>("POST", "/api/influencers", sunny, 201);
+    const night = await newEvent("Synthetic movie night", { guestCount: 80, status: "closed", assignedSalespersonId: ids.seller });
+    const tagged = await marketer.send<EventInfluencer[]>("POST", `/api/events/${night}/influencers`, {
+      influencerId: influencer.id, roles: ["posted", "attended"], note: "Two reels",
+    }, 201);
+    expect(tagged).toHaveLength(1);
+    expect(tagged[0]).toMatchObject({ name: "Sunny Eats", roles: ["posted", "attended"], note: "Two reels", posts: [] });
+    expect(tagged[0].largest?.handle).toBe("sunny.eats");
+    // Tagged twice is refused.
+    expect((await marketer.call("POST", `/api/events/${night}/influencers`, { influencerId: influencer.id })).status).toBe(409);
+
+    const link = tagged[0].id;
+    await marketer.send("POST", `/api/events/${night}/influencers/${link}/posts`, { url: "https://www.instagram.com/p/one/", platform: "instagram", views: 2000, likes: 150, linkClicks: 12 }, 201);
+    const withPosts = await marketer.send<EventInfluencer[]>("POST", `/api/events/${night}/influencers/${link}/posts`, { platform: "tiktok", views: 1500, linkClicks: 8 }, 201);
+    expect(withPosts[0].posts).toHaveLength(2);
+
+    const edited = await marketer.send<EventInfluencer[]>("PATCH", `/api/events/${night}/influencers/${link}`, { roles: ["hosted"], note: "" });
+    expect(edited[0]).toMatchObject({ roles: ["hosted"], note: "" });
+
+    // The influencer's page: the event with its numbers; worked with us now.
+    const events = await marketer.send<InfluencerEvent[]>("GET", `/api/influencers/${influencer.id}/events`);
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({ eventId: night, title: "Synthetic movie night", guestCount: 80, roles: ["hosted"], postCount: 2, views: 3500, linkClicks: 20 });
+    // No invoice yet, and Marketing may not see payments anyway.
+    expect(events[0].revenueCents).toBeNull();
+    const refreshed = await marketer.send<Influencer>("GET", `/api/influencers/${influencer.id}`);
+    expect(refreshed).toMatchObject({ workedWithUs: true, eventCount: 1 });
+    expect(refreshed.lastEventAt).not.toBeNull();
+    // The tag is in the influencer's activity.
+    const activity = await marketer.send<InfluencerActivity[]>("GET", `/api/influencers/${influencer.id}/activity`);
+    expect(activity.map((entry) => [entry.kind, entry.summary])).toEqual([["event", "Tagged on Synthetic movie night"]]);
+
+    // Staff can't see an event they don't work, nor tag anyone.
+    expect((await partTimer.call("GET", `/api/events/${night}/influencers`)).status).toBe(404);
+    expect((await marketer.call("POST", `/api/events/${night}/influencers`, { influencerId: "00000000-0000-4000-8000-000000000000" })).status).toBe(404);
+
+    // Remove takes the tag and its posts off the event and the page.
+    const removedPost = await marketer.send<EventInfluencer[]>("DELETE", `/api/events/${night}/influencers/${link}/posts/${withPosts[0].posts[0].id}`);
+    expect(removedPost[0].posts).toHaveLength(1);
+    const removed = await marketer.send<EventInfluencer[]>("DELETE", `/api/events/${night}/influencers/${link}`);
+    expect(removed).toEqual([]);
+    expect(await marketer.send<InfluencerEvent[]>("GET", `/api/influencers/${influencer.id}/events`)).toEqual([]);
+  });
+});
+
+describe("social leads (FLOW-783)", () => {
+  it("lists leads from a social source with their handle, matches a saved influencer, and follows lead scope", async () => {
+    const influencer = await marketer.send<Influencer>("POST", "/api/influencers", sunny, 201);
+    await newEvent("Birthday dinner", { source: "Instagram", socialHandle: "@Sunny.Eats", contactName: "Synthetic Lead", contactEmail: "lead@example.com", contactPhone: "202-555-0199", message: "Can you do 40 people?", status: "inquiry", assignedSalespersonId: ids.seller });
+    await newEvent("Office party", { source: "TikTok", socialHandle: "party.planner", contactName: "Other Lead", status: "closed", assignedSalespersonId: ids.otherSeller });
+    await newEvent("Phone lead", { source: "Phone", contactName: "Phone Lead", status: "inquiry" });
+    await newEvent("Lost one", { source: "Facebook", contactName: "Lost Lead", status: "lost" });
+
+    const all = await marketer.send<SocialLead[]>("GET", "/api/marketing/social-leads");
+    expect(all.map((lead) => [lead.source, lead.handle, lead.name, lead.closed])).toEqual([
+      ["Facebook", "", "Lost Lead", "lost"],
+      ["TikTok", "party.planner", "Other Lead", "yes"],
+      ["Instagram", "Sunny.Eats", "Synthetic Lead", "no"],
+    ]);
+    const dinner = all.find((lead) => lead.name === "Synthetic Lead")!;
+    expect(dinner).toMatchObject({ platform: "instagram", url: "https://www.instagram.com/Sunny.Eats/", inquiry: "Can you do 40 people?", salesperson: { id: ids.seller, name: "Synthetic Seller" } });
+    expect(dinner.influencer).toEqual({ id: influencer.id, name: "Sunny Eats" });
+    // Contact details follow contacts.read: Marketing has it, Part Time Staff doesn't.
+    expect(dinner.email).toBe("lead@example.com");
+    expect((await partTimer.send<SocialLead[]>("GET", "/api/marketing/social-leads")).find((lead) => lead.name === "Synthetic Lead")?.email).toBeNull();
+    expect((await admin.send<SocialLead[]>("GET", "/api/marketing/social-leads")).find((lead) => lead.name === "Synthetic Lead")?.email).toBe("lead@example.com");
+    // A salesperson sees only their own social leads.
+    expect((await seller.send<SocialLead[]>("GET", "/api/marketing/social-leads")).map((lead) => lead.name)).toEqual(["Synthetic Lead"]);
+    // The lead keeps its handle through the lead routes too (still an ordinary lead).
+    const lead = await admin.send<{ socialHandle: string; source: string }>("GET", `/api/leads/${dinner.id}`);
+    expect(lead).toMatchObject({ source: "Instagram", socialHandle: "@Sunny.Eats" });
+    const changed = await admin.send<{ socialHandle: string }>("PUT", `/api/leads/${dinner.id}`, { socialHandle: "@sunny.eats.nyc" });
+    expect(changed.socialHandle).toBe("@sunny.eats.nyc");
+  });
+
+  it("seeds Instagram, Facebook, TikTok and LinkedIn as lead sources (migration 0185)", async () => {
+    const rows = await db.execute<{ label: string }>(sql`select label from list_values where list_key = 'lead_source' and archived_at is null order by sort_order`);
+    const values = rows.map((row) => row.label);
+    for (const source of ["Instagram", "Facebook", "TikTok", "LinkedIn"]) expect(values).toContain(source);
+  });
+});
+
+describe("the influencer Email button (FLOW-809)", () => {
+  it("fills an Influencers template from the influencer and notes the draft in their activity", async () => {
+    const influencer = await marketer.send<Influencer>("POST", "/api/influencers", sunny, 201);
+    const templates = await marketer.send<EmailTemplate[]>("GET", "/api/email-templates?audience=influencers");
+    const invitation = templates.find((template) => template.name === "Invitation to an event")!;
+    const clientsTemplate = (await admin.send<EmailTemplate[]>("GET", "/api/email-templates?audience=clients"))[0];
+
+    // Without Contact details, To stays empty.
+    const fill = await partTimer.send<EmailFill>("GET", `/api/email-templates/fill?influencerId=${influencer.id}`);
+    expect(fill.to).toBe("");
+    expect(fill.values).toMatchObject({ influencer_name: "Sunny Eats", influencer_handle: "@sunny.eats", event_name: "", sender_name: "Synthetic Part-timer" });
+    // Those who see Contact details get the email filled in.
+    expect((await marketer.send<EmailFill>("GET", `/api/email-templates/fill?influencerId=${influencer.id}`)).to).toBe("sunny@example.com");
+
+    const note = await marketer.send<InfluencerActivity>("POST", `/api/email-templates/${invitation.id}/used`, { influencerId: influencer.id }, 201);
+    expect(note).toMatchObject({ kind: "email", summary: "Email drafted from Invitation to an event", actorName: "Synthetic Marketer" });
+    const activity = await partTimer.send<InfluencerActivity[]>("GET", `/api/influencers/${influencer.id}/activity`);
+    expect(activity.map((entry) => entry.summary)).toEqual(["Email drafted from Invitation to an event"]);
+    // Only Influencers templates are drafted from an influencer.
+    expect((await marketer.call("POST", `/api/email-templates/${clientsTemplate.id}/used`, { influencerId: influencer.id })).status).toBe(400);
+    expect((await marketer.call("GET", "/api/email-templates/fill?influencerId=not-an-id")).status).toBe(400);
+  });
+});

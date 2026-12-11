@@ -9,6 +9,7 @@ import {
   type NavHidden,
 } from "../../shared/nav-visibility";
 import { breadcrumbTrail, firstVisiblePage, navigationGroups, visibleGroups } from "../../src/app/navigation";
+import { defaultMatrix, setPolicyMatrix, type Matrix } from "../../shared/role-permissions";
 import { headingBlocked, tabBlocked, withCell } from "../../src/app/live-edit/nav-visibility-editor";
 import manifest from "../../shared/generated/live-edit-keys.json";
 
@@ -102,5 +103,21 @@ describe("navigation by role", () => {
       admin: ["x"],
       part_time_staff: ["a", "b"],
     });
+  });
+});
+
+// FLOW-789: Marketing › Content is for everyone signed in, while Overview and
+// the other Marketing tabs keep marketing.read.
+describe("Marketing › Content for every role (FLOW-789)", () => {
+  afterEach(() => setPolicyMatrix(null));
+  it("shows every Marketing tab to Staff, who read Marketing by default", () => {
+    expect(tabs(actor("staff"), "Marketing")).toEqual(expect.arrayContaining(["Overview", "Content", "Partners"]));
+  });
+  it("keeps only Content, with no Overview, for a role whose matrix denies Marketing", () => {
+    const matrix = structuredClone(defaultMatrix) as Matrix;
+    matrix.staff = { ...matrix.staff, marketing_photos: "none" };
+    setPolicyMatrix(matrix);
+    expect(tabs(actor("staff"), "Marketing")).toEqual(["Content"]);
+    expect(breadcrumbTrail("/marketing", actor("staff")).map((crumb) => crumb.label)).toEqual(["Workspace", "Marketing", "Content"]);
   });
 });

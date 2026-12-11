@@ -13,10 +13,11 @@ export const photoAreas = ["marketing", "kitchen", "inventory"] as const;
 export const photoAreaSchema = z.enum(photoAreas);
 export type PhotoArea = z.infer<typeof photoAreaSchema>;
 
-// Who reads and writes each gallery. Marketing photos are their own area of the
-// roles editor (FLOW-269); Kitchen and Inventory photos follow their area.
+// Who reads and writes each gallery. Marketing photos are the content library
+// (FLOW-788): every signed-in user sees and uploads them, marketing.write
+// changes and deletes them. Kitchen and Inventory photos follow their area.
 export const photoAreaActions: Record<PhotoArea, { read: Action; write: Action }> = {
-  marketing: { read: "marketing.read", write: "marketing.write" },
+  marketing: { read: "auth.read", write: "marketing.write" },
   kitchen: { read: "recipes.read", write: "recipes.write" },
   inventory: { read: "inventory.read", write: "inventory.write" },
 };
@@ -49,7 +50,6 @@ export const photoSchema = z.object({
   eventId: id.nullable(),
   eventTitle: z.string().nullable(),
   tags: z.string().array(),
-  approvedForMarketing: z.boolean(),
   // The photo's date: the upload date unless someone changed it.
   date: localDate,
   uploadedBy: id.nullable(),
@@ -62,7 +62,6 @@ export type Photo = z.infer<typeof photoSchema>;
 
 export const photoChangeSchema = z
   .object({
-    approvedForMarketing: z.boolean().optional(),
     tags: z.array(text(40).min(1)).max(20).optional(),
     label: text(500).optional(),
     date: localDate.optional(),
@@ -71,20 +70,19 @@ export const photoChangeSchema = z
   .strict();
 export type PhotoChange = z.infer<typeof photoChangeSchema>;
 
-// The Marketing gallery filters (AC2), applied in the browser.
+// The gallery filters (AC2), applied in the browser. Marketing's approval
+// filter is gone: the content library's status took its place (FLOW-788).
 export type PhotoFilter = {
   eventId?: string;
   tag?: string;
   uploadedBy?: string;
-  approvedOnly?: boolean;
 };
 export function filterPhotos(photos: readonly Photo[], filter: PhotoFilter) {
   return photos.filter(
     (photo) =>
       (!filter.eventId || photo.eventId === filter.eventId) &&
       (!filter.tag || photo.tags.includes(filter.tag)) &&
-      (!filter.uploadedBy || photo.uploadedBy === filter.uploadedBy) &&
-      (!filter.approvedOnly || photo.approvedForMarketing),
+      (!filter.uploadedBy || photo.uploadedBy === filter.uploadedBy),
   );
 }
 

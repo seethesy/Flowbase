@@ -1,0 +1,243 @@
+import type { Page } from "@playwright/test";
+import { test, expect, mockBrowserAuth } from "../auth-fixture";
+import { seedUsers } from "../../../worker/db/seed";
+import { cancelEditing, startEditing } from "../live-edit";
+import { expectNoCrowding } from "../no-crowding";
+import { seedLeads, seedRecords } from "../database";
+import { fallGala, juniper, lead } from "../fixtures";
+import { choose, optionTexts } from "../dropdown";
+
+// Batch influencers on the real Worker and database: the Influencers list and
+// page (FLOW-782), the Social leads view (FLOW-783), the event page's
+// Influencers card (FLOW-784) and the influencer Email button (FLOW-809).
+// Synthetic people and handles only.
+
+const marketer = () => seedUsers.find((user) => user.role === "marketing")!;
+// DataTable's table has no accessible name; each of these pages has one table.
+const influencersTable = (page: Page) => page.getByRole("table");
+
+async function addInfluencer(page: Page, name: string, channels: { platform: string; handle: string; followers: string }[], favorite = false) {
+  await page.getByRole("button", { name: "Add influencer" }).click();
+  const dialog = page.getByRole("dialog", { name: "Add influencer" });
+  await dialog.getByRole("textbox", { name: "Name *" }).fill(name);
+  await dialog.getByRole("textbox", { name: "Niche" }).fill("Food");
+  await dialog.getByRole("textbox", { name: "Area" }).fill("Brooklyn");
+  for (const [index, channel] of channels.entries()) {
+    if (index > 0) await dialog.getByRole("button", { name: "Add channel" }).click();
+    const n = index + 1;
+    await choose(dialog.getByRole("combobox", { name: `Channel ${n} platform` }), channel.platform);
+    await dialog.getByRole("textbox", { name: `Channel ${n} handle` }).fill(channel.handle);
+    await dialog.getByRole("spinbutton", { name: `Channel ${n} followers` }).fill(channel.followers);
+  }
+  if (favorite) await dialog.getByRole("checkbox", { name: "Favorite" }).check();
+  await dialog.getByRole("button", { name: "Save influencer" }).click();
+  await expect(dialog).toHaveCount(0);
+  // FLOW-782: saving opens the new influencer's page; go back to the list.
+  await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
+  await page.goto("/#/marketing/influencers");
+  await expect(page.getByRole("heading", { name: "Influencers", level: 1 })).toBeVisible();
+}
+
+test("FLOW-782 AC1-AC4: an influencer with two channels is listed with the largest channel, starred and opened", async ({ page }) => {
+  await page.goto("/#/marketing/influencers");
+  await expect(page.getByRole("heading", { name: "Influencers", level: 1 })).toBeVisible();
+  await addInfluencer(page, "Sunny Eats", [
+    { platform: "Instagram", handle: "@sunny.eats", followers: "48200" },
+    { platform: "TikTok", handle: "sunny.eats", followers: "12000" },
+  ]);
+  await addInfluencer(page, "Quiet Creator", [{ platform: "Facebook", handle: "quiet.creator", followers: "900" }]);
+
+  const table = influencersTable(page);
+  const sunny = table.getByRole("row", { name: /Sunny Eats/ });
+  // The Followers column says which channel is largest; both handles are chips.
+  await expect(sunny).toContainText("48.2k");
+  await expect(sunny).toContainText("Instagram");
+  await expect(sunny.getByRole("link", { name: /@sunny.eats/ }).first()).toHaveAttribute("href", "https://www.instagram.com/sunny.eats/");
+  // No "leads from them" and no Avg guests column (Art, Q20).
+  await expect(table.getByRole("columnheader", { name: /guests/i })).toHaveCount(0);
+  await expect(table.getByRole("columnheader", { name: "Worked with us" })).toBeVisible();
+
+  // The star is a big button; a favorite sorts first and Favorites only keeps them.
+  await expect(table.getByRole("row").nth(1)).toContainText("Quiet Creator");
+  await sunny.getByRole("button", { name: "Star Sunny Eats" }).click();
+  await expect(table.getByRole("button", { name: "Unstar Sunny Eats" })).toBeVisible();
+  await expect(table.getByRole("row").nth(1)).toContainText("Sunny Eats");
+  await page.getByRole("checkbox", { name: "Favorites only" }).check();
+  await expect(table.getByRole("row", { name: /Quiet Creator/ })).toHaveCount(0);
+  await page.getByRole("checkbox", { name: "Favorites only" }).uncheck();
+  // The Followers filter keeps the ones with enough followers.
+  await choose(page.getByRole("combobox", { name: "Followers" }), "10k+");
+  await expect(table.getByRole("row", { name: /Quiet Creator/ })).toHaveCount(0);
+  await expect(table.getByRole("row", { name: /Sunny Eats/ })).toBeVisible();
+
+  // The row opens the influencer's page.
+  await sunny.getByRole("cell", { name: /^Sunny Eats/ }).click();
+  await expect(page).toHaveURL(/\/marketing\/influencers\/[0-9a-f-]{36}$/);
+  await expect(page.getByRole("heading", { name: "Sunny Eats", level: 1 })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Unstar Sunny Eats" })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Channels" }).getByRole("link")).toHaveCount(2);
+  await expect(page.getByText("Not tagged on an event yet")).toBeVisible();
+  // Edit from the page.
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Edit influencer" });
+  await dialog.getByRole("textbox", { name: "Area" }).fill("Queens");
+  await dialog.getByRole("button", { name: "Save influencer" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByText("Food · Queens")).toBeVisible();
+});
+
+test("FLOW-782: a marketing.read-only user sees the list but can't add or star", async ({ page, browser }) => {
+  await page.goto("/#/marketing/influencers");
+  await addInfluencer(page, "Sunny Eats", [{ platform: "Instagram", handle: "@sunny.eats", followers: "48200" }]);
+  const context = await browser.newContext();
+  const other = await context.newPage();
+  await mockBrowserAuth(other, { userId: seedUsers.find((user) => user.role === "staff")!.id });
+  await other.goto("/#/marketing/influencers");
+  await expect(influencersTable(other).getByRole("row", { name: /Sunny Eats/ })).toBeVisible();
+  await expect(other.getByRole("button", { name: "Add influencer" })).toHaveCount(0);
+  await expect(influencersTable(other).getByRole("button", { name: "Star Sunny Eats" })).toBeDisabled();
+  await context.close();
+});
+
+test("FLOW-783 AC1-AC3: a social lead shows on Social leads with its handle and stays an ordinary lead", async ({ page }) => {
+  await seedLeads([
+    lead({ id: "d0000000-0000-4000-8000-000000000783", source: "Instagram", socialHandle: "@party.planner", name: "Synthetic Lead", message: "Can you do 40 people?" }),
+    lead({ source: "Bark", name: "Bark Lead" }),
+  ]);
+  await page.goto("/#/marketing/influencers");
+  await page.getByRole("radio", { name: "Social leads" }).click();
+  const table = page.getByRole("table");
+  const row = table.getByRole("row", { name: /Synthetic Lead/ });
+  await expect(row).toContainText("@party.planner");
+  await expect(row).toContainText("Can you do 40 people?");
+  await expect(row).toContainText("No");
+  await expect(row.getByRole("link", { name: /@party.planner/ })).toHaveAttribute("href", "https://www.instagram.com/party.planner/");
+  await expect(table.getByRole("row", { name: /Bark Lead/ })).toHaveCount(0);
+  // The Platform filter.
+  await choose(page.getByRole("combobox", { name: "Platform" }), "TikTok");
+  await expect(row).toHaveCount(0);
+  await choose(page.getByRole("combobox", { name: "Platform" }), "TikTok");
+  await expect(row).toBeVisible();
+
+  // New social lead: the lead form with Instagram chosen and a Handle box.
+  await page.getByRole("button", { name: "New social lead" }).click();
+  const dialog = page.getByRole("dialog", { name: "New lead" });
+  await expect(dialog.getByRole("combobox", { name: /Source/ })).toContainText("Instagram");
+  await dialog.getByRole("textbox", { name: "Handle" }).fill("@second.lead");
+  await dialog.getByRole("textbox", { name: "Name *" }).fill("Second Lead");
+  await dialog.getByRole("button", { name: "Save lead" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(table.getByRole("row", { name: /Second Lead/ })).toContainText("@second.lead");
+
+  // Still an ordinary lead on Leads › Overview, and its page shows the handle under Source.
+  await page.goto("/#/leads");
+  await expect(page.getByText("Second Lead").first()).toBeVisible();
+  await page.goto("/#/events/d0000000-0000-4000-8000-000000000783/operations");
+  await expect(page.getByText("@party.planner")).toBeVisible();
+});
+
+test("FLOW-784 AC1-AC4: an influencer is tagged on an event with posts, and the event lists on their page", async ({ page }) => {
+  await seedRecords({ clients: [juniper()], events: [fallGala()] });
+  await page.goto("/#/marketing/influencers");
+  await addInfluencer(page, "Sunny Eats", [{ platform: "Instagram", handle: "@sunny.eats", followers: "48200" }]);
+  await page.goto(`/#/events/${fallGala().id}`);
+  await page.getByRole("button", { name: "Tag influencer" }).click();
+  let dialog = page.getByRole("dialog", { name: "Tag an influencer" });
+  await choose(dialog.getByRole("combobox", { name: "Influencer" }), { label: "Sunny Eats (@sunny.eats)" });
+  await dialog.getByRole("checkbox", { name: "Attended" }).check();
+  await dialog.getByRole("textbox", { name: "Note" }).fill("Two reels");
+  await dialog.getByRole("button", { name: "Tag influencer" }).click();
+  await expect(dialog).toHaveCount(0);
+  const tagged = page.getByRole("list", { name: "Influencers" });
+  await expect(tagged).toContainText("Sunny Eats");
+  await expect(tagged).toContainText("Posted");
+  await expect(tagged).toContainText("Attended");
+  await expect(tagged).toContainText("Two reels");
+  // Posts with their numbers add up.
+  for (const [views, clicks] of [["2000", "12"], ["1500", "8"]]) {
+    await tagged.getByRole("button", { name: "Add post" }).click();
+    dialog = page.getByRole("dialog", { name: /Add a post by Sunny Eats/ });
+    await dialog.getByRole("textbox", { name: "Views" }).fill(views);
+    await dialog.getByRole("textbox", { name: "Link clicks" }).fill(clicks);
+    await dialog.getByRole("button", { name: "Save post" }).click();
+    await expect(dialog).toHaveCount(0);
+  }
+  await expect(tagged.getByRole("list", { name: "Posts by Sunny Eats" }).getByRole("listitem")).toHaveCount(2);
+  await expect(tagged).toContainText("3.5k views");
+  await expect(tagged).toContainText("20 link clicks");
+  // The influencer's page lists the event with the numbers.
+  await tagged.getByRole("link", { name: "Sunny Eats" }).click();
+  await expect(page.getByRole("heading", { name: "Sunny Eats", level: 1 })).toBeVisible();
+  const events = page.getByRole("table");
+  const row = events.getByRole("row", { name: /Fall gala/ });
+  await expect(row).toContainText("Posted, Attended");
+  await expect(row).toContainText("2");
+  await expect(row).toContainText("3.5k");
+  await expect(row).toContainText("20");
+  await expect(page.getByText("Tagged on Fall gala")).toBeVisible();
+  const facts = page.locator("section", { has: page.getByRole("heading", { name: "Facts" }) });
+  await expect(facts.getByText("Yes", { exact: true })).toBeVisible();
+});
+
+test("FLOW-809 AC1-AC3: Email on the influencer page offers Influencers templates, fills them and notes the draft", async ({ page }) => {
+  await page.goto("/#/marketing/influencers");
+  await addInfluencer(page, "Sunny Eats", [{ platform: "Instagram", handle: "@sunny.eats", followers: "48200" }]);
+  await influencersTable(page).getByRole("cell", { name: /^Sunny Eats/ }).click();
+  await expect(page.getByRole("heading", { name: "Sunny Eats", level: 1 })).toBeVisible();
+  await page.evaluate(() => {
+    (window as unknown as { opened: string[] }).opened = [];
+    window.open = ((url: string) => { (window as unknown as { opened: string[] }).opened.push(url); return null; }) as typeof window.open;
+  });
+  await page.getByRole("button", { name: "Email", exact: true }).click();
+  const card = page.getByRole("dialog", { name: "Draft an email" });
+  const templates = card.getByRole("combobox", { name: "Template" });
+  // Only the Influencers templates are offered.
+  await expect.poll(() => optionTexts(templates)).toEqual(["Invitation to an event", "Thank you and results"]);
+  await choose(templates, "Invitation to an event");
+  const preview = card.getByRole("region", { name: "Preview" });
+  await expect(preview).toContainText("Hi Sunny Eats,");
+  await expect(preview).toContainText("@sunny.eats");
+  // The subject and the body both name the event, so both are marked.
+  await expect(preview.locator("mark.email-missing", { hasText: "[Event name]" })).toHaveCount(2);
+  await card.getByRole("button", { name: "Open in Gmail" }).click();
+  const [opened] = await page.evaluate(() => (window as unknown as { opened: string[] }).opened);
+  expect(new URL(opened).searchParams.get("body")).toContain("Hi Sunny Eats,");
+  await card.getByRole("button", { name: "Close dialog" }).click();
+  await expect(page.getByText("Email drafted from Invitation to an event")).toBeVisible();
+});
+
+test("FLOW-782/784: Influencers, an influencer's page and the event card at 1280×800 with the editor open", async ({ page }) => {
+  await seedRecords({ clients: [juniper()], events: [fallGala()] });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/#/marketing/influencers");
+  await addInfluencer(page, "Sunny Eats", [{ platform: "Instagram", handle: "@sunny.eats", followers: "48200" }], true);
+  await expect(influencersTable(page).getByRole("row", { name: /Sunny Eats/ })).toBeVisible();
+  await startEditing(page);
+  await expectNoCrowding(page.locator('[data-page-header="marketing.influencers"]').first());
+  await expectNoCrowding(influencersTable(page));
+  await cancelEditing(page);
+
+  await influencersTable(page).getByRole("cell", { name: /^Sunny Eats/ }).click();
+  await expect(page.getByRole("heading", { name: "Sunny Eats", level: 1 })).toBeVisible();
+  await startEditing(page);
+  await expectNoCrowding(page.locator('[data-page-header="marketing.influencer"]').first());
+  await expectNoCrowding(page.getByRole("list", { name: "Channels" }));
+  await cancelEditing(page);
+
+  await page.goto(`/#/events/${fallGala().id}`);
+  await expect(page.getByRole("button", { name: "Tag influencer" })).toBeVisible();
+  await startEditing(page);
+  await expectNoCrowding(page.locator("section", { has: page.getByRole("heading", { name: "Influencers" }) }).first());
+  await cancelEditing(page);
+});
+
+test("FLOW-782: the Marketing role adds and stars influencers too", async ({ page, browser }) => {
+  await page.goto("/#/marketing/influencers");
+  const context = await browser.newContext();
+  const other = await context.newPage();
+  await mockBrowserAuth(other, { userId: marketer().id });
+  await other.goto("/#/marketing/influencers");
+  await addInfluencer(other, "Quiet Creator", [{ platform: "TikTok", handle: "quiet.creator", followers: "900" }]);
+  await expect(influencersTable(other).getByRole("button", { name: "Star Quiet Creator" })).toBeEnabled();
+  await context.close();
+});

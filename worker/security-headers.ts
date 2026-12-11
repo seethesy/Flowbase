@@ -25,6 +25,8 @@ export function securityHeaders(url: URL, env: Partial<Bindings> = {}) {
     "style-src 'self' 'unsafe-inline'",
     `connect-src ${connect}${inquiry ? " https://challenges.cloudflare.com" : ""}`,
     `img-src 'self' data: blob: ${[auth, ...storage].filter(Boolean).join(" ")}`,
+    // FLOW-788: the content library plays videos straight from storage.
+    `media-src 'self' blob: ${storage.join(" ")}`,
     "font-src 'self' data:",
     "worker-src 'self' blob:",
     `frame-src 'self' blob: ${storage.join(" ")}${inquiry ? " https://challenges.cloudflare.com" : ""}`,

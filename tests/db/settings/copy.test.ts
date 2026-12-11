@@ -17,7 +17,7 @@ const admin: Actor = { userId: "b2400000-0000-4000-8000-000000000001", role: "ad
 
 beforeAll(async () => { await migrate(db, { migrationsFolder: "drizzle" }); });
 beforeEach(async () => {
-  await db.execute(sql`truncate table ui_copy, users cascade`);
+  await db.execute(sql`truncate table marketing_orders, ui_copy, users cascade`);
   await db.insert(schema.users).values({
     id: admin.userId, role: "admin",
     email: "copy-admin@example.test", name: "Copy Admin", mobile: "2025551300", status: "active",
