@@ -62,9 +62,10 @@ test("FLOW-790 AC1/AC2/AC5: New event from the tab lists it with Scheduled, menu
   await expect(page.getByText("Internal event").first()).toBeVisible();
   await page.goto("/#/marketing/events");
   await expect(table(page).getByText("Pop-up tasting")).toBeVisible();
-  // Show past events hides both (they are ahead).
+  // Show past events is a filter: both are ahead, so the table says no rows match it.
   await page.getByRole("checkbox", { name: "Show past events" }).check();
-  await expect(page.getByText("No past marketing events")).toBeVisible();
+  await expect(page.getByText("No records found")).toBeVisible();
+  await expect(table(page).getByText("Pop-up tasting")).toHaveCount(0);
 });
 
 test("FLOW-790 AC3/AC4: the Poster card shows on a flagged event, takes one of its files, and the tab shows it", async ({ page }) => {

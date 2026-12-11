@@ -129,8 +129,7 @@ export function MarketingPartnersTable() {
             paging={partners}
             empty={<EmptyState
               title={<T id="marketing-partners.empty">No partners yet</T>}
-              description={<T id="marketing-partners.empty-hint">Photographers, videographers and event partners added here, or as vendors of those types, are listed on this tab.</T>}
-              action={writer && <Button onClick={() => setCreate(true)}><Plus aria-hidden size={16} /> <T id="marketing-partners.add">Add partner</T></Button>} />} />
+              description={<T id="marketing-partners.empty-hint">Photographers, videographers and event partners added here, or as vendors of those types, are listed on this tab.</T>} />} />
         )}
       {create && (
         <VendorForm partner onClose={() => setCreate(false)}

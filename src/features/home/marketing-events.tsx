@@ -147,11 +147,8 @@ export function MarketingEventsTable() {
             label={<T id="marketing-events.label">marketing events</T>}
             exportName="marketing-events"
             empty={<EmptyState
-              title={past ? <T id="marketing-events.empty-past">No past marketing events</T> : <T id="marketing-events.empty">No marketing events yet</T>}
-              description={<T id="marketing-events.empty-hint">Turn on "Show on Marketing › Events" when you create or edit an event, and it is listed here.</T>}
-              action={can("events.write") && !past && (
-                <Button onClick={() => setCreate(true)}><Plus aria-hidden size={16} /> <T id="marketing-events.new-event">New event</T></Button>
-              )} />} />
+              title={<T id="marketing-events.empty">No marketing events yet</T>}
+              description={<T id="marketing-events.empty-hint">Turn on "Show on Marketing › Events" when you create or edit an event, and it is listed here.</T>} />} />
         )}
       {create && (
         <EventForm initial={{ internal: true, marketing: true }} onClose={() => setCreate(false)}

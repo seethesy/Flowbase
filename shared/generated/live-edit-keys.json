@@ -2541,7 +2541,6 @@
     ],
     "marketing-events.empty": [],
     "marketing-events.empty-hint": [],
-    "marketing-events.empty-past": [],
     "marketing-events.from": [],
     "marketing-events.label": [],
     "marketing-events.menu.add": [],
@@ -2564,7 +2563,6 @@
       "count"
     ],
     "marketing-orders.empty": [],
-    "marketing-orders.empty-archived": [],
     "marketing-orders.empty-hint": [],
     "marketing-orders.form.add": [],
     "marketing-orders.form.add-title": [],

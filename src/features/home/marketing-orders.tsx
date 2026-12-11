@@ -166,9 +166,8 @@ export function MarketingOrdersTable() {
             label={<T id="marketing-orders.label">orders</T>}
             exportName="marketing-orders"
             empty={<EmptyState
-              title={archived ? <T id="marketing-orders.empty-archived">No archived orders</T> : <T id="marketing-orders.empty">No orders yet</T>}
-              description={<T id="marketing-orders.empty-hint">Add each UPS order here with its tracking number and who picks it up.</T>}
-              action={writer && !archived && <Button onClick={() => setOpen("new")}><Plus aria-hidden size={16} /> <T id="marketing-orders.add">Add order</T></Button>} />} />
+              title={<T id="marketing-orders.empty">No orders yet</T>}
+              description={<T id="marketing-orders.empty-hint">Add each UPS order here with its tracking number and who picks it up.</T>} />} />
         )}
       {open === "new" && <OrderForm onClose={close} onSaved={() => { close(); orders.reload(); }} />}
       {open && open !== "new" && (open.canEdit
