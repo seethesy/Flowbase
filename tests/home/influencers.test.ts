@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   closedValue,
+  eventInfluencerPatchSchema,
   formatFollowers,
   handleLabel,
+  influencerInputSchema,
+  influencerPatchSchema,
   largestChannel,
   normalizeHandle,
   platformOfSource,
@@ -17,6 +20,12 @@ import { defaultLeadSources, leadManualSchema, socialLeadSources } from "../../s
 // (FLOW-783) and the influencer Email button (FLOW-809): the shared rules.
 
 describe("handles and channels (FLOW-782)", () => {
+  it("leaves out of a patch what it doesn't name, so an edit keeps the rest", () => {
+    expect(influencerPatchSchema.parse({ area: "Queens" })).toEqual({ area: "Queens" });
+    expect(influencerInputSchema.parse({ name: "Sunny Eats" })).toMatchObject({ niche: "", favorite: false, channels: [] });
+    expect(eventInfluencerPatchSchema.parse({ note: "Posted twice" })).toEqual({ note: "Posted twice" });
+  });
+
   it("normalizes a handle as typed, pasted as a link or with an @", () => {
     expect(normalizeHandle("@sunny.eats")).toBe("sunny.eats");
     expect(normalizeHandle("  sunny.eats ")).toBe("sunny.eats");

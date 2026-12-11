@@ -39,13 +39,15 @@ const as = (userId: string, role: Role) => {
 const ids = {
   admin: "c7820000-0000-4000-8000-000000000001",
   marketer: "c7820000-0000-4000-8000-000000000002",
-  staff: "c7820000-0000-4000-8000-000000000003",
+  partTimer: "c7820000-0000-4000-8000-000000000003",
   seller: "c7820000-0000-4000-8000-000000000004",
   otherSeller: "c7820000-0000-4000-8000-000000000005",
 };
 const admin = as(ids.admin, "admin");
 const marketer = as(ids.marketer, "marketing");
-const staff = as(ids.staff, "staff");
+// Part Time Staff: marketing.read like every role, but no Contact details,
+// no financials and no marketing.write.
+const partTimer = as(ids.partTimer, "part_time_staff");
 const seller = as(ids.seller, "salesperson");
 
 const sunny = {
@@ -67,7 +69,7 @@ beforeAll(async () => {
   await db.insert(schema.users).values([
     { id: ids.admin, authId: "a7820000-0000-4000-8000-000000000001", email: "admin.influencers@example.com", name: "Synthetic Admin", role: "admin", mobile: "" },
     { id: ids.marketer, authId: "a7820000-0000-4000-8000-000000000002", email: "marketer.influencers@example.com", name: "Synthetic Marketer", role: "marketing", mobile: "" },
-    { id: ids.staff, authId: "a7820000-0000-4000-8000-000000000003", email: "staff.influencers@example.com", name: "Synthetic Staff", role: "staff", mobile: "" },
+    { id: ids.partTimer, authId: "a7820000-0000-4000-8000-000000000003", email: "parttime.influencers@example.com", name: "Synthetic Part-timer", role: "part_time_staff", mobile: "" },
     { id: ids.seller, authId: "a7820000-0000-4000-8000-000000000004", email: "seller.influencers@example.com", name: "Synthetic Seller", role: "salesperson", mobile: "" },
     { id: ids.otherSeller, authId: "a7820000-0000-4000-8000-000000000005", email: "other.influencers@example.com", name: "Other Seller", role: "salesperson", mobile: "" },
   ]).onConflictDoNothing();
@@ -120,12 +122,12 @@ describe("influencers (FLOW-782)", () => {
 
   it("lets every Marketing reader see them, hides contact details by role, and keeps writes to marketing.write", async () => {
     const created = await admin.send<Influencer>("POST", "/api/influencers", sunny, 201);
-    const seen = await staff.send<Influencer>("GET", `/api/influencers/${created.id}`);
+    const seen = await partTimer.send<Influencer>("GET", `/api/influencers/${created.id}`);
     expect(seen).toMatchObject({ name: "Sunny Eats", email: null, phone: null, canEdit: false, totalRevenueCents: null });
     expect((await admin.send<Influencer>("GET", `/api/influencers/${created.id}`)).email).toBe("sunny@example.com");
-    expect((await staff.call("POST", "/api/influencers", { name: "Mine" })).status).toBe(403);
-    expect((await staff.call("PATCH", `/api/influencers/${created.id}`, { name: "Mine" })).status).toBe(403);
-    expect((await staff.call("POST", `/api/influencers/${created.id}/favorite`, { favorite: true })).status).toBe(403);
+    expect((await partTimer.call("POST", "/api/influencers", { name: "Mine" })).status).toBe(403);
+    expect((await partTimer.call("PATCH", `/api/influencers/${created.id}`, { name: "Mine" })).status).toBe(403);
+    expect((await partTimer.call("POST", `/api/influencers/${created.id}/favorite`, { favorite: true })).status).toBe(403);
     expect((await marketer.call("POST", "/api/influencers", { name: "" })).status).toBe(400);
     expect((await marketer.call("GET", "/api/influencers/00000000-0000-4000-8000-000000000000")).status).toBe(404);
   });
@@ -166,7 +168,7 @@ describe("event tags and posts (FLOW-784)", () => {
     expect(activity.map((entry) => [entry.kind, entry.summary])).toEqual([["event", "Tagged on Synthetic movie night"]]);
 
     // Staff can't see an event they don't work, nor tag anyone.
-    expect((await staff.call("GET", `/api/events/${night}/influencers`)).status).toBe(404);
+    expect((await partTimer.call("GET", `/api/events/${night}/influencers`)).status).toBe(404);
     expect((await marketer.call("POST", `/api/events/${night}/influencers`, { influencerId: "00000000-0000-4000-8000-000000000000" })).status).toBe(404);
 
     // Remove takes the tag and its posts off the event and the page.
@@ -195,8 +197,9 @@ describe("social leads (FLOW-783)", () => {
     const dinner = all.find((lead) => lead.name === "Synthetic Lead")!;
     expect(dinner).toMatchObject({ platform: "instagram", url: "https://www.instagram.com/Sunny.Eats/", inquiry: "Can you do 40 people?", salesperson: { id: ids.seller, name: "Synthetic Seller" } });
     expect(dinner.influencer).toEqual({ id: influencer.id, name: "Sunny Eats" });
-    // Marketing has no Contact details.
-    expect(dinner.email).toBeNull();
+    // Contact details follow contacts.read: Marketing has it, Part Time Staff doesn't.
+    expect(dinner.email).toBe("lead@example.com");
+    expect((await partTimer.send<SocialLead[]>("GET", "/api/marketing/social-leads")).find((lead) => lead.name === "Synthetic Lead")?.email).toBeNull();
     expect((await admin.send<SocialLead[]>("GET", "/api/marketing/social-leads")).find((lead) => lead.name === "Synthetic Lead")?.email).toBe("lead@example.com");
     // A salesperson sees only their own social leads.
     expect((await seller.send<SocialLead[]>("GET", "/api/marketing/social-leads")).map((lead) => lead.name)).toEqual(["Synthetic Lead"]);
@@ -208,8 +211,8 @@ describe("social leads (FLOW-783)", () => {
   });
 
   it("seeds Instagram, Facebook, TikTok and LinkedIn as lead sources (migration 0183)", async () => {
-    const rows = await db.execute<{ value: string }>(sql`select value from list_values where list = 'lead_source' and archived_at is null order by sort_order`);
-    const values = rows.map((row) => row.value);
+    const rows = await db.execute<{ label: string }>(sql`select label from list_values where list_key = 'lead_source' and archived_at is null order by sort_order`);
+    const values = rows.map((row) => row.label);
     for (const source of ["Instagram", "Facebook", "TikTok", "LinkedIn"]) expect(values).toContain(source);
   });
 });
@@ -221,15 +224,16 @@ describe("the influencer Email button (FLOW-809)", () => {
     const invitation = templates.find((template) => template.name === "Invitation to an event")!;
     const clientsTemplate = (await admin.send<EmailTemplate[]>("GET", "/api/email-templates?audience=clients"))[0];
 
-    const fill = await marketer.send<EmailFill>("GET", `/api/email-templates/fill?influencerId=${influencer.id}`);
+    // Without Contact details, To stays empty.
+    const fill = await partTimer.send<EmailFill>("GET", `/api/email-templates/fill?influencerId=${influencer.id}`);
     expect(fill.to).toBe("");
-    expect(fill.values).toMatchObject({ influencer_name: "Sunny Eats", influencer_handle: "@sunny.eats", event_name: "", sender_name: "Synthetic Marketer" });
+    expect(fill.values).toMatchObject({ influencer_name: "Sunny Eats", influencer_handle: "@sunny.eats", event_name: "", sender_name: "Synthetic Part-timer" });
     // Those who see Contact details get the email filled in.
-    expect((await admin.send<EmailFill>("GET", `/api/email-templates/fill?influencerId=${influencer.id}`)).to).toBe("sunny@example.com");
+    expect((await marketer.send<EmailFill>("GET", `/api/email-templates/fill?influencerId=${influencer.id}`)).to).toBe("sunny@example.com");
 
     const note = await marketer.send<InfluencerActivity>("POST", `/api/email-templates/${invitation.id}/used`, { influencerId: influencer.id }, 201);
     expect(note).toMatchObject({ kind: "email", summary: "Email drafted from Invitation to an event", actorName: "Synthetic Marketer" });
-    const activity = await staff.send<InfluencerActivity[]>("GET", `/api/influencers/${influencer.id}/activity`);
+    const activity = await partTimer.send<InfluencerActivity[]>("GET", `/api/influencers/${influencer.id}/activity`);
     expect(activity.map((entry) => entry.summary)).toEqual(["Email drafted from Invitation to an event"]);
     // Only Influencers templates are drafted from an influencer.
     expect((await marketer.call("POST", `/api/email-templates/${clientsTemplate.id}/used`, { influencerId: influencer.id })).status).toBe(400);

@@ -101,23 +101,39 @@ export const followerSteps = [
 
 // ---- Influencers ---------------------------------------------------------------
 
+// The fields without their defaults: a patch (PATCH /api/influencers/:id)
+// leaves out what it doesn't change, and Zod 4's .partial() would fill a
+// defaulted field in, wiping it.
+const influencerFields = {
+  name: text(200).min(1, "Enter a name."),
+  niche: text(120),
+  area: text(120),
+  bio: text(2000),
+  photoUrl: text(1000),
+  email,
+  phone: text(40),
+  notes: text(10_000),
+  favorite: z.boolean(),
+  workedWithUs: z.boolean(),
+  channels: influencerChannelInputSchema.array().max(MAX_CHANNELS, `Add at most ${MAX_CHANNELS} channels.`),
+};
 export const influencerInputSchema = z
   .object({
-    name: text(200).min(1, "Enter a name."),
-    niche: text(120).default(""),
-    area: text(120).default(""),
-    bio: text(2000).default(""),
-    photoUrl: text(1000).default(""),
-    email: email.default(""),
-    phone: text(40).default(""),
-    notes: text(10_000).default(""),
-    favorite: z.boolean().default(false),
-    workedWithUs: z.boolean().default(false),
-    channels: influencerChannelInputSchema.array().max(MAX_CHANNELS, `Add at most ${MAX_CHANNELS} channels.`).default([]),
+    name: influencerFields.name,
+    niche: influencerFields.niche.default(""),
+    area: influencerFields.area.default(""),
+    bio: influencerFields.bio.default(""),
+    photoUrl: influencerFields.photoUrl.default(""),
+    email: influencerFields.email.default(""),
+    phone: influencerFields.phone.default(""),
+    notes: influencerFields.notes.default(""),
+    favorite: influencerFields.favorite.default(false),
+    workedWithUs: influencerFields.workedWithUs.default(false),
+    channels: influencerFields.channels.default([]),
   })
   .strict();
 export type InfluencerInput = z.input<typeof influencerInputSchema>;
-export const influencerPatchSchema = influencerInputSchema.partial().strict();
+export const influencerPatchSchema = z.object(influencerFields).partial().strict();
 export type InfluencerPatch = z.input<typeof influencerPatchSchema>;
 export const favoriteInputSchema = z.object({ favorite: z.boolean() }).strict();
 
@@ -190,15 +206,20 @@ export const influencerPostSchema = z.object({
 });
 export type InfluencerPost = z.infer<typeof influencerPostSchema>;
 
+const eventInfluencerFields = {
+  roles: influencerRoleSchema.array().max(influencerRoles.length),
+  note: text(2000),
+};
 export const eventInfluencerInputSchema = z
   .object({
     influencerId: id,
-    roles: influencerRoleSchema.array().max(influencerRoles.length).default([]),
-    note: text(2000).default(""),
+    roles: eventInfluencerFields.roles.default([]),
+    note: eventInfluencerFields.note.default(""),
   })
   .strict();
 export type EventInfluencerInput = z.input<typeof eventInfluencerInputSchema>;
-export const eventInfluencerPatchSchema = eventInfluencerInputSchema.omit({ influencerId: true }).partial().strict();
+// Same as above: no defaults, so a note-only patch keeps the roles.
+export const eventInfluencerPatchSchema = z.object(eventInfluencerFields).partial().strict();
 export type EventInfluencerPatch = z.input<typeof eventInfluencerPatchSchema>;
 
 // Sums over a link's posts; a result nobody typed stays null.
