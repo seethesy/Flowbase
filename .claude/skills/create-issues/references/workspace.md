@@ -1,0 +1,96 @@
+# Workspace conventions: Flowbase
+
+Read from the Linear workspace on 2026-12-11. Lines marked *(inferred)* come from the pattern in recent issues, not from a stated rule; confirm them with the user if they matter to the task. Look values up again before writing, since statuses and labels change.
+
+The developer (Art in chat, Sean in Linear) set the rules under "Flowbase rules" below. They win over SKILL.md and `publishing.md` wherever those differ. `docs/agents-workflow.md` §1 has the workspace, the developer's Linear user id and the history (every FLOW key from before the move to Linear came from Jira with the same key; Jira is a read-only archive, never write to it), and its §3 hard rules apply here too.
+
+## Where issues go
+
+- **Team:** Flowbase (key `FLOW`). Issue `FLOW-123` is `https://linear.app/sybertechlabs/issue/FLOW-123`.
+- **Projects:** numbered epics, `E00 Platform Foundation` through `E19 Marketing`. Put each issue in the epic it belongs to. No parent issues and no sub-issues: the project is the grouping, so SKILL.md's "Parent with sub-issues" tier does not apply here; write the shared design in the first issue of the batch, or a Linear document linked from each issue.
+- **Statuses:** Triage, Backlog, Todo, In Progress, In Review, Done, Canceled, Duplicate. New actionable issues start in **Todo**. The Linear GitHub app moves issues after that; never set a status by hand.
+
+## Labels
+
+Labels are team-level; list them with the team set.
+
+- **Type:** `Story` (user-visible behaviour), `Task` (technical or internal work) or `Bug` (a defect in existing behaviour), one per issue.
+- **`needs-decision`:** exists, but new issues never carry it, because every question is answered before filing (see "Questions before filing"). Only older issues still have it; `docs/agents-workflow.md` §4.1 says how agents handle those.
+- **`manual-task`:** work only the developer does, such as setting secrets or dashboard settings. Not for coding agents. See "Manual tasks".
+- **`batch`:** on every issue created as part of a batch (see below).
+- Many topic labels (`marketing`, `email`, `ui`, ...) are retired. Do not add topic labels unless asked.
+
+## Batches
+
+Issues planned together form a batch named `batch-<short-name>` (2–4 lowercase words): usually 2–5 issues that touch the same area or depend on each other, small enough for one agent to implement as one Batch PR (`docs/agents-workflow.md` §5.1), ordered so blockers come first. An issue that fits no batch gets none of the below.
+
+- The title starts with the batch name: `batch-content-library: Content page: ...`
+- The issue carries the `batch` label. A label named after each batch also exists, but recent issues do not carry it; ask before creating a new one. *(inferred)*
+- The description ends with a `## Batch` section: ``Batch: `batch-content-library`, 1 of 2.`` Agents implement a batch in this order.
+- When you add an issue to an existing batch, update the `n of m` line on every issue in it.
+
+## Titles
+
+Plain words describing the outcome as a user of the product would, often listing the visible pieces: "Messages page: chats on the left, the conversation on the right, New message to people or a whole role". Server-only work is marked "(server)". Titles here do not need to start with a verb. A follow-up from partial delivery is titled `<summary> (follow-up to FLOW-123)` (`docs/agents-workflow.md` §6).
+
+## Description sections in use
+
+Objective, Requirements, Acceptance Criteria (numbered `AC1:`, `AC2:`, ...), Technical Context, Screens, Verification, Dependencies, Batch, in that order; leave out empty ones. No Developer Questions section and no Assumptions section on new issues: answers and chosen defaults go into Requirements.
+
+- **Screens** appears on every issue that changes or adds UI: one line per attached PNG saying what it shows and whether it is the current screen, a mockup or a prototype (with the prototype's link). A server-only issue says "None of its own" and points to the issue that has the page.
+- **Verification** names the tests to add (Vitest in `tests/`, Playwright in `tests/e2e/`) and manual checks; it does not restate the CI pipeline. A UI issue includes the 1280×800 editor-open Playwright check with `expectNoCrowding` (`docs/agents-workflow.md` §4.3).
+- **Dependencies** names the prerequisite issue and what it provides, in addition to the native "blocked by" relation.
+- Decisions settled in a question round are cited inline by question number and chosen option, for example "(Q7 A)". Keep doing this so a reader can trace a requirement to the answer behind it.
+- Refer to other issues by identifier (`FLOW-123`); Linear turns them into links.
+- Write in plain product language, using the names people see in the app (README, UI labels, type names).
+- Rules already in `docs/agents-workflow.md` (branches, tests to run, changelog, PR format) are not repeated in issues.
+
+## People and agents
+
+- New issues are assigned to the developer (Sean in Linear), with no agent delegate. Keep that unless told otherwise.
+- **What hands issues to coding agents:** the developer, by naming issue keys or a batch in a request (`docs/agents-workflow.md` §4). No view or automation delegates work. Agents check blockers and unanswered questions themselves (§4.1).
+
+## Code hosting
+
+Issues are linked to GitHub issues and pull requests in `seethesy/Flowbase`, and Linear syncs issues to that **public** repository's issues. Do not set Done by hand.
+
+# Flowbase rules
+
+## Plan, ask, then file
+
+1. **Research** as SKILL.md says, and also find existing issues the new work contradicts or supersedes. Update an existing issue instead of filing a near-duplicate.
+2. **Mockups and prototypes only on request.** A mockup is a static PNG screenshot of the UI; a prototype is a live, interactive page (for example an HTML page published as an artifact) showing clicks, states and flows. Make one only for the items the developer asks for, and only the kind asked ("mock up the Schedule page" is a mockup, "prototype it" is a prototype), with invented data. For everything else, describe the UI in Requirements. You may offer one as a question when a layout is hard to settle in words; make it only after a yes. Never commit them.
+3. **Plan message, then stop.** Draft mode always comes first. Post one message with: the issues to create and to update (title, type label, project, scope), proposed "blocks" and "related" relations, the batches and their order, the requested mockups or prototypes, the PNG screens you will attach to each issue, the conflicting issues with the change you propose for each, and every question. Create or change nothing in Linear until the developer has answered and confirmed.
+4. **Publish** the confirmed issues (`publishing.md`), attach the screens, apply only the confirmed changes to conflicting issues, then report every key created or updated, its batch, the final relation graph and the PNGs on each.
+
+## Questions before filing
+
+- Ask every material question in the plan message, numbered Q1, Q2, ..., each with its context, options and a recommendation. Routine implementation choices belong to the implementer; don't ask about them.
+- Write each answer into the Requirements of the issues it affects, cited as "(Q3 B)". When the developer confirms without answering a question (for example "proceed"), use your recommendation and write it as the decision.
+- So every issue you publish is Ready, Blocked or Unverified, never Decision-pending. A question that comes up after filing is asked in chat, and its answer is written into the issue's Requirements.
+
+## Screens (PNG attachments)
+
+Every issue that changes or adds UI gets PNG attachments of the screens it concerns, so the implementer sees them without opening the app.
+
+- **What:** a screenshot of each current screen the issue changes, plus any approved mockup PNGs. For a prototype, a PNG of each key state, with its link in Screens. A new screen with no mockup gets a screenshot of the nearest existing screen it joins.
+- **From where:** the app running locally on the development seed (`npm run db:seed`, `docs/development.md`), whose records are invented. Never screenshot production or any screen with real business data. Capture only the part that matters, at 1280×800 unless the issue is about another size.
+- **How:** as Linear issue attachments (Resources): `prepare_attachment_upload`, PUT the raw bytes with the signed headers exactly as returned, then `create_attachment_from_upload`, one file at a time (the signed URL expires within a minute). Title each `<screen> (current)`, `<screen> (mockup)` or `<screen> (prototype)`. Keep the PNGs out of the repo.
+
+## Manual tasks
+
+Work only the developer can do (account setup, secrets, external configuration, manual checks) is a separate issue with the `Task` and `manual-task` labels, assigned to the developer, with numbered steps and a completion check. Write every step for the developer's Windows PC: PowerShell commands, and say exactly where each step runs (which site and page, or which folder and terminal, such as `C:\Coding-Projects\Flowbase-Repo\Flowbase`). Never use the old `setup` label or "manual setup" / "developer setup" naming. The `flowbase-manual-tasks` skill reviews these issues later.
+
+## Relations
+
+- "X blocks Y" means Y cannot be implemented until X is in `main`. Add only direct prerequisites; no transitive or circular relations. Use "related" for coordination that does not block.
+- Never remove a relation because its blocker is Done; remove it only when the dependency is no longer needed.
+- When you create, split or rescope an issue, re-check the relations of every issue it touches. A follow-up from partial delivery is "related" to the original, and "blocks" each issue that needs the moved work (`docs/agents-workflow.md` §6), not "blocks" the original.
+
+## Private data
+
+The repository and its synced GitHub issues are public (ADR-27, `docs/architecture.md`). Never put real business data, client or contact details, or secrets in an issue, its attachments or its screenshots. Refer to real source files by their path in the private `Flowbase-Data` repository, never as files in Flowbase, and never quote client or contact details from them.
+
+## After refine-decision
+
+When a `refine-decision` outcome is in the conversation, its numbered questions and the developer's answers are the question round: carry the "(Q4 B)" references into Requirements. Its open items still have to be asked and answered in the plan message before anything is filed, because new issues carry no Developer Questions.

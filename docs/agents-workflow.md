@@ -23,7 +23,7 @@ Single source of truth for Claude Code and Codex when implementing FLOW tickets 
 | Claude Code | `Flowbase-Claude` | `Flowbase-Claude` | `claude/` |
 | Codex | `Flowbase-Codex` | `Flowbase-Codex` | `codex/` |
 
-**History**: FLOW tickets were tracked in Jira until FLOW-754 imported every one of them into Linear with the same key (FLOW-1 onwards) on 2026-12-08. Imported issues carry the `Migrated` label. The old Jira project is a read-only archive; never write to it.
+**History**: FLOW tickets were tracked in Jira until every one of them was imported into Linear with the same key (FLOW-1 onwards) on 2026-12-08. Imported issues carry the `Migrated` label. The old Jira project is a read-only archive; never write to it.
 
 Worktrees sit beside the main checkout (`Flowbase`) in the same parent folder, on Windows and macOS (`../Flowbase-Claude`; on the developer's Windows PC `C:\Coding-Projects\Flowbase-Repo\Flowbase`, `Flowbase-Claude`, `Flowbase-Codex`). Claude and Codex may run at the same time: work only in your own worktree and branches, never in the other agent's or the main checkout. The main checkout, the two agent worktrees, `main` and the base branches `Flowbase-Claude` and `Flowbase-Codex` are permanent: every new branch is built from a base branch, so never remove or delete them. Every other worktree (for example one Claude Code makes under `.claude/worktrees/`) and every ticket branch is temporary and is removed after its PR merges or closes (§4.8). Read `Flowbase-Data` only when a ticket needs a real source file; never write to it.
 
@@ -31,15 +31,15 @@ Worktrees sit beside the main checkout (`Flowbase`) in the same parent folder, o
 
 **Tokmizer** shortens command output before it reaches you (setup: `docs/development.md`, "Tokmizer"). Cloud sessions load it as `tokmizer@tokmizer-local` from the environment's setup script, because the repo's GitHub marketplace is unreachable there. Work with its output; don't re-run commands to get around it. When something you need was cut, run the `tkr restore <hash>` it names (`--grep <text>` or `--lines <a:b>` for a part).
 
-**Permissions** (`.claude/settings.json`, FLOW-556) refuse the §3 commands and merging, and let routine checks run without a prompt. Machine-only settings go in `.claude/settings.local.json` (not committed).
+**Permissions** (`.claude/settings.json`) refuse the §3 commands and merging, and let routine checks run without a prompt. Machine-only settings go in `.claude/settings.local.json` (not committed).
 
 ## 2. Definitions
 
 - **Done** = the ticket's PR has merged into `main`. A blocker in Done is satisfied: its code is in `main`.
 - **Automation** (the Linear GitHub app) performs every status transition: to In Progress when a branch or draft PR with the key appears, to In Review when the PR is opened for review, to Done when it merges into `main`. If a status looks wrong, report it to the developer. Do not fix it.
 - **Issue key linking**: automation matches work to tickets by key, so every branch name, PR title, and commit message contains the key (`FLOW-123`).
-- **CI** (`.github/workflows/ci.yml`) is the only test authority. Read a failure from the job `ci-ok` names. Jobs, shards and tiers: `docs/development.md`, "CI and testing". Never hand-edit `tests/e2e/timings.json`; only `node scripts/e2e-timings.mjs refresh` writes it (FLOW-497).
-- **How much CI runs** (FLOW-548): a PR push runs the tests its changes affect (Markdown and `docs/` run none); a push that only merges `main` runs the essentials; a merge to `main` runs the full suite and, when it passes, deploys the dev site (`dev.acecrm.cloud`). Production updates only when the developer runs the Release workflow (FLOW-797, `docs/development.md`, Deploy), and Release refuses while `main` is red. A red `main` opens the issue "CI: the full suite is failing on main": fix it first. For a risky cross-cutting change, run the full suite on the PR (Actions → Platform quality → Run workflow).
+- **CI** (`.github/workflows/ci.yml`) is the only test authority. Read a failure from the job `ci-ok` names. Jobs, shards and tiers: `docs/development.md`, "CI and testing". Never hand-edit `tests/e2e/timings.json`; only `node scripts/e2e-timings.mjs refresh` writes it.
+- **How much CI runs**: a PR push runs the tests its changes affect (Markdown and `docs/` run none); a push that only merges `main` runs the essentials; a merge to `main` runs the full suite and, when it passes, deploys the dev site (`dev.acecrm.cloud`). Production updates only when the developer runs the Release workflow (`docs/development.md`, Deploy), and Release refuses while `main` is red. A red `main` opens the issue "CI: the full suite is failing on main": fix it first. For a risky cross-cutting change, run the full suite on the PR (Actions → Platform quality → Run workflow).
   - Put new screens, routes, record modules and specs in their area's folder (`REPO_MAP.md` → System layout); a file added to a flat folder (`src/services/`, `shared/`) goes into its area's `paths` in `tests/e2e/areas.json`. `tests/core/select-e2e.test.ts` fails on a spec in no area or a path that no longer exists.
 - **Developer-only actions**: merging PRs (squash merge), closing rejected PRs, deciding what happens to their tickets.
 
@@ -66,7 +66,7 @@ Start only when the developer prompts you with a ticket key (or several keys, se
 ### 4.1 Read
 1. Fetch the issue with its description, labels, status, project and relations, then read its comments separately (Linear returns comments apart from the issue). Read every AC, Q, and A.
 2. **Blockers:** every `is blocked by` ticket must be Done, unless it is in the same batch (§5.1). Otherwise stop and report which blocker is not Done.
-3. **Questions:** new issues have none: the `flowbase-issues` skill asks every question before filing and writes the answers into Requirements. Older tickets may still have a Developer Questions section; if any Q there has no A:
+3. **Questions:** new issues have none: the `create-issues` skill asks every question before filing and writes the answers into Requirements. Older tickets may still have a Developer Questions section; if any Q there has no A:
    - Ask the developer each unanswered Q in chat, by number.
    - Meanwhile, implement only work the Q does not affect.
    - When the developer answers in chat, add it to the ticket description under the Q as `A#: <answer>`. When every Q has an A, remove `needs-decision`.
@@ -96,37 +96,38 @@ Start only when the developer prompts you with a ticket key (or several keys, se
 - Work the way §7 (Working efficiently) describes.
 - Follow the existing patterns in the files you touch. Find the feature's code, doc and main tests in `REPO_MAP.md` (§7), read only the doc for the feature you change, and update its notes there instead of in the README. Use `docs/development.md` for build, database and deploy details.
 - **Repository map** (`REPO_MAP.md`, `docs/repo-index.md`): a new feature, area or doc gets its row in `REPO_MAP.md` in the same PR. After adding, moving or removing a route file, a router mount, a page path, an area folder or a flat `shared/` or `src/services/` file, run `npm run repo-map` (a generator, not a check) and commit `docs/repo-index.md`. CI fails on a stale index, an area with no map row, a doc the map does not link, and a doc naming a file that no longer exists (`npm run docs:check-links`).
-- Feature notes (`docs/features/*.md`, `docs/page-layouts.md`, `docs/live-text-editing.md`) describe current behaviour. When a ticket changes or reverses a rule, **rewrite that rule in place** and delete the old wording; never append a "since FLOW-…" or "previously" note below it. Keep the ticket key beside the rule for context.
+- Feature notes (`docs/features/*.md`, `docs/page-layouts.md`, `docs/live-text-editing.md`) describe current behaviour. When a ticket changes or reverses a rule, **rewrite that rule in place** and delete the old wording; never append a "since …" or "previously" note below it.
+- **No Linear keys in docs.** Never write a FLOW key (`FLOW-123`) in documentation: `README.md`, `REPO_MAP.md`, `CLAUDE.md`, `AGENTS.md`, everything under `docs/`, `changelog/README.md` and the skills in `.claude/skills/` and `.agents/skills/`. Describe the rule or behaviour itself; the commit, PR and Linear issue already record which ticket made it. When you edit a paragraph that still cites a key, drop the key in the same edit. Keys still go where automation or people look for them: branch names, commit messages, PR titles and bodies, Linear issues and the `keys` field of a changelog entry. A key used only to show the key format, as in this document's examples, is fine.
 - Make routine technical decisions yourself. Ask only about product decisions (behavior, scope, security, cost, architecture).
-- Reuse the shared building blocks (FLOW-313) instead of writing local copies:
+- Reuse the shared building blocks instead of writing local copies:
   - Routes (`worker/hono.ts`): `idParam(c, what, name = "id")` for a uuid path parameter (404 for `what` otherwise), `queryParam(c, key)` for an optional query value, `archiveRoutes(routes, record, { path, what, guard, set, check? })` for POST `<path>/archive` and `/restore`, and `historyRoute(routes, record, { path, what, guard, read })` for GET `<path>/history`. Each takes the router's policy middleware as `guard`; audit logging stays in the record function.
-  - Screens (`src/components/shared`): `ErrorText` for an error line (`<p role="alert" className="error-message">`, nothing when empty), and `FormDrawer` for a create/edit form (a centered card, FLOW-808) (title, fields, `error`, `saving`, Save/Cancel labels; `before` for a stale-save conflict above the error).
-- **Shared UI building blocks** (FLOW-546). Use these instead of writing a one-off; extend one when it lacks something, in the same PR:
+  - Screens (`src/components/shared`): `ErrorText` for an error line (`<p role="alert" className="error-message">`, nothing when empty), and `FormDrawer` for a create/edit form (a centered card) (title, fields, `error`, `saving`, Save/Cancel labels; `before` for a stale-save conflict above the error).
+- **Shared UI building blocks**. Use these instead of writing a one-off; extend one when it lacks something, in the same PR:
 
   | Building block | Import from | Use for |
   |---|---|---|
-  | Element registry `elementKinds`, `describeElement` (FLOW-524) | `src/app/live-edit/element-kinds.ts` | An editor element's name, inspector tabs, mini-toolbar actions and style options. Add or change an entry; never branch per kind in an inspector or toolbar. |
-  | `Dialog`, `confirmDialog` (FLOW-537) | `src/components/shared/dialog.tsx` (also re-exported from `src/components/shared`) | Every confirmation and modal. The browser's `confirm()` is a lint error. |
+  | Element registry `elementKinds`, `describeElement` | `src/app/live-edit/element-kinds.ts` | An editor element's name, inspector tabs, mini-toolbar actions and style options. Add or change an entry; never branch per kind in an inspector or toolbar. |
+  | `Dialog`, `confirmDialog` | `src/components/shared/dialog.tsx` (also re-exported from `src/components/shared`) | Every confirmation and modal. The browser's `confirm()` is a lint error. |
   | `ColorField` | `src/app/live-edit/inspector-controls.tsx` | Every color setting: swatch, picker, Your colors, Default. No hex text box outside it. |
   | `SizePick` (S / M / L) | `src/app/live-edit/inspector-controls.tsx` | Every small / medium / large choice, with an optional exact value. |
   | `SpacingField` | `src/app/live-edit/inspector-controls.tsx` | Margin, padding and border spacing (Compact / Fit / Spacious / Custom). |
   | `Choice`, `Stepper` | `src/app/live-edit/inspector-controls.tsx` | A row of exclusive options; a clamped integer. |
-  | Design tokens (FLOW-526) | `src/styles/tokens.css` | Colors, radius, shadows, spacing and every `z-index` (`var(--z-…)`). A raw `z-index` number in a stylesheet is a lint error. |
-  | `expectNoCrowding` (FLOW-527) | `tests/e2e/no-crowding.ts` | The Playwright check that controls don't overlap, touch or spill out of their container. |
+  | Design tokens | `src/styles/tokens.css` | Colors, radius, shadows, spacing and every `z-index` (`var(--z-…)`). A raw `z-index` number in a stylesheet is a lint error. |
+  | `expectNoCrowding` | `tests/e2e/no-crowding.ts` | The Playwright check that controls don't overlap, touch or spill out of their container. |
 - npm: run `npm ci` and the `npm run` scripts this document names. Use `npm install <pkg>` only to add a dependency the ticket requires, and justify it in the PR.
-- Screen wording is editable live by the Admin (FLOW-240): wrap new or changed screen text in `<T id="area.screen.element">`, `<Plural>` or `useCopy` (placeholders), never a bare string. `npm run lint` fails on unwrapped text (FLOW-244). Key convention and exceptions: `docs/live-text-editing.md`.
-- Every routed page must render a `PageGrid` with stable `Block` ids around its sections (FLOW-283). `tests/settings/page-layout-coverage.test.ts` follows routed components and fails for uncovered pages. Print views, sign-in and offline BEO screens are exempt; redirects render no page. Keep record data in its own editor.
-- The Admin's saved wording and layouts are matched by key (FLOW-277). Renaming or removing a wording key, a layout `Block` id or a field-card id needs an entry in `shared/live-edit-renames.ts` (rename or `removed`); never rename a nav `copyId`. Regenerate `shared/generated/live-edit-keys.json` with `npm run live-edit:keys` (a generator, not a check) and commit it. CI fails on a stale manifest or a key lost without an entry. Details: `docs/live-text-editing.md`.
+- Screen wording is editable live by the Admin: wrap new or changed screen text in `<T id="area.screen.element">`, `<Plural>` or `useCopy` (placeholders), never a bare string. `npm run lint` fails on unwrapped text. Key convention and exceptions: `docs/live-text-editing.md`.
+- Every routed page must render a `PageGrid` with stable `Block` ids around its sections. `tests/settings/page-layout-coverage.test.ts` follows routed components and fails for uncovered pages. Print views, sign-in and offline BEO screens are exempt; redirects render no page. Keep record data in its own editor.
+- The Admin's saved wording and layouts are matched by key. Renaming or removing a wording key, a layout `Block` id or a field-card id needs an entry in `shared/live-edit-renames.ts` (rename or `removed`); never rename a nav `copyId`. Regenerate `shared/generated/live-edit-keys.json` with `npm run live-edit:keys` (a generator, not a check) and commit it. CI fails on a stale manifest or a key lost without an entry. Details: `docs/live-text-editing.md`.
 - Write or update tests for every delivered AC and for edge cases and regressions the change risks: Vitest in `tests/`, Playwright in `tests/e2e/`.
-- **Changelog entry** (FLOW-796): a PR that changes something a user can see adds one new file in `changelog/unreleased/` (`flow-123-short-slug.json`; format in `changelog/README.md`): kind `New`, `Improved` or `Fixed`, one plain-words sentence for staff, the area, an optional app path and the keys. Staff read it in Help › What's new after the next release, so write what they will notice, not what the code does; never a FLOW key or a code term in the sentence. A batch PR may list several entries in its file. A PR that changes nothing visible (tests, CI, docs, refactors) adds none and, if it touches `src/` or `worker/routes/`, gets the `no-changelog` label as soon as it is opened (CI's `static` job reads the label when it runs; after adding it later, re-run the failed job).
+- **Changelog entry**: a PR that changes something a user can see adds one new file in `changelog/unreleased/` (`flow-123-short-slug.json`; format in `changelog/README.md`): kind `New`, `Improved` or `Fixed`, one plain-words sentence for staff, the area, an optional app path and the keys. Staff read it in Help › What's new after the next release, so write what they will notice, not what the code does; never a FLOW key or a code term in the sentence. A batch PR may list several entries in its file. A PR that changes nothing visible (tests, CI, docs, refactors) adds none and, if it touches `src/` or `worker/routes/`, gets the `no-changelog` label as soon as it is opened (CI's `static` job reads the label when it runs; after adding it later, re-run the failed job).
   - Good: `{ "kind": "Improved", "text": "The staffing person picker shows who is free, busy part of the day or unavailable.", "area": "Staffing", "link": "/staffing/schedule", "keys": ["FLOW-772"] }`
   - Good: `{ "kind": "Fixed", "text": "BEO prints and PDFs show the header on the first page only.", "area": "Documents", "keys": ["FLOW-683"] }`
   - Bad: `"FLOW-772: PersonPicker popover with availability"` (a ticket key and a component name; staff don't know either).
   - Bad: `"Refactored useCardRows to read real values while editing"` (describes code, and nothing a user can see changed: no entry, `no-changelog` label instead).
-- **Stale tests** (FLOW-557): before committing a behavior or wording change, grep `tests/` and `tests/e2e/` for the old label, role name, `<T id>`, route, `Block` id or error text, and update every hit in the same commit.
+- **Stale tests**: before committing a behavior or wording change, grep `tests/` and `tests/e2e/` for the old label, role name, `<T id>`, route, `Block` id or error text, and update every hit in the same commit.
 - **UI changes**: for every screen the change touches, add a Playwright check at **1280×800 with the editor open** (`startEditing`, the inspector docked) that the changed controls are visible and `expectNoCrowding` passes on them. Narrow screens hide crowding that wide ones don't.
 - While coding you may run single checks (`npm run typecheck`, `npx eslint <files>`, `npx vitest run <test files>`), never Playwright (§3). Before a push, run the pre-push check in §4.5; CI remains the authority.
-- **Background work** (FLOW-555): independent jobs, such as running the next spec group or researching the next ticket of a batch, may run as background subagents (Claude Code) while you write code. The code for one batch is never split across subagents. Codex runs the same jobs itself, one after another.
+- **Background work**: independent jobs, such as running the next spec group or researching the next ticket of a batch, may run as background subagents (Claude Code) while you write code. The code for one batch is never split across subagents. Codex runs the same jobs itself, one after another.
 - Exclude generated files when reading diffs: `git diff origin/main... -- . ':!drizzle/meta' ':!package-lock.json' ':!shared/generated'`. Filter `gh pr diff` the same way; never read a snapshot diff.
 - Commit message: `FLOW-123: <imperative summary>`. Stage only files you changed for this ticket.
 
@@ -137,13 +138,13 @@ Start only when the developer prompts you with a ticket key (or several keys, se
 4. Changelog: a user-visible change has its `changelog/unreleased/` file; anything else touching `src/` or `worker/routes/` gets the `no-changelog` label (§4.3).
 
 ### 4.5 Open the PR
-**Pre-push check** (FLOW-553). Before every push, including a push that only merges `main` (§4.6 step 3), `npm run verify` must pass: what CI's `static` and `unit` jobs would run for the branch's diff from `origin/main` (both typechecks, ESLint on the changed files, docs links and code paths, the live-edit keys manifest, the repository index, and Vitest on CI's affected selection from `scripts/select-tests.mjs`, including source-scanning tests). A docs-only branch runs only the docs link check. One line per check; full output only for a failure, with the whole log under `.git/flowbase-verify/`.
+**Pre-push check**. Before every push, including a push that only merges `main` (§4.6 step 3), `npm run verify` must pass: what CI's `static` and `unit` jobs would run for the branch's diff from `origin/main` (both typechecks, ESLint on the changed files, docs links and code paths, the live-edit keys manifest, the repository index, and Vitest on CI's affected selection from `scripts/select-tests.mjs`, including source-scanning tests). A docs-only branch runs only the docs link check. One line per check; full output only for a failure, with the whole log under `.git/flowbase-verify/`.
 
 Playwright does not run before a push: write and update the specs (§4.3), push, and let CI run them. Fix a Playwright failure from CI's result (§4.6).
 
 Claude Code: a `PreToolUse` hook (`.claude/settings.json`, `scripts/verify-hook.mjs`) runs `npm run verify` before any `git push` and blocks the push when it fails; a commit that already passed is not run again. Codex has no such hook: run `npm run verify` yourself before every push, and push only when it passes. Fix a failure before pushing; never bypass the check.
 
-Push once, when all commits are ready. Every push to an open PR re-runs CI. Open it **ready for review**, not as a draft: since FLOW-548 draft and ready PRs run the same CI, the tests your change affects; the full suite runs after merge.
+Push once, when all commits are ready. Every push to an open PR re-runs CI. Open it **ready for review**, not as a draft: draft and ready PRs run the same CI, the tests your change affects; the full suite runs after merge.
 ```sh
 git push -u origin <branch>
 gh pr create --base main --title "FLOW-123: <summary>" --body-file <file>
@@ -199,11 +200,11 @@ Cloud sessions have no worktree and lose their container, so only step 4 applies
 
 ## 5. Multiple tickets
 
-When asked to implement several tickets, or a batch (`batch-<slug>` label, §8), always use one Batch PR. To merge several open PRs into one, see §5.2.
+When asked to implement several tickets, or a batch (`batch-<slug>:` title prefix, §8), always use one Batch PR. To merge several open PRs into one, see §5.2.
 
 ### 5.1 Batch PR
-- A batch: fetch the FLOW team's issues with the label `batch-<slug>`, ordered by key, then implement in the order of each ticket's `Batch:` line.
-- **Plan first** (FLOW-557): before coding, write the AC-to-test map: for each AC, the test file that proves it, and the existing tests the change will break. Keep it as the PR body's Tests section.
+- A batch: fetch the FLOW team's issues whose title starts with `batch-<slug>:` (they carry the `batch` label), then implement in the order of each ticket's `Batch:` line. The `implement-batch` skill runs this section (`implement-epic` for a whole Linear project).
+- **Plan first**: before coding, write the AC-to-test map: for each AC, the test file that proves it, and the existing tests the change will break. Keep it as the PR body's Tests section.
 - Branch: lowest key, e.g. `claude/FLOW-12-short-slug`.
 - PR title: every key, e.g. `FLOW-12, FLOW-13: <summary>`. Body: one `Closes` line per delivered ticket (§4.5) and one AC checklist per ticket.
 - Commits: the key(s) each commit serves.
@@ -231,4 +232,8 @@ Allowed. Before opening the PR:
 
 ## 8. Creating and updating Linear issues
 
-Before you create or update any FLOW issue in Linear, including a §6 follow-up, read the authoring rules in `.claude/skills/flowbase-issues/authoring.md` (the `flowbase-issues` skill).
+Before you create or update any FLOW issue in Linear, including a §6 follow-up, use the `create-issues` skill: its Flowbase rules are in `.claude/skills/create-issues/references/workspace.md`.
+
+## 9. Agent skills
+
+Skills live in `.claude/skills/<name>/` (`SKILL.md`, plus `references/`). Keep a skill's body generic and put Flowbase-only rules in its `references/flowbase.md` (`create-issues`: `references/workspace.md`), pointed to by one line under its title; that file wins where the two differ. Codex gets a stub in `.agents/skills/<name>/SKILL.md` with the same `name` and `description` and one paragraph pointing to the Claude copy. List every skill in both `CLAUDE.md` and `AGENTS.md`. Before removing or renaming a skill, fix every link to it.
