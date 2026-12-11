@@ -192,7 +192,7 @@ export function ContentLibraryPage() {
 
   const filters = (
     <FilterBar>
-      <LayoutItem id="content.status" name="Status">
+      <LayoutItem id="content.status" name="Status filters">
         <div className="content-status-filters" role="group" aria-label="Status">
           <button type="button" className={clsx("pill content-filter", !status && "is-on")} aria-pressed={!status} onClick={() => setParam("status", "")}>
             <T id="content.filter.all">All</T>

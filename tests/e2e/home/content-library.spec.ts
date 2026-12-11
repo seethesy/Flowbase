@@ -76,27 +76,34 @@ async function mockContent(page: Page, items: ContentItem[]) {
       ...events.map((event) => album(eventAlbumId(event.id), "event", event.name, event.id, event.date)).filter((entry) => entry.count > 0),
     ];
   };
+  // Links are served from the app's own origin, which the CSP allows.
+  const served = (origin: string, list: ContentItem[]): ContentItem[] =>
+    list.map((item) => ({ ...item, urls: item.urls && {
+      thumb: item.urls.thumb.replace("http://localhost", origin),
+      display: item.urls.display.replace("http://localhost", origin),
+      original: item.urls.original.replace("http://localhost", origin),
+    } }));
   await page.route("**/storage-mock/**", (route) =>
     route.fulfill({ status: 200, body: PNG, contentType: route.request().method() === "PUT" ? "text/plain" : "image/png", headers: { "Access-Control-Allow-Origin": "*" } }));
   await page.route("**/api/content/**", async (route) => {
     const request = route.request();
     const url = new URL(request.url());
     const [, , , what, id, action] = url.pathname.split("/");
-    if (what === "albums") return route.fulfill({ json: albumsOf() });
+    if (what === "albums") return route.fulfill({ json: albumsOf().map((entry) => ({ ...entry, cover: entry.cover?.replace("http://localhost", url.origin) ?? null })) });
     if (what === "items") {
       const album = url.searchParams.get("album");
       const status = url.searchParams.get("status");
-      return route.fulfill({ json: items.filter((item) => item.album === album && (!status || item.status === status)) });
+      return route.fulfill({ json: served(url.origin, items.filter((item) => item.album === album && (!status || item.status === status))) });
     }
     if (what === "status") {
       const { ids, status } = request.postDataJSON() as { ids: string[]; status: ContentItem["status"] };
       for (const item of items) if (ids.includes(item.id)) Object.assign(item, { status, statusChangedAt: now, statusChangedByName: "Avery" });
-      return route.fulfill({ json: items.filter((item) => ids.includes(item.id)) });
+      return route.fulfill({ json: served(url.origin, items.filter((item) => ids.includes(item.id))) });
     }
     if (what === "move") {
       const { ids, album } = request.postDataJSON() as { ids: string[]; album: string };
       for (const item of items) if (ids.includes(item.id)) item.album = album;
-      return route.fulfill({ json: items.filter((item) => ids.includes(item.id)) });
+      return route.fulfill({ json: served(url.origin, items.filter((item) => ids.includes(item.id))) });
     }
     if (what === "uploads" && !id) {
       const input = request.postDataJSON() as { album: string; fileName: string; variants: { name: "thumb" | "display" | "original"; contentType: string }[] };
@@ -117,7 +124,7 @@ async function mockContent(page: Page, items: ContentItem[]) {
       const input = pending.get(id)!;
       const item = synthetic({ id, title: input.fileName.replace(/\.[^.]+$/, ""), fileName: input.fileName, album: input.album, uploaderName: "You" });
       items.unshift(item);
-      return route.fulfill({ json: item });
+      return route.fulfill({ json: served(url.origin, [item])[0] });
     }
     return route.fulfill({ status: 404, json: { error: { code: "NOT_FOUND", message: "Not found" } } });
   });
@@ -150,7 +157,9 @@ const sample = () => [
 
 const albums = (page: Page) => page.getByRole("list", { name: "Albums" }).getByRole("listitem");
 const tiles = (page: Page) => page.getByRole("list", { name: "Photos and videos" }).getByRole("listitem");
-const statusFilter = (page: Page) => page.getByRole("group", { name: "Status" });
+const statusFilter = (page: Page) => page.getByRole("group", { name: "Status", exact: true });
+// A tile's title is its image's alt text and its buttons' names, not text.
+const tileOf = (page: Page, title: string) => tiles(page).filter({ has: page.getByRole("button", { name: `Open ${title}`, exact: true }) });
 
 test("FLOW-789 AC1/AC5: General first, then event albums newest first; All, Ready to post and Posted but no New filter", async ({ page }) => {
   await mockContent(page, sample());
@@ -172,15 +181,15 @@ test("FLOW-789 AC2: select four items (shift-click for a range), Mark ready to p
   await page.goto(`/#/marketing?album=${encodeURIComponent(eventAlbumId(galaId))}`);
   await expect(page.getByRole("heading", { name: "Synthetic gala", level: 1 })).toBeVisible();
   await expect(tiles(page)).toHaveCount(5);
-  await expect(tiles(page).filter({ hasText: "Dance floor" }).getByText("0:24")).toBeVisible();
+  await expect(tileOf(page, "Dance floor").getByText("0:24")).toBeVisible();
   await page.getByRole("checkbox", { name: "Select Dessert table" }).click();
   await page.getByRole("checkbox", { name: "Select Entrance" }).click({ modifiers: ["Shift"] });
   const bar = page.getByRole("region", { name: "Selected items" });
   await expect(bar).toContainText("4 selected");
   await bar.getByRole("button", { name: "Mark ready to post" }).click();
   for (const title of ["Dessert table", "Toast", "Dance floor", "Entrance"])
-    await expect(tiles(page).filter({ hasText: title }).locator(".content-status")).toHaveText("Ready to post");
-  await expect(tiles(page).filter({ hasText: "Team photo" }).locator(".content-status")).toHaveText("Posted");
+    await expect(tileOf(page, title).locator(".content-status")).toHaveText("Ready to post");
+  await expect(tileOf(page, "Team photo").locator(".content-status")).toHaveText("Posted");
   await statusFilter(page).getByRole("button", { name: "Ready to post" }).click();
   await expect(tiles(page)).toHaveCount(4);
   await expect(page).toHaveURL(/status=ready_to_post/);
@@ -196,6 +205,14 @@ test("FLOW-789 AC3: a staff user opens Marketing › Content, uploads to General
   const items = sample();
   await mockContent(page, items);
   await mockBrowserAuth(page, { userId: staffUser().id });
+  // The seeded matrix lets every role read Marketing (FLOW-271); this Staff
+  // role is one an Admin set to no Marketing access, so only Content shows.
+  await page.route("**/api/permissions", async (route) => {
+    const response = await route.fetch();
+    const body = (await response.json()) as { matrix: Record<string, Record<string, string>> };
+    body.matrix.staff = { ...body.matrix.staff, marketing_photos: "none" };
+    return route.fulfill({ response, json: body });
+  });
   await page.goto("/#/marketing");
   // Only the Content tab shows under Marketing for a role without marketing.read.
   if (!isMobile) {
@@ -257,7 +274,7 @@ test("FLOW-789 AC4: the lightbox plays a video and Download original saves the f
   await expect(lightbox.locator(".content-status")).toHaveText("Posted");
   await page.keyboard.press("Escape");
   await expect(lightbox).toHaveCount(0);
-  await expect(tiles(page).filter({ hasText: "Entrance" }).locator(".content-status")).toHaveText("Posted");
+  await expect(tileOf(page, "Entrance").locator(".content-status")).toHaveText("Posted");
 });
 
 test("FLOW-789: delete with Undo, and the event page links to the event's album", async ({ page }) => {
