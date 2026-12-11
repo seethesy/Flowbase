@@ -66,7 +66,7 @@ Start only when the developer prompts you with a ticket key (or several keys, se
 ### 4.1 Read
 1. Fetch the issue with its description, labels, status, project and relations, then read its comments separately (Linear returns comments apart from the issue). Read every AC, Q, and A.
 2. **Blockers:** every `is blocked by` ticket must be Done, unless it is in the same batch (§5.1). Otherwise stop and report which blocker is not Done.
-3. **Questions:** new issues have none: the `flowbase-issues` skill asks every question before filing and writes the answers into Requirements. Older tickets may still have a Developer Questions section; if any Q there has no A:
+3. **Questions:** new issues have none: the `create-issues` skill asks every question before filing and writes the answers into Requirements. Older tickets may still have a Developer Questions section; if any Q there has no A:
    - Ask the developer each unanswered Q in chat, by number.
    - Meanwhile, implement only work the Q does not affect.
    - When the developer answers in chat, add it to the ticket description under the Q as `A#: <answer>`. When every Q has an A, remove `needs-decision`.
@@ -198,10 +198,10 @@ Cloud sessions have no worktree and lose their container, so only step 4 applies
 
 ## 5. Multiple tickets
 
-When asked to implement several tickets, or a batch (`batch-<slug>` label, §8), always use one Batch PR. To merge several open PRs into one, see §5.2.
+When asked to implement several tickets, or a batch (`batch-<slug>:` title prefix, §8), always use one Batch PR. To merge several open PRs into one, see §5.2.
 
 ### 5.1 Batch PR
-- A batch: fetch the FLOW team's issues with the label `batch-<slug>`, ordered by key, then implement in the order of each ticket's `Batch:` line.
+- A batch: fetch the FLOW team's issues whose title starts with `batch-<slug>:` (they carry the `batch` label), then implement in the order of each ticket's `Batch:` line. The `implement-batch` skill runs this section (`implement-epic` for a whole Linear project).
 - **Plan first** (FLOW-557): before coding, write the AC-to-test map: for each AC, the test file that proves it, and the existing tests the change will break. Keep it as the PR body's Tests section.
 - Branch: lowest key, e.g. `claude/FLOW-12-short-slug`.
 - PR title: every key, e.g. `FLOW-12, FLOW-13: <summary>`. Body: one `Closes` line per delivered ticket (§4.5) and one AC checklist per ticket.
@@ -229,4 +229,4 @@ Allowed. Before opening the PR:
 
 ## 8. Creating and updating Linear issues
 
-Before you create or update any FLOW issue in Linear, including a §6 follow-up, read the authoring rules in `.claude/skills/flowbase-issues/authoring.md` (the `flowbase-issues` skill).
+Before you create or update any FLOW issue in Linear, including a §6 follow-up, use the `create-issues` skill: its Flowbase rules are in `.claude/skills/create-issues/references/workspace.md`.
