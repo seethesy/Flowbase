@@ -11,7 +11,7 @@ import { invalidatePolicy, loadMatrix } from "../../../worker/records/settings/p
 import type { RunWithDb } from "../../../worker/hono";
 import type { Actor, Role } from "../../../shared/access";
 import type { FlowEvent } from "../../../shared/core-records";
-import type { Lead, LeadDashboard, LeadIntake } from "../../../shared/leads";
+import { leadSchema, type Lead, type LeadDashboard, type LeadIntake } from "../../../shared/leads";
 import type { HomeDashboard } from "../../../shared/home-dashboard";
 
 // FLOW-793: an event or lead has a list of salespeople (event_salespeople);
@@ -176,6 +176,17 @@ describe("the API carries the list (FLOW-793)", () => {
     expect(ids(single.salespeople)).toEqual([people.marco]);
     const listed = await admin.get<FlowEvent[]>("/api/events");
     expect(ids(listed.find((row) => row.id === event.id)?.salespeople)).toEqual([people.marco]);
+  });
+
+  it("creates a manual lead with several salespeople (FLOW-794 AC3)", async () => {
+    const lead = await admin.send<Lead>("POST", "/api/leads", { source: "Phone", name: "Priya Shah", salespeopleIds: [people.jenna, people.jamie] }, 201);
+    expect(leadSchema.safeParse(lead).success).toBe(true);
+    expect(ids(lead.salespeople)).toEqual([people.jenna, people.jamie]);
+    expect(lead.assignedSalespersonId).toBe(people.jenna);
+    expect(await listOf(lead.id)).toEqual([people.jenna, people.jamie]);
+    // A salesperson's own lead is theirs, whatever the body says.
+    const own = await jamie.send<Lead>("POST", "/api/leads", { source: "Phone", name: "Walk in", salespeopleIds: [people.jenna] }, 201);
+    expect(ids(own.salespeople)).toEqual([people.jamie]);
   });
 
   it("assigns a lead to a list, notifying each person newly added", async () => {
