@@ -50,8 +50,10 @@ const MB = 1024 * 1024;
 const ownIds = Object.values(ids);
 const ownList = sql.raw(`(${ownIds.map((id) => `'${id}'`).join(", ")})`);
 const clearOwn = () => db.execute(sql`delete from attachments where created_by in ${ownList}`);
-// The synthetic events, with the shift and slot a test adds (neither cascades).
+// The synthetic events, with the shift and slot a test adds and the
+// salespeople list FLOW-793's trigger fills in (none of them cascades).
 const clearEvents = async () => {
+  await db.execute(sql`delete from event_salespeople where event_id in (select id from events where title like 'Synthetic content event%')`);
   await db.execute(sql`delete from event_staff_slots where shift_id in
     (select id from event_shifts where event_id in (select id from events where title like 'Synthetic content event%'))`);
   await db.execute(sql`delete from event_shifts where event_id in (select id from events where title like 'Synthetic content event%')`);
