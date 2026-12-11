@@ -9,7 +9,10 @@ import { eventStatusLabels, eventStatusSchema, eventStatuses, localTime, salespe
 // the API and the app. Every lead source (collector, webhook, manual entry, import)
 // writes the same record through createLead on the worker.
 
-export const leadChannels = ["collector", "webhook", "manual", "import"] as const;
+// How a record started (events.channel): as a lead (collector, webhook, or
+// "manual" from New lead), "app" from New event (Added in app), or "import"
+// from an import (Events CSV, BEO import, the proposal import's new record).
+export const leadChannels = ["collector", "webhook", "manual", "import", "app"] as const;
 export const leadChannelSchema = z.enum(leadChannels);
 export type LeadChannel = z.infer<typeof leadChannelSchema>;
 export const leadChannelLabels: Record<LeadChannel, string> = {
@@ -17,6 +20,18 @@ export const leadChannelLabels: Record<LeadChannel, string> = {
   webhook: "Webhook",
   manual: "Manual",
   import: "Import",
+  app: "Added in app",
+};
+// The channels of records that came in as leads. Only these are ever flagged
+// Needs review: an event added in the app or imported has no lead, contact or
+// proposal by design.
+export const leadOriginChannels = ["collector", "webhook", "manual"] as const satisfies readonly LeadChannel[];
+export const cameAsLead = (channel: LeadChannel) => (leadOriginChannels as readonly string[]).includes(channel);
+// The Source shown for a record with no source text: where it came from, for
+// an event that didn't start as a lead.
+export const originSourceLabels: Partial<Record<LeadChannel, string>> = {
+  app: "Added in app",
+  import: "Imported",
 };
 
 // Sources are free text so the list stays configurable; these are the ones the
@@ -92,11 +107,14 @@ export const needsReviewCauseLabels: Record<NeedsReviewCause, string> = {
   no_date: "No event date",
   no_contact: "No email or phone",
 };
+// A record added in the app or imported never needs review, whatever it is
+// missing (cameAsLead).
 export const needsReviewCausesOf = (lead: {
   eventDate: string | null;
   email: string;
   phone: string;
-}): NeedsReviewCause[] => [
+  channel: LeadChannel;
+}): NeedsReviewCause[] => !cameAsLead(lead.channel) ? [] : [
   ...(lead.eventDate === null ? ["no_date" as const] : []),
   ...(lead.email.trim() === "" && lead.phone.trim() === "" ? ["no_contact" as const] : []),
 ];
@@ -104,6 +122,7 @@ export const leadNeedsReview = (lead: {
   eventDate: string | null;
   email: string;
   phone: string;
+  channel: LeadChannel;
 }) => needsReviewCausesOf(lead).length > 0;
 
 // A record's warnings (FLOW-436), shown as a triangle beside its status (FLOW-778). Each

@@ -220,7 +220,7 @@ export function useLeadTable({ heading, statuses, shownByDefault = statuses }: L
       return startsAt ? <DateTimeCell date={startsAt.date} time={startsAt.time} /> : lead.eventDate ? formatBusinessDate(lead.eventDate) : "—";
     } },
     { key: "notes", heading: "Notes", cell: (lead) => notesText(lead.notes) || "—" },
-    { key: "source", heading: "Source", cell: (lead) => <LeadSourceBubble source={lead.source} url={lead.sourceLeadUrl} /> },
+    { key: "source", heading: "Source", cell: (lead) => <LeadSourceBubble source={lead.source} url={lead.sourceLeadUrl} channel={lead.channel} /> },
     // FLOW-794: every salesperson as bubbles, two by name then "+N".
     { key: "salespeople", heading: "Salespeople", cell: (lead) => <SalespeopleNames people={lead.salespeople} oneLine empty="—" /> },
     { key: "latestProposal", heading: "Proposal", cell: (lead) => lead.latestProposal ? <RecordBubble kind="proposal" id={lead.latestProposal.id} draggable={false}>{lead.latestProposal.title}</RecordBubble> : "—" },

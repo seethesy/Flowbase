@@ -35,6 +35,7 @@ import type { JSONContent } from "@tiptap/core";
 import { RichTextEditor } from "../../components/rich-text/RichTextEditor";
 import { RichTextView } from "../../components/rich-text/RichTextView";
 import { emptyRichText } from "../../components/rich-text/extensions";
+import { LeadSourceBubble, originLabel } from "../leads/lead-source-bubble";
 import "../leads/leads.css";
 
 // FLOW-386: a lead is an Events record (FLOW-375), so what the lead page showed
@@ -270,7 +271,7 @@ export function useEventLeadCards(eventId: string, version: string, onChanged: (
           <div className="info-grid">
             {avail("source") && <InfoItem label={<T id="lead-detail.lead-detail.source">Source</T>} editing={editing}
               input={<Dropdown aria-label="Source" variant="field" value={draft?.source ?? l.source}
-                options={sources.map((value) => ({ value, label: value }))} onValueChange={(value) => set("source", value)} />}>{l.source}</InfoItem>}
+                options={sources.map((value) => ({ value, label: value }))} onValueChange={(value) => set("source", value)} />}>{originLabel(l.source, l.channel) ? <LeadSourceBubble source={l.source} channel={l.channel} /> : l.source}</InfoItem>}
             {/* FLOW-783: a social lead's handle, under its source. */}
             {(socialLeadSources as readonly string[]).includes(draft?.source ?? l.source) && (
               <InfoItem label={<T id="lead-detail.lead-detail.social-handle">Handle</T>} editing={editing} input={field("socialHandle", "Handle")}>

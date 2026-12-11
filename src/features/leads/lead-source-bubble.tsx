@@ -1,5 +1,6 @@
 import { ArrowUpRight } from "lucide-react";
-import { useCopy } from "../../app/copy";
+import { originSourceLabels, type LeadChannel } from "../../../shared/leads";
+import { LabelT, useCopy } from "../../app/copy";
 
 // FLOW-701: a lead's Source as a bubble. With a link back to the source site it
 // is a coloured link that opens that page in a new tab (and, being a link, never
@@ -22,9 +23,21 @@ export function sourceTone(source: string): string {
   return "linked";
 }
 
-export function LeadSourceBubble({ source, url }: { source: string; url?: string | null }) {
+// With no source text, an event added in the app or imported shows where it
+// came from ("Added in app", "Imported"); a lead with none shows nothing.
+export const originLabel = (source: string, channel?: LeadChannel | null): string | null =>
+  source.trim() || !channel ? null : originSourceLabels[channel] ?? null;
+
+export function LeadSourceBubble({ source, url, channel }: { source: string; url?: string | null; channel?: LeadChannel | null }) {
   const label = useCopy("leads.inbox.source-link", "Open in {source}", { source });
   const href = safeSourceUrl(url);
+  const origin = originLabel(source, channel);
+  if (origin && channel)
+    return (
+      <span className="lead-source lead-source--plain" onClick={(event) => event.stopPropagation()}>
+        <LabelT id="labels.lead-origin" value={channel}>{origin}</LabelT>
+      </span>
+    );
   if (!source) return <>—</>;
   if (!href)
     return (

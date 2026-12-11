@@ -323,7 +323,8 @@ export const eventSchema = z.object({
   // yet (date and times are a stand-in); the rest are the record's lead details.
   dateTbd: z.boolean().optional(),
   source: z.string().optional(),
-  channel: z.enum(["collector", "webhook", "manual", "import"]).optional(),
+  // leadChannels in shared/leads.ts (that file imports this one).
+  channel: z.enum(["collector", "webhook", "manual", "import", "app"]).optional(),
   receivedAt: timestamp.optional(),
   firstRespondedAt: timestamp.nullable().optional(),
   lostReason: z.string().optional(),

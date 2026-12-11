@@ -7,6 +7,7 @@ import {
   leadBulkAssignSchema,
   leadIntakeSchema,
   leadNeedsReview,
+  needsReviewCausesOf,
   leadStatusChangeSchema,
   leadStatusTransitions,
 } from "../../shared/leads";
@@ -157,11 +158,20 @@ it("validates assign bodies before touching the database", async () => {
 });
 
 it("flags leads missing a date or a contact method for review", () => {
-  const base = { eventDate: "2026-11-14", email: "a@b.co", phone: "" };
+  const base = { eventDate: "2026-11-14", email: "a@b.co", phone: "", channel: "manual" as const };
   expect(leadNeedsReview(base)).toBe(false);
   expect(leadNeedsReview({ ...base, email: "", phone: "2025550101" })).toBe(false);
   expect(leadNeedsReview({ ...base, eventDate: null })).toBe(true);
   expect(leadNeedsReview({ ...base, email: "" })).toBe(true);
+  for (const channel of ["collector", "webhook"] as const) expect(leadNeedsReview({ ...base, channel, email: "" })).toBe(true);
+});
+
+it("never flags an event added in the app or imported for review (FLOW-810)", () => {
+  const bare = { eventDate: null, email: "", phone: "" };
+  expect(leadNeedsReview({ ...bare, channel: "app" })).toBe(false);
+  expect(leadNeedsReview({ ...bare, channel: "import" })).toBe(false);
+  expect(needsReviewCausesOf({ ...bare, channel: "app" })).toEqual([]);
+  expect(needsReviewCausesOf({ ...bare, channel: "manual" })).toEqual(["no_date", "no_contact"]);
 });
 
 it("accepts a sparse intake and rejects a bad one", () => {
