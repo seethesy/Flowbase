@@ -25,9 +25,9 @@
   justify-content: flex-end;
   padding: 10px 16px;
   margin-top: 16px;
-  background: var(--surface, #fff);
-  border-top: 1px solid var(--border, #d9e0db);
-  box-shadow: 0 -4px 12px rgb(0 0 0 / 8%);
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  box-shadow: 0 -4px 12px var(--save-bar-shadow);
 }
 .perm-save-bar span {
   margin-right: auto;

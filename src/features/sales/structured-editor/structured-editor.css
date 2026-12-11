@@ -87,7 +87,7 @@
 .priced-custom-form label { display: flex; flex-direction: column; gap: 2px; font-size: 0.8125rem; }
 .search-add { position: relative; max-width: 420px; }
 .search-add input { width: 100%; }
-.search-add-list { position: absolute; z-index: var(--z-page-menu); left: 0; right: 0; margin: 2px 0 0; padding: 4px 0; list-style: none; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 4px 16px rgb(0 0 0 / 0.12); max-height: 280px; overflow: auto; }
+.search-add-list { position: absolute; z-index: var(--z-page-menu); left: 0; right: 0; margin: 2px 0 0; padding: 4px 0; list-style: none; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 4px 16px var(--popover-shadow-soft); max-height: 280px; overflow: auto; }
 .search-add-list li { padding: 4px 10px; cursor: pointer; }
 .search-add-list li.active { background: var(--soft); }
 .search-add-list li[aria-disabled="true"] { color: var(--muted); cursor: default; }

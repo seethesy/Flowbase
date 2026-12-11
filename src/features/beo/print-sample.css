@@ -18,7 +18,7 @@
 }
 .print-table th,
 .print-table td {
-  border: 1px solid #d8dfdb;
+  border: 1px solid var(--paper-table-border);
   padding: 4px 6px;
   text-align: left;
 }

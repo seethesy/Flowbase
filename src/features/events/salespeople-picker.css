@@ -47,7 +47,7 @@
   padding: 0 6px;
   border-radius: 999px;
   background: var(--primary);
-  color: var(--primary-contrast, #fff);
+  color: var(--on-fill);
   font-size: 0.68rem;
   font-weight: 600;
   letter-spacing: 0.02em;
@@ -95,7 +95,7 @@
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
-  box-shadow: 0 10px 30px rgb(0 0 0 / 14%);
+  box-shadow: 0 10px 30px var(--popover-shadow);
   z-index: var(--z-popover);
 }
 .salespeople-list {

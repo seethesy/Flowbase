@@ -42,7 +42,7 @@
   gap: 24px;
   margin: 12px 0;
 }
-.kitchen-event-facts dt { font-size: 10pt; color: #444; }
+.kitchen-event-facts dt { font-size: 10pt; color: var(--kitchen-fact-label); }
 .kitchen-event-facts dd { margin: 0; font-weight: 700; }
 .kitchen-event-document h2 { margin: 16px 0 6px; font-size: 13pt; }
 .kitchen-event-document .kitchen-allergies { break-inside: avoid; }

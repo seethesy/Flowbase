@@ -103,7 +103,7 @@
   padding: 0 5px;
   border-radius: 9px;
   background: var(--primary);
-  color: #fff;
+  color: var(--on-fill);
   font-size: 10px;
   font-weight: 700;
   line-height: 1;
@@ -139,13 +139,13 @@
 }
 .messages-avatar--group {
   border-radius: 9px;
-  background: #e3ebf5;
-  color: #345a6a;
+  background: var(--messages-avatar-group-bg);
+  color: var(--messages-avatar-group-fg);
 }
 .messages-avatar--announcement {
   border-radius: 9px;
-  background: #fbe4a7;
-  color: #92400e;
+  background: var(--announcement-bg);
+  color: var(--warning);
 }
 .messages-avatar--lg {
   width: 42px;
@@ -194,8 +194,8 @@
 .messages-pill {
   padding: 4px 10px;
   border-radius: 999px;
-  background: #fbe4a7;
-  color: #92400e;
+  background: var(--announcement-bg);
+  color: var(--warning);
   font-size: 12px;
   font-weight: 600;
 }
@@ -217,9 +217,9 @@
 .messages-pinned {
   margin-bottom: 12px;
   padding: 8px 10px;
-  border: 1px solid #f3dc9c;
+  border: 1px solid var(--announcement-border);
   border-radius: var(--radius);
-  background: #fffaec;
+  background: var(--messages-pinned-bg);
 }
 .messages-pinned .messages-item {
   margin: 0;
@@ -291,11 +291,11 @@
 }
 .messages-item.is-mine .messages-bubble {
   background: var(--primary);
-  color: #fff;
+  color: var(--on-fill);
 }
 .messages-bubble.is-announcement {
-  background: #fff7dd;
-  border: 1px solid #f3dc9c;
+  background: var(--announcement-bubble-bg);
+  border: 1px solid var(--announcement-border);
   color: var(--text);
 }
 .messages-bubble.is-deleted {
@@ -312,7 +312,7 @@
   font-size: 11px;
 }
 .messages-item.is-mine .messages-edited {
-  color: #e6f0ea;
+  color: var(--messages-edited-fg);
 }
 .messages-pin-mark {
   display: inline-flex;
@@ -321,7 +321,7 @@
   margin-right: 8px;
   font-size: 11px;
   font-weight: 600;
-  color: #92400e;
+  color: var(--warning);
 }
 .messages-item-meta {
   display: flex;
@@ -444,7 +444,7 @@
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
-  box-shadow: 0 12px 30px rgb(0 0 0 / 0.14);
+  box-shadow: 0 12px 30px var(--popover-shadow);
   z-index: var(--z-popover);
 }
 .emoji-search {
@@ -532,7 +532,7 @@
 .messages-chip-count {
   padding: 0 6px;
   border-radius: 999px;
-  background: rgb(0 0 0 / 0.08);
+  background: var(--messages-chip-count-bg);
   font-size: 11px;
 }
 .messages-quick-note {

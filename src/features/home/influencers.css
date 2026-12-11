@@ -4,7 +4,7 @@
 /* The favorite star: a big, easy target (Art, Q20), yellow when set. */
 .influencer-star { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; }
 .influencer-star:hover { background: var(--soft); color: var(--text); }
-.influencer-star[aria-pressed="true"] { color: #e0a800; }
+.influencer-star[aria-pressed="true"] { color: var(--influencer-star-on); }
 .influencer-star[aria-pressed="true"] svg { fill: currentColor; }
 .influencer-star--large { width: 44px; height: 44px; }
 .influencer-star--large svg { width: 26px; height: 26px; }

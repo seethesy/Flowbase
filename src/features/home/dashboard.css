@@ -30,5 +30,5 @@
 :where(.dashboard-cards .layout-card) > .section-heading { margin-bottom: var(--space-3); }
 :where(.dashboard-cards .layout-card) > .section-heading h2 { font-size: 16px; letter-spacing: -0.3px; }
 /* FLOW-777: My Leads marks a record with a warning like the Leads table does. */
-.dashboard-leads tr.lead-needs-review td { background-color: var(--warning-soft, #fff8e6); }
+.dashboard-leads tr.lead-needs-review td { background-color: var(--lead-review-bg); }
 .dashboard-leads .lead-warning-cell { width: 32px; padding-right: 0; }

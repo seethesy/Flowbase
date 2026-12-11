@@ -48,10 +48,10 @@
   align-items: center;
 }
 .planning-conflict.conflict {
-  background: var(--danger-bg, #fde8e8);
+  background: var(--danger-bg);
 }
 .planning-conflict.warning {
-  background: var(--warning-bg, #fff4d6);
+  background: var(--warning-bg);
 }
 .planning-conflict {
   padding: 8px 12px;

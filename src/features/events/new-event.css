@@ -11,8 +11,8 @@
 }
 .new-event-form .new-event__group::after { content: ""; flex: 1; border-top: 1px solid var(--border); }
 .new-event-form .new-event__required {
-  background: #f2f7f3;
-  border: 1px solid #d5e5da;
+  background: var(--required-group-bg);
+  border: 1px solid var(--required-group-border);
   border-radius: 12px;
   padding: var(--space-4);
   margin-bottom: var(--space-4);
@@ -30,14 +30,14 @@
   margin-left: 6px;
   padding: 1px 6px;
   border-radius: 4px;
-  background: #fbe9e9;
+  background: var(--invalid-field-tint);
   color: var(--error);
   font-size: 11px;
   font-weight: 600;
 }
 .new-event-form .new-event__field > input,
 .new-event-form .new-event__field .fb-select { min-height: 40px; }
-.new-event-form .new-event__field.is-invalid > input { border-color: var(--error); box-shadow: 0 0 0 3px #fbe9e9; }
+.new-event-form .new-event__field.is-invalid > input { border-color: var(--error); box-shadow: 0 0 0 3px var(--invalid-field-tint); }
 .new-event-form .new-event__error { color: var(--error); font-size: 13px; margin: 0; }
 .new-event-form .new-event__hint,
 .new-event-form .new-event__note { color: var(--muted); font-size: 12px; }
@@ -49,10 +49,10 @@
 .new-event-form .new-event__banner {
   margin: 0 0 var(--space-4);
   padding: var(--space-3) var(--space-4);
-  border: 1px solid #f0d9a8;
+  border: 1px solid var(--notice-amber-border);
   border-radius: 10px;
-  background: #fdf6e7;
-  color: #7a4d00;
+  background: var(--new-event-banner-bg);
+  color: var(--new-event-banner-fg);
 }
 /* The footer sits outside the form (FLOW-739's shared drawer footer). */
 .drawer-foot .new-event__left { color: var(--error); }
@@ -67,7 +67,7 @@
   gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
   margin-bottom: var(--space-4);
-  background: #f7faf8;
+  background: var(--internal-switch-bg);
   border: 1px solid var(--border);
   border-radius: 12px;
   cursor: pointer;
@@ -82,7 +82,7 @@
   display: inline-block;
   border: 0;
   border-radius: 999px;
-  background: #cbd5e1;
+  background: var(--switch-track);
   cursor: pointer;
   transition: background 0.15s;
 }
@@ -96,25 +96,25 @@
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
+  background: var(--switch-knob);
+  box-shadow: 0 1px 2px var(--float-shadow);
   transition: transform 0.15s;
 }
 .internal-switch input[role="switch"]:checked { background: var(--primary); }
 .internal-switch input[role="switch"]:checked::after { transform: translateX(16px); }
-.internal-switch input[role="switch"]:focus-visible { outline: 2px solid var(--ring, #2563eb); outline-offset: 2px; }
+.internal-switch input[role="switch"]:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .internal-switch__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .internal-switch__text strong { font-size: 14px; color: var(--text); }
 .internal-switch__text small { font-size: 13px; color: var(--muted); }
-.internal-switch[data-checked] { background: #f2f7f3; border-color: #d5e5da; }
+.internal-switch[data-checked] { background: var(--internal-switch-on-bg); border-color: var(--internal-switch-on-border); }
 /* FLOW-776: the small neutral Internal tag (event page, Events list, calendar). */
 .internal-tag {
   display: inline-flex;
   align-items: center;
   padding: 1px 8px;
   border-radius: 999px;
-  background: #eef0f2;
-  color: #4b5563;
+  background: var(--internal-tag-bg);
+  color: var(--internal-tag-fg);
   font-size: 12px;
   font-weight: 600;
   line-height: 18px;

@@ -65,8 +65,8 @@
 }
 .proposal-source { padding: 8px; border-bottom: 1px solid var(--border); }
 .proposal-source small { color: var(--muted); }
-.proposal-source.not-extracted { border-left: 3px solid var(--warning, #c88214); }
-.proposal-source.extracted { border-left: 3px solid var(--success, #258353); }
+.proposal-source.not-extracted { border-left: 3px solid var(--warning); }
+.proposal-source.extracted { border-left: 3px solid var(--success); }
 .proposal-review-values { min-width: 0; }
 .proposal-review-values section { margin-bottom: 20px; }
 .proposal-review-entry, .proposal-mapping-line { display: grid; gap: 8px; margin-bottom: 10px; }

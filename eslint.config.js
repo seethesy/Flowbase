@@ -5,6 +5,7 @@ import globals from "globals";
 import css from "@eslint/css";
 import liveCopy from "./scripts/eslint-live-copy.mjs";
 import zIndex from "./scripts/eslint-z-index.mjs";
+import colors from "./scripts/eslint-colors.mjs";
 export default ts.config(
   {
     ignores: [
@@ -47,6 +48,25 @@ export default ts.config(
     languageOptions: { tolerant: true },
     plugins: { css, flowbase: zIndex },
     rules: { "flowbase/no-raw-z-index": "error" },
+  },
+  {
+    // FLOW-815: every colour in a stylesheet is a token from tokens.css, so dark
+    // mode swaps them in one place. The document renderers draw paper and keep
+    // their own colours; printing (@media print, @page) is always on paper.
+    files: ["src/**/*.css"],
+    ignores: ["src/styles/tokens.css", "src/features/documents/render/**"],
+    language: "css/css",
+    languageOptions: { tolerant: true },
+    plugins: { css, "flowbase-colors": colors },
+    rules: { "flowbase-colors/no-raw-color": "error" },
+  },
+  {
+    // FLOW-815: no colour literal in a component's inline style either. The
+    // BEO PDF host renders paper for the PDF output.
+    files: ["src/**/*.tsx"],
+    ignores: ["src/features/documents/render/**", "src/features/beo/beo-download.tsx"],
+    plugins: { "flowbase-colors": colors },
+    rules: { "flowbase-colors/no-inline-color": "error" },
   },
   {
     // Every checkbox is a RoundCheck (FLOW-245) and every dropdown a Dropdown (FLOW-259).

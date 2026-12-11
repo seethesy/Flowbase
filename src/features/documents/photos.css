@@ -45,11 +45,11 @@
   border: 1px solid var(--border);
   border-radius: 9px;
   overflow: hidden;
-  background: #f3f5f4;
+  background: var(--media-tile-bg);
   cursor: zoom-in;
 }
 .photo-tile.is-selected .photo-tile__open {
-  outline: 3px solid var(--primary, #1f6f4a);
+  outline: 3px solid var(--primary);
   outline-offset: 1px;
 }
 .photo-tile__open img,
@@ -66,8 +66,8 @@
   position: absolute;
   top: 8px;
   left: 8px;
-  background: #fff;
-  box-shadow: 0 1px 4px #14251c33;
+  background: var(--surface);
+  box-shadow: 0 1px 4px var(--overlay-shadow);
 }
 .photo-tile__approved {
   position: absolute;
@@ -98,9 +98,9 @@
   flex-direction: column;
   gap: 12px;
   padding: 18px;
-  background: #fff;
+  background: var(--surface);
   border-radius: 14px;
-  box-shadow: 0 12px 48px #14251c33;
+  box-shadow: 0 12px 48px var(--overlay-shadow);
   overflow: auto;
 }
 @media (max-width: 640px) {

@@ -1,7 +1,7 @@
 /* Marketing › Content, the content library (FLOW-789). */
 .content-status-filters { display: inline-flex; flex-wrap: wrap; gap: 6px; }
 .content-filter { cursor: pointer; --pill-bg: var(--surface); border-color: var(--border); font-size: 13px; padding: 4px 12px; min-height: 30px; }
-.content-filter.is-on { --pill-bg: #e6f2ec; --pill-fg: var(--primary, #1f6f4a); border-color: var(--primary, #1f6f4a); }
+.content-filter.is-on { --pill-bg: var(--content-filter-on-bg); --pill-fg: var(--primary); border-color: var(--primary); }
 .content-count { margin-left: auto; font-size: 13px; color: var(--muted); align-self: center; }
 
 .content-albums {
@@ -18,10 +18,10 @@
   border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: var(--surface);
   color: inherit; text-decoration: none;
 }
-.content-album__open:hover { border-color: var(--primary, #1f6f4a); }
+.content-album__open:hover { border-color: var(--primary); }
 .content-album__cover {
   display: flex; align-items: center; justify-content: center;
-  aspect-ratio: 16 / 10; background: #eef1f0; color: var(--muted); overflow: hidden;
+  aspect-ratio: 16 / 10; background: var(--content-album-cover-bg); color: var(--muted); overflow: hidden;
 }
 .content-album__cover img { width: 100%; height: 100%; object-fit: cover; }
 .content-album__name { padding: 4px 12px 0; font-size: 14px; }
@@ -41,13 +41,13 @@
 .content-tile { position: relative; min-width: 0; }
 .content-tile__open {
   position: relative; display: block; width: 100%; padding: 0; aspect-ratio: 1;
-  border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: #f3f5f4; cursor: zoom-in;
+  border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--media-tile-bg); cursor: zoom-in;
 }
-.content-tile.is-selected .content-tile__open { outline: 3px solid var(--primary, #1f6f4a); outline-offset: 1px; }
+.content-tile.is-selected .content-tile__open { outline: 3px solid var(--primary); outline-offset: 1px; }
 .content-tile__open img, .content-tile__missing { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; object-fit: cover; color: var(--muted); }
 .content-tile__video {
   position: absolute; left: 8px; bottom: 8px; display: inline-flex; align-items: center; gap: 4px;
-  padding: 2px 8px; border-radius: 6px; background: #14251ccc; color: #fff; font-size: 11px; font-weight: 600;
+  padding: 2px 8px; border-radius: 6px; background: var(--media-overlay); color: var(--on-fill); font-size: 11px; font-weight: 600;
 }
 .content-tile__check { position: absolute; top: 8px; left: 8px; z-index: var(--z-page-tag); }
 .content-tile .content-status { position: absolute; top: 8px; right: 8px; }
@@ -56,13 +56,13 @@
 .content-lightbox {
   position: fixed; inset: 24px; z-index: var(--z-dialog-panel);
   display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 18px;
-  padding: 18px; background: #fff; border-radius: 14px; box-shadow: 0 12px 48px #14251c33; overflow: auto;
+  padding: 18px; background: var(--surface); border-radius: 14px; box-shadow: 0 12px 48px var(--overlay-shadow); overflow: auto;
 }
 .content-lightbox__stage {
   min-height: 0; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px;
 }
 .content-lightbox__stage img, .content-lightbox__stage video {
-  justify-self: center; max-width: 100%; max-height: calc(100vh - 100px); object-fit: contain; border-radius: 8px; background: #000;
+  justify-self: center; max-width: 100%; max-height: calc(100vh - 100px); object-fit: contain; border-radius: 8px; background: var(--media-backdrop);
 }
 .content-lightbox__stage img { background: transparent; }
 .content-lightbox__side { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
@@ -76,8 +76,8 @@
 .content-upload__files li { display: flex; align-items: center; gap: 8px; }
 .content-upload__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .content-upload__state { color: var(--muted); }
-.content-upload__files li[data-state="done"] .content-upload__state { color: #166534; }
-.content-upload__files li[data-state="failed"] .content-upload__state { color: #a91e34; }
+.content-upload__files li[data-state="done"] .content-upload__state { color: var(--success); }
+.content-upload__files li[data-state="failed"] .content-upload__state { color: var(--error); }
 .content-upload__remove { display: inline-flex; padding: 4px; border: 0; background: none; color: var(--muted); cursor: pointer; }
 
 @media (max-width: 1100px) {

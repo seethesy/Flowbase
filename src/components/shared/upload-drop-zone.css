@@ -18,10 +18,10 @@
 .upload-drop-zone:hover,
 .upload-drop-zone.is-dragging {
   border-color: var(--primary);
-  background: #f1f6ef;
+  background: var(--pick-hover-bg);
 }
 .upload-drop-zone:focus-within {
-  outline: 2px solid #80ac92;
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 .upload-drop-zone.is-disabled {

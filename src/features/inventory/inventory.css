@@ -2,7 +2,7 @@
    components stay in src/styles/globals.css. */
 .sku {
   font-size: 11px;
-  color: #667663;
+  color: var(--sku-text);
   font-family: Inter, Arial, sans-serif;
 }
 .master-filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
@@ -12,7 +12,7 @@
 .master-item-cell { display: flex; align-items: center; gap: 8px; }
 .master-group .table-scroll { overflow-x: auto; }
 .master-group th:first-child, .master-group td:first-child { min-width: 70px; }
-.master-group th:nth-child(2), .master-group td:nth-child(2) { position: sticky; left: 0; background: var(--surface, white); min-width: 170px; z-index: var(--z-page); }
+.master-group th:nth-child(2), .master-group td:nth-child(2) { position: sticky; left: 0; background: var(--surface); min-width: 170px; z-index: var(--z-page); }
 .master-group td input { min-width: 110px; max-width: 220px; }
 .stock-table {
   width: 100%;

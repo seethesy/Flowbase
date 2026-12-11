@@ -65,7 +65,7 @@
   border: 1px solid var(--border);
   border-radius: 6px;
   padding: 4px;
-  background: white;
+  background: var(--paper);
 }
 .settings-ratios,
 .list-checkboxes {
@@ -158,7 +158,7 @@
 
 /* FLOW-472: one group per kind inside a Records card (categories, locations). */
 .settings-category { display: grid; gap: var(--space-2, 0.5rem); padding-top: var(--space-3, 0.75rem); }
-.settings-category + .settings-category { border-top: 1px solid var(--border, #e5e7eb); margin-top: var(--space-3, 0.75rem); }
+.settings-category + .settings-category { border-top: 1px solid var(--border); margin-top: var(--space-3, 0.75rem); }
 /* FLOW-747: Categories and types, one row per category. */
 .category-list { list-style: none; margin: 8px 0 0; padding: 0; }
 .category-row { display: flex; align-items: flex-start; gap: 8px; padding: 8px 0; border-top: 1px solid var(--border); }

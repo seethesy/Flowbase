@@ -8,7 +8,7 @@
 .drink-packages-list ul { list-style: none; padding: 0; margin: 8px 0 0; }
 .drink-packages-list li { padding: 2px 0; }
 .drink-packages-list li[data-selected] { font-weight: 600; }
-.drink-packages-warn { color: var(--warning-text, #92400e); margin-left: 4px; vertical-align: middle; }
+.drink-packages-warn { color: var(--warning); margin-left: 4px; vertical-align: middle; }
 .drink-package-lines { padding-left: 18px; display: grid; gap: 10px; }
 .drink-package-line-main { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .drink-amount { width: 6rem; }

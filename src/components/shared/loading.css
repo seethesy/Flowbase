@@ -10,13 +10,13 @@
   font-size: 14px;
 }
 .loading-indicator--compact { min-height: 40px; justify-content: flex-start; }
-.loading-indicator--shown { background: #f4f8f5; }
+.loading-indicator--shown { background: var(--loading-indicator-bg); }
 .loading-indicator--compact.loading-indicator--shown { background: transparent; }
 .loading-spinner {
   width: 20px;
   height: 20px;
   flex: none;
-  border: 2.5px solid #cfe0d4;
+  border: 2.5px solid var(--loading-spinner-border);
   border-top-color: var(--primary);
   border-radius: 50%;
   animation: loading-spin 0.8s linear infinite;
@@ -32,7 +32,7 @@
   right: 0;
   height: 3px;
   overflow: hidden;
-  background: rgba(50, 116, 89, 0.18);
+  background: var(--loading-track);
   z-index: var(--z-toast);
   pointer-events: none;
 }
@@ -56,7 +56,7 @@
   right: 0;
   height: 3px;
   overflow: hidden;
-  background: rgba(50, 116, 89, 0.18);
+  background: var(--loading-track);
   z-index: var(--z-page-sticky);
   pointer-events: none;
 }
