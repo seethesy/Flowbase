@@ -40,7 +40,7 @@ Worktrees sit beside the main checkout (`Flowbase`) in the same parent folder, o
 - **Issue key linking**: automation matches work to tickets by key, so every branch name, PR title, and commit message contains the key (`FLOW-123`).
 - **CI** (`.github/workflows/ci.yml`) is the only test authority. Read a failure from the job `ci-ok` names. Jobs, shards and tiers: `docs/development.md`, "CI and testing". Never hand-edit `tests/e2e/timings.json`; only `node scripts/e2e-timings.mjs refresh` writes it (FLOW-497).
 - **How much CI runs** (FLOW-548): a PR push runs the tests its changes affect (Markdown and `docs/` run none); a push that only merges `main` runs the essentials; a merge to `main` runs the full suite and, when it passes, deploys the dev site (`dev.acecrm.cloud`). Production updates only when the developer runs the Release workflow (FLOW-797, `docs/development.md`, Deploy), and Release refuses while `main` is red. A red `main` opens the issue "CI: the full suite is failing on main": fix it first. For a risky cross-cutting change, run the full suite on the PR (Actions → Platform quality → Run workflow).
-  - Put new screens, routes, record modules and specs in their area's folder (README → Folder map); a file added to a flat folder (`src/services/`, `shared/`) goes into its area's `paths` in `tests/e2e/areas.json`. `tests/core/select-e2e.test.ts` fails on a spec in no area or a path that no longer exists.
+  - Put new screens, routes, record modules and specs in their area's folder (`REPO_MAP.md` → System layout); a file added to a flat folder (`src/services/`, `shared/`) goes into its area's `paths` in `tests/e2e/areas.json`. `tests/core/select-e2e.test.ts` fails on a spec in no area or a path that no longer exists.
 - **Developer-only actions**: merging PRs (squash merge), closing rejected PRs, deciding what happens to their tickets.
 
 ## 3. Hard rules
@@ -94,7 +94,8 @@ Start only when the developer prompts you with a ticket key (or several keys, se
 ### 4.3 Implement
 - Deliver the ticket's ACs and requirements. Nothing else: no unrelated refactors, renames, or reformatting.
 - Work the way §7 (Working efficiently) describes.
-- Follow the existing patterns in the files you touch. Read only `docs/features/<area>.md` for the feature area you change and update its notes there instead of in the README. Use `docs/development.md` for build, database and deploy details.
+- Follow the existing patterns in the files you touch. Find the feature's code, doc and main tests in `REPO_MAP.md` (§7), read only the doc for the feature you change, and update its notes there instead of in the README. Use `docs/development.md` for build, database and deploy details.
+- **Repository map** (`REPO_MAP.md`, `docs/repo-index.md`): a new feature, area or doc gets its row in `REPO_MAP.md` in the same PR. After adding, moving or removing a route file, a router mount, a page path, an area folder or a flat `shared/` or `src/services/` file, run `npm run repo-map` (a generator, not a check) and commit `docs/repo-index.md`. CI fails on a stale index, an area with no map row, a doc the map does not link, and a doc naming a file that no longer exists (`npm run docs:check-links`).
 - Feature notes (`docs/features/*.md`, `docs/page-layouts.md`, `docs/live-text-editing.md`) describe current behaviour. When a ticket changes or reverses a rule, **rewrite that rule in place** and delete the old wording; never append a "since FLOW-…" or "previously" note below it. Keep the ticket key beside the rule for context.
 - Make routine technical decisions yourself. Ask only about product decisions (behavior, scope, security, cost, architecture).
 - Reuse the shared building blocks (FLOW-313) instead of writing local copies:
@@ -136,7 +137,7 @@ Start only when the developer prompts you with a ticket key (or several keys, se
 4. Changelog: a user-visible change has its `changelog/unreleased/` file; anything else touching `src/` or `worker/routes/` gets the `no-changelog` label (§4.3).
 
 ### 4.5 Open the PR
-**Pre-push check** (FLOW-553). Before every push, including a push that only merges `main` (§4.6 step 3), `npm run verify` must pass: what CI's `static` and `unit` jobs would run for the branch's diff from `origin/main` (both typechecks, ESLint on the changed files, docs links, the live-edit keys manifest, and Vitest on CI's affected selection from `scripts/select-tests.mjs`, including source-scanning tests). A docs-only branch runs only the docs link check. One line per check; full output only for a failure, with the whole log under `.git/flowbase-verify/`.
+**Pre-push check** (FLOW-553). Before every push, including a push that only merges `main` (§4.6 step 3), `npm run verify` must pass: what CI's `static` and `unit` jobs would run for the branch's diff from `origin/main` (both typechecks, ESLint on the changed files, docs links and code paths, the live-edit keys manifest, the repository index, and Vitest on CI's affected selection from `scripts/select-tests.mjs`, including source-scanning tests). A docs-only branch runs only the docs link check. One line per check; full output only for a failure, with the whole log under `.git/flowbase-verify/`.
 
 Playwright does not run before a push: write and update the specs (§4.3), push, and let CI run them. Fix a Playwright failure from CI's result (§4.6).
 
@@ -226,6 +227,7 @@ Allowed. Before opening the PR:
 - Use quiet reporters that print only failures: `npx vitest run --reporter=dot <files>`.
 - Read CI logs only through the `ci-triage` subagent (Codex: `node scripts/ci-failures.mjs`), or filtered to the error lines; never a whole job log.
 - Run `npm run verify` instead of separate typecheck, lint, link and test commands.
+- **Finding code and docs.** Start from `REPO_MAP.md`, or from the doc links the task gives you. Read only the feature, shared-capability and architecture docs the change touches; never load all of `docs/` or the whole `docs/repo-index.md` (grep it). Docs can lag: check a doc's claim against the code and tests before relying on it, and fix the doc in the same PR when they disagree. Use the shared implementation the map names instead of writing a local copy. The map lists no consumers: grep for a file's importers to see what a change affects, and remember runtime links (Realtime areas, jobs, `X-Changed-Areas`) that imports don't show.
 
 ## 8. Creating and updating Linear issues
 

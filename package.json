@@ -21,6 +21,7 @@
     "db:check": "node scripts/check-migration-drift.mjs",
     "docs:check-links": "node scripts/check-doc-links.mjs",
     "live-edit:keys": "node scripts/live-edit-keys.mjs",
+    "repo-map": "node scripts/repo-map.mjs",
     "verify": "node scripts/verify.mjs",
     "verify:e2e": "node scripts/verify-e2e.mjs",
     "deploy": "npm run build && npm test && npm run test:worker && npm run deploy:migrate && wrangler deploy --env production && npm run deploy:verify",

@@ -2,6 +2,8 @@
 
 `docs/agents-workflow.md` is the single source of truth for implementing FLOW tickets, creating or updating Linear issues, branches, PRs, and testing. Read it in full before you implement a ticket, change the repo or touch Linear, and follow it exactly. A question you can answer without doing any of those needs no read. Do not add workflow rules to this file; change that document instead.
 
+To find a feature's code, docs and tests, start at `REPO_MAP.md`; read only the docs it points you to.
+
 To write, split or audit FLOW issues in Linear, use the `create-issues` skill (`.claude/skills/create-issues/`, `.agents/skills/create-issues/` for Codex).
 
 To implement a batch of FLOW issues, use the `implement-batch` skill; to implement a whole Linear project (epic), use the `implement-epic` skill (`.claude/skills/<name>/`, `.agents/skills/<name>/` for Codex).
