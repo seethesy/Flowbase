@@ -32,6 +32,7 @@ import { AddPanel, DeletedPanel, useAddToPage } from "./editor-panels";
 import { printable } from "./content-settings";
 import { changedPageCount, trackChangedPages, type ChangedPages } from "./edit-navigation";
 import { PageMenu } from "./page-menu";
+import { useEditorFits } from "./editor-width";
 import { PageDefaultsMenu } from "./page-defaults-menu";
 // Edit-mode only, so out of the first-load chunk (scripts/check-bundle-size.mjs).
 const GridTab = lazy(() => import("./grid-map").then((module) => ({ default: module.GridTab })));
@@ -84,6 +85,7 @@ function selectedWords(): HTMLElement | null {
 
 export default function EditorShell({ pageName }: { pageName: string }) {
   const live = useLiveEdit();
+  const fits = useEditorFits();
   const editor = useEditor();
   const addToPage = useAddToPage();
   const [error, setError] = useState("");
@@ -392,6 +394,13 @@ export default function EditorShell({ pageName }: { pageName: string }) {
               Throw them away
             </Button>
           </div>
+        )}
+        {/* Narrowed below the editor's width while editing: nothing is lost
+            or saved silently; Save and Cancel above still work. */}
+        {!fits && (
+          <p className="editor-check editor-narrow" role="alert">
+            Editing needs a wider window. Widen the window, or Save or Cancel.
+          </p>
         )}
         {draft.check.length > 0 && (
           <p className="editor-check" role="note">
