@@ -20,7 +20,8 @@ export async function pickSalespeople(within: Locator, names: string[]) {
   for (const name of names) {
     await search.click();
     await search.fill(name);
-    const option = page.locator(".salespeople-popover").getByRole("option", { name: new RegExp(name) }).first();
+    // A plain string matches part of the name, parentheses included ("(salesperson)").
+    const option = page.locator(".salespeople-popover").getByRole("option", { name }).first();
     await expect(option).toBeVisible();
     await search.press("Enter");
     await expect(within.locator(".salespeople-bubble", { hasText: name })).toBeVisible();

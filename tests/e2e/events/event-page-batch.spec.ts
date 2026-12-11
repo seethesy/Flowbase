@@ -130,7 +130,8 @@ test("FLOW-602/666/694: the page's Edit searches and saves the salesperson with 
   await editEvent(page);
   // FLOW-794: the Salespeople picker searches as you type.
   await eventBasics(page).getByRole("combobox", { name: "Salespeople" }).fill("jor");
-  await page.locator(".salespeople-popover").getByRole("option", { name: /Jordan Ellis/ }).click();
+  // Exact: the seeded Admin is "Jordan Ellis (admin)".
+  await page.locator(".salespeople-popover").getByRole("option", { name: "Jordan Ellis", exact: true }).click();
   await page.keyboard.press("Escape");
   await saveEvent(page);
   await expect(eventBasics(page).locator(".event-salesperson-name").first()).toContainText("Jordan Ellis");
