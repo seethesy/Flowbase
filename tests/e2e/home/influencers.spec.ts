@@ -13,7 +13,8 @@ import { choose, optionTexts } from "../dropdown";
 // Synthetic people and handles only.
 
 const marketer = () => seedUsers.find((user) => user.role === "marketing")!;
-const influencersTable = (page: Page) => page.getByRole("table", { name: "influencers" });
+// DataTable's table has no accessible name; each of these pages has one table.
+const influencersTable = (page: Page) => page.getByRole("table");
 
 async function addInfluencer(page: Page, name: string, channels: { platform: string; handle: string; followers: string }[], favorite = false) {
   await page.getByRole("button", { name: "Add influencer" }).click();
@@ -31,6 +32,10 @@ async function addInfluencer(page: Page, name: string, channels: { platform: str
   if (favorite) await dialog.getByRole("checkbox", { name: "Favorite" }).check();
   await dialog.getByRole("button", { name: "Save influencer" }).click();
   await expect(dialog).toHaveCount(0);
+  // FLOW-782: saving opens the new influencer's page; go back to the list.
+  await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
+  await page.goto("/#/marketing/influencers");
+  await expect(page.getByRole("heading", { name: "Influencers", level: 1 })).toBeVisible();
 }
 
 test("FLOW-782 AC1-AC4: an influencer with two channels is listed with the largest channel, starred and opened", async ({ page }) => {
@@ -101,7 +106,7 @@ test("FLOW-783 AC1-AC3: a social lead shows on Social leads with its handle and 
   ]);
   await page.goto("/#/marketing/influencers");
   await page.getByRole("radio", { name: "Social leads" }).click();
-  const table = page.getByRole("table", { name: "social leads" });
+  const table = page.getByRole("table");
   const row = table.getByRole("row", { name: /Synthetic Lead/ });
   await expect(row).toContainText("@party.planner");
   await expect(row).toContainText("Can you do 40 people?");
@@ -163,7 +168,7 @@ test("FLOW-784 AC1-AC4: an influencer is tagged on an event with posts, and the 
   // The influencer's page lists the event with the numbers.
   await tagged.getByRole("link", { name: "Sunny Eats" }).click();
   await expect(page.getByRole("heading", { name: "Sunny Eats", level: 1 })).toBeVisible();
-  const events = page.getByRole("table", { name: "events" });
+  const events = page.getByRole("table");
   const row = events.getByRole("row", { name: /Fall gala/ });
   await expect(row).toContainText("Posted, Attended");
   await expect(row).toContainText("2");
