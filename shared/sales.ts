@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { eventStatusSchema } from "./core-records";
+import { eventStatusSchema, salespersonRefSchema } from "./core-records";
 import { leadStatusSchema } from "./leads";
 import { proposalStageSchema } from "./proposals";
 import { pipelineLabels, pipelineStatusSchema } from "./pipeline";
@@ -22,6 +22,9 @@ export const salesRowSchema = z.object({
   clientId: id.nullable(), client: z.string(), eventId: id.nullable(),
   title: z.string(), eventDate: localDate.nullable(), eventType: z.string(),
   stage: z.string(), ownerId: id.nullable(), owner: z.string().nullable(),
+  // FLOW-811: the event's salespeople, in order, on lead, event and proposal
+  // rows (a proposal keeps its own one Salesperson, its writer); none on a client row.
+  eventSalespeople: salespersonRefSchema.array().optional(),
   source: z.string().nullable(), totalCents: z.number().int().nullable(),
   receivedCents: z.number().int().nullable(), balanceCents: z.number().int().nullable(),
   lastActivity: timestamp, nextFollowUp: timestamp.nullable(),

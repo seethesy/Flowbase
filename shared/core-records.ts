@@ -42,10 +42,18 @@ export const contactSchema = z.object({
 export type Contact = z.infer<typeof contactSchema>;
 export type ContactInput = z.input<typeof contactInputSchema>;
 
+// FLOW-793: one of an event's (FLOW-811: or a client's) salespeople, as the API names them.
+export const salespersonRefSchema = z.object({ id, name: z.string() });
+export type SalespersonRef = z.infer<typeof salespersonRefSchema>;
+
 export const clientKindSchema = z.enum(["person", "organization"]);
 export const clientInputSchema = z.object({
   name,
   kind: clientKindSchema,
+  // FLOW-811: the salespeople, in order (the first is the lead salesperson);
+  // empty allowed. Omitted keeps the saved list. `assignedSalespersonId` alone
+  // still sets a list of one for older callers.
+  salespeopleIds: z.array(id).max(20).optional(),
   assignedSalespersonId: id.nullable().optional(),
   notes: text(5000).default(""),
   tags: z.array(text(40).min(1)).max(20).default([]),
@@ -68,7 +76,10 @@ export const clientSchema = z.object({
   id,
   name: z.string(),
   kind: clientKindSchema,
+  // The lead salesperson (the first of `salespeople`), kept for one release.
   assignedSalespersonId: id.nullable(),
+  // FLOW-811: the client's salespeople, in order; the first is the lead one.
+  salespeople: salespersonRefSchema.array().optional(),
   notes: z.string(),
   tags: z.array(z.string()),
   contacts: z.array(contactSchema),
@@ -269,9 +280,6 @@ export const eventInputSchema = z.object({
   marketing: z.boolean().optional(),
 });
 export type EventInput = z.input<typeof eventInputSchema>;
-// FLOW-793: one of an event's salespeople, as the API names them.
-export const salespersonRefSchema = z.object({ id, name: z.string() });
-export type SalespersonRef = z.infer<typeof salespersonRefSchema>;
 
 export const eventSchema = z.object({
   id,

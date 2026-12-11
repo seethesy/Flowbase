@@ -27,7 +27,9 @@ export const clientFields: SourceDef = {
       sortable: true,
       filterable: true,
     },
-    { key: "assignedSalespersonId", label: "Salesperson", type: "person", sortable: true, filterable: true },
+    // FLOW-811: every salesperson (`salespeople`, in order); the lead salesperson alone is the older field.
+    { key: "salespeople", label: "Salespeople", type: "person", filterable: true },
+    { key: "assignedSalespersonId", label: "Lead salesperson", type: "person", sortable: true, filterable: true },
     { key: "notes", label: "Notes", type: "text", filterable: true },
     { key: "createdAt", label: "Created", type: "datetime", sortable: true, filterable: true },
     { key: "updatedAt", label: "Last updated", type: "datetime", sortable: true, filterable: true },
