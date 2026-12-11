@@ -122,6 +122,21 @@ export function SalespeoplePicker({ value, onChange, disabled = false, label = "
     const at = before === null ? rest.length : rest.indexOf(before);
     onChange([...rest.slice(0, at), id, ...rest.slice(at)]);
   };
+  // Esc closes only the list. A dialog around the picker (New lead, New event)
+  // listens for Esc in the capture phase on the document, so the list takes
+  // it first, on the window (as Dropdown does).
+  useEffect(() => {
+    if (!open) return;
+    const escape = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopPropagation();
+      setOpen(false);
+      setQuery("");
+    };
+    window.addEventListener("keydown", escape, true);
+    return () => window.removeEventListener("keydown", escape, true);
+  }, [open]);
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();

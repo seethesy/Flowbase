@@ -76,7 +76,7 @@ export function internalClientOption() {
 export const InternalClientText = () => <T id="events.client.internal">Internal</T>;
 
 // The New event form (FLOW-25, FLOW-693): a Required box (Title, Date, Start
-// time) and an Optional group (Client, End time, Venue, Address). Everything
+// time) and an Optional group (Client, Salespeople, End time, Venue, Address). Everything
 // else (point of contact, arrival, event details, areas) is set on the event
 // page. A new event starts Closed.
 type Required = "title" | "date" | "startTime";

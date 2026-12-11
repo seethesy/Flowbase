@@ -497,8 +497,10 @@ export function EventDetail() {
   const detailsOrder = ["client", "pocContactId", "eventType", "serviceType", "foodServiceStyle", "servingsCount", "arrivalTime", "dressCode", "areas", "paymentMethod", "productionLeadId", "assistantLeadIds"];
   const factOf = (field: string) => field === "pocContactId" ? facts.find((fact) => fact.label === "Point of contact")
     : field === "areas" ? facts.find((fact) => fact.label === "Areas") : facts.find((fact) => fact.field === field);
-  // FLOW-776: an internal event has no client or payment (FLOW-775).
-  const internalHides = new Set(["client", "pocContactId", "paymentMethod"]);
+  // FLOW-776: an internal event has no point of contact or payment (FLOW-775).
+  // Its Client fact stays and reads "Internal" (FLOW-795): in Edit, picking a
+  // client there is how it becomes a client event again.
+  const internalHides = new Set(["pocContactId", "paymentMethod"]);
   const shownFacts = detailsOrder.filter((field) => !(internal && internalHides.has(field))).flatMap((field) => {
     const fact = factOf(field);
     return fact ? [fact] : [];
