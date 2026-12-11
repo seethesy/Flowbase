@@ -320,6 +320,7 @@
       "role"
     ],
     "calendar.calendar-page.saved-views": [],
+    "calendar.calendar-page.schedule": [],
     "calendar.calendar-page.show-layers.one": [
       "count"
     ],
@@ -328,10 +329,17 @@
     ],
     "calendar.calendar-page.today": [],
     "calendar.calendar-page.week": [],
+    "calendar.day-panel.all-day": [],
+    "calendar.day-panel.empty": [],
+    "calendar.day-panel.google": [],
+    "calendar.day-panel.until": [
+      "time"
+    ],
     "calendar.google.connect": [],
     "calendar.google.disconnect": [],
     "calendar.google.my-google-calendar": [],
     "calendar.google.reconnect": [],
+    "calendar.schedule.empty": [],
     "calendar.week-card.count.one": [
       "count"
     ],

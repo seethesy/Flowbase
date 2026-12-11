@@ -42,6 +42,9 @@ import { Dropdown } from "../../components/ui/Dropdown";
 import { T, LabelT, Plural } from "../../app/copy";
 import { calendarRange, calendarScrollTime, calendarWhenParts, toCalendarEntries, type CalendarView } from "./calendar-entries";
 import { useMonthCells } from "./calendar-month";
+import { CalendarDayPanel, CalendarSchedule } from "./calendar-day-panel";
+import { DAY_CLOSED, calendarViewOf, dayOfTap, dayParamForTap, selectedCalendarDay } from "./calendar-days";
+import { usePhone } from "../../components/shared/use-phone";
 import { useEntryTooltip } from "./calendar-tooltip";
 import { weekRange, type WeekRange } from "./calendar-week";
 import { EventTable } from "./event-list";
@@ -56,7 +59,8 @@ import "./calendar.css";
 // events at Negotiation or later (the API leaves out the rest). Confirmed events
 // (Closed, Finished) are filled chips in the status color; pending
 // ones (Negotiation, Closing) are a colored dot before the time and name. Month,
-// Week and Day on FullCalendar's free day and time grids. Below the calendar,
+// Week and Day on FullCalendar's free day and time grids; Schedule lists the
+// month's entries by day (FLOW-821). Below the calendar,
 // the events table lists the events in the range it shows, with inline edits
 // (FLOW-261) and selection (FLOW-260). The API sends New York wall-clock times
 // and the calendar runs in UTC, so they draw unchanged in any browser time zone.
@@ -73,10 +77,9 @@ import "./calendar.css";
 // cells (FLOW-613). This week and Next week are two cards side by side above
 // the events table, listing the next 0–7 and 8–14 days (FLOW-613).
 
-const fullCalendarViews: Record<CalendarView, string> = { month: "dayGridMonth", week: "timeGridWeek", day: "timeGridDay" };
-// Older links used FullCalendar's view names, or the removed List view.
-const viewOf = (value: string | null): CalendarView =>
-  value === "week" || value === "timeGridWeek" ? "week" : value === "day" || value === "timeGridDay" ? "day" : "month";
+// FLOW-821: Schedule is the month's entries listed by day (CalendarSchedule),
+// not a FullCalendar view.
+const fullCalendarViews: Record<Exclude<CalendarView, "schedule">, string> = { month: "dayGridMonth", week: "timeGridWeek", day: "timeGridDay" };
 const plugins = [dayGridPlugin, timeGridPlugin];
 const eventTimeFormat = { hour: "numeric", minute: "2-digit", meridiem: "short" } as const;
 const nowInNewYork = () => {
@@ -174,6 +177,10 @@ function renderEntry(arg: EventContentArg) {
 
 // A filter's options from the values in view, keeping the chosen ones (a saved
 // view or a link may name one that isn't in this range).
+// The month grid's class for its cells' look (FLOW-821): chips, names on a
+// phone, or dots.
+const monthLooks = { chips: "", names: " calendar-month-names", dots: " calendar-month-small" } as const;
+
 function filterOptions(values: { value: string; label: string }[], chosen: string[]) {
   const byValue = new Map(values.filter((option) => option.value).map((option) => [option.value, option.label]));
   for (const value of chosen) if (!byValue.has(value) && value !== CALENDAR_ME) byValue.set(value, value);
@@ -187,8 +194,16 @@ export function CalendarPage() {
   const userId = actor?.userId ?? "";
   const today = utcToBusinessTime(new Date()).date;
   const date = /^\d{4}-\d{2}-\d{2}$/.test(params.get("date") ?? "") ? params.get("date")! : today;
-  const view = viewOf(params.get("view"));
+  const view = calendarViewOf(params.get("view"));
+  // Previous, Next and the toolbar's labels move Schedule by month.
+  const step = view === "schedule" ? "month" : view;
   const range = calendarRange(view, date);
+  // FLOW-820: on a phone's month grid a tap anywhere in a day cell selects the
+  // day (kept as ?day=) and opens the day panel under the grid; the dots and
+  // "+N" open nothing on their own. Changing month clears it.
+  const phone = usePhone();
+  const dayTaps = phone && view === "month";
+  const selectedDay = selectedCalendarDay({ param: params.get("day"), date, today, grid: range.fetch });
   // Default views (FLOW-66): with no filter in the address, the calendar shows
   // the Admin's default for the viewer's role, else the built-in one, without
   // writing it into the address. Changing any filter then writes
@@ -307,14 +322,14 @@ export function CalendarPage() {
   );
 
   // The month grid's 4:3 day cells (FLOW-613); Week keeps its taller cells.
-  const cells = useMonthCells(view);
+  const cells = useMonthCells(view, phone);
   const tooltip = useEntryTooltip();
 
   // The calendar follows the address.
   const calendarRef = useRef<FullCalendar>(null);
   useEffect(() => {
     const api = calendarRef.current?.getApi();
-    if (!api) return;
+    if (!api || view === "schedule") return;
     if (api.view.type !== fullCalendarViews[view]) api.changeView(fullCalendarViews[view], date);
     else api.gotoDate(date);
   }, [date, view]);
@@ -324,7 +339,7 @@ export function CalendarPage() {
   // its top, so the hour it opens at is on screen without scrolling the page.
   const [gridHeight, setGridHeight] = useState(640);
   useLayoutEffect(() => {
-    if (view === "month") return;
+    if (view === "month" || view === "schedule") return;
     const fit = () => {
       const panel = document.querySelector<HTMLElement>(".calendar-panel");
       if (!panel) return;
@@ -336,7 +351,7 @@ export function CalendarPage() {
     return () => window.removeEventListener("resize", fit);
   }, [view]);
   useEffect(() => {
-    if (view === "month") return;
+    if (view === "month" || view === "schedule") return;
     calendarRef.current?.getApi().scrollToTime(scrollTime);
     // FullCalendar may still be laying out the new view or entries: once it
     // has drawn, put the hour's slot at the top of the grid's own scroller.
@@ -532,14 +547,14 @@ export function CalendarPage() {
         <LayoutRow rowKey="calendar.toolbar">
         <LayoutItem id="calendar.toolbar.nav" name="Date navigation">
         <div className="calendar-toolbar-nav">
-          <Button variant="outline" size="icon" aria-label={`Previous ${view}`} onClick={() => set({ date: range.previous })}>‹</Button>
-          <Button variant="outline" onClick={() => set({ date: "" })}><T id="calendar.calendar-page.today">Today</T></Button>
-          <Button variant="outline" size="icon" aria-label={`Next ${view}`} onClick={() => set({ date: range.next })}>›</Button>
+          <Button variant="outline" size="icon" aria-label={`Previous ${step}`} onClick={() => set({ date: range.previous, day: "" })}>‹</Button>
+          <Button variant="outline" onClick={() => set({ date: "", day: "" })}><T id="calendar.calendar-page.today">Today</T></Button>
+          <Button variant="outline" size="icon" aria-label={`Next ${step}`} onClick={() => set({ date: range.next, day: "" })}>›</Button>
           <h2>{range.title}</h2>
         </div>
         </LayoutItem>
         <LayoutItem id="calendar.toolbar.view-switch" name="Month/Week/Day">
-        <div className="calendar-view-switch" role="group" aria-label="View">
+        <div className="calendar-view-switch" role="group" aria-label="View" data-joined="">
           <LayoutRow rowKey="calendar.view-switch">
           <button type="button" aria-pressed={view === "month"} onClick={() => set({ view: "" })}>
             <T id="calendar.calendar-page.month">Month</T>
@@ -550,15 +565,32 @@ export function CalendarPage() {
           <button type="button" aria-pressed={view === "day"} onClick={() => set({ view: "day" })}>
             <T id="calendar.calendar-page.day">Day</T>
           </button>
+          <button type="button" aria-pressed={view === "schedule"} onClick={() => set({ view: "schedule" })}>
+            <T id="calendar.calendar-page.schedule">Schedule</T>
+          </button>
           </LayoutRow>
         </div>
         </LayoutItem>
         </LayoutRow>
       </div>
       <ErrorText message={calendar.error} />
+      {view === "schedule" ? (
+        <CalendarSchedule date={date} entries={entries} ready={Boolean(calendar.data)} />
+      ) : (
       <div
         ref={cells.ref}
-        className={view === "month" ? `calendar-panel calendar-month${cells.small ? " calendar-month-small" : ""}` : "calendar-panel"}
+        className={view === "month" ? `calendar-panel calendar-month${monthLooks[cells.look]}` : "calendar-panel"}
+        onClickCapture={
+          dayTaps
+            ? (tap) => {
+                const day = dayOfTap(tap.target);
+                if (!day) return;
+                tap.preventDefault();
+                tap.stopPropagation();
+                set({ day: dayParamForTap(day, selectedDay) });
+              }
+            : undefined
+        }
       >
         <FullCalendar
           ref={calendarRef}
@@ -574,14 +606,21 @@ export function CalendarPage() {
           scrollTime={scrollTime}
           fixedWeekCount={false}
           dayMaxEvents={cells.maxEvents}
-          moreLinkContent={(arg: { num: number }) => (cells.small ? `+${arg.num}` : `+${arg.num} more`)}
+          moreLinkContent={(arg: { num: number }) => (cells.look === "chips" ? `+${arg.num} more` : `+${arg.num}`)}
           events={entries}
           eventContent={renderEntry}
           eventDidMount={tooltip.didMount}
           eventWillUnmount={tooltip.willUnmount}
           eventClick={open}
+          dayCellClassNames={(cell: { date: Date }) =>
+            dayTaps && cell.date.toISOString().slice(0, 10) === selectedDay ? ["calendar-day-selected"] : []
+          }
         />
       </div>
+      )}
+      {dayTaps && selectedDay && (
+        <CalendarDayPanel day={selectedDay} entries={entries} onClose={() => set({ day: DAY_CLOSED })} />
+      )}
       {/* The status legend under the month grid (FLOW-613). */}
       {view === "month" && (
         <p className="calendar-legend" data-testid="calendar-legend">
