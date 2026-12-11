@@ -1,4 +1,4 @@
-import { test, expect, mockBrowserAuth } from "../auth-fixture";
+import { test, expect, databaseTest, mockBrowserAuth } from "../auth-fixture";
 import * as s from "../../../worker/db/schema";
 import { seedUsers } from "../../../worker/db/seed";
 import { emptyLayout, type LayoutDoc } from "../../../shared/layout";
@@ -143,7 +143,8 @@ test("a note's History views an older version and restores it, and the restore c
   await expectNoCrowding(history.locator(".version-history__entry").first());
 });
 
-test("someone who reads a note opens its History from the Notes tab and views versions, with no Restore (FLOW-812 AC4)", async ({ page, isMobile }) => {
+// databaseTest: `test` signs in as the Admin first, and the first sign-in sticks.
+databaseTest("someone who reads a note opens its History from the Notes tab and views versions, with no Restore (FLOW-812 AC4)", async ({ page, isMobile }) => {
   test.skip(isMobile, "One viewport is enough.");
   await page.setViewportSize({ width: 1280, height: 800 });
   await noteWithHistory(["admin"]);
@@ -151,6 +152,7 @@ test("someone who reads a note opens its History from the Notes tab and views ve
   await mockBrowserAuth(page, { userId: marketer.id });
   await page.goto("/#/marketing/notes");
   const row = page.getByRole("list", { name: "Notes" }).getByRole("listitem").filter({ hasText: "Opening checklist" });
+  await expect(row.getByRole("button", { name: "History" })).toBeVisible();
   await expect(row.getByRole("button", { name: "Rename" })).toHaveCount(0);
   await row.getByRole("button", { name: "History" }).click();
   const dialog = page.getByRole("dialog", { name: "History: Opening checklist" });
