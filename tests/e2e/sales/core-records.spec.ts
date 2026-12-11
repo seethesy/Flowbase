@@ -205,10 +205,11 @@ test("client page: cards on one page, Client facts edits in place", async ({ pag
 
   await page.getByTitle("Salesperson", { exact: true }).click();
   const options = await page.getByRole("listbox").last().getByRole("option").allTextContents();
-  // FLOW-688: the picker follows each role's Leads and Events levels; seeded,
-  // every role can own events, so every active person with an account is offered.
+  // FLOW-793: the picker follows the role, not the Leads and Events levels:
+  // Sales Managers, Salespeople and Marketing are offered, the other roles not.
+  const offered = ["sales_manager", "salesperson", "marketing"];
   for (const user of seedUsers.filter((user) => user.role !== "admin"))
-    expect(options.some((text) => text.includes(user.name)), `${user.role} ${user.name}`).toBe(true);
+    expect(options.some((text) => text.includes(user.name)), `${user.role} ${user.name}`).toBe(offered.includes(user.role));
   await page.keyboard.press("Escape");
   await page.reload();
   await expect(page.getByTitle("Tags", { exact: true })).toHaveText("vip, gala");

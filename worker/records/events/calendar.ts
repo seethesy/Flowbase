@@ -6,6 +6,7 @@ import type { DbLike } from "../../db/client";
 import {
   beos,
   clients,
+  eventSalespeople,
   eventShifts,
   eventStaffSlots,
   events,
@@ -58,6 +59,8 @@ async function calendarEvents(db: DbLike, actor: Actor, where: SQL | undefined):
       salespersonName: users.name,
       salespersonEmail: users.email,
       salespersonId: events.assignedSalespersonId,
+      // FLOW-793: every salesperson, in order, by name (email for a user with none).
+      salespeople: sql<{ id: string; name: string }[]>`(select coalesce(json_agg(json_build_object('id', u.id, 'name', coalesce(nullif(trim(u.name), ''), u.email)) order by s.position, s.created_at, s.id), '[]'::json) from ${eventSalespeople} s join ${users} u on u.id = s.user_id where s.event_id = ${events.id})`,
       leadId: events.leadId,
       // People assigned to the event's staffing slots, each once.
       staffIds: sql<string[]>`(select coalesce(json_agg(distinct ${eventStaffSlots.assigneeId}), '[]'::json) from ${eventStaffSlots} join ${eventShifts} on ${eventShifts.id} = ${eventStaffSlots.shiftId} where ${eventShifts.eventId} = ${events.id} and ${eventShifts.archivedAt} is null and ${eventStaffSlots.archivedAt} is null and ${eventStaffSlots.assigneeId} is not null)`,
@@ -104,6 +107,7 @@ async function calendarEvents(db: DbLike, actor: Actor, where: SQL | undefined):
     salespersonName: row.salespersonName || row.salespersonEmail || null,
     staffCount: row.staffIds.length,
     salespersonId: row.salespersonId,
+    salespeople: row.salespeople,
     leadId: row.leadId,
     proposal: proposalOf.get(row.id) ?? null,
     beoId: beoOf.get(row.id) ?? null,
@@ -162,7 +166,8 @@ export async function getCalendarEvent(db: DbLike, actor: Actor, id: string): Pr
 const tasksForCalendar = (userId: string) =>
   or(
     involving(userId),
-    sql`exists (select 1 from ${events} where ${events.id} = ${tasks.eventId} and ${events.assignedSalespersonId} = ${userId} and ${events.archivedAt} is null)`,
+    // FLOW-793: an event with the person among its salespeople.
+    sql`exists (select 1 from ${events} where ${events.id} = ${tasks.eventId} and (${events.assignedSalespersonId} = ${userId} or exists (select 1 from ${eventSalespeople} where ${eventSalespeople.eventId} = ${events.id} and ${eventSalespeople.userId} = ${userId})) and ${events.archivedAt} is null)`,
   );
 
 async function getLayers(

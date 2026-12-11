@@ -267,6 +267,7 @@ it("marks each empty required field, shows the banner, creates nothing and focus
   mockApi({
     "GET /api/clients": () => Response.json([client()]),
     "GET /api/venues": () => Response.json([]),
+    "GET /api/leads/owners": () => Response.json([]),
     "POST /api/events": create,
   });
   const user = userEvent.setup();

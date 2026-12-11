@@ -219,7 +219,8 @@ test("Dashboard: an Unassigned leads card works for an Admin and a Salesperson (
   await setCardHeading(builder, "Unassigned leads");
   await choose(builder.getByRole("combobox", { name: "Shows" }), "list:leads");
   await builder.getByRole("button", { name: "Add filter" }).click();
-  await choose(builder.getByRole("combobox", { name: "Filter field" }), { label: "Owner" });
+  // FLOW-793: the Salespeople list is empty when nobody owns the lead.
+  await choose(builder.getByRole("combobox", { name: "Filter field" }), { label: "Salespeople" });
   await choose(builder.getByRole("combobox", { name: "Filter operator" }), { label: "is empty" });
   await builder.getByRole("checkbox", { name: "Show Client" }).check();
   await save(page);

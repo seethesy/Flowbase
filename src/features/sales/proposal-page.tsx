@@ -38,7 +38,6 @@ import { refreshCards } from "../../components/custom-card";
 import { StatusPill } from "../../components/ui/status-pill";
 import { ActiveProposalBadge, MakeActiveButton } from "./active-proposal";
 import { allPages, eventsApi, venuesApi } from "../../services/core";
-import { leadsApi } from "../../services/leads";
 import { proposalsApi, uploadProposalVersion } from "../../services/proposals";
 import { beoApi } from "../../services/beo";
 import { useUploadError } from "../common/upload-error";
@@ -90,7 +89,7 @@ type EditDraft = {
   lines: LineDraft[];
   percentRows: PercentDraft[];
 };
-const eventDraftOf = (event: FlowEvent): EventDraft => ({ ...draftOf(event), assignedSalespersonId: event.assignedSalespersonId });
+const eventDraftOf = (event: FlowEvent): EventDraft => draftOf(event);
 
 export function ProposalPage() {
   const { id = "" } = useParams();
@@ -144,7 +143,6 @@ export function ProposalPage() {
   const [editError, setEditError] = useState("");
   const editing = draft !== null;
   const venues = useResource(["venues", "all"], () => allPages((cursor) => venuesApi.list({}, cursor)), { reference: true, enabled: editing });
-  const owners = useResource(["lead-owners"], leadsApi.owners, { enabled: editing });
   // A different proposal (same page component) leaves Edit mode.
   const [draftFor, setDraftFor] = useState(id);
   const versionInput = useRef<HTMLInputElement>(null);
@@ -378,7 +376,7 @@ export function ProposalPage() {
                 {draft.event && event.data ? (
                   <EventDetailsEditor event={event.data} draft={draft.event}
                     onChange={(next) => setDraft({ ...draft, event: next })}
-                    venues={venues.data ?? []} owners={owners.data ?? []} />
+                    venues={venues.data ?? []} />
                 ) : <LoadingSkeleton />}
                 <PricedLinesEditor lines={draft.lines} percentRows={draft.percentRows}
                   onChange={(lines) => setDraft({ ...draft, lines })}

@@ -7,6 +7,7 @@ import { seedInventory, seedLeads, seedRecords } from "../database";
 import { answerDialog } from "../dialog";
 import { cancelEditing, startEditing } from "../live-edit";
 import { expectNoCrowding } from "../no-crowding";
+import { pickSalespeople } from "../salespeople-picker";
 
 const maya = () => lead({ name: "Maya Ortiz", source: "Bark" });
 const noah = () => lead({ name: "Noah Kim", source: "Thumbtack", channel: "collector", eventDate: null, needsReview: true });
@@ -224,7 +225,8 @@ test("bulk assigns selected unassigned leads", async ({ page }) => {
   await expect(page.getByText("2 selected")).toBeVisible();
   // Owners are active sales users (FLOW-250).
   const owner = seedUsers.find((user) => user.role === "salesperson")!;
-  await choose(page.getByLabel("Assign selected to"), owner.id);
+  // FLOW-794: the Salespeople picker.
+  await pickSalespeople(page.locator("form", { has: page.getByRole("button", { name: "Assign selected" }) }), [owner.name]);
   await page.getByRole("button", { name: "Assign selected" }).click();
   await expect(leadRow(page, "Maya Ortiz")).toHaveCount(0);
   await expect(leadRow(page, "Noah Kim")).toHaveCount(0);

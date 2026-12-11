@@ -4,7 +4,7 @@ import type { LeadDashboard, LeadDashboardRow } from "../../../shared/leads";
 import { isLocalDate } from "../../../shared/schema-primitives";
 import { addLocalDays, businessTimeToUtc, utcToBusinessTime } from "../../../shared/time";
 import type { DbLike } from "../../db/client";
-import { events, proposals, proposalVersions, users } from "../../db/schema";
+import { events, eventSalespeople, proposals, proposalVersions, users } from "../../db/schema";
 import { ApiError, forbidden } from "../../hono";
 import { leadScope } from "../../policy";
 import { notInternal, visibleLeads } from "./leads";
@@ -122,12 +122,15 @@ export async function leadDashboard(
     .where(where)
     .groupBy(events.status);
   // FLOW-705: each salesperson's name, so the page never shows a user id.
+  // FLOW-793: a record with several salespeople counts in full for each of
+  // them (one row per salesperson); the totals above count it once.
   const bySalesperson = await db
-    .select({ ...columns, salespersonId: events.assignedSalespersonId, salespersonName: users.name })
+    .select({ ...columns, salespersonId: eventSalespeople.userId, salespersonName: users.name })
     .from(events)
-    .leftJoin(users, eq(users.id, events.assignedSalespersonId))
+    .leftJoin(eventSalespeople, eq(eventSalespeople.eventId, events.id))
+    .leftJoin(users, eq(users.id, eventSalespeople.userId))
     .where(where)
-    .groupBy(events.assignedSalespersonId, users.name)
+    .groupBy(eventSalespeople.userId, users.name)
     .orderBy(desc(count()));
 
   return {

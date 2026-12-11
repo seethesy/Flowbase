@@ -197,6 +197,7 @@ it("saves a manual lead from the quick-entry form (FLOW-101)", async () => {
   const created = lead({ name: "Priya Shah", source: "Phone", channel: "manual" });
   mockApi({
     "GET /api/settings": () => Response.json({}),
+    "GET /api/leads/owners": () => Response.json([]),
     "POST /api/leads": (init) => {
       posts.push(JSON.parse(String(init?.body)));
       return Response.json(created, { status: 201 });

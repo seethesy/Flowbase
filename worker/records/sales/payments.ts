@@ -34,6 +34,7 @@ import { emitDomainEvent } from "../../jobs/queue";
 import { can } from "../../policy";
 import { findVisibleEvent, visibleEvents } from "../events/events";
 import { getSettings } from "../settings/settings";
+import { salespersonIdsSql } from "./salespeople";
 
 // The payment schedule and payment log (FLOW-131) and the reminders and overdue
 // flag that follow them (FLOW-132). Money is integer cents. A reference never holds
@@ -51,8 +52,7 @@ const todayOf = (now: Date) => utcToBusinessTime(now).date;
 
 async function visibleEventForPayments(db: DbLike, actor: Actor, eventId: string) {
   const event = await findVisibleEvent(db, actor, eventId);
-  if (!canSeePayments(actor, { assignedSalespersonId: event.assignedSalespersonId }))
-    throw forbidden();
+  if (!canSeePayments(actor, event)) throw forbidden();
   return event;
 }
 
@@ -187,10 +187,10 @@ export async function getEventPayments(db: Db, actor: Actor, eventId: string) {
 
 export async function listPaymentsAcrossEvents(db: Db, actor: Actor) {
   const visible = await db.select({ id: events.id, title: events.title, clientName: clients.name,
-    salespersonId: events.assignedSalespersonId })
+    salespersonId: events.assignedSalespersonId, salespersonIds: salespersonIdsSql })
     .from(events).leftJoin(clients, eq(clients.id, events.clientId))
     .where(and(visibleEvents(actor), isNull(events.archivedAt)));
-  const permitted = visible.filter((event) => canSeePayments(actor, { assignedSalespersonId: event.salespersonId }));
+  const permitted = visible.filter((event) => canSeePayments(actor, { assignedSalespersonId: event.salespersonId, salespersonIds: event.salespersonIds }));
   if (!permitted.length) return [];
   const ids = permitted.map((event) => event.id);
   const [schedule, received] = await Promise.all([

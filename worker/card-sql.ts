@@ -4,7 +4,7 @@ import { fieldDef, type SourceKey } from "../shared/fields";
 import type { CardFilter } from "../shared/layout";
 import { filterValueActive, type TableFilterValue } from "../shared/table-filters";
 import { BUSINESS_TIME_ZONE } from "../shared/time";
-import { clients, events, tasks, vendors, venues } from "./db/schema";
+import { clients, events, eventSalespeople, tasks, vendors, venues } from "./db/schema";
 import { leadEventDate } from "./records/leads/lead-columns";
 import type { CardSql } from "./records/core/paging";
 
@@ -23,6 +23,12 @@ import type { CardSql } from "./records/core/paging";
 
 type Column = AnyColumn | SQL;
 
+// FLOW-793: an event's salespeople as a JSON list of user ids, for the
+// `salespeople` person-list field of the leads and events sources.
+const salespeopleIds = sql`(select coalesce(jsonb_agg(${eventSalespeople.userId}::text), '[]'::jsonb) from ${eventSalespeople} where ${eventSalespeople.eventId} = ${events.id})`;
+// Fields whose value is a list of people (matched when any of them is the one).
+const personLists = new Set(["salespeople"]);
+
 // The API record's key -> the column it is read from, per source. A key is
 // listed only when the list returns the column's value unchanged under it.
 const cardColumns: Partial<Record<SourceKey, Record<string, Column>>> = {
@@ -38,6 +44,7 @@ const cardColumns: Partial<Record<SourceKey, Record<string, Column>>> = {
     source: events.source,
     channel: events.channel,
     assignedSalespersonId: events.assignedSalespersonId,
+    salespeople: salespeopleIds,
     receivedAt: events.receivedAt,
     firstRespondedAt: events.firstRespondedAt,
     createdAt: events.createdAt,
@@ -57,6 +64,7 @@ const cardColumns: Partial<Record<SourceKey, Record<string, Column>>> = {
     guestCount: events.guestCount,
     servingsCount: events.servingsCount,
     assignedSalespersonId: events.assignedSalespersonId,
+    salespeople: salespeopleIds,
     productionLeadId: events.productionLeadId,
     // FLOW-375: the lead fields every record has.
     source: events.source,
@@ -135,17 +143,24 @@ function filterSql(actor: Actor, source: SourceKey, filter: CardFilter, now: Dat
   if (!value || !def) return undefined;
   const wanted = filter.value;
   const { type } = def;
+  // A list of people (FLOW-793) matches when any of them is the one; it has
+  // no text to search.
+  const list = personLists.has(filter.field);
+  if (list && filter.op !== "is_empty" && filter.op !== "is_me" && filter.op !== "is" && filter.op !== "is_not") return undefined;
   switch (filter.op) {
     case "is_empty":
+      if (list) return sql`(${value} = '[]'::jsonb)`;
       return type === "number" || type === "money" || type === "boolean" || type === "date" || type === "datetime"
         ? sql`(${value} is null)`
         : sql`(${value} is null or ${value}::text = '')`;
     case "is_me":
+      if (list) return sql`(${value} ? ${actor.userId})`;
       return sql`coalesce(${value}::text = ${actor.userId}, false)`;
     case "is":
     case "is_not": {
       let same: SQL;
-      if (type === "person") same = sql`coalesce(${value}::text = ${String(wanted ?? "")}, false)`;
+      if (list) same = sql`(${value} ? ${String(wanted ?? "")})`;
+      else if (type === "person") same = sql`coalesce(${value}::text = ${String(wanted ?? "")}, false)`;
       else if (type === "boolean") same = sql`(coalesce(${value}, false) = ${String(wanted) === "true"}::boolean)`;
       else if (type === "number" || type === "money") {
         const number = Number(wanted);
@@ -246,8 +261,11 @@ function tableValueSql(source: SourceKey, value: TableFilterValue): SQL | undefi
   const { type } = def;
   if ("in" in value) {
     if (type !== "status" && type !== "person" && type !== "text") return undefined;
+    // FLOW-793: a list of people matches when any of them is picked.
+    if (personLists.has(value.field)) return sql`(${column_} ?| array[${sql.join(value.in.map((each) => sql`${each}`), sql`, `)}]::text[])`;
     return sql`coalesce(${column_}::text in (${sql.join(value.in.map((each) => sql`${each}`), sql`, `)}), false)`;
   }
+  if (personLists.has(value.field)) return undefined;
   if ("yesNo" in value) {
     if (type !== "boolean") return undefined;
     if (value.yesNo === "unset") return sql`(${column_} is null)`;

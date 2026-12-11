@@ -28,6 +28,7 @@ import { visibleEvents } from "../events/events";
 import { visibleClients } from "../sales/clients";
 import { visibleLeads } from "../leads/leads";
 import { visibleTasks } from "../tasks/tasks";
+import { salespersonIdsSql } from "../sales/salespeople";
 
 // Automatic activity time tracking (FLOW-119). Sessions are always the caller's own:
 // the user comes from the sign-in, never from the request body.
@@ -145,6 +146,8 @@ export async function timeReport(
         // An event may have no client (FLOW-370).
         clientName: sql<string>`coalesce(${clients.name}, '')`,
         assignedSalespersonId: events.assignedSalespersonId,
+        // FLOW-793: every salesperson sees the event's booked total.
+        salespersonIds: salespersonIdsSql,
         seconds,
         people,
       })
@@ -243,7 +246,7 @@ export async function timeReport(
   // The booked total is the event's payment schedule total (FLOW-131), shown only
   // where the viewer may see the event's money (the payments visibility rule).
   const shown = effort.filter((row) =>
-    canSeePayments(actor, { assignedSalespersonId: row.assignedSalespersonId }),
+    canSeePayments(actor, { assignedSalespersonId: row.assignedSalespersonId, salespersonIds: row.salespersonIds }),
   );
   const booked = shown.length
     ? await db
@@ -263,9 +266,9 @@ export async function timeReport(
   const bookedBy = new Map(booked.map((row) => [row.eventId, row.total]));
   return {
     scope,
-    effort: effort.map(({ startsAt, assignedSalespersonId, ...row }) => ({
+    effort: effort.map(({ startsAt, assignedSalespersonId, salespersonIds, ...row }) => ({
       ...row,
-      bookedTotalCents: canSeePayments(actor, { assignedSalespersonId })
+      bookedTotalCents: canSeePayments(actor, { assignedSalespersonId, salespersonIds })
         ? (bookedBy.get(row.eventId) ?? null)
         : null,
       date: utcToBusinessTime(startsAt).date,
