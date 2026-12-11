@@ -1,4 +1,5 @@
 import { useState, type MouseEvent, type ReactNode } from "react";
+import { useNavigate } from "react-router-dom";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Facebook, Globe, Instagram, Linkedin, Music2, Plus, Star, Youtube, type LucideIcon } from "lucide-react";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
@@ -115,7 +116,7 @@ export function FavoriteStar({ influencer, onChanged, large = false }: { influen
   return (
     <button type="button" className={large ? "influencer-star influencer-star--large" : "influencer-star"} aria-label={label} aria-pressed={influencer.favorite}
       title={influencer.favorite ? "Favorite" : "Not a favorite"} disabled={!influencer.canEdit || busy} onClick={toggle} onKeyDown={(event) => event.stopPropagation()}>
-      <Star size={large ? 26 : 20} aria-hidden />
+      <Star size={large ? 26 : 24} aria-hidden />
     </button>
   );
 }
@@ -132,6 +133,7 @@ type View = "influencers" | "social-leads";
 export function MarketingInfluencers() {
   const [view, setView] = useState<View>("influencers");
   const [adding, setAdding] = useState(false);
+  const navigate = useNavigate();
   const influencers = useResource(["influencers", "list"], () => influencersApi.list());
   const socialLeads = useResource(["marketing", "social-leads"], influencersApi.socialLeads, { enabled: view === "social-leads" });
   const influencersLabel = useCopy("marketing.influencers.view.influencers", "Influencers");
@@ -168,7 +170,8 @@ export function MarketingInfluencers() {
         <Block id="canva-designs" name="Canva designs" h={8}><CanvaDesignsCard tab="influencers" /></Block>
       </PageGrid>
       {adding && view === "influencers" && (
-        <InfluencerForm onClose={() => setAdding(false)} onSaved={() => influencers.reload()} />
+        // FLOW-782 AC1: saving opens the new influencer's page.
+        <InfluencerForm onClose={() => setAdding(false)} onSaved={(saved) => navigate(`/marketing/influencers/${saved.id}`)} />
       )}
       {adding && view === "social-leads" && (
         <NewLeadForm initialSource="Instagram" onClose={() => setAdding(false)} onCreated={() => socialLeads.reload()} />

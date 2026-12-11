@@ -19,11 +19,13 @@ import {
   RecordLoadError,
   Section,
 } from "../../components/shared";
+import { DateFilter, MultiFilter, optionsOf, useFilterSet } from "../../components/filter-row";
+import { FilterBar } from "../../components/shared";
 import { initials } from "../../components/record-display";
 import { formatPhone } from "../../../shared/phone";
 import { formatBusinessDate, formatBusinessDateTime } from "../../../shared/time";
 import { eventStatusLabels, type EventStatus } from "../../../shared/core-records";
-import { formatFollowers, rolesLabel, type InfluencerActivity, type InfluencerEvent } from "../../../shared/influencers";
+import { formatFollowers, influencerRoleLabels, influencerRoles, rolesLabel, type InfluencerActivity, type InfluencerEvent } from "../../../shared/influencers";
 import { influencersApi } from "../../services/influencers";
 import { EmailButton } from "../common/email-draft";
 import { centsLabel } from "../inventory/inventory-labels";
@@ -46,6 +48,16 @@ export function InfluencerPage() {
   const activity = useResource(["influencer-activity", id], () => influencersApi.activity(id));
   const [editing, setEditing] = useState(false);
   const [archiving, setArchiving] = useState(false);
+  // FLOW-784 AC4: the Events table filters by date range and what they did.
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [roles, setRoles] = useState<string[]>([]);
+  const filters = useFilterSet({ from: [from, setFrom, ""], to: [to, setTo, ""], roles: [roles, setRoles, []] });
+  const shownEvents = (events.data ?? []).filter((event) => {
+    const day = event.startsAt.slice(0, 10);
+    return (!from || day >= from) && (!to || day <= to) &&
+      (!roles.length || event.roles.some((role) => roles.includes(role)));
+  });
   const back = <TrailBackLink to="/marketing/influencers"><T id="influencer-page.all">← All influencers</T></TrailBackLink>;
   if (influencer.error) {
     return <RecordLoadError load={influencer} backTo="/marketing/influencers" trail={back}
@@ -167,13 +179,22 @@ export function InfluencerPage() {
             {events.error ? <ErrorText message={events.error} />
               : !events.data ? <LoadingSkeleton compact />
               : (
-                <DataTable allRows search={false} copyKey="marketing.influencer.events" data={events.data} columns={columns}
+                <>
+                <FilterBar table="marketing.influencer.events" state={filters}>
+                  <DateFilter label={<T id="influencer-page.events.from">From</T>} aria-label="Events from" value={from} max={to || undefined}
+                    onChange={(e) => setFrom(e.target.value)} />
+                  <DateFilter label={<T id="influencer-page.events.to">To</T>} aria-label="Events to" value={to} min={from || undefined}
+                    onChange={(e) => setTo(e.target.value)} />
+                  <MultiFilter label="What they did" options={optionsOf(influencerRoleLabels, influencerRoles)} value={roles} onChange={setRoles} />
+                </FilterBar>
+                <DataTable allRows search={false} copyKey="marketing.influencer.events" data={shownEvents} columns={columns}
                   rowHref={(row) => `/events/${row.eventId}`}
                   label={<T id="influencer-page.events-label">events</T>}
                   empty={{
                     title: <T id="influencer-page.no-events.title">Not tagged on an event yet</T>,
                     description: <T id="influencer-page.no-events.description">Tag them on an event page's Influencers card, and the event shows here with what it did.</T>,
                   }} />
+                </>
               )}
           </Section>
         </Block>
