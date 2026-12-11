@@ -2,7 +2,7 @@ import { AddressInput } from "./address-input";
 import { RecordLoadError } from "../../components/shared";
 import { RecordPageLayout } from "../../app/live-edit/record-page";
 import { EventGlance } from "./event-glance";
-import { SalespersonName, SalespersonPicker } from "./event-salesperson";
+import { SalespeopleNames, SalespeoplePicker, SalespersonName } from "./event-salesperson";
 import "./event-detail.css";
 import { PageHeader } from "../../components/shared";
 import { discardChanges } from "../../components/shared/dialog";
@@ -47,13 +47,13 @@ import { legacyProposalRedirect } from "../../../shared/proposals";
 import { paymentMethodLabels, paymentMethods, type PaymentMethod } from "../../../shared/payments";
 import { StatusPill, StatusSelect } from "../../components/ui/status-pill";
 import { statusLabels, when } from "./event-list";
-import { countOf, draftOf, InternalSwitch, type EventDraft } from "./event-form";
+import { countOf, draftOf, INTERNAL_CLIENT, InternalClientText, internalClientOption, InternalSwitch, type EventDraft } from "./event-form";
 import { askStatusReason, InternalTag, statusOptionsFor } from "./internal-event";
 import { RecordWarnings } from "./record-warnings";
 import { leadsApi } from "../../services/leads";
 import { EventNotesBody } from "./event-notes";
 import { QuickClient } from "./quick-client";
-import { confirmArchive, confirmInternalSwitch } from "./record-confirm";
+import { confirmArchive, confirmClientEvent, confirmInternalSwitch } from "./record-confirm";
 import { usePermissions } from "../../app/permissions";
 import { CanvaDesignsCard, useCanvaDesigns } from "../home/marketing-cards";
 import { can as roleCan, eventScope } from "../../../shared/policy";
@@ -69,16 +69,22 @@ import { actorFor } from "../../../shared/access";
 // selectable, and the Point of contact lists that client's contacts.
 // FLOW-694: the event page shows each in its own box (`only`); the proposal
 // page shows both together.
+// FLOW-795: with `internal`, "Internal (no client)" is the first choice: it
+// turns Internal on (`onChange(true)`); while on, the box reads "Internal" and
+// a real client turns it off first (`onChange(false)`, which may ask and
+// answer false to keep it).
 export function EventClientInput({
   clientId,
   pocContactId,
   onChange,
   only,
+  internal,
 }: {
   clientId: string;
   pocContactId: string | null;
   onChange: (change: { clientId: string; pocContactId: string | null }) => void;
   only?: "client" | "contact";
+  internal?: { on: boolean; onChange: (on: boolean) => boolean | Promise<boolean> };
 }) {
   const searchPlaceholder = useCopy("events.new-event.client.placeholder", "Search clients or contacts");
   const [search, setSearch] = useState("");
@@ -95,10 +101,13 @@ export function EventClientInput({
   const [picked, setPicked] = useState<Client | null>(null);
   const chosen = listed ?? (fetched.data?.id === clientId ? fetched.data : picked?.id === clientId ? picked : undefined);
   const options = [...(chosen && !listed ? [chosen] : []), ...(clients.data ?? [])];
+  const isInternal = Boolean(internal?.on);
   const clientBox = (
-    <Dropdown aria-label="Client" variant="field" searchable value={clientId} placeholder={searchPlaceholder}
+    <Dropdown aria-label="Client" variant="field" searchable value={isInternal ? INTERNAL_CLIENT : clientId} placeholder={searchPlaceholder}
+      summary={isInternal ? <InternalClientText /> : undefined}
       onQueryChange={setSearch}
       options={[
+        ...(internal ? [internalClientOption()] : []),
         { value: "", label: <T id="events.event-detail.no-client">No client</T>, text: "No client" },
         ...options.map((client) => ({
           value: client.id,
@@ -107,7 +116,12 @@ export function EventClientInput({
           text: [client.name, ...client.contacts.map((contact) => contact.name)].join(" · "),
         })),
       ]}
-      onValueChange={(value) => {
+      onValueChange={async (value) => {
+        if (value === INTERNAL_CLIENT) {
+          if (!isInternal) await internal?.onChange(true);
+          return;
+        }
+        if (isInternal && !(await internal?.onChange(false))) return;
         setPicked(options.find((client) => client.id === value) ?? null);
         onChange({ clientId: value, pocContactId: null });
       }} />
@@ -123,7 +137,7 @@ export function EventClientInput({
     <span className="info-item-inputs">
       {clientBox}
       {only !== "client" && contactBox}
-      <QuickClient link onCreated={(client) => { setPicked(client); onChange({ clientId: client.id, pocContactId: client.contacts[0]?.id ?? null }); }} />
+      {!isInternal && <QuickClient link onCreated={(client) => { setPicked(client); onChange({ clientId: client.id, pocContactId: client.contacts[0]?.id ?? null }); }} />}
       <ErrorText message={clients.error ?? ""} />
     </span>
   );
@@ -267,6 +281,13 @@ export function EventDetail() {
     setDraft(draftOf(e));
     setLeads(leadsOf(e));
   };
+  // FLOW-795: the client picker's "Internal (no client)" and the switch share
+  // this. Turning Internal off on an event that is internal asks first.
+  const setInternal = async (on: boolean) => {
+    if (!on && e.internal && !(await confirmClientEvent())) return false;
+    setDraft((current) => (current ? { ...current, internal: on, ...(on && { clientId: "", pocContactId: null }) } : current));
+    return true;
+  };
   const cancelEditing = async () => {
     if (dirty && !(await discardChanges())) return;
     setDraft(null);
@@ -364,11 +385,12 @@ export function EventDetail() {
         ...(venues.data ?? []).map((venue) => ({ value: venue.id, label: venue.name, text: venue.name }))]}
       onValueChange={(value) => set("venueId", value || null)} />
   );
-  // Only managers whose scope is every event pick the salesperson (FLOW-666);
-  // for anyone else the API keeps it, so they see it read-only.
+  // Only managers whose scope is every event pick the salespeople (FLOW-666);
+  // for anyone else the API keeps them, so they see them read-only.
+  // FLOW-794: several, the first being the lead salesperson.
   const picksSalesperson = Boolean(actor && eventScope(actor) === "all");
   const salespersonInput = draft && picksSalesperson ? (
-    <SalespersonPicker allowNone value={draft.assignedSalespersonId ?? null} onChange={(value) => set("assignedSalespersonId", value)} />
+    <SalespeoplePicker value={draft.salespeopleIds ?? []} onChange={(ids) => set("salespeopleIds", ids)} />
   ) : undefined;
   const pocName = client?.contacts.find((contact) => contact.id === e.pocContactId)?.name;
   // Each fact: its label, its value, the field box it belongs to (Edit shows
@@ -382,8 +404,11 @@ export function EventDetail() {
     ) },
     // FLOW-350: outside Edit mode the client's name opens the client's page
     // (a record bubble, FLOW-662).
-    { label: "Client", value: e.client ? <RecordBubble kind="client" id={e.client.id}>{e.client.name}</RecordBubble> : notSet, field: "client", input: draft && (
+    // FLOW-795: an internal event's Client reads "Internal"; in Edit, the
+    // picker's "Internal (no client)" turns Internal on, a real client off.
+    { label: "Client", value: e.client ? <RecordBubble kind="client" id={e.client.id}>{e.client.name}</RecordBubble> : e.internal ? <InternalClientText /> : notSet, field: "client", input: draft && (
       <EventClientInput only="client" clientId={draft.clientId} pocContactId={draft.pocContactId ?? null}
+        internal={{ on: Boolean(draft.internal), onChange: setInternal }}
         onChange={(change) => setDraft((current) => (current ? { ...current, ...change } : current))} />
     ) },
     // FLOW-694: the point of contact beside the client (not a field box of its own).
@@ -416,7 +441,8 @@ export function EventDetail() {
       </Dropdown>
     ) },
     { label: "Documents", value: <EventDocsRow eventId={e.id} />, field: "documents" },
-    { label: "Salesperson", field: "assignedSalespersonId", value: <SalespersonName id={e.assignedSalespersonId} />, input: salespersonInput },
+    // FLOW-794: every salesperson as bubbles, the first two by name then "+N".
+    { label: "Salespeople", field: "assignedSalespersonId", value: <SalespeopleNames people={e.salespeople} />, input: salespersonInput },
     // FLOW-666: Production Lead and Assistants moved here from the Staffing card.
     { label: "Production Lead", field: "productionLeadId", value: <SalespersonName id={e.productionLeadId} empty={<T id="events.event-detail.no-production-lead">Not named</T>} />,
       input: leads && can("events.production_leads") ? (
@@ -471,8 +497,10 @@ export function EventDetail() {
   const detailsOrder = ["client", "pocContactId", "eventType", "serviceType", "foodServiceStyle", "servingsCount", "arrivalTime", "dressCode", "areas", "paymentMethod", "productionLeadId", "assistantLeadIds"];
   const factOf = (field: string) => field === "pocContactId" ? facts.find((fact) => fact.label === "Point of contact")
     : field === "areas" ? facts.find((fact) => fact.label === "Areas") : facts.find((fact) => fact.field === field);
-  // FLOW-776: an internal event has no client or payment (FLOW-775).
-  const internalHides = new Set(["client", "pocContactId", "paymentMethod"]);
+  // FLOW-776: an internal event has no point of contact or payment (FLOW-775).
+  // Its Client fact stays and reads "Internal" (FLOW-795): in Edit, picking a
+  // client there is how it becomes a client event again.
+  const internalHides = new Set(["pocContactId", "paymentMethod"]);
   const shownFacts = detailsOrder.filter((field) => !(internal && internalHides.has(field))).flatMap((field) => {
     const fact = factOf(field);
     return fact ? [fact] : [];
@@ -630,8 +658,8 @@ export function EventDetail() {
       {headerShows("address") && <label className="event-header-field event-header-field--wide"><span className="field-label"><T id="events.event-detail.address">Address</T></span>{textInput("address", "Address")}</label>}
       {headerShows("guestCount") && <label className="event-header-field event-header-field--narrow"><span className="field-label"><T id="events.event-detail.guests">Guests</T></span>{countInput("guestCount", "Guests")}</label>}
       {/* Someone who may not pick the salesperson sees it read-only (FLOW-666 AC3). */}
-      {!internal && headerShows("assignedSalespersonId") && (salespersonInput || e.assignedSalespersonId) && <div className="event-header-field"><span className="field-label"><T id="events.event-detail.salesperson">Salesperson</T></span>
-        {salespersonInput ?? <span className="event-header-readonly"><SalespersonName id={e.assignedSalespersonId} /></span>}</div>}
+      {!internal && headerShows("assignedSalespersonId") && (salespersonInput || e.salespeople?.length) && <div className="event-header-field event-header-field--wide"><span className="field-label"><T id="events.event-detail.salespeople">Salespeople</T></span>
+        {salespersonInput ?? <span className="event-header-readonly"><SalespeopleNames people={e.salespeople} /></span>}</div>}
       <label className="event-header-field event-header-field--wide"><span className="field-label"><T id="events.event-detail.time-note">Time note</T></span>
         <input aria-label="Time note" maxLength={200} value={draft.timeNote ?? ""} onChange={(event) => set("timeNote", event.target.value)} /></label>
     </div>
@@ -641,7 +669,7 @@ export function EventDetail() {
       {!e.dateTbd && <li><Clock size={15} aria-hidden />{time(e.startTime)}{e.endTime && <>{" – "}{time(e.endTime)}</>}{e.timeNote && <span className="event-time-note"> · {e.timeNote}</span>}</li>}
       {(e.venue || e.address) && <li><MapPin size={15} aria-hidden />{[e.venue?.name, e.address].filter(Boolean).join(", ")}</li>}
       {e.guestCount !== null && <li><Users size={15} aria-hidden /><Plural id="events.event-detail.guests-count" count={e.guestCount} one="{count} guest" other="{count} guests" /></li>}
-      {e.assignedSalespersonId && !internal && <li><SalespersonName id={e.assignedSalespersonId} /></li>}
+      {Boolean(e.salespeople?.length) && !internal && <li><SalespeopleNames people={e.salespeople} /></li>}
     </ul>
   );
   const editErrors = editError && draft && (!draft.title.trim() || !draft.date || !draft.startTime);

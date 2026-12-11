@@ -18,6 +18,11 @@ import { writeAudit } from "../../audit/log";
 import type { Db, DbLike } from "../../db/client";
 import { events, kitchenMenuLineAssignees, kitchenMenuLines, kitchenMenus, recipes, users, venues } from "../../db/schema";
 import { ApiError, forbidden, notFound } from "../../hono";
+import { salespeopleOf, type SalespersonRef } from "../sales/salespeople";
+
+// FLOW-793: the Sales manager column names every salesperson of the event.
+const salesManagerText = (people: SalespersonRef[] | undefined) =>
+  people?.length ? people.map((person) => person.name).join(", ") : null;
 import { eventDrinksFor } from "../events/drinks";
 import { findVisibleEvent, visibleEvents } from "../events/events";
 
@@ -45,11 +50,9 @@ export async function getKitchenOverview(db: DbLike, actor: Actor, now = new Dat
       eventTitle: events.title,
       startsAt: events.startsAt,
       leavesKitchenAt: kitchenMenus.leavesKitchenAt,
-      salesManager: users.name,
     })
     .from(events)
     .leftJoin(kitchenMenus, and(eq(kitchenMenus.eventId, events.id), isNull(kitchenMenus.archivedAt)))
-    .leftJoin(users, eq(users.id, events.assignedSalespersonId))
     .where(
       and(
         isNull(events.archivedAt),
@@ -59,12 +62,15 @@ export async function getKitchenOverview(db: DbLike, actor: Actor, now = new Dat
         visibleEvents(actor),
       ),
     );
+  // FLOW-793: every salesperson of the event, in order.
+  const salespeople = await salespeopleOf(db, found.map((row) => row.eventId));
   const rows: KitchenOverviewRow[] = found.map((row) => ({
     eventId: row.eventId,
     eventTitle: row.eventTitle,
     date: utcToBusinessTime(row.startsAt).date,
     foodReadyTime: utcToBusinessTime(row.leavesKitchenAt ?? row.startsAt).time,
-    salesManager: row.salesManager || null,
+    salesManager: salesManagerText(salespeople.get(row.eventId)),
+    salespeople: salespeople.get(row.eventId) ?? [],
   }));
   // Date, then food ready time, then event.
   rows.sort(
@@ -123,13 +129,12 @@ export async function getKitchenEventMenus(db: DbLike, actor: Actor, now = new D
 // Anyone who may open the event reads it.
 export async function getKitchenEventMenu(db: DbLike, actor: Actor, eventId: string): Promise<KitchenEventMenu> {
   const event = await findVisibleEvent(db, actor, eventId);
-  const [[menu], [venue], [salesperson]] = await Promise.all([
+  const [[menu], [venue], salespeople] = await Promise.all([
     db.select().from(kitchenMenus).where(and(eq(kitchenMenus.eventId, eventId), isNull(kitchenMenus.archivedAt))),
     event.venueId ? db.select({ name: venues.name }).from(venues).where(eq(venues.id, event.venueId)) : Promise.resolve([]),
-    event.assignedSalespersonId
-      ? db.select({ name: users.name }).from(users).where(eq(users.id, event.assignedSalespersonId))
-      : Promise.resolve([]),
+    salespeopleOf(db, [eventId]),
   ]);
+  const salesperson = { name: salesManagerText(salespeople.get(eventId)) };
   const lines = menu
     ? await db
         .select({ line: kitchenMenuLines, recipe: recipes })
@@ -146,7 +151,7 @@ export async function getKitchenEventMenu(db: DbLike, actor: Actor, eventId: str
     venue: (venue as { name: string } | undefined)?.name ?? null,
     foodReadyTime: utcToBusinessTime(menu?.leavesKitchenAt ?? event.startsAt).time,
     servings: event.servingsCount ?? event.guestCount ?? null,
-    salesManager: (salesperson as { name: string } | undefined)?.name || null,
+    salesManager: salesperson.name,
     // FLOW-678: the event's notes block, where the guest allergies now live.
     eventNotes: event.eventNotes ?? null,
     dishes: lines.map(({ line, recipe }) => ({

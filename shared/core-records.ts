@@ -240,6 +240,11 @@ export const eventInputSchema = z.object({
   foodServiceStyle: text(100).default(""),
   guestCount: count,
   servingsCount: count,
+  // FLOW-793: the salespeople, in order (the first is the lead salesperson);
+  // empty allowed. Omitted keeps the saved list (a new event takes its
+  // client's salesperson). `assignedSalespersonId` alone still sets a list of
+  // one for older callers.
+  salespeopleIds: z.array(id).max(20).optional(),
   assignedSalespersonId: id.nullable().optional(),
   // Production Leads are named through PUT /api/events/<id>/production-leads
   // (FLOW-140), which checks who may name them and who may be named.
@@ -262,6 +267,10 @@ export const eventInputSchema = z.object({
   internal: z.boolean().optional(),
 });
 export type EventInput = z.input<typeof eventInputSchema>;
+// FLOW-793: one of an event's salespeople, as the API names them.
+export const salespersonRefSchema = z.object({ id, name: z.string() });
+export type SalespersonRef = z.infer<typeof salespersonRefSchema>;
+
 export const eventSchema = z.object({
   id,
   title: z.string(),
@@ -281,7 +290,12 @@ export const eventSchema = z.object({
   foodServiceStyle: z.string(),
   guestCount: z.number().nullable(),
   servingsCount: z.number().nullable(),
+  // FLOW-793: the lead salesperson (the first of `salespeople`), kept for one
+  // release; read `salespeople` instead.
   assignedSalespersonId: id.nullable(),
+  // FLOW-793: the event's salespeople, in order; the first is the lead
+  // salesperson. Empty when none.
+  salespeople: salespersonRefSchema.array().optional(),
   productionLeadId: id.nullable(),
   assistantLeadIds: z.array(id),
   dressCode: z.string(),

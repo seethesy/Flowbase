@@ -28,8 +28,10 @@ export const kitchenOverviewRowSchema = z.object({
   // kitchen, falling back to the event start ("HH:MM").
   date: z.string(),
   foodReadyTime: z.string(),
-  // The event's salesperson (events.assigned_salesperson_id), by name.
+  // The event's salespeople by name, joined with ", " (FLOW-793); null with none.
   salesManager: z.string().nullable(),
+  // FLOW-793: the same people as bubbles, in order.
+  salespeople: z.array(z.object({ id, name: z.string() })).optional(),
 });
 export type KitchenOverviewRow = z.infer<typeof kitchenOverviewRowSchema>;
 

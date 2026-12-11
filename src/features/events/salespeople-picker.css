@@ -1,0 +1,138 @@
+/* FLOW-794: the Salespeople picker (a box of person bubbles with a search) and
+   the "+N" bubble that follows the first two names elsewhere. */
+.salespeople-picker {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+}
+.salespeople-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-height: 34px;
+  padding: 3px 6px;
+  border: 1px solid var(--border-dark);
+  border-radius: var(--radius);
+  background: var(--surface);
+  cursor: text;
+}
+.salespeople-box[data-open],
+.salespeople-box:focus-within {
+  outline: 2px solid var(--primary);
+  outline-offset: 0;
+}
+.salespeople-picker.is-disabled .salespeople-box { background: var(--soft); cursor: default; }
+.salespeople-bubble {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 2px 4px 2px 2px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--soft);
+  color: var(--text);
+  font-size: 0.85rem;
+  line-height: 1.4;
+  cursor: grab;
+}
+.salespeople-bubble.is-lead { border-color: color-mix(in srgb, var(--primary) 45%, transparent); }
+.salespeople-bubble.is-dragging { opacity: 0.5; }
+.salespeople-bubble .avatar { width: 20px; height: 20px; font-size: 9px; }
+.salespeople-bubble__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.salespeople-bubble__lead {
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--primary-contrast, #fff);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.salespeople-bubble__star,
+.salespeople-bubble__remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.salespeople-bubble__star:hover,
+.salespeople-bubble__star:focus-visible { color: var(--primary); background: color-mix(in srgb, var(--primary) 12%, transparent); }
+.salespeople-bubble__remove:hover,
+.salespeople-bubble__remove:focus-visible { color: var(--error); background: color-mix(in srgb, var(--error) 12%, transparent); }
+.salespeople-search {
+  flex: 1 1 8ch;
+  min-width: 8ch;
+  min-height: 26px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+}
+.salespeople-search:focus { outline: none; }
+.salespeople-search::placeholder { color: var(--muted); }
+
+/* About 330px wide; the people scroll inside after about 8 rows. */
+.salespeople-popover {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: min(330px, calc(100vw - 16px));
+  padding: 6px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 14%);
+  z-index: var(--z-popover);
+}
+.salespeople-list {
+  display: grid;
+  gap: 2px;
+  max-height: 17rem;
+  overflow-y: auto;
+}
+.salespeople-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: var(--radius);
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+.salespeople-option.is-active,
+.salespeople-option:hover { background: var(--soft); }
+.salespeople-option.is-picked { color: var(--primary); }
+.salespeople-option__check { display: inline-flex; width: 16px; justify-content: center; color: var(--primary); }
+.salespeople-option .avatar { width: 22px; height: 22px; font-size: 9px; }
+.salespeople-option__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.salespeople-none { margin: 0; padding: 6px 8px; color: var(--muted); font-size: 0.85rem; }
+.salespeople-foot { padding: 2px 8px 0; color: var(--muted); font-size: 0.72rem; }
+
+/* The names elsewhere: two bubbles then "+N" (its title lists the rest). */
+.salespeople-names { gap: 4px; }
+.salespeople-names--one-line { flex-wrap: nowrap; }
+.salespeople-more {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--soft);
+  color: var(--muted);
+  font-size: 0.8rem;
+  cursor: default;
+}

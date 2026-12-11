@@ -126,6 +126,25 @@ export const events = pgTable(
     oneOf("events_payment_method_check", table.paymentMethod, paymentMethods),
   ],
 ).enableRLS();
+// FLOW-793: an event's salespeople, in order. The first is the lead
+// salesperson, mirrored in events.assigned_salesperson_id (kept readable for
+// one release); migration 0183's events_sync_salespeople trigger keeps a row
+// written only through that column in step (one entry).
+export const eventSalespeople = pgTable(
+  "event_salespeople",
+  {
+    ...baseColumns(),
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => events.id),
+    userId: uuid("user_id").notNull(),
+    position: integer("position").notNull().default(0),
+  },
+  (table) => [
+    uniqueIndex("event_salespeople_event_user_idx").on(table.eventId, table.userId),
+    index("event_salespeople_user_idx").on(table.userId),
+  ],
+).enableRLS();
 // Areas used for this event's layouts: copied from the venue, or added per event.
 export const eventAreas = pgTable(
   "event_areas",

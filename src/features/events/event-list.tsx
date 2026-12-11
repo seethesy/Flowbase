@@ -19,6 +19,7 @@ import { confirmArchive } from "./record-confirm";
 import { askStatusReason, InternalTag, statusOptionsFor } from "./internal-event";
 import { Button } from "../../components/ui/button";
 import { Archive } from "lucide-react";
+import { SalespeopleNames, salespeopleText } from "./event-salesperson";
 
 // The shared events table (FLOW-25/265), with inline field saves. Events ›
 // Overview lists it under the calendar; the old events list page is gone
@@ -196,13 +197,13 @@ export function EventTable({
     },
     archiveColumn,
   ];
-  const ownerName = (event: FlowEvent) =>
-    owners.find((owner) => owner.id === event.assignedSalespersonId)?.name ?? "—";
-  // FLOW-662: the salesperson's bubble opens their staff page.
-  const ownerBubble = (event: FlowEvent) => {
-    const owner = owners.find((person) => person.id === event.assignedSalespersonId);
-    return owner ? <RecordBubble kind="person" id={owner.id}>{owner.name}</RecordBubble> : "—";
-  };
+  // FLOW-793/794: every salesperson, named by the response (the owners list
+  // names someone an older row only has by id).
+  const salespeopleOf = (event: FlowEvent) => event.salespeople
+    ?? (event.assignedSalespersonId ? owners.filter((person) => person.id === event.assignedSalespersonId) : []);
+  const ownerName = (event: FlowEvent) => salespeopleText(salespeopleOf(event)) || "—";
+  // FLOW-662: each salesperson's bubble opens their staff page.
+  const ownerBubble = (event: FlowEvent) => <SalespeopleNames people={salespeopleOf(event)} oneLine empty="—" />;
   // Events › Calendar's upcoming events (FLOW-373): read-only (edits happen on
   // the event page), Status as the calendar's plain status, then Date & Time,
   // Event Type, the event, client, Address, guests and owner.

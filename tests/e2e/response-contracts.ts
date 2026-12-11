@@ -274,7 +274,8 @@ export function responseSchema(
       return action ? leadSchema : leadDuplicateSchema.array();
     if (id === "assign") return leadSchema.array();
     if (action === "history") return historyEntrySchema.array();
-    return !id ? leadSchema.array() : leadSchema;
+    // POST /api/leads is a manual lead (FLOW-101); GET is the list.
+    return !id && method === "GET" ? leadSchema.array() : leadSchema;
   }
   if (resource === "inventory") {
     const tail = path.split("/")[5];

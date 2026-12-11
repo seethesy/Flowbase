@@ -37,6 +37,7 @@ import {
   updateLead,
 } from "../../records/leads/leads";
 import { leadDashboard } from "../../records/leads/lead-dashboard";
+import { assignedIds } from "../../../shared/leads";
 import {
   dismissLeadDuplicate,
   linkDuplicateClient,
@@ -90,7 +91,7 @@ export function leadRoutes(options: {
     const input = await parseBody(c, leadBulkAssignSchema);
     return c.json(
       await record(c, (db, actor) =>
-        bulkAssignLeads(db, actor, input.leadIds, input.assignedSalespersonId),
+        bulkAssignLeads(db, actor, input.leadIds, assignedIds(input)),
       ),
     );
   });
@@ -182,7 +183,7 @@ export function leadRoutes(options: {
     const input = await parseBody(c, leadAssignSchema);
     return c.json(
       await record(c, (db, actor) =>
-        assignLead(db, actor, id, input.assignedSalespersonId),
+        assignLead(db, actor, id, assignedIds(input)),
       ),
     );
   });

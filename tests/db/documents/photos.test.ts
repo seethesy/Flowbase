@@ -64,6 +64,8 @@ beforeEach(async () => {
   stored.clear();
   await clearOwnPhotos();
   await db.execute(sql`delete from photo_folders where name like 'Synthetic folder%'`);
+  // FLOW-793: the salespeople rows reference the event, so they go first.
+  await db.execute(sql`delete from event_salespeople where event_id in (select id from events where title like 'Synthetic photo event%')`);
   await db.execute(sql`delete from events where title like 'Synthetic photo event%'`);
   // The tags migration 0070 seeds, in case another file cleared the lists.
   await db
@@ -81,6 +83,8 @@ beforeEach(async () => {
 afterAll(async () => {
   await clearOwnPhotos();
   await db.execute(sql`delete from photo_folders where name like 'Synthetic folder%'`);
+  // FLOW-793: the salespeople rows reference the event, so they go first.
+  await db.execute(sql`delete from event_salespeople where event_id in (select id from events where title like 'Synthetic photo event%')`);
   await db.execute(sql`delete from events where title like 'Synthetic photo event%'`);
   await client.end();
 });

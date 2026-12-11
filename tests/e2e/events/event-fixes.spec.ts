@@ -10,6 +10,7 @@ import { select, startEditing, saveAndExit, tableSettings } from "../live-edit";
 import { builtin, putLayout, row, rowsDoc, viewBlock } from "../settings/page-grid-helpers";
 import { defaultBoxGrid } from "../../../shared/page-grid";
 import { editEvent, eventBasics, saveEvent } from "../event-page";
+import { pickSalespeople } from "../salespeople-picker";
 
 // batch-event-fixes on the real Worker and database:
 // - FLOW-666: Salesperson, Production Lead and Assistants change in Event
@@ -43,7 +44,8 @@ test("FLOW-666 AC2, FLOW-694: with a saved Event details layout the page's Edit 
   // FLOW-694: no card Edit; the salesperson is picked in the line under the name.
   await expect(viewBlock(page, "events.detail", "event-details").getByRole("button", { name: "Edit", exact: true })).toHaveCount(0);
   await editEvent(page);
-  await choose(eventBasics(page).getByRole("combobox", { name: "Choose salesperson" }), { label: "Jordan Ellis" });
+  // FLOW-794: the Salespeople picker.
+  await pickSalespeople(eventBasics(page), ["Jordan Ellis"]);
   await saveEvent(page);
   await expect.poll(async () => (await eventRow()).assignedSalespersonId).toBe(salesperson.id);
   await page.reload();
@@ -82,7 +84,7 @@ databaseTest("FLOW-666 AC3: a Salesperson sees their salesperson read-only in Ed
   await page.goto(`/#/events/${fallGala().id}`);
   await editEvent(page);
   await expect(eventBasics(page).getByRole("spinbutton", { name: "Guests" })).toBeVisible();
-  await expect(page.getByRole("combobox", { name: "Choose salesperson" })).toHaveCount(0);
+  await expect(page.getByRole("combobox", { name: "Salespeople" })).toHaveCount(0);
   await expect(eventBasics(page)).toContainText("Jordan Ellis");
 });
 
@@ -91,9 +93,9 @@ test("FLOW-666 AC5: the Operations lead section names the salesperson and assign
   await seedLeads([maya]);
   await nameSalesperson();
   await page.goto(`/#/events/${maya.id}/operations`);
-  const section = page.locator("section", { has: page.getByRole("heading", { name: "Salesperson", exact: true }) }).first();
+  const section = page.locator("section", { has: page.getByRole("heading", { name: "Salespeople", exact: true }) }).first();
   await expect(section.locator(".lead-salesperson")).toContainText("Unassigned");
-  await choose(section.getByRole("combobox", { name: "Choose salesperson" }), { label: "Jordan Ellis" });
+  await pickSalespeople(section, ["Jordan Ellis"]);
   await expect(section.locator(".lead-salesperson")).toContainText("Jordan Ellis");
   await expect(section).not.toContainText(salesperson.id);
   await expect(section.getByText("Assign to (user ID)")).toHaveCount(0);
