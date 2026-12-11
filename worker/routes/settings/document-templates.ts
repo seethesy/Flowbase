@@ -1,26 +1,32 @@
 import { Hono } from "hono";
-import { templateCreateSchema, templateDraftSchema } from "../../../shared/document-template";
-import { requirePermission } from "../../auth";
+import { templateCopySchema, templateCreateSchema, templateDraftSchema } from "../../../shared/document-template";
+import { requireAnyPermission, requirePermission } from "../../auth";
 import { idParam, parseBody, recordRunner, type AppContext, type AppEnv, type RunWithDb } from "../../hono";
 import {
+  archiveTemplate,
+  copyTemplate,
   createTemplate,
   getTemplate,
   listTemplates,
+  promoteTemplate,
   publishTemplate,
   saveTemplateDraft,
   setDefaultTemplate,
 } from "../../records/settings/document-templates";
 
-// /api/document-templates (FLOW-515): Settings › Templates. Admin only
-// (settings.manage), reads and writes; a structured proposal reads its template
-// version through /api/proposals.
+// /api/document-templates (FLOW-515): Settings › Templates. Company templates
+// are the Admin's (settings.manage); anyone who writes proposals
+// (proposals.write) keeps personal proposal templates, checked per template in
+// the record functions. A structured proposal reads its template version
+// through /api/proposals.
 export function documentTemplateRoutes(options: { withDb?: RunWithDb }) {
   const routes = new Hono<AppEnv>();
   const record = recordRunner(options.withDb);
-  const guard = requirePermission("settings.manage");
+  const admin = requirePermission("settings.manage");
+  const guard = requireAnyPermission("settings.manage", "proposals.write");
   const templateId = (c: AppContext) => idParam(c, "Template");
-  routes.get("/", guard, async (c) => c.json(await record(c, (db) => listTemplates(db))));
-  routes.post("/", guard, async (c) => {
+  routes.get("/", guard, async (c) => c.json(await record(c, (db, actor) => listTemplates(db, actor))));
+  routes.post("/", admin, async (c) => {
     const input = await parseBody(c, templateCreateSchema);
     return c.json(await record(c, (db, actor) => createTemplate(db, actor, input, c.env ?? {})), 201);
   });
@@ -34,9 +40,26 @@ export function documentTemplateRoutes(options: { withDb?: RunWithDb }) {
     const id = templateId(c);
     return c.json(await record(c, (db, actor) => publishTemplate(db, actor, id, c.env ?? {})));
   });
-  routes.post("/:id/default", guard, async (c) => {
+  routes.post("/:id/default", admin, async (c) => {
     const id = templateId(c);
     return c.json(await record(c, (db, actor) => setDefaultTemplate(db, actor, id, c.env ?? {})));
+  });
+  // Make my copy of a published company proposal template.
+  routes.post("/:id/copy", requirePermission("proposals.write"), async (c) => {
+    const id = templateId(c);
+    const input = await parseBody(c, templateCopySchema);
+    return c.json(await record(c, (db, actor) => copyTemplate(db, actor, id, input, c.env ?? {})), 201);
+  });
+  // Delete a personal template (its owner).
+  routes.post("/:id/archive", guard, async (c) => {
+    const id = templateId(c);
+    await record(c, (db, actor) => archiveTemplate(db, actor, id));
+    return c.body(null, 204);
+  });
+  // Make company template (the Admin).
+  routes.post("/:id/promote", admin, async (c) => {
+    const id = templateId(c);
+    return c.json(await record(c, (db, actor) => promoteTemplate(db, actor, id, c.env ?? {})), 201);
   });
   return routes;
 }

@@ -109,17 +109,28 @@ describe("FLOW-515 document templates", () => {
     await admin.send("PUT", `/api/document-templates/${base.id}`, { name: "Again", content: base.draft, updatedAt: base.updatedAt }, 409);
   });
 
-  it("refuses every template route to a non-Admin (AC3)", async () => {
+  it("keeps company templates to the Admin (AC3); a salesperson reaches only their own", async () => {
     const base = await defaultProposal();
+    // Sam writes proposals: their list holds only their own templates, and a
+    // company template isn't theirs to open or change.
+    for (const [method, path, body, status] of [
+      ["GET", "/api/document-templates", undefined, 200],
+      ["GET", `/api/document-templates/${base.id}`, undefined, 404],
+      ["POST", "/api/document-templates", { name: "Mine", documentType: "proposal" }, 403],
+      ["PUT", `/api/document-templates/${base.id}`, { name: "Mine", content: base.draft }, 404],
+      ["POST", `/api/document-templates/${base.id}/publish`, {}, 404],
+      ["POST", `/api/document-templates/${base.id}/default`, {}, 403],
+      ["POST", `/api/document-templates/${base.id}/promote`, {}, 403],
+    ] as const) expect((await sam.call(method, path, body)).status, `${method} ${path}`).toBe(status);
+    // To make a copy from, the published company proposal templates only.
+    expect((await sam.send<TemplateSummary[]>("GET", "/api/document-templates")).map((one) => [one.name, one.owner])).toEqual([["Base default proposal", null]]);
+    // Someone who doesn't write proposals gets nothing.
     for (const [method, path, body] of [
       ["GET", "/api/document-templates", undefined],
       ["GET", `/api/document-templates/${base.id}`, undefined],
-      ["POST", "/api/document-templates", { name: "Mine", documentType: "proposal" }],
-      ["PUT", `/api/document-templates/${base.id}`, { name: "Mine", content: base.draft }],
+      ["POST", `/api/document-templates/${base.id}/copy`, { name: "Mine" }],
       ["POST", `/api/document-templates/${base.id}/publish`, {}],
-      ["POST", `/api/document-templates/${base.id}/default`, {}],
-    ] as const)
-      for (const who of [sam, kit]) expect((await who.call(method, path, body)).status, `${method} ${path}`).toBe(403);
+    ] as const) expect((await kit.call(method, path, body)).status, `${method} ${path}`).toBe(403);
   });
 
   it("keeps exactly one default per document type (AC5)", async () => {
@@ -303,5 +314,146 @@ describe("FLOW-643 picture links", () => {
     } finally {
       await counting.end();
     }
+  });
+});
+
+// --- FLOW-819 ------------------------------------------------------------------
+
+const copyOf = (who: typeof sam, id: string, name: string) => who.send<DocumentTemplate>("POST", `/api/document-templates/${id}/copy`, { name }, 201);
+const logoStyle = async (base: DocumentTemplate, recordId: string) => {
+  const logo = await picture("document", recordId, "template");
+  return { ...base.draft.style, logo: { attachmentId: logo, fileName: "logo.png" } };
+};
+
+describe("FLOW-819 personal proposal templates", () => {
+  it("AC1: a salesperson copies the default, removes a block, edits locked text, publishes it and starts a proposal from it", async () => {
+    const base = await defaultProposal();
+    const copy = await copyOf(sam, base.id, "Sam's proposal");
+    expect(copy).toMatchObject({ owner: { id: people.sam }, styleFrom: { id: base.id, name: "Base default proposal" }, canEdit: true, isDefault: false });
+    expect(copy.liveVersion).toBeNull();
+    const blocks = copy.draft.blocks.filter((block) => block.id !== "photos").map((block) =>
+      block.id === "about" && block.kind === "locked" ? { ...block, content: rich.doc(rich.p("Sam's own words for {clientName}.")) } : block);
+    await sam.send("PUT", `/api/document-templates/${copy.id}`, { name: "Sam's proposal", content: { ...copy.draft, blocks }, updatedAt: copy.updatedAt });
+    const published = await sam.send<DocumentTemplate>("POST", `/api/document-templates/${copy.id}/publish`, {});
+    expect(published.liveVersion?.number).toBe(1);
+    expect((await sam.send<TemplateSummary[]>("GET", "/api/document-templates")).filter((one) => one.owner).map((one) => one.id)).toEqual([copy.id]);
+
+    const proposal = await newProposal(await newEvent());
+    const choices = await sam.send<{ id: string; name: string; group: string }[]>("GET", `/api/proposals/${proposal.id}/structured/templates`);
+    expect(choices.map((one) => [one.name, one.group])).toEqual([["Base default proposal", "default"], ["Sam's proposal", "mine"]]);
+    const fresh = await sam.send<StructuredContext>("POST", `/api/proposals/${proposal.id}/structured/new`, { templateId: copy.id });
+    expect(fresh.template).toMatchObject({ templateId: copy.id, number: 1, name: "Sam's proposal" });
+    expect(fresh.template.content.blocks.map((block) => block.id)).not.toContain("photos");
+    const saved = await saveVersion(proposal.id, { ...fresh.document, values: fresh.values });
+    expect(saved.versions.find((version) => version.current)).toMatchObject({ structured: true, templateVersion: 1 });
+    // The copy's builder history and audit: created as a copy, then published.
+    const audits = await db.select().from(schema.auditLog).where(eq(schema.auditLog.entityId, copy.id));
+    expect(audits.map((row) => row.action).sort()).toEqual(["create", "update", "update"]);
+    expect(JSON.stringify(audits.find((row) => row.action === "create")?.changes)).toContain(base.id);
+  });
+
+  it("AC2: a copy's style can't be changed; it stays the company template's", async () => {
+    const base = await defaultProposal();
+    const copy = await copyOf(sam, base.id, "Sam's proposal");
+    const saved = await sam.send<DocumentTemplate>("PUT", `/api/document-templates/${copy.id}`, {
+      name: copy.name, content: { ...copy.draft, style: { ...copy.draft.style, accent: "#123456", bodyFont: "Helvetica" } },
+    });
+    expect(saved.draft.style).toEqual(base.draft.style);
+    const published = await sam.send<DocumentTemplate>("POST", `/api/document-templates/${copy.id}/publish`, {});
+    expect(published.draft.style).toEqual(base.draft.style);
+  });
+
+  it("AC3: a new company style reaches each copy as a new version; proposal versions keep theirs; an archived source's copies keep its last style", async () => {
+    const base = await defaultProposal();
+    const copy = await copyOf(sam, base.id, "Sam's proposal");
+    const blocks = copy.draft.blocks.slice(1);
+    await sam.send("PUT", `/api/document-templates/${copy.id}`, { name: copy.name, content: { ...copy.draft, blocks } });
+    await sam.send("POST", `/api/document-templates/${copy.id}/publish`, {});
+    const proposal = await newProposal(await newEvent());
+    const before = await sam.send<StructuredContext>("POST", `/api/proposals/${proposal.id}/structured/new`, { templateId: copy.id });
+    await saveVersion(proposal.id, { ...before.document, values: before.values });
+
+    // The Admin publishes a new logo on the source.
+    const style = await logoStyle(base, base.id);
+    await admin.send("PUT", `/api/document-templates/${base.id}`, { name: base.name, content: { ...base.draft, style } });
+    await admin.send("POST", `/api/document-templates/${base.id}/publish`, {});
+    const after = await admin.send<DocumentTemplate>("GET", `/api/document-templates/${copy.id}`);
+    expect(after.liveVersion?.number).toBe(2);
+    expect(after.draft.style.logo).toEqual(style.logo);
+    expect(after.draft.blocks.map((block) => block.id)).toEqual(blocks.map((block) => block.id));
+    expect(after.unpublished).toBe(false);
+
+    // The next proposal uses the new logo; the saved version still has the old template version.
+    const next = await sam.send<StructuredContext>("POST", `/api/proposals/${proposal.id}/structured/new`, { templateId: copy.id });
+    expect(next.template.number).toBe(2);
+    expect(next.template.content.style.logo).toEqual(style.logo);
+    expect(next.template.content.blocks.map((block) => block.id)).toEqual(blocks.map((block) => block.id));
+    const old = await sam.send<StructuredContext>("GET", `/api/proposals/${proposal.id}/structured`);
+    expect(old.template.number).toBe(1);
+    expect(old.template.content.style.logo).toBeNull();
+
+    // Archived source: the copy keeps its last style when it publishes again.
+    await db.update(schema.documentTemplates).set({ archivedAt: new Date() }).where(eq(schema.documentTemplates.id, base.id));
+    const republished = await sam.send<DocumentTemplate>("POST", `/api/document-templates/${copy.id}/publish`, {});
+    expect(republished.draft.style.logo).toEqual(style.logo);
+  });
+
+  it("AC4: another salesperson doesn't see the copy (404) or start from it", async () => {
+    const base = await defaultProposal();
+    const copy = await copyOf(sam, base.id, "Sam's proposal");
+    await sam.send("POST", `/api/document-templates/${copy.id}/publish`, {});
+    for (const [method, path, body] of [
+      ["GET", `/api/document-templates/${copy.id}`, undefined],
+      ["PUT", `/api/document-templates/${copy.id}`, { name: "Sue's now", content: copy.draft }],
+      ["POST", `/api/document-templates/${copy.id}/publish`, {}],
+      ["POST", `/api/document-templates/${copy.id}/archive`, {}],
+    ] as const) expect((await sue.call(method, path, body)).status, `${method} ${path}`).toBe(404);
+    expect((await sue.send<TemplateSummary[]>("GET", "/api/document-templates")).map((one) => one.id)).not.toContain(copy.id);
+    const suesClient = await sue.send<Client>("POST", "/api/clients", { name: "Synthetic Sue Co.", kind: "organization", contacts: [] }, 201);
+    const suesEvent = await sue.send<FlowEvent>("POST", "/api/events", { title: "Sue's launch", date: "2026-12-06", startTime: "18:00", endTime: "21:00", guestCount: 20, clientId: suesClient.id }, 201);
+    const suesProposal = await sue.send<ProposalDetail>("POST", "/api/proposals", { eventId: suesEvent.id, title: "Launch" }, 201);
+    const choices = await sue.send<{ id: string }[]>("GET", `/api/proposals/${suesProposal.id}/structured/templates`);
+    expect(choices.map((one) => one.id)).not.toContain(copy.id);
+    expect((await sue.call("POST", `/api/proposals/${suesProposal.id}/structured/new`, { templateId: copy.id })).status).toBe(404);
+    // Sam deletes their own.
+    expect((await sam.call("POST", `/api/document-templates/${copy.id}/archive`, {})).status).toBe(204);
+  });
+
+  it("AC5: the Admin sees everyone's copies and Make company template gives a restylable company template; the copy stays Sam's", async () => {
+    const base = await defaultProposal();
+    const copy = await copyOf(sam, base.id, "Sam's proposal");
+    await sam.send("POST", `/api/document-templates/${copy.id}/publish`, {});
+    const listed = (await templates()).find((one) => one.id === copy.id);
+    expect(listed).toMatchObject({ owner: { id: people.sam }, styleFrom: { id: base.id } });
+    const seen = await admin.send<DocumentTemplate>("GET", `/api/document-templates/${copy.id}`);
+    expect(seen.canEdit).toBe(false);
+    expect((await admin.call("PUT", `/api/document-templates/${copy.id}`, { name: "Taken", content: seen.draft })).status).toBe(403);
+
+    const made = await admin.send<DocumentTemplate>("POST", `/api/document-templates/${copy.id}/promote`, {}, 201);
+    expect(made).toMatchObject({ name: "Sam's proposal", owner: null, styleFrom: null, canEdit: true, isDefault: false });
+    expect(made.liveVersion?.number).toBe(1);
+    // Its style is its own now: the Admin restyles it.
+    const restyled = await admin.send<DocumentTemplate>("PUT", `/api/document-templates/${made.id}`, { name: made.name, content: { ...made.draft, style: { ...made.draft.style, accent: "#123456" } } });
+    expect(restyled.draft.style.accent).toBe("#123456");
+    expect((await sam.send<DocumentTemplate>("GET", `/api/document-templates/${copy.id}`)).owner?.id).toBe(people.sam);
+    const [audit] = await db.select().from(schema.auditLog).where(eq(schema.auditLog.entityId, made.id));
+    expect(JSON.stringify(audit.changes)).toContain(copy.id);
+    // Everyone who writes proposals may start from it.
+    const proposal = await newProposal(await newEvent());
+    const choices = await sam.send<{ id: string; group: string }[]>("GET", `/api/proposals/${proposal.id}/structured/templates`);
+    expect(choices.find((one) => one.id === made.id)?.group).toBe("company");
+  });
+
+  it("AC6: no one makes personal BEO or invoice templates", async () => {
+    const list = await templates();
+    for (const type of ["beo", "invoice"]) {
+      const template = list.find((one) => one.documentType === type && one.isDefault)!;
+      expect((await sam.call("POST", `/api/document-templates/${template.id}/copy`, { name: "Mine" })).status).toBe(403);
+      expect((await admin.call("POST", `/api/document-templates/${template.id}/copy`, { name: "Mine" })).status).toBe(403);
+    }
+    // A personal template can't be the default either.
+    const copy = await copyOf(sam, (await defaultProposal()).id, "Sam's proposal");
+    await sam.send("POST", `/api/document-templates/${copy.id}/publish`, {});
+    expect((await admin.call("POST", `/api/document-templates/${copy.id}/default`, {})).status).toBe(409);
   });
 });

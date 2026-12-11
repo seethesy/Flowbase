@@ -319,3 +319,8 @@ export const structuredContextSchema = z.object({
   pictures: z.record(z.string(), z.string()).default({}),
 });
 export type StructuredContext = z.infer<typeof structuredContextSchema>;
+
+// POST /api/proposals/:id/structured/new: the template to start from (a
+// published company proposal template or the person's own); the default
+// proposal template when left out.
+export const structuredNewSchema = z.object({ templateId: id.optional() });

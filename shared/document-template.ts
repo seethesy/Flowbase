@@ -5,9 +5,11 @@ import { id } from "./schema-primitives";
 // FLOW-515: structured document templates. Proposals and BEOs made in Flowbase
 // are built from an ordered list of typed blocks (locked client text, fields
 // bound to the event, priced sections, The Team, a custom-section slot, photos,
-// the estimated breakdown, page breaks) and style settings. Only the Admin
-// changes a template (Q2 A); editing makes a draft, Publish makes it the live
-// version, and a proposal version keeps the template version it was made from.
+// the estimated breakdown, page breaks) and style settings. The Admin keeps the
+// company templates; editing makes a draft, Publish makes it the live version,
+// and a proposal version keeps the template version it was made from. Anyone
+// who writes proposals may keep personal proposal templates, copies of a
+// company one whose style follows it.
 
 export const documentTypes = ["proposal", "beo", "invoice"] as const;
 export type DocumentType = (typeof documentTypes)[number];
@@ -291,11 +293,21 @@ export const templateVersionSchema = z.object({
 });
 export type TemplateVersion = z.infer<typeof templateVersionSchema>;
 
+// A personal template's owner (null: a company template), and the company
+// template whose style a personal copy follows.
+const templateOwnerSchema = z.object({ id, name: z.string() }).nullable();
+const templateSourceSchema = z.object({ id, name: z.string() }).nullable();
+
 export const documentTemplateSchema = z.object({
   id,
   name: z.string(),
   documentType: z.enum(documentTypes),
   isDefault: z.boolean(),
+  owner: templateOwnerSchema.default(null),
+  // A personal copy's style isn't editable: it follows this template.
+  styleFrom: templateSourceSchema.default(null),
+  // Whether the viewer may change it (the Admin reads others' personal ones).
+  canEdit: z.boolean().default(true),
   // The draft being edited (the live version's content until edited).
   draft: templateContentSchema,
   // The draft differs from the live version.
@@ -313,10 +325,26 @@ export const templateSummarySchema = z.object({
   name: z.string(),
   documentType: z.enum(documentTypes),
   isDefault: z.boolean(),
+  owner: templateOwnerSchema.default(null),
+  styleFrom: templateSourceSchema.default(null),
   liveNumber: z.number().int().nullable(),
   unpublished: z.boolean(),
 });
 export type TemplateSummary = z.infer<typeof templateSummarySchema>;
+
+// POST /api/document-templates/:id/copy (Make my copy of a company proposal template).
+export const templateCopySchema = z.object({ name: templateNameSchema }).strict();
+export type TemplateCopyInput = z.input<typeof templateCopySchema>;
+
+// GET /api/proposals/:id/structured/templates: what New from template may start
+// from, the company default first, then the other published company proposal
+// templates, then the person's own.
+export const proposalTemplateChoiceSchema = z.object({
+  id,
+  name: z.string(),
+  group: z.enum(["default", "company", "mine"]),
+});
+export type ProposalTemplateChoice = z.infer<typeof proposalTemplateChoiceSchema>;
 
 // A published version's content, as a structured proposal reads it.
 export const publishedTemplateSchema = z.object({

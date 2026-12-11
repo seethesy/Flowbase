@@ -4829,6 +4829,11 @@
     ],
     "structured-editor.photos.upload": [],
     "structured-editor.photos.uploading": [],
+    "structured-editor.pick-template.cancel": [],
+    "structured-editor.pick-template.company": [],
+    "structured-editor.pick-template.default": [],
+    "structured-editor.pick-template.mine": [],
+    "structured-editor.pick-template.title": [],
     "structured-editor.preview.back": [],
     "structured-editor.preview.note": [],
     "structured-editor.priced.locked": [],
@@ -5042,25 +5047,41 @@
     "tasks.task-detail.write-a-comment.placeholder": [],
     "templates.blocks.hint": [],
     "templates.blocks.title": [],
+    "templates.builder.delete": [],
+    "templates.builder.delete.body": [],
+    "templates.builder.delete.confirm": [],
+    "templates.builder.delete.title": [],
     "templates.builder.draft": [],
     "templates.builder.is-default": [],
     "templates.builder.live": [
       "number"
     ],
+    "templates.builder.make-company": [],
     "templates.builder.make-default": [],
     "templates.builder.none": [],
     "templates.builder.not-live": [],
+    "templates.builder.owner": [
+      "owner"
+    ],
     "templates.builder.preview": [],
     "templates.builder.publish": [],
     "templates.builder.save": [],
+    "templates.copy.cancel": [],
+    "templates.copy.create": [],
+    "templates.copy.name.placeholder": [],
+    "templates.copy.open": [],
     "templates.list.default": [],
     "templates.list.draft": [],
     "templates.list.files-link": [],
     "templates.list.live": [
       "number"
     ],
+    "templates.list.personal": [],
     "templates.list.title": [],
     "templates.list.unpublished": [],
+    "templates.mine.hint": [],
+    "templates.mine.none": [],
+    "templates.mine.title": [],
     "templates.new.cancel": [],
     "templates.new.create": [],
     "templates.new.name.placeholder": [],
@@ -5087,6 +5108,9 @@
     "templates.style.accent": [],
     "templates.style.body-font": [],
     "templates.style.category": [],
+    "templates.style.follows": [
+      "name"
+    ],
     "templates.style.heading-font": [],
     "templates.style.highlight": [],
     "templates.style.logo": [],
@@ -6220,6 +6244,8 @@
       "blocks": [
         "builder",
         "email-templates",
+        "my-proposal-templates",
+        "my-template-builder",
         "templates"
       ],
       "fieldCards": []

@@ -25,5 +25,31 @@
     "keys": [
       "FLOW-818"
     ]
+  },
+  {
+    "kind": "New",
+    "text": "Anyone who writes proposals can make their own copy of a company proposal template, change its sections and wording, and keep the company's style.",
+    "area": "Settings",
+    "link": "/settings?view=templates",
+    "keys": [
+      "FLOW-819"
+    ]
+  },
+  {
+    "kind": "Improved",
+    "text": "New from template asks which template to start from when there is more than one, with your own templates listed after the company's.",
+    "area": "Leads",
+    "keys": [
+      "FLOW-819"
+    ]
+  },
+  {
+    "kind": "New",
+    "text": "The Admin sees everyone's personal proposal templates and can make one a company template with its own style.",
+    "area": "Settings",
+    "link": "/settings?view=templates",
+    "keys": [
+      "FLOW-819"
+    ]
   }
 ]

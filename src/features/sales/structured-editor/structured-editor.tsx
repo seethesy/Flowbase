@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Link, useBlocker, useNavigate } from "react-router-dom";
+import { Link, useBlocker, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowDown, ArrowLeft, ArrowUp, ImagePlus, Lock, Plus, Trash2 } from "lucide-react";
 import {
   blockTitle,
@@ -8,6 +8,7 @@ import {
   type TemplateBlock,
 } from "../../../../shared/document-template";
 import { proposalPath } from "../../../../shared/proposals";
+import type { ProposalTemplateChoice } from "../../../../shared/document-template";
 import { formatCents, parseDollars } from "../../../../shared/proposal-pricing";
 import type { CustomSection, DocumentPhoto, ScheduleRow, StructuredContext, StructuredDocument } from "../../../../shared/structured-document";
 import { formatBusinessDateTime } from "../../../../shared/time";
@@ -16,6 +17,7 @@ import { T, useCopy } from "../../../app/copy";
 import { queryClient } from "../../../app/queryClient";
 import { useResource } from "../../../app/useResource";
 import { Button, ConfirmationDialog, ErrorText, LoadingSkeleton } from "../../../components/shared";
+import { Dialog } from "../../../components/shared/dialog";
 import { TimeInput } from "../../../components/shared/time-input";
 import { Dropdown } from "../../../components/ui/Dropdown";
 import { allPages, eventsApi, venuesApi } from "../../../services/core";
@@ -62,6 +64,41 @@ const move = <Item,>(list: Item[], index: number, by: number) => {
 };
 const eventDraftOf = (event: FlowEvent): EventDraft => draftOf(event);
 
+// New from template's question: which template to start from. The company
+// default first, then the other company proposal templates, then the person's own.
+function TemplatePicker({ choices, onPick, onClose }: { choices: ProposalTemplateChoice[]; onPick: (id: string) => void; onClose: () => void }) {
+  const company = choices.filter((one) => one.group !== "mine");
+  const mine = choices.filter((one) => one.group === "mine");
+  const list = (rows: ProposalTemplateChoice[]) => (
+    <ul className="template-picker-list">
+      {rows.map((one) => (
+        <li key={one.id}>
+          <Button variant="outline" onClick={() => onPick(one.id)}>
+            {one.name}
+            {one.group === "default" && <small className="muted"> · <T id="structured-editor.pick-template.default">Default</T></small>}
+          </Button>
+        </li>
+      ))}
+    </ul>
+  );
+  return (
+    <Dialog open size="md" onClose={onClose}
+      title={<T id="structured-editor.pick-template.title">Start from which template?</T>}
+      actions={<Button variant="outline" onClick={onClose}><T id="structured-editor.pick-template.cancel">Cancel</T></Button>}>
+      <section aria-label="Company templates">
+        <h3 className="template-picker-heading"><T id="structured-editor.pick-template.company">Company templates</T></h3>
+        {list(company)}
+      </section>
+      {mine.length > 0 && (
+        <section aria-label="My templates">
+          <h3 className="template-picker-heading"><T id="structured-editor.pick-template.mine">My templates</T></h3>
+          {list(mine)}
+        </section>
+      )}
+    </Dialog>
+  );
+}
+
 export function StructuredEditor({ proposalId, fresh, userId }: { proposalId: string; fresh: boolean; userId: string }) {
   const navigate = useNavigate();
   const uploadError = useUploadError();
@@ -76,21 +113,44 @@ export function StructuredEditor({ proposalId, fresh, userId }: { proposalId: st
   const [pictures, setPictures] = useState<Map<string, DocImage>>(new Map());
   const dirtyRef = useRef(false);
   const key = structuredDraftKey(userId, proposalId, fresh ? null : context?.versionId ?? null);
+  // New from template asks which template to start from when there is more
+  // than one (?template= keeps the choice); with only the default it starts at once.
+  const [params, setParams] = useSearchParams();
+  const chosen = fresh ? params.get("template") : null;
+  const [choices, setChoices] = useState<ProposalTemplateChoice[] | null>(null);
+  const asking = fresh && !chosen && !!choices && choices.length > 1;
+  // The template to start from: null for the default; undefined until known.
+  const startFrom = !fresh ? null : chosen ?? (choices === null || asking ? undefined : null);
+  useEffect(() => {
+    if (!fresh || chosen) return;
+    let live = true;
+    // Without the list, start from the default as before.
+    proposalsApi.structuredTemplates(proposalId).then((list) => { if (live) setChoices(list); }).catch(() => { if (live) setChoices([]); });
+    return () => { live = false; };
+  }, [fresh, chosen, proposalId]);
+  const choose = (templateId: string) => setParams((current) => {
+    const next = new URLSearchParams(current);
+    next.set("template", templateId);
+    return next;
+  }, { replace: true });
 
   // The document: the current structured version's, or a fresh one.
   useEffect(() => {
+    if (startFrom === undefined) return;
     let live = true;
-    (fresh ? proposalsApi.newStructured(proposalId) : proposalsApi.structured(proposalId))
+    (fresh ? proposalsApi.newStructured(proposalId, startFrom) : proposalsApi.structured(proposalId))
       .then((loaded) => {
         if (!live) return;
         setContext(loaded);
         setDocument(loaded.document);
         setPictureUrls(loaded.pictures);
-        setOffer(readStructuredDraft(structuredDraftKey(userId, proposalId, fresh ? null : loaded.versionId)));
+        // A draft kept on this device from another template isn't offered.
+        const kept = readStructuredDraft(structuredDraftKey(userId, proposalId, fresh ? null : loaded.versionId));
+        setOffer(kept && kept.document.templateId === loaded.document.templateId ? kept : null);
       })
       .catch((cause: Error) => { if (live) setError(cause.message); });
     return () => { live = false; };
-  }, [proposalId, fresh, userId]);
+  }, [proposalId, fresh, userId, startFrom]);
 
   useEffect(() => {
     let live = true;
@@ -125,9 +185,9 @@ export function StructuredEditor({ proposalId, fresh, userId }: { proposalId: st
   };
   // The event's values after a field was saved to the event (AC2).
   const refreshValues = useCallback(async () => {
-    const latest = context?.versionId && !fresh ? await proposalsApi.structured(proposalId) : await proposalsApi.newStructured(proposalId);
+    const latest = context?.versionId && !fresh ? await proposalsApi.structured(proposalId) : await proposalsApi.newStructured(proposalId, startFrom);
     setContext((current) => current && { ...current, values: latest.values, guestCount: latest.guestCount, salesperson: latest.salesperson, you: latest.you, eventTitle: latest.eventTitle });
-  }, [context?.versionId, fresh, proposalId]);
+  }, [context?.versionId, fresh, proposalId, startFrom]);
 
   const input = useMemo(() => (context && document ? renderInputOf(context, { ...document, values: context.values }, pictures) : null), [context, document, pictures]);
   const model = useMemo(() => (preview && input ? buildProposalModel(input) : null), [preview, input]);
@@ -164,6 +224,7 @@ export function StructuredEditor({ proposalId, fresh, userId }: { proposalId: st
   };
 
   if (error && !context) return <ErrorText message={error} />;
+  if (asking) return <TemplatePicker choices={choices} onPick={choose} onClose={() => navigate(proposalPath(proposalId))} />;
   if (!context || !document) return <LoadingSkeleton />;
 
   if (preview)

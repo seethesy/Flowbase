@@ -20,7 +20,7 @@ import type { Db } from "../../db/client";
 import type { DbLike } from "../../db/client";
 import { barInventoryItems, events, inventoryRentalDetails, masterInventoryItems, proposalVersions, recipes, users } from "../../db/schema";
 import { ApiError } from "../../hono";
-import { defaultPublishedTemplate, publishedTemplateVersion } from "../settings/document-templates";
+import { choosablePublishedTemplate, defaultPublishedTemplate, proposalTemplateChoices, publishedTemplateVersion } from "../settings/document-templates";
 import { draftValuesFor } from "./proposal-drafts";
 import { linkedInventoryLines, previewAssociatedRentals, rentalItems } from "../events/linked-inventory";
 import { checkEventDrinks, computeDrinks, savedValue } from "../events/drinks";
@@ -29,8 +29,8 @@ import { findVisibleProposal, mayUpload, uploadRefusal } from "./proposals";
 
 // FLOW-517: the structured editor's data. A proposal whose current version was
 // made in the structured editor opens with that version's document and its
-// template version; New from template starts a fresh document from the default
-// proposal template (nothing is stored until Save as new version, which uploads
+// template version; New from template starts a fresh document from the chosen
+// proposal template (the default one unless the person picks another) (nothing is stored until Save as new version, which uploads
 // the document with the files the renderer made, FLOW-516).
 
 // A person's details as proposals print them (FLOW-513: the proposal title from
@@ -89,11 +89,13 @@ export async function getStructuredProposal(db: Db, actor: Actor, env: Partial<B
   return { ...base, versionId: version.id, versionNumber: version.number, template, document, pictures: await pictures(db, actor, env, template, document) };
 }
 
-export async function newStructuredProposal(db: Db, actor: Actor, env: Partial<Bindings>, id: string): Promise<StructuredContext> {
+// templateId: the template New from template starts from (a company one or
+// the person's own); the default proposal template when none is given.
+export async function newStructuredProposal(db: Db, actor: Actor, env: Partial<Bindings>, id: string, templateId?: string): Promise<StructuredContext> {
   const { proposal, base } = await context(db, actor, id);
   // AC8: whoever may upload a version at this stage.
   if (!mayUpload(proposal.stage)) throw uploadRefusal(proposal.stage);
-  const template = await defaultPublishedTemplate(db, "proposal");
+  const template = templateId ? await choosablePublishedTemplate(db, actor, templateId) : await defaultPublishedTemplate(db, "proposal");
   const breakdown = template.content.blocks.find((block) => block.kind === "breakdown");
   const document: StructuredDocument = structuredDocumentSchema.parse({
     documentType: "proposal",
@@ -111,6 +113,12 @@ export async function newStructuredProposal(db: Db, actor: Actor, env: Partial<B
     team: await startingTeam(db, proposal.eventId),
   });
   return { ...base, versionId: null, versionNumber: null, template, document, pictures: await pictures(db, actor, env, template, document) };
+}
+
+// What New from template may start from on this proposal.
+export async function structuredTemplateChoices(db: Db, actor: Actor, id: string) {
+  await findVisibleProposal(db, actor, id);
+  return proposalTemplateChoices(db, actor);
 }
 
 async function lastPerGuest(db: Db, proposalId: string): Promise<number | null> {
