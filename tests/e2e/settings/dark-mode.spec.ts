@@ -87,17 +87,18 @@ test("a proposal's client preview looks the same in Dark as in Light (AC4)", asy
     await db.insert(proposals).values({ id: proposal, eventId: fallGala().id, clientId: juniper().id, title: "Gala proposal", stage: "negotiation" });
   });
   await page.setViewportSize({ width: 1280, height: 800 });
-  const preview = async () => {
+  const preview = async (dark: boolean) => {
     await page.goto(`/#/proposals/${proposal}/edit?new=template`);
     await page.getByRole("button", { name: "Client preview" }).click();
     const sheet = page.locator("svg.document-preview-page").first();
     await expect(sheet).toBeVisible();
-    await expect(page.locator(".document-preview-pages")).toHaveCSS("color-scheme", "light");
+    // In Dark the paper opts back into light form controls and scrollbars.
+    if (dark) await expect(page.locator(".document-preview-pages")).toHaveCSS("color-scheme", "light");
     return sheet.screenshot({ animations: "disabled" });
   };
-  const light = await preview();
+  const light = await preview(false);
   await choose(page, "Dark");
-  const dark = await preview();
+  const dark = await preview(true);
   expect(await theme(page)).toBe("dark");
   expect(dark.equals(light)).toBe(true);
 });
