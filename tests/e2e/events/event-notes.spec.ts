@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { test, expect } from "../auth-fixture";
 import { browserDb, seedRecords } from "../database";
 import { fallGala, juniper } from "../fixtures";
+import { seedUsers } from "../../../worker/db/seed";
 import * as s from "../../../worker/db/schema";
 import { paragraphsDoc } from "../../../shared/rich-text-plain";
 import { startEditing } from "../live-edit";
@@ -141,4 +142,57 @@ test("the Notes card's editor at 1280×800 with the page editor open is uncrowde
   await startEditing(page);
   await expect(notesCard(page)).toBeVisible();
   await expectNoCrowding(notesCard(page).locator(".event-notes-body"));
+});
+
+test("the Notes card's History lists each person's edits and restores the earlier notes (FLOW-813 AC1, AC2)", async ({ page, isMobile }) => {
+  test.skip(isMobile, "One viewport is enough.");
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await seedRecords({ clients: [juniper()], events: [fallGala()] });
+  // An earlier edit by someone else, two hours ago.
+  const manager = seedUsers.find((user) => user.role === "sales_manager")!;
+  const earlier = paragraphsDoc("Gate code 4411");
+  await browserDb(async (db) => {
+    await db.update(s.events).set({ eventNotes: earlier }).where(eq(s.events.id, fallGala().id));
+    await db.insert(s.auditLog).values({
+      entityType: "event", entityId: fallGala().id, action: "update",
+      changes: { eventNotes: { before: null, after: earlier } }, createdBy: manager.id, createdAt: new Date(Date.now() - 2 * 60 * 60_000),
+    });
+  });
+  await page.goto(`/#/events/${fallGala().id}`);
+  await editEvent(page);
+  const editor = notesCard(page).getByRole("textbox", { name: "Event notes" });
+  await editor.click();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type("Gate code 4412");
+  await saveEvent(page);
+  await expect(notesCard(page).locator(".event-notes-text")).toHaveText("Gate code 4412");
+
+  await notesCard(page).getByRole("button", { name: "History" }).click();
+  const dialog = page.getByRole("dialog", { name: "History: Event notes" });
+  const entries = dialog.getByRole("listitem");
+  await expect(entries).toHaveCount(2);
+  await expect(entries.first()).toContainText("Edited the notes");
+  await expect(entries.first()).not.toContainText(manager.name);
+  await expect(entries.nth(1)).toContainText(manager.name);
+  await expectNoCrowding(entries.first());
+  await entries.nth(1).getByRole("button", { name: "View" }).click();
+  const view = page.getByRole("dialog", { name: /^Version from/ });
+  await expect(view.locator(".note-doc-view")).toHaveText("Gate code 4411");
+  await view.getByRole("button", { name: "Close" }).click();
+  await entries.nth(1).getByRole("button", { name: "Restore", exact: true }).click();
+  await expect(entries).toHaveCount(3);
+  await expect(entries.first()).toContainText("Restored a version from");
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(notesCard(page).locator(".event-notes-text")).toHaveText("Gate code 4411");
+});
+
+test("the Notes card's History at 1280×800 with the page editor open is uncrowded (FLOW-813)", async ({ page, isMobile }) => {
+  test.skip(isMobile, "The editor is desktop.");
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await seedRecords({ clients: [juniper()], events: [fallGala()] });
+  await page.goto(`/#/events/${fallGala().id}`);
+  await startEditing(page);
+  const card = page.locator('[data-block-id="event-notes"]').first();
+  await expect(card.getByRole("button", { name: "History" })).toBeVisible();
+  await expectNoCrowding(card.locator(".section-heading").first());
 });
