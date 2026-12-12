@@ -32,6 +32,7 @@ import type { NavHidden } from "../../shared/nav-visibility";
 import type { NavLayoutDoc } from "../../shared/navigation-layout";
 import { setNavLayoutPreview, setNavShowingEverything } from "./navigation";
 import { record, redo as redoStep, resetHistory, startHistory, undo as undoStep, type History } from "./live-edit/edit-history";
+import { editorFitsWindow } from "./live-edit/editor-width";
 
 // Admin live text editing (FLOW-240). Every built-in string on a screen is a
 // <T id="area.screen.element">Default text</T> (or useCopy for an input
@@ -293,6 +294,9 @@ export function CopyProvider({
   useEffect(() => setNavShowingEverything(showing), [showing]);
   const setEditing = useCallback(
     (on: boolean) => {
+      // The page editor opens only in a wide enough window, whichever
+      // button or link asks (editor-width.ts); closing always works.
+      if (on && !editorFitsWindow()) return;
       setEditingState(on && canEdit);
       if (!on) {
         setTarget(null);

@@ -105,6 +105,8 @@ export const liveEditRenames: LiveEditRenames = {
     "events.event-detail.salesperson": "events.event-detail.salespeople",
     "lead-detail.lead-detail.salesperson": "lead-detail.lead-detail.salespeople",
     "proposal-page.event.salesperson": "proposal-page.event.salespeople",
+    // FLOW-811: a client has several salespeople.
+    "clients.client-detail.salesperson": "clients.client-detail.salespeople",
   },
   blocks: {
     // FLOW-618: the staffing sheet and week Grid card replaces All shifts.

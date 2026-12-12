@@ -65,7 +65,7 @@ Every area keeps the same folder name in `src/features/`, `worker/routes/`, `wor
 - `worker/records/leads/`: client-link, lead-audit, lead-columns, lead-dashboard, lead-duplicates, lead-warnings, leads
 - Tables: `worker/db/schema/leads.ts`
 - Also owns: `collector/**`, `src/services/leads.ts`, `shared/collector.ts`, `shared/leads.ts`, `shared/website-inquiry.ts`
-- Tests: `tests/leads/` (10), `tests/db/leads/` (8), `tests/e2e/leads/` (9)
+- Tests: `tests/leads/` (10), `tests/db/leads/` (8), `tests/e2e/leads/` (10)
 
 ### sales
 
@@ -74,7 +74,7 @@ Every area keeps the same folder name in `src/features/`, `worker/routes/`, `wor
 - `worker/records/sales/`: clients, communications, contracts, invoice-documents, invoices, payments, pricing, proposal-draft-docx, proposal-drafts, proposal-edit-locks, proposal-generate, proposal-mapping, proposal-structured, proposals, sales-overview, sales, salespeople, venues
 - Tables: `worker/db/schema/sales.ts`
 - Also owns: `src/services/communications.ts`, `src/services/payments.ts`, `src/services/proposals.ts`, `src/services/sales.ts`, `src/services/invoices.ts`, `shared/invoices.ts`, `src/services/pricing.ts`, `shared/communications.ts`, `shared/contracts.ts`, `shared/core-records.ts`, `shared/payments.ts`, `shared/pipeline.ts`, `shared/pricing.ts`, `shared/proposal-mapping.ts`, `shared/proposal-drafts.ts`, `shared/proposal-pricing.ts`, `shared/proposals.ts`, `shared/pdf-layout.ts`, `shared/file-names.ts`, `shared/sales.ts`, `shared/structured-document.ts`
-- Tests: `tests/sales/` (19), `tests/db/sales/` (14), `tests/e2e/sales/` (21)
+- Tests: `tests/sales/` (19), `tests/db/sales/` (15), `tests/e2e/sales/` (22)
 
 ### settings
 
@@ -82,7 +82,7 @@ Every area keeps the same folder name in `src/features/`, `worker/routes/`, `wor
 - `worker/routes/settings/`: admin, copy, deletions, document-templates, email-templates, imports, layout-palette, layout, permissions, roles, settings, users
 - `worker/records/settings/`: archive, connections, copy, deleted, deletions, document-templates, email-templates, field-availability, import-event-owners, import-events, import-leads, imports, layout-palette, layout, nav-visibility, navigation-layout, permissions, purge, settings, system-health, usage, users
 - Also owns: `src/services/deletions.ts`, `src/services/import-files.ts`, `src/services/imports.ts`, `src/services/layout.ts`, `src/services/settings.ts`, `src/services/users.ts`, `shared/audit.ts`, `shared/copy.ts`, `shared/deletions.ts`, `shared/import-event-owners.ts`, `shared/import-events.ts`, `shared/import-file-match.ts`, `shared/import-recipes.ts`, `shared/imports.ts`, `shared/layout-deletion.ts`, `shared/layout-editability.ts`, `shared/settings-tabs.ts`, `shared/connections.ts`, `shared/system-health.ts`, `shared/backup-runs.ts`, `shared/navigation-layout.ts`, `shared/navigation-layout-schema.ts`, `shared/layout-palette.ts`, `shared/card-presets.ts`, `shared/table-filters.ts`, `shared/layout.ts`, `shared/live-edit-orphans.ts`, `shared/live-edit-renames.ts`, `shared/nav-visibility-schema.ts`, `shared/nav-visibility.ts`, `shared/glance.ts`, `shared/page-grid.ts`, `shared/page-grid-v4.ts`, `shared/grid-tracks.ts`, `shared/page-grid-edit.ts`, `shared/grid-tracks-edit.ts`, `shared/multi-select.ts`, `shared/organizer-grid.ts`, `shared/fold-placement.ts`, `shared/card-source.ts`, `shared/show-when.ts`, `shared/role-permissions.ts`, `shared/settings.ts`, `shared/users.ts`, `shared/field-availability.ts`, `src/services/field-availability.ts`, `src/services/document-templates.ts`, `shared/document-template.ts`
-- Tests: `tests/settings/` (85), `tests/db/settings/` (26), `tests/e2e/settings/` (69)
+- Tests: `tests/settings/` (86), `tests/db/settings/` (26), `tests/e2e/settings/` (70)
 
 ### staff
 

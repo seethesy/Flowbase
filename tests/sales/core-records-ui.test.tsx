@@ -130,6 +130,8 @@ it("shows the API's message and reference when the list can't load", async () =>
 it("warns about a possible duplicate and creates the client only when confirmed", async () => {
   const posts: unknown[] = [];
   mockApi({
+    // FLOW-811: New client offers the Salespeople picker.
+    "GET /api/leads/owners": () => Response.json([]),
     "POST /api/clients": (init) => {
       const body = bodyOf(init);
       posts.push(body);

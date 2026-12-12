@@ -73,7 +73,7 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   await db.execute(
-    sql`truncate table influencer_posts, event_influencers, influencer_activity, influencer_channels, influencers, marketing_orders, canva_designs, invoices, event_inventory_links, event_card_choices, event_drinks, pull_list_pullers, closeout_lines, event_closeouts, truck_assignments, event_planning_outputs, pull_list_lines, pull_lists, beo_checklist_items, beo_run_of_show, beo_areas, beo_changes, beos, kitchen_menu_lines, kitchen_menus, event_planning_steps, event_planning, consumable_allocations, event_requirements, event_bar_tiers, reservation_conflicts, reservations, lead_duplicates, leads, audit_log, event_status_history, event_staff_slots, event_shifts, proposal_mappings, proposal_change_log, proposal_version_mappings, contracts, addendums, proposal_versions, proposal_stage_history, proposals, event_areas, event_timeline_entries, payment_schedule_items, payments, event_salespeople, events, venue_contacts, venue_areas, venues, client_contacts, clients, ingest_receipts, jobs`,
+    sql`truncate table influencer_posts, event_influencers, influencer_activity, influencer_channels, influencers, marketing_orders, canva_designs, invoices, event_inventory_links, event_card_choices, event_drinks, pull_list_pullers, closeout_lines, event_closeouts, truck_assignments, event_planning_outputs, pull_list_lines, pull_lists, beo_checklist_items, beo_run_of_show, beo_areas, beo_changes, beos, kitchen_menu_lines, kitchen_menus, event_planning_steps, event_planning, consumable_allocations, event_requirements, event_bar_tiers, reservation_conflicts, reservations, lead_duplicates, leads, audit_log, event_status_history, event_staff_slots, event_shifts, proposal_mappings, proposal_change_log, proposal_version_mappings, contracts, addendums, proposal_versions, proposal_stage_history, proposals, event_areas, event_timeline_entries, payment_schedule_items, payments, event_salespeople, events, venue_contacts, venue_areas, venues, client_contacts, client_salespeople, clients, ingest_receipts, jobs`,
   );
   await db.insert(schema.users).values(
     (Object.keys(people) as (keyof typeof people)[]).map((who, i) => ({
@@ -130,6 +130,14 @@ describe("match at intake (FLOW-417)", () => {
     const seen = await sam<Lead>("GET", `/api/leads/${id}`);
     expect(seen.duplicates).toEqual([]);
     expect(seen.convertedClientId).toBeNull();
+  });
+
+  it("FLOW-811: links a client that lists the record's salesperson second", async () => {
+    const shared = await addClient("Maya Ortiz", { email: "maya@example.com" }, people.sue);
+    await db.insert(schema.clientSalespeople).values({ clientId: shared.id, userId: people.sam, position: 1 });
+    const id = await seed(intake(), people.sam);
+    expect((await recordOf(id)).clientId).toBe(shared.id);
+    expect(await db.select().from(leadDuplicates).where(eq(leadDuplicates.status, "open"))).toEqual([]);
   });
 });
 

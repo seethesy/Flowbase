@@ -4,7 +4,7 @@ import { fieldDef, type SourceKey } from "../shared/fields";
 import type { CardFilter } from "../shared/layout";
 import { filterValueActive, type TableFilterValue } from "../shared/table-filters";
 import { BUSINESS_TIME_ZONE } from "../shared/time";
-import { clients, events, eventSalespeople, tasks, vendors, venues } from "./db/schema";
+import { clients, clientSalespeople, events, eventSalespeople, tasks, vendors, venues } from "./db/schema";
 import { leadEventDate } from "./records/leads/lead-columns";
 import type { CardSql } from "./records/core/paging";
 
@@ -26,6 +26,8 @@ type Column = AnyColumn | SQL;
 // FLOW-793: an event's salespeople as a JSON list of user ids, for the
 // `salespeople` person-list field of the leads and events sources.
 const salespeopleIds = sql`(select coalesce(jsonb_agg(${eventSalespeople.userId}::text), '[]'::jsonb) from ${eventSalespeople} where ${eventSalespeople.eventId} = ${events.id})`;
+// FLOW-811: a client's salespeople, the same way, for the clients source.
+const clientSalespeopleIds = sql`(select coalesce(jsonb_agg(${clientSalespeople.userId}::text), '[]'::jsonb) from ${clientSalespeople} where ${clientSalespeople.clientId} = ${clients.id})`;
 // Fields whose value is a list of people (matched when any of them is the one).
 const personLists = new Set(["salespeople"]);
 
@@ -81,6 +83,7 @@ const cardColumns: Partial<Record<SourceKey, Record<string, Column>>> = {
     name: clients.name,
     kind: clients.kind,
     assignedSalespersonId: clients.assignedSalespersonId,
+    salespeople: clientSalespeopleIds,
     notes: clients.notes,
     createdAt: clients.createdAt,
     updatedAt: clients.updatedAt,

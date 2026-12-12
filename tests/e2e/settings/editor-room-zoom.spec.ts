@@ -43,8 +43,10 @@ async function editAtZoom(page: Page, percent: number) {
   await expect(level(page)).toHaveText(`${percent}%`);
 }
 
-test("FLOW-482 AC1–AC4: a round pencil named Edit page opens the editor, at desktop and phone widths", async ({ page }) => {
-  for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
+// Phones and narrow tablets have no page editing (editor-width.spec.ts), so the
+// narrow check is the editor's smallest width, 1024px.
+test("FLOW-482 AC1–AC4, FLOW-822: a round pencil named Edit page opens the editor, at 1280px and at the 1024px minimum", async ({ page }) => {
+  for (const viewport of [{ width: 1280, height: 800 }, { width: 1024, height: 768 }]) {
     await page.setViewportSize(viewport);
     await page.goto(PATH);
     const button = editPage(page);

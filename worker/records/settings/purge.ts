@@ -62,6 +62,7 @@ const owns: Record<string, Link[]> = {
   tasks: ["task_assignees", "task_managers", "task_checklist_items", "task_comments"].map((table) => ({ table, column: "task_id" })),
   clients: [
     { table: "client_contacts", column: "client_id" },
+    { table: "client_salespeople", column: "client_id" },
     { table: "communications", column: "client_id" },
   ],
   venues: [
@@ -110,6 +111,7 @@ const references: Record<string, Reference[]> = {
     reference("event_salespeople", "user_id", "events", false),
     reference("events", "production_lead_id", "events", true),
     reference("clients", "assigned_salesperson_id", "clients", true),
+    reference("client_salespeople", "user_id", "clients", false),
     reference("proposals", "assigned_salesperson_id", "proposals", true),
     reference("kitchen_menu_lines", "in_charge_staff_id", "kitchen menus", true),
     reference("marketing_orders", "pickup_by_id", "Marketing orders", true),
