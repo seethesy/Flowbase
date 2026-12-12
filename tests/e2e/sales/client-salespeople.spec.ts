@@ -34,7 +34,7 @@ test("FLOW-811 AC1: the Admin sets two salespeople; both show on the client page
   await page.reload();
   await expect(names(page.locator(".account-info"))).toHaveText([jamie.name, jenna.name]);
 
-  await page.goto("/#/clients");
+  await page.goto("/#/sales/network");
   const row = page.getByRole("row", { name: /Juniper & Co\./ });
   await expect(row.locator('.record-bubble[data-record-kind="person"]')).toHaveText([jamie.name, jenna.name]);
 });

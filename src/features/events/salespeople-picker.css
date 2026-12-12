@@ -125,7 +125,7 @@
 /* The names elsewhere: two bubbles then "+N" (its title lists the rest). */
 /* Its own layout, so a page without the event page's styles (Sales, Clients)
    keeps the bubbles in line and inside their cell. */
-.salespeople-names { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px; max-width: 100%; }
+.salespeople-names { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; max-width: 100%; }
 .salespeople-names--one-line { flex-wrap: nowrap; }
 .salespeople-more {
   display: inline-flex;
