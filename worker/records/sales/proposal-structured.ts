@@ -56,7 +56,8 @@ async function context(db: Db, actor: Actor, id: string) {
       values: values as Record<string, string>,
       guestCount: event?.guestCount ?? null,
       salesperson: person ?? null,
-      // The Your fields: whoever is signed in generates the version.
+      // The Your fields: whoever is signed in generates the version (a saved
+      // version uses its maker, getStructuredProposal).
       you: you ?? null,
     },
   };
@@ -71,7 +72,7 @@ const pictures = (db: Db, actor: Actor, env: Partial<Bindings>, template: Publis
 export async function getStructuredProposal(db: Db, actor: Actor, env: Partial<Bindings>, id: string): Promise<StructuredContext> {
   const { proposal, base } = await context(db, actor, id);
   const [version] = proposal.currentVersionId
-    ? await db.select({ id: proposalVersions.id, number: proposalVersions.number, document: proposalVersions.document })
+    ? await db.select({ id: proposalVersions.id, number: proposalVersions.number, document: proposalVersions.document, createdBy: proposalVersions.createdBy })
       .from(proposalVersions).where(eq(proposalVersions.id, proposal.currentVersionId))
     : [];
   if (!version?.document)
@@ -86,7 +87,12 @@ export async function getStructuredProposal(db: Db, actor: Actor, env: Partial<B
     team: proposal.sentAt ? stored.team : await liveTeam(db, stored.team),
   };
   const template = await publishedTemplateVersion(db, document.templateVersionId);
-  return { ...base, versionId: version.id, versionNumber: version.number, template, document, pictures: await pictures(db, actor, env, template, document) };
+  // The Your fields of a saved version are its maker's, whoever opens it.
+  const [maker] = version.createdBy && version.createdBy !== actor.userId ? await profileOf(db, version.createdBy) : [];
+  return {
+    ...base, ...(maker && { you: maker }),
+    versionId: version.id, versionNumber: version.number, template, document, pictures: await pictures(db, actor, env, template, document),
+  };
 }
 
 // templateId: the template New from template starts from (a company one or
