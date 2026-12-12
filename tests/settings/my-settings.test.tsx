@@ -28,7 +28,10 @@ vi.mock("../../src/features/settings/tabs/records", () => ({
   EventsSettingsTab: stub("Events"), ImportsTab: stub("Imports"), InventorySettingsTab: stub("Inventory"), ListsTab: stub("Lists"),
 }));
 vi.mock("../../src/features/settings/tabs/history", () => ({ HistoryTab: stub("History") }));
-vi.mock("../../src/features/settings/tabs/templates", () => ({ TemplatesTab: stub("Templates") }));
+vi.mock("../../src/features/settings/tabs/templates", () => ({
+  TemplatesTab: stub("Templates"),
+  showsTemplatesTab: (can: (action: Action) => boolean) => can("settings.manage") || can("proposals.write") || can("clients.read"),
+}));
 vi.mock("../../src/features/settings/tabs/email-templates", () => ({ emailTemplateAudiences: () => [] }));
 vi.mock("../../src/features/settings/tabs/navigation", () => ({ NavigationTab: stub("Navigation") }));
 vi.mock("../../src/features/settings/tabs/connections", () => ({ ConnectionsTab: stub("Connections") }));
