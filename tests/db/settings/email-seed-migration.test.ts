@@ -56,7 +56,7 @@ it("AC5: unedited seeded templates sign off with the Your fields; edited ones ar
   const edited = { ...oldBody("deposit-reminder"), content: [...oldBody("deposit-reminder").content, { type: "paragraph", content: [{ type: "text", text: "P.S. Thank you!" }] }] };
   const rows = await upgradeFrom("_flow_817_your_fields_seeds", async (client) => {
     const insert = (key: string, name: string, subject: string, body: unknown) =>
-      client`insert into email_templates (name, audience, subject, body, shared, seed_key) values (${name}, 'clients', ${subject}, ${client.json(body as never)}, true, ${key})`;
+      client`insert into email_templates (name, audience, subject, body, shared, seed_key) values (${name}, 'clients', ${subject}, ${JSON.stringify(body)}::jsonb, true, ${key})`;
     await insert("follow-up-after-inquiry", seed("follow-up-after-inquiry").name, seed("follow-up-after-inquiry").subject, oldBody("follow-up-after-inquiry"));
     await insert("proposal-sent", seed("proposal-sent").name, seed("proposal-sent").subject, oldBody("proposal-sent"));
     // Edited after seeding: its body changed.
