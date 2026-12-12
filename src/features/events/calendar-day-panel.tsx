@@ -69,7 +69,9 @@ export function CalendarDayRows({ rows }: { rows: DayRow[] }) {
 export function CalendarDayPanel({ day, entries, onClose }: { day: string; entries: readonly EventInput[]; onClose: () => void }) {
   const rows = dayRows(entries, day);
   return (
-    <section className="calendar-day-panel" aria-labelledby="calendar-day-panel-title" data-testid="calendar-day-panel">
+    // A <div role="region">, not a <section>: in the calendar's block (an
+    // organizer) a <section> is taken for the card and stretched to fill it.
+    <div role="region" className="calendar-day-panel" aria-labelledby="calendar-day-panel-title" data-testid="calendar-day-panel">
       <div className="calendar-day-panel-head">
         <h3 id="calendar-day-panel-title">{formatBusinessWeekdayDate(day)}</h3>
         <Button variant="ghost" size="icon" aria-label="Close day" onClick={onClose}>
@@ -81,7 +83,7 @@ export function CalendarDayPanel({ day, entries, onClose }: { day: string; entri
       ) : (
         <p className="muted"><T id="calendar.day-panel.empty">Nothing on this day</T></p>
       )}
-    </section>
+    </div>
   );
 }
 

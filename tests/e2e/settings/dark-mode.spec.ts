@@ -94,7 +94,9 @@ test("a proposal's client preview looks the same in Dark as in Light (AC4)", asy
     await expect(sheet).toBeVisible();
     // In Dark the paper opts back into light form controls and scrollbars.
     if (dark) await expect(page.locator(".document-preview-pages")).toHaveCSS("color-scheme", "light");
-    return sheet.screenshot({ animations: "disabled" });
+    // The preview's sticky bar (app chrome, themed) can cover the sheet's top
+    // once the sheet scrolls into view: masked, so only the paper is compared.
+    return sheet.screenshot({ animations: "disabled", mask: [page.locator(".structured-preview-bar")], maskColor: "#ff00ff" });
   };
   const light = await preview(false);
   await choose(page, "Dark");

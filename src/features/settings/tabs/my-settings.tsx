@@ -48,15 +48,18 @@ function GoogleCalendarCard() {
   const status = useGoogleCalendarStatus();
   const [params, setParams] = useSearchParams();
   // The OAuth callback's result shows once: it leaves the address so a reload
-  // or Back doesn't show it again.
+  // or Back doesn't show it again. The status is read again with it, since
+  // the page may not have loaded afresh on the way back.
   const [result, setResult] = useState<GoogleConnectResult | null>(null);
+  const reloadStatus = status.reload;
   useEffect(() => {
     if (!params.has("google")) return;
     setResult(params.get("google") as GoogleConnectResult);
+    reloadStatus();
     const next = new URLSearchParams(params);
     next.delete("google");
     setParams(next, { replace: true });
-  }, [params, setParams]);
+  }, [params, setParams, reloadStatus]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const data = status.data;
