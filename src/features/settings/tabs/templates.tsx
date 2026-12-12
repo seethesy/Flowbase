@@ -260,7 +260,10 @@ export function TemplateBuilder({ id, onChanged, onRemoved, onPromoted }: { id: 
 
   const blocks = content.blocks;
   const block = blocks.find((one) => one.id === selectedBlock) ?? null;
+  // Someone else's personal template (the Admin reading it) can't change here.
+  const mine = template.canEdit;
   const edit = (next: TemplateContent) => {
+    if (!mine) return;
     setContent(next);
     setDirty(true);
   };
@@ -308,7 +311,6 @@ export function TemplateBuilder({ id, onChanged, onRemoved, onPromoted }: { id: 
     const made = await documentTemplatesApi.promote(id);
     onPromoted(made.id);
   }, "Made a company template.");
-  const mine = template.canEdit;
 
   if (preview)
     return (
@@ -349,10 +351,10 @@ export function TemplateBuilder({ id, onChanged, onRemoved, onPromoted }: { id: 
       <div className="template-builder-columns">
         <section className="template-blocks" aria-label="Blocks">
           <h3><T id="templates.blocks.title">Blocks</T></h3>
-          <p className="muted"><T id="templates.blocks.hint">Drag a block, or focus it and press Alt+Up or Alt+Down, to move it.</T></p>
+          {mine && <p className="muted"><T id="templates.blocks.hint">Drag a block, or focus it and press Alt+Up or Alt+Down, to move it.</T></p>}
           <ol>
             {blocks.map((one, index) => (
-              <li key={one.id} ref={(element) => { rows.current[index] = element; }} tabIndex={0} draggable
+              <li key={one.id} ref={(element) => { rows.current[index] = element; }} tabIndex={0} draggable={mine}
                 className={`template-block-row structured-kind-${one.kind}${one.id === selectedBlock ? " is-selected" : ""}`}
                 aria-label={`${listName(one)}, ${blockKindLabels[one.kind]}, block ${index + 1} of ${blocks.length}`}
                 aria-current={one.id === selectedBlock || undefined}
@@ -363,18 +365,18 @@ export function TemplateBuilder({ id, onChanged, onRemoved, onPromoted }: { id: 
                 <GripVertical size={14} aria-hidden className="muted" />
                 <span className="template-block-name">{listName(one)}</span>
                 <small className="muted">{blockKindLabels[one.kind]}</small>
-                <span className="template-block-tools">
+                {mine && <span className="template-block-tools">
                   <Button variant="ghost" size="icon" aria-label={`Move ${listName(one)} up`} disabled={index === 0} onClick={(event) => { event.stopPropagation(); reorder(index, index - 1); }}><ArrowUp size={14} aria-hidden /></Button>
                   <Button variant="ghost" size="icon" aria-label={`Move ${listName(one)} down`} disabled={index === blocks.length - 1} onClick={(event) => { event.stopPropagation(); reorder(index, index + 1); }}><ArrowDown size={14} aria-hidden /></Button>
                   <Button variant="ghost" size="icon" aria-label={`Duplicate ${listName(one)}`} disabled={one.kind === "custom"}
                     onClick={(event) => { event.stopPropagation(); setBlocks([...blocks.slice(0, index + 1), { ...structuredClone(one), id: newId(one.kind) }, ...blocks.slice(index + 1)]); }}><Copy size={14} aria-hidden /></Button>
                   <Button variant="destructive-ghost" size="icon" aria-label={`Remove ${listName(one)}`} disabled={blocks.length === 1}
                     onClick={(event) => { event.stopPropagation(); setBlocks(blocks.filter((_, at) => at !== index)); if (selectedBlock === one.id) setSelectedBlock(null); }}><Trash2 size={14} aria-hidden /></Button>
-                </span>
+                </span>}
               </li>
             ))}
           </ol>
-          <Dropdown aria-label="Add block" value="" onChange={(event) => {
+          {mine && <Dropdown aria-label="Add block" value="" onChange={(event) => {
             const kind = event.target.value as BlockKind;
             if (!kind) return;
             const made = newBlock(kind, newId(kind));
@@ -383,10 +385,10 @@ export function TemplateBuilder({ id, onChanged, onRemoved, onPromoted }: { id: 
           }}>
             <option value="">Add block…</option>
             {blockKinds.filter((kind) => kind !== "custom" || !blocks.some((one) => one.kind === "custom")).map((kind) => <option key={kind} value={kind}>{blockKindLabels[kind]}</option>)}
-          </Dropdown>
+          </Dropdown>}
         </section>
         <section className="template-settings" aria-label="Block settings">
-          {block ? <BlockSettings block={block} documentType={template.documentType} onChange={updateBlock} /> : <p className="muted"><T id="templates.settings.pick">Pick a block to see its settings.</T></p>}
+          {block ? <fieldset className="template-settings-fields" disabled={!mine}><BlockSettings block={block} documentType={template.documentType} onChange={updateBlock} /></fieldset> : <p className="muted"><T id="templates.settings.pick">Pick a block to see its settings.</T></p>}
           {/* A personal copy's style follows its company template. */}
           {template.styleFrom
             ? <p className="muted template-style-follows"><T id="templates.style.follows" values={{ name: template.styleFrom.name }}>{"Style follows {name}"}</T></p>

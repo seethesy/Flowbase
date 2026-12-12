@@ -312,15 +312,20 @@ async function restyleCopies(tx: DbLike, actor: Actor, sourceId: string, style: 
     if (copy.liveVersionId) {
       const [live] = await tx.select({ content: documentTemplateVersions.content }).from(documentTemplateVersions)
         .where(eq(documentTemplateVersions.id, copy.liveVersionId));
+      const liveContent = templateContentSchema.parse(live.content);
+      // A publish that kept the style leaves the copy alone: no empty version.
+      if (JSON.stringify(liveContent.style) === JSON.stringify(style) && JSON.stringify(draft.style) === JSON.stringify(style)) continue;
       const number = await nextNumber(tx, copy.id);
       const [version] = await tx.insert(documentTemplateVersions)
-        .values({ templateId: copy.id, number, content: { ...templateContentSchema.parse(live.content), style }, createdBy: actor.userId, updatedBy: actor.userId })
+        .values({ templateId: copy.id, number, content: { ...liveContent, style }, createdBy: actor.userId, updatedBy: actor.userId })
         .returning();
       liveVersionId = version.id;
       liveNumber = number;
     }
+    // updatedAt stays: a style-only change must not turn the owner's open
+    // builder stale (their save keeps the source's style either way).
     await tx.update(documentTemplates)
-      .set({ draft: { ...draft, style }, liveVersionId, updatedBy: actor.userId, updatedAt: sql`now()` })
+      .set({ draft: { ...draft, style }, liveVersionId, updatedBy: actor.userId })
       .where(eq(documentTemplates.id, copy.id));
     if (liveNumber)
       await writeAudit(tx, actor, {
