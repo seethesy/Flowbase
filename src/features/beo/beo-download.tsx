@@ -86,7 +86,7 @@ export function useBeoDownload(view: BeoView) {
   };
 
   const drawer = drawing && createPortal(
-    <div aria-hidden="true" className="beo-pdf-host" style={{ position: "fixed", left: -20000, top: 0, width: PRINT_WIDTH, background: "#fff" }}
+    <div aria-hidden="true" className="beo-pdf-host theme-light" style={{ position: "fixed", left: -20000, top: 0, width: PRINT_WIDTH, background: "#fff" }}
       ref={(node) => {
         host.current = node;
         if (node) mounted.current?.();

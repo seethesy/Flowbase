@@ -4,7 +4,7 @@
 /* The favorite star: a big, easy target (Art, Q20), yellow when set. */
 .influencer-star { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; }
 .influencer-star:hover { background: var(--soft); color: var(--text); }
-.influencer-star[aria-pressed="true"] { color: #e0a800; }
+.influencer-star[aria-pressed="true"] { color: var(--influencer-star-on); }
 .influencer-star[aria-pressed="true"] svg { fill: currentColor; }
 .influencer-star--large { width: 44px; height: 44px; }
 .influencer-star--large svg { width: 26px; height: 26px; }
@@ -21,7 +21,7 @@
   border: 1px solid var(--border); border-radius: 999px; background: var(--surface);
   color: var(--text); font-size: 0.8125rem; text-decoration: none; white-space: nowrap;
 }
-.channel-chip:is(a):hover { border-color: var(--primary); color: var(--primary); }
+.channel-chip:is(a):hover { border-color: var(--primary); color: var(--primary-text); }
 .channel-chip small { color: var(--muted); }
 .channel-chip--largest { font-weight: 600; }
 
@@ -30,7 +30,7 @@
 .influencer-photo, .influencer-photo--placeholder {
   flex: 0 0 auto; width: 96px; height: 96px; border: 1px solid var(--border); border-radius: 50%; object-fit: cover; background: var(--soft);
 }
-.influencer-photo--placeholder { display: grid; place-items: center; color: var(--primary); font-size: 1.75rem; font-weight: 600; }
+.influencer-photo--placeholder { display: grid; place-items: center; color: var(--primary-text); font-size: 1.75rem; font-weight: 600; }
 .influencer-profile__body { display: grid; gap: 8px; flex: 1 1 240px; min-width: 0; }
 .influencer-profile__body p { margin: 0; white-space: pre-wrap; }
 .influencer-profile__meta { color: var(--muted); }

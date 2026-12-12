@@ -7,6 +7,7 @@ import {
   GOOGLE_OVERLAY_CACHE_MS,
   GOOGLE_SYNC_MINUTES,
   googleCalendarScopes,
+  googleConnectResultPath,
   type GoogleCalendarStatus,
   type GoogleEvent,
 } from "../../../shared/google-calendar";
@@ -164,7 +165,7 @@ async function spendState(db: Db, nonce: string, expiresAt: Date): Promise<boole
 
 // The OAuth callback: exchange the code, store the refresh token encrypted,
 // create the "Flowbase events" calendar and queue the first sync. Answers the
-// app path to send the browser back to.
+// app path to send the browser back to: My settings, with the outcome.
 export async function completeConnect(
   db: Db,
   env: Bindings | undefined,
@@ -172,16 +173,16 @@ export async function completeConnect(
 ): Promise<string> {
   const client = required(env);
   const verified = query.state ? await verifyState(client.tokenKey, query.state, query.browser) : null;
-  if (!verified || !(await spendState(db, verified.nonce, verified.expiresAt))) return "/#/events/overview?google=failed";
+  if (!verified || !(await spendState(db, verified.nonce, verified.expiresAt))) return googleConnectResultPath("failed");
   const { userId } = verified;
-  if (query.error || !query.code) return "/#/events/overview?google=cancelled";
+  if (query.error || !query.code) return googleConnectResultPath("cancelled");
   const [user] = await db
     .select({ id: users.id })
     .from(users)
     .where(and(eq(users.id, userId), eq(users.status, "active"), isNull(users.archivedAt)));
-  if (!user) return "/#/events/overview?google=failed";
+  if (!user) return googleConnectResultPath("failed");
   const tokens = await exchangeCode(client, query.code);
-  if (!tokens.refreshToken) return "/#/events/overview?google=failed";
+  if (!tokens.refreshToken) return googleConnectResultPath("failed");
   const existing = await connectionOf(db, userId);
   // Reconnecting keeps the calendar made the first time.
   const calendarId = existing?.calendarId ?? (await createCalendar(tokens.accessToken, FLOWBASE_CALENDAR_NAME, BUSINESS_TIME_ZONE));
@@ -200,7 +201,7 @@ export async function completeConnect(
   });
   forget(userId);
   accessTokens.set(userId, { token: tokens.accessToken, until: Date.now() + (tokens.expiresIn - 60) * 1000 });
-  return "/#/events/overview?google=connected";
+  return googleConnectResultPath("connected");
 }
 
 // Disconnect (AC3): revoke the token at Google, delete it here and stop

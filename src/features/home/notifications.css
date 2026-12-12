@@ -7,10 +7,10 @@
   min-width: 17px;
   height: 17px;
   padding: 0 4px;
-  border: 2px solid #fff;
+  border: 2px solid var(--surface);
   border-radius: 9px;
-  background: #b87b47;
-  color: #fff;
+  background: var(--notification-dot);
+  color: var(--on-fill);
   font-size: 9px;
   font-weight: 700;
   line-height: 13px;
@@ -42,7 +42,7 @@
 }
 .notification-item:hover,
 .notification-item:focus-visible {
-  background: #f7f9f5;
+  background: var(--notification-item-hover-bg);
 }
 .notification-item > span:last-child {
   display: grid;
@@ -68,7 +68,7 @@
   height: 8px;
   margin-top: 4px;
   border-radius: 50%;
-  background: #b87b47;
+  background: var(--notification-dot);
 }
 .notification-empty {
   color: var(--muted);
@@ -110,8 +110,8 @@
   margin-left: 8px;
   padding: 1px 6px;
   border-radius: 4px;
-  background: #f6e7d9;
-  color: #8a5426;
+  background: var(--notification-urgent-bg);
+  color: var(--notification-urgent-fg);
   font-size: 10px;
   font-weight: 600;
 }

@@ -677,6 +677,13 @@ the element's wrapper; the look reaches the card inside (`globals.css`).
   spacing (`presetStyle`). Without a preset, `accent` is an accent stripe.
   Older saved looks render as they always did: Standard shows as Soft, the
   others (Elevated, Minimal, Plain, Highlight, Warning) as Custom (`presetOf`).
+- **In Dark mode** every colour picked here keeps its hue with nothing to set:
+  `styleVars` writes a Dark twin of each (`--layout-accent-dark` and so on,
+  from `shared/dark-colors.ts`) and `globals.css` uses the twins while Dark is
+  on. A pale background, table header or button fill becomes a dark fill of
+  the same hue, a strong colour stays, coloured text gets lighter until it
+  reads, and words on a fill (Oreo's title band, a table header, a filled
+  button) take whichever of light or dark text reads. Light is unchanged.
 - **Presets per organizer kind** (FLOW-584): the four presets keep their names
   everywhere, but each organizer kind draws them on its own parts
   (`presetLook` in `shared/card-presets.ts`). The frame is the same on every

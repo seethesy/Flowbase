@@ -13,8 +13,8 @@ import { id as uuid } from "../../../shared/schema-primitives";
 import { proposalMappingSchema } from "../../../shared/proposal-mapping";
 import { proposalGenerateSchema } from "../../../shared/proposal-pricing";
 import { generateProposalVersion } from "../../records/sales/proposal-generate";
-import { getStructuredProposal, newStructuredProposal, structuredCatalog, structuredDrinks, structuredRentals } from "../../records/sales/proposal-structured";
-import { structuredDrinksInputSchema, structuredRentalsInputSchema } from "../../../shared/structured-document";
+import { getStructuredProposal, newStructuredProposal, structuredCatalog, structuredDrinks, structuredRentals, structuredTemplateChoices } from "../../records/sales/proposal-structured";
+import { structuredDrinksInputSchema, structuredNewSchema, structuredRentalsInputSchema } from "../../../shared/structured-document";
 import { recordContractSchema, recordAddendumSchema, signAddendumSchema } from "../../../shared/contracts";
 import { requirePermission } from "../../auth";
 import { salesProposals } from "../../fields";
@@ -160,8 +160,15 @@ export function proposalRoutes(options: { withDb?: RunWithDb }) {
   routes.get("/:id/structured", requirePermission("proposals.read"), async (c) =>
     c.json(await record(c, (db, actor) => getStructuredProposal(db, actor, env(c), proposalId(c)))),
   );
-  routes.post("/:id/structured/new", requirePermission("proposals.write"), async (c) =>
-    c.json(await record(c, (db, actor) => newStructuredProposal(db, actor, env(c), proposalId(c)))),
+  // A company or personal template to start from (structuredNewSchema), else the default.
+  routes.post("/:id/structured/new", requirePermission("proposals.write"), async (c) => {
+    const id = proposalId(c);
+    const input = await parseBody(c, structuredNewSchema);
+    return c.json(await record(c, (db, actor) => newStructuredProposal(db, actor, env(c), id, input.templateId)));
+  });
+  // What New from template may start from.
+  routes.get("/:id/structured/templates", requirePermission("proposals.write"), async (c) =>
+    c.json(await record(c, (db, actor) => structuredTemplateChoices(db, actor, proposalId(c)))),
   );
   // FLOW-518: the priced sections' search options, and Rentals with the menu
   // items' associated rentals brought in (nothing written).

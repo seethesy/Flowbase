@@ -15,7 +15,8 @@ import {
   type AppEnv,
   type RunWithDb,
 } from "../../hono";
-import { changeUser, changeUserEmail, dismissTrackingNotice, dismissVersionNotice, inviteUser, listUsers, toUser, trackingNoticeSeen, versionNoticeSeen } from "../../records/settings/users";
+import { changeUser, changeUserEmail, dismissTrackingNotice, dismissVersionNotice, inviteUser, listUsers, saveAppearance, toUser, trackingNoticeSeen, userAppearance, versionNoticeSeen } from "../../records/settings/users";
+import { appearanceSchema } from "../../../shared/appearance";
 import { versionNoticeDismissSchema } from "../../../shared/changelog";
 import { users } from "../../db/schema";
 import { eq } from "drizzle-orm";
@@ -154,6 +155,15 @@ export function authRoutes(options: { withDb?: RunWithDb }) {
   routes.post("/version-notice/dismiss", requirePermission("auth.read"), async (c) => {
     const { version } = await parseBody(c, versionNoticeDismissSchema);
     return c.json(await record(c, (db, actor) => dismissVersionNotice(db, actor, version)));
+  });
+  // FLOW-816: the person's Appearance (Light, Dark or Match my device).
+  routes.get("/appearance", requirePermission("auth.read"), async (c) => {
+    c.header("Cache-Control", "no-store");
+    return c.json(await record(c, (db, actor) => userAppearance(db, actor)));
+  });
+  routes.put("/appearance", requirePermission("auth.read"), async (c) => {
+    const { appearance } = await parseBody(c, appearanceSchema);
+    return c.json(await record(c, (db, actor) => saveAppearance(db, actor, appearance)));
   });
   return routes;
 }

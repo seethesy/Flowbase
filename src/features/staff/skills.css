@@ -28,7 +28,7 @@
   font: inherit;
   font-size: 12px;
 }
-.skill-chip.is-add:hover, .skill-chip.is-add:focus-visible { border-color: var(--primary); color: var(--primary); }
+.skill-chip.is-add:hover, .skill-chip.is-add:focus-visible { border-color: var(--primary); color: var(--primary-text); }
 .skill-chip-remove {
   display: inline-flex;
   padding: 0;

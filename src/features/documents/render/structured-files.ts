@@ -30,6 +30,7 @@ export function renderInputOf(context: StructuredContext, document: StructuredDo
     title: values.eventTitle || context.eventTitle,
     guestCount: values.guestCount && /^\d+$/.test(values.guestCount) ? Number(values.guestCount) : context.guestCount,
     salesperson: context.salesperson,
+    you: context.you,
     images: {
       logo: picture(style.logo?.attachmentId),
       watermark: picture(style.watermark?.attachmentId),

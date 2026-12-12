@@ -20,7 +20,7 @@ import type { Db } from "../../db/client";
 import type { DbLike } from "../../db/client";
 import { barInventoryItems, events, inventoryRentalDetails, masterInventoryItems, proposalVersions, recipes, users } from "../../db/schema";
 import { ApiError } from "../../hono";
-import { defaultPublishedTemplate, publishedTemplateVersion } from "../settings/document-templates";
+import { choosablePublishedTemplate, defaultPublishedTemplate, proposalTemplateChoices, publishedTemplateVersion } from "../settings/document-templates";
 import { draftValuesFor } from "./proposal-drafts";
 import { linkedInventoryLines, previewAssociatedRentals, rentalItems } from "../events/linked-inventory";
 import { checkEventDrinks, computeDrinks, savedValue } from "../events/drinks";
@@ -29,9 +29,14 @@ import { findVisibleProposal, mayUpload, uploadRefusal } from "./proposals";
 
 // FLOW-517: the structured editor's data. A proposal whose current version was
 // made in the structured editor opens with that version's document and its
-// template version; New from template starts a fresh document from the default
-// proposal template (nothing is stored until Save as new version, which uploads
+// template version; New from template starts a fresh document from the chosen
+// proposal template (the default one unless the person picks another) (nothing is stored until Save as new version, which uploads
 // the document with the files the renderer made, FLOW-516).
+
+// A person's details as proposals print them (FLOW-513: the proposal title from
+// their staff profile).
+export const profileOf = (db: DbLike, userId: string) =>
+  db.select({ name: users.name, title: users.proposalTitle, email: users.email, phone: users.mobile }).from(users).where(eq(users.id, userId));
 
 async function context(db: Db, actor: Actor, id: string) {
   const proposal = await findVisibleProposal(db, actor, id);
@@ -39,9 +44,8 @@ async function context(db: Db, actor: Actor, id: string) {
     .select({ title: events.title, guestCount: events.guestCount, salespersonId: events.assignedSalespersonId })
     .from(events).where(eq(events.id, proposal.eventId));
   const values = (await draftValuesFor(db, [proposal.eventId])).get(proposal.eventId) ?? {};
-  const [person] = event?.salespersonId
-    ? await db.select({ name: users.name, email: users.email, phone: users.mobile, title: users.proposalTitle }).from(users).where(eq(users.id, event.salespersonId))
-    : [];
+  const [person] = event?.salespersonId ? await profileOf(db, event.salespersonId) : [];
+  const [you] = await profileOf(db, actor.userId);
   return {
     proposal,
     base: {
@@ -51,8 +55,10 @@ async function context(db: Db, actor: Actor, id: string) {
       eventTitle: event?.title ?? proposal.title,
       values: values as Record<string, string>,
       guestCount: event?.guestCount ?? null,
-      // FLOW-513: the salesperson's proposal title from their staff profile.
-      salesperson: person ? { name: person.name, title: person.title, email: person.email, phone: person.phone } : null,
+      salesperson: person ?? null,
+      // The Your fields: whoever is signed in generates the version (a saved
+      // version uses its maker, getStructuredProposal).
+      you: you ?? null,
     },
   };
 }
@@ -66,7 +72,7 @@ const pictures = (db: Db, actor: Actor, env: Partial<Bindings>, template: Publis
 export async function getStructuredProposal(db: Db, actor: Actor, env: Partial<Bindings>, id: string): Promise<StructuredContext> {
   const { proposal, base } = await context(db, actor, id);
   const [version] = proposal.currentVersionId
-    ? await db.select({ id: proposalVersions.id, number: proposalVersions.number, document: proposalVersions.document })
+    ? await db.select({ id: proposalVersions.id, number: proposalVersions.number, document: proposalVersions.document, createdBy: proposalVersions.createdBy })
       .from(proposalVersions).where(eq(proposalVersions.id, proposal.currentVersionId))
     : [];
   if (!version?.document)
@@ -81,14 +87,21 @@ export async function getStructuredProposal(db: Db, actor: Actor, env: Partial<B
     team: proposal.sentAt ? stored.team : await liveTeam(db, stored.team),
   };
   const template = await publishedTemplateVersion(db, document.templateVersionId);
-  return { ...base, versionId: version.id, versionNumber: version.number, template, document, pictures: await pictures(db, actor, env, template, document) };
+  // The Your fields of a saved version are its maker's, whoever opens it.
+  const [maker] = version.createdBy && version.createdBy !== actor.userId ? await profileOf(db, version.createdBy) : [];
+  return {
+    ...base, ...(maker && { you: maker }),
+    versionId: version.id, versionNumber: version.number, template, document, pictures: await pictures(db, actor, env, template, document),
+  };
 }
 
-export async function newStructuredProposal(db: Db, actor: Actor, env: Partial<Bindings>, id: string): Promise<StructuredContext> {
+// templateId: the template New from template starts from (a company one or
+// the person's own); the default proposal template when none is given.
+export async function newStructuredProposal(db: Db, actor: Actor, env: Partial<Bindings>, id: string, templateId?: string): Promise<StructuredContext> {
   const { proposal, base } = await context(db, actor, id);
   // AC8: whoever may upload a version at this stage.
   if (!mayUpload(proposal.stage)) throw uploadRefusal(proposal.stage);
-  const template = await defaultPublishedTemplate(db, "proposal");
+  const template = templateId ? await choosablePublishedTemplate(db, actor, templateId) : await defaultPublishedTemplate(db, "proposal");
   const breakdown = template.content.blocks.find((block) => block.kind === "breakdown");
   const document: StructuredDocument = structuredDocumentSchema.parse({
     documentType: "proposal",
@@ -106,6 +119,12 @@ export async function newStructuredProposal(db: Db, actor: Actor, env: Partial<B
     team: await startingTeam(db, proposal.eventId),
   });
   return { ...base, versionId: null, versionNumber: null, template, document, pictures: await pictures(db, actor, env, template, document) };
+}
+
+// What New from template may start from on this proposal.
+export async function structuredTemplateChoices(db: Db, actor: Actor, id: string) {
+  await findVisibleProposal(db, actor, id);
+  return proposalTemplateChoices(db, actor);
 }
 
 async function lastPerGuest(db: Db, proposalId: string): Promise<number | null> {

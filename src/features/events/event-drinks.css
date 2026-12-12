@@ -4,9 +4,9 @@
 .drinks-package > summary > button { margin-left: auto; }
 .drinks-table { width: 100%; border-collapse: collapse; margin-top: 6px; }
 .drinks-table th, .drinks-table td { text-align: left; padding: 4px 6px; vertical-align: middle; }
-.drinks-table tr[data-backup] td:first-child { padding-left: 20px; color: var(--muted-foreground, #555); }
+.drinks-table tr[data-backup] td:first-child { padding-left: 20px; color: var(--drinks-backup-fg); }
 .drinks-qty { width: 6rem; }
-.drinks-warning { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; color: var(--warning-text, #92400e); }
+.drinks-warning { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; color: var(--warning); }
 .drinks-removed-item { display: inline-flex; align-items: center; gap: 2px; margin-right: 8px; }
 .drinks-extras h3 { margin: 12px 0 4px; font-size: 1rem; }
 .drinks-add-extra { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }

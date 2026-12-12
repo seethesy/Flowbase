@@ -217,7 +217,7 @@ export function BeoPage() {
                     loadingLabel={<T id="beo-page.document.loading">Loading BEO…</T>} />
                 : <p className="muted"><T id="event-beo.structured.no-pdf">Not saved as a PDF yet. Open the BEO editor and save it.</T></p>)
               // The printout itself, drawn with Print's code (Art, 2026-12-05).
-              : <div className="document-beo-preview"><BeoPrintDocument view={data} printedAt={formatBusinessDateTime(new Date())} /></div>}
+              : <div className="document-beo-preview theme-light"><BeoPrintDocument view={data} printedAt={formatBusinessDateTime(new Date())} /></div>}
           </DocumentCard>
         </Block>
         <Block id="beo-facts" name="BEO details" h={8}>

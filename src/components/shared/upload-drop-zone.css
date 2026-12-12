@@ -18,17 +18,17 @@
 .upload-drop-zone:hover,
 .upload-drop-zone.is-dragging {
   border-color: var(--primary);
-  background: #f1f6ef;
+  background: var(--pick-hover-bg);
 }
 .upload-drop-zone:focus-within {
-  outline: 2px solid #80ac92;
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 .upload-drop-zone.is-disabled {
   cursor: not-allowed;
   opacity: 0.6;
 }
-.upload-drop-zone__icon { color: var(--primary); }
+.upload-drop-zone__icon { color: var(--primary-text); }
 .upload-drop-zone__prompt { font-size: 13px; font-weight: 500; }
 .upload-drop-zone__hint { color: var(--muted); font-size: 12px; }
 .upload-drop-zone__files {

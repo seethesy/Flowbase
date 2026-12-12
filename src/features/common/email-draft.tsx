@@ -27,7 +27,8 @@ import "./email-draft.css";
 // app. Each draft is noted in the event's communication log.
 // FLOW-809: the same button on an influencer's page offers the Influencers
 // templates, fills the influencer's name and handle, and notes the draft in
-// the influencer's activity.
+// the influencer's activity. The picker lists the person's own templates
+// (My templates) first, then the company's.
 
 export function EmailButton(target: EmailTarget) {
   const { can } = usePermissions();
@@ -67,10 +68,18 @@ function EmailDraftCard({ target, onClose }: { target: EmailTarget; onClose: () 
   const [error, setError] = useState("");
   const logged = useRef(new Set<string>());
   const pickPlaceholder = useCopy("email-draft.pick", "Pick a template");
-  const template = templates.data?.find((one) => one.id === templateId) ?? null;
+  const mineGroup = useCopy("email-draft.group.mine", "My templates");
+  const companyGroup = useCopy("email-draft.group.company", "Company templates");
+  // My templates first, then the company's. Others' personal templates (sent
+  // to the Admin for Settings) aren't drafted from.
+  const offered = [
+    ...(templates.data ?? []).filter((one) => one.group === "mine"),
+    ...(templates.data ?? []).filter((one) => one.group === "company"),
+  ];
+  const template = offered.find((one) => one.id === templateId) ?? null;
 
   const pick = (id: string) => {
-    const chosen = templates.data?.find((one) => one.id === id);
+    const chosen = offered.find((one) => one.id === id);
     setTemplateId(id);
     setNotice("");
     if (chosen && fill.data) setDraft(draftFrom(chosen, fill.data));
@@ -126,10 +135,10 @@ function EmailDraftCard({ target, onClose }: { target: EmailTarget; onClose: () 
           <label className="form-field">
             <span><T id="email-draft.template">Template</T></span>
             <Dropdown aria-label="Template" value={templateId} placeholder={pickPlaceholder}
-              options={templates.data!.map((one) => ({ value: one.id, label: one.name, text: one.name }))}
+              options={offered.map((one) => ({ value: one.id, label: one.name, text: one.name, group: one.group === "mine" ? mineGroup : companyGroup }))}
               onChange={(event) => pick(event.target.value)} />
           </label>
-          {!templates.data!.length && <p className="muted"><T id="email-draft.no-templates">No email templates yet. They're made in Settings › Templates.</T></p>}
+          {!offered.length && <p className="muted"><T id="email-draft.no-templates">No email templates yet. They're made in Settings › Templates.</T></p>}
           {draft && <>
             <label className="form-field">
               <span><T id="email-draft.to">To</T></span>

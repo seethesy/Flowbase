@@ -267,7 +267,7 @@ export const partBlocks: Record<string, PartKind> = {
   ...parts("proposals.editor", "form", ["document"]),
   // FLOW-515: Settings › Templates, the template list and the builder.
   // FLOW-807: and the email templates.
-  ...parts("settings.templates", "form", ["templates", "builder", "email-templates"]),
+  ...parts("settings.templates", "form", ["templates", "builder", "my-proposal-templates", "my-template-builder", "email-templates"]),
   // FLOW-448: one document's page: its file and its earlier versions.
   ...parts("documents.detail", "files", ["preview"]),
   ...parts("documents.detail", "history", ["history"]),
@@ -294,8 +294,8 @@ export const partBlocks: Record<string, PartKind> = {
   ...parts("settings.operations", "history", ["receipts"]),
   ...parts("settings.operations", "controls", ["system-status"]),
   ...parts("settings.sms-outbox", "history", ["sms"]),
-  // FLOW-745/746: the Company and Staff sub-tabs' editors with their own controls.
-  ...parts("settings.notifications", "controls", ["email-settings"]),
+  // FLOW-745/746: the Company and Staff sub-tabs' and My settings' editors with their own controls.
+  ...parts("settings.notifications", "controls", ["email-settings", "google-calendar", "appearance"]),
   ...parts("settings.staff", "controls", ["time-tracking"]),
   ...parts("settings.roles", "controls", ["roles", "areas", "cards"]),
   ...parts("settings.staff-navigation", "controls", ["navigation"]),

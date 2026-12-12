@@ -70,16 +70,16 @@ test("hiding a dashboard card for a role hides it on their dashboard (AC4)", asy
 });
 
 // FLOW-745 AC2 / FLOW-748 AC2: a Sales Manager's Settings is "My settings" with
-// one tab, My notifications; Staff, Connections and the permissions cards are
+// My settings and Templates; Staff, Connections and the permissions cards are
 // not there, even by their address.
-databaseTest("a Sales Manager sees only My notifications and Templates", async ({ page }) => {
+databaseTest("a Sales Manager sees only My settings and Templates", async ({ page }) => {
   await mockBrowserAuth(page, { userId: salesManager.id });
   await page.setViewportSize({ width: 1280, height: 800 });
   for (const path of [rolesTab, "/#/settings?view=connections&tab=usage", "/#/settings/collector"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { name: "My settings", level: 1 })).toBeVisible();
     // FLOW-807: Sales Managers keep the Clients email templates, under Templates.
-    await expect(page.getByRole("tab")).toHaveText(["My notifications", "Templates"]);
+    await expect(page.getByRole("tab")).toHaveText(["My settings", "Templates"]);
     await expect(page.getByRole("heading", { name: "My notifications" })).toBeVisible();
     for (const name of ["Roles", "Areas", "Navigation", "Collector health", "Usage", "Limits"])
       await expect(page.getByRole("heading", { name, exact: true })).toHaveCount(0);

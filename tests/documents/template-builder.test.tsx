@@ -1,0 +1,77 @@
+import { render, screen } from "@testing-library/react";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router-dom";
+import { beforeEach, expect, it, vi } from "vitest";
+import type { Action } from "../../shared/policy";
+import { baseProposalContent, type DocumentTemplate } from "../../shared/document-template";
+
+// Personal proposal templates: a copy of a company template is edited in the
+// same builder, but its style follows the company template, so the builder
+// shows no style controls for it.
+let allowed = new Set<Action>();
+vi.mock("../../src/app/permissions", () => ({
+  usePermissions: () => ({
+    actor: { userId: "81900000-0000-4000-8000-000000000001", role: "salesperson" },
+    can: (action: Action) => allowed.has(action),
+  }),
+  Allowed: ({ action, children }: { action: Action; children: React.ReactNode }) => (allowed.has(action) ? children : null),
+}));
+// The preview's font files aren't needed to draw the builder.
+vi.mock("../../src/features/documents/render/fonts", () => ({ browserFonts: async () => new Uint8Array(), PREVIEW_FAMILY: "Preview", previewFontFaces: "" }));
+const { queryClient } = await import("../../src/app/queryClient");
+const { TemplateBuilder } = await import("../../src/features/settings/tabs/templates");
+
+const companyId = "81900000-0000-4000-8000-0000000000c1";
+const copyId = "81900000-0000-4000-8000-0000000000c2";
+const template = (change: Partial<DocumentTemplate>): DocumentTemplate => ({
+  id: companyId,
+  name: "Base default proposal",
+  documentType: "proposal",
+  isDefault: true,
+  owner: null,
+  styleFrom: null,
+  canEdit: true,
+  draft: baseProposalContent(),
+  unpublished: false,
+  liveVersion: null,
+  versions: [],
+  updatedAt: "2026-12-11T10:00:00.000Z",
+  pictures: {},
+  ...change,
+});
+
+beforeEach(() => queryClient.clear());
+
+function mount(shown: DocumentTemplate) {
+  vi.mocked(fetch).mockImplementation(async (input) => {
+    if (String(input) === `/api/document-templates/${shown.id}`) return Response.json(shown);
+    throw new Error(`Unexpected request ${String(input)}`);
+  });
+  render(
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter>
+        <TemplateBuilder id={shown.id} onChanged={() => {}} onRemoved={() => {}} onPromoted={() => {}} />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+it("hides the style controls for a personal copy and says whose style it follows", async () => {
+  allowed = new Set(["proposals.write"]);
+  mount(template({ id: copyId, name: "Sam's proposal", isDefault: false, owner: { id: "81900000-0000-4000-8000-000000000001", name: "Sam Seller" }, styleFrom: { id: companyId, name: "Base default proposal" } }));
+  expect(await screen.findByText("Style follows Base default proposal")).toBeTruthy();
+  expect(screen.queryByText("Body font")).toBeNull();
+  expect(screen.queryByRole("button", { name: /Make default/ })).toBeNull();
+  // The owner still saves, publishes and deletes it.
+  expect(screen.getByRole("button", { name: "Publish" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: /Delete/ })).toBeTruthy();
+});
+
+it("keeps the style controls on a company template", async () => {
+  allowed = new Set(["settings.manage", "proposals.write"]);
+  mount(template({}));
+  await screen.findByRole("button", { name: "Publish" });
+  expect(screen.queryByText(/Style follows/)).toBeNull();
+  expect(screen.getByText("Body font")).toBeTruthy();
+  expect(screen.getByRole("button", { name: /Make default/ })).toBeTruthy();
+});

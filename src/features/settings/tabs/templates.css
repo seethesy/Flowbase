@@ -35,3 +35,7 @@
 .template-versions ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; font-size: 0.875rem; }
 .template-versions .badge { margin-left: 6px; }
 .template-list-files { font-size: 0.875rem; }
+/* A personal copy's builder: its style follows the company template. */
+.template-style-follows { margin: var(--space-3) 0 0; }
+/* Read-only block settings when the Admin reads someone else's template. */
+.template-settings-fields { border: 0; padding: 0; margin: 0; min-width: 0; }

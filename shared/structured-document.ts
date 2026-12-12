@@ -312,8 +312,15 @@ export const structuredContextSchema = z.object({
   values: z.record(z.string(), z.string()),
   guestCount: z.number().int().nullable(),
   salesperson: z.object({ name: z.string(), title: z.string(), email: z.string(), phone: z.string() }).nullable(),
+  // The signed-in person, who generates the version: the Your fields.
+  you: z.object({ name: z.string(), title: z.string(), email: z.string(), phone: z.string() }).nullable(),
   // Short-lived links by attachment id: the template's logo and watermark and
   // the document's photos.
   pictures: z.record(z.string(), z.string()).default({}),
 });
 export type StructuredContext = z.infer<typeof structuredContextSchema>;
+
+// POST /api/proposals/:id/structured/new: the template to start from (a
+// published company proposal template or the person's own); the default
+// proposal template when left out.
+export const structuredNewSchema = z.object({ templateId: id.optional() });

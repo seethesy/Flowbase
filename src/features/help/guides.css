@@ -9,8 +9,8 @@
 }
 .guide-draft {
   margin-left: 6px;
-  background: #ede9fe;
-  color: #4338ca;
+  background: var(--guide-badge-bg);
+  color: var(--guide-badge-fg);
 }
 .guide-actions {
   display: flex;
@@ -39,7 +39,7 @@
   height: 28px;
   border-radius: 50%;
   background: var(--primary);
-  color: #fff;
+  color: var(--on-fill);
   font-weight: 600;
   font-size: 13px;
 }
@@ -165,9 +165,9 @@
 .guide-ring {
   position: fixed;
   z-index: var(--z-popover);
-  border: 3px solid #f59e0b;
+  border: 3px solid var(--guide-highlight);
   border-radius: 12px;
-  box-shadow: 0 0 0 4px rgb(245 158 11 / 0.25);
+  box-shadow: 0 0 0 4px var(--guide-highlight-ring);
   pointer-events: none;
 }
 .guide-card {
@@ -181,7 +181,7 @@
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
-  box-shadow: 0 12px 32px rgb(32 44 39 / 0.18);
+  box-shadow: 0 12px 32px var(--guide-card-shadow);
 }
 .guide-card--center {
   top: 50%;
@@ -204,8 +204,8 @@
 .guide-card-count {
   padding: 2px 6px;
   border-radius: 4px;
-  background: #ede9fe;
-  color: #4338ca;
+  background: var(--guide-badge-bg);
+  color: var(--guide-badge-fg);
   font-size: 12px;
   font-weight: 600;
 }
@@ -243,7 +243,7 @@
 /* Pick on page: every keyed element is outlined; the hovered one is ringed
    and named. */
 body.guide-picking [data-guide] {
-  outline: 2px dashed #f59e0b;
+  outline: 2px dashed var(--guide-highlight);
   outline-offset: 3px;
   cursor: crosshair;
 }
@@ -256,8 +256,8 @@ body.guide-picking [data-guide] {
   left: -3px;
   padding: 2px 8px;
   border-radius: 6px;
-  background: #f59e0b;
-  color: #1f1300;
+  background: var(--guide-highlight);
+  color: var(--guide-highlight-text);
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
@@ -275,8 +275,8 @@ body.guide-picking [data-guide] {
   padding: 10px 14px;
   border-radius: var(--radius);
   background: var(--sidebar);
-  color: #fff;
-  box-shadow: 0 12px 32px rgb(32 44 39 / 0.25);
+  color: var(--on-fill);
+  box-shadow: 0 12px 32px var(--guide-card-shadow-strong);
 }
 
 @media (max-width: 640px) {

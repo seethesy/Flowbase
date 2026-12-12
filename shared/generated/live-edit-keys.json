@@ -320,6 +320,7 @@
       "role"
     ],
     "calendar.calendar-page.saved-views": [],
+    "calendar.calendar-page.schedule": [],
     "calendar.calendar-page.show-layers.one": [
       "count"
     ],
@@ -328,10 +329,16 @@
     ],
     "calendar.calendar-page.today": [],
     "calendar.calendar-page.week": [],
-    "calendar.google.connect": [],
-    "calendar.google.disconnect": [],
+    "calendar.day-panel.all-day": [],
+    "calendar.day-panel.empty": [],
+    "calendar.day-panel.google": [],
+    "calendar.day-panel.until": [
+      "time"
+    ],
     "calendar.google.my-google-calendar": [],
-    "calendar.google.reconnect": [],
+    "calendar.google.needs-reconnecting": [],
+    "calendar.google.reconnect-in-my-settings": [],
+    "calendar.schedule.empty": [],
     "calendar.week-card.count.one": [
       "count"
     ],
@@ -694,6 +701,8 @@
     "email-draft.description": [],
     "email-draft.description-influencer": [],
     "email-draft.gmail": [],
+    "email-draft.group.company": [],
+    "email-draft.group.mine": [],
     "email-draft.missing": [
       "count"
     ],
@@ -721,10 +730,16 @@
     "email-templates.delete.confirm": [],
     "email-templates.delete.title": [],
     "email-templates.edit": [],
+    "email-templates.group.company": [],
+    "email-templates.group.mine": [],
+    "email-templates.group.others": [],
     "email-templates.hint": [
       "client_first_name"
     ],
     "email-templates.insert-field": [],
+    "email-templates.make-company": [],
+    "email-templates.make-copy": [],
+    "email-templates.mine.none": [],
     "email-templates.new": [],
     "email-templates.no-subject": [],
     "email-templates.none": [],
@@ -4041,6 +4056,11 @@
     "settings-fields.table.column.available": [],
     "settings-fields.table.column.field": [],
     "settings-fields.table.required": [],
+    "settings.appearance.dark": [],
+    "settings.appearance.hint": [],
+    "settings.appearance.light": [],
+    "settings.appearance.system": [],
+    "settings.appearance.title": [],
     "settings.company-settings.address": [],
     "settings.company-settings.company-email": [],
     "settings.company-settings.company-name": [],
@@ -4217,6 +4237,17 @@
     "settings.event-cards.title": [],
     "settings.events.title": [],
     "settings.fields-grid.reset": [],
+    "settings.google-calendar.connect": [],
+    "settings.google-calendar.connected": [],
+    "settings.google-calendar.disconnect": [],
+    "settings.google-calendar.last-synced": [],
+    "settings.google-calendar.needs-reconnect": [],
+    "settings.google-calendar.not-connected": [],
+    "settings.google-calendar.reconnect": [],
+    "settings.google-calendar.result-cancelled": [],
+    "settings.google-calendar.result-connected": [],
+    "settings.google-calendar.result-failed": [],
+    "settings.google-calendar.title": [],
     "settings.history.title": [],
     "settings.imports.title": [],
     "settings.inventory.title": [],
@@ -4863,6 +4894,11 @@
     ],
     "structured-editor.photos.upload": [],
     "structured-editor.photos.uploading": [],
+    "structured-editor.pick-template.cancel": [],
+    "structured-editor.pick-template.company": [],
+    "structured-editor.pick-template.default": [],
+    "structured-editor.pick-template.mine": [],
+    "structured-editor.pick-template.title": [],
     "structured-editor.preview.back": [],
     "structured-editor.preview.note": [],
     "structured-editor.priced.locked": [],
@@ -5076,25 +5112,41 @@
     "tasks.task-detail.write-a-comment.placeholder": [],
     "templates.blocks.hint": [],
     "templates.blocks.title": [],
+    "templates.builder.delete": [],
+    "templates.builder.delete.body": [],
+    "templates.builder.delete.confirm": [],
+    "templates.builder.delete.title": [],
     "templates.builder.draft": [],
     "templates.builder.is-default": [],
     "templates.builder.live": [
       "number"
     ],
+    "templates.builder.make-company": [],
     "templates.builder.make-default": [],
     "templates.builder.none": [],
     "templates.builder.not-live": [],
+    "templates.builder.owner": [
+      "owner"
+    ],
     "templates.builder.preview": [],
     "templates.builder.publish": [],
     "templates.builder.save": [],
+    "templates.copy.cancel": [],
+    "templates.copy.create": [],
+    "templates.copy.name.placeholder": [],
+    "templates.copy.open": [],
     "templates.list.default": [],
     "templates.list.draft": [],
     "templates.list.files-link": [],
     "templates.list.live": [
       "number"
     ],
+    "templates.list.personal": [],
     "templates.list.title": [],
     "templates.list.unpublished": [],
+    "templates.mine.hint": [],
+    "templates.mine.none": [],
+    "templates.mine.title": [],
     "templates.new.cancel": [],
     "templates.new.create": [],
     "templates.new.name.placeholder": [],
@@ -5121,6 +5173,9 @@
     "templates.style.accent": [],
     "templates.style.body-font": [],
     "templates.style.category": [],
+    "templates.style.follows": [
+      "name"
+    ],
     "templates.style.heading-font": [],
     "templates.style.highlight": [],
     "templates.style.logo": [],
@@ -6206,7 +6261,9 @@
     },
     "settings.notifications": {
       "blocks": [
-        "email-settings"
+        "appearance",
+        "email-settings",
+        "google-calendar"
       ],
       "fieldCards": []
     },
@@ -6255,6 +6312,8 @@
       "blocks": [
         "builder",
         "email-templates",
+        "my-proposal-templates",
+        "my-template-builder",
         "templates"
       ],
       "fieldCards": []

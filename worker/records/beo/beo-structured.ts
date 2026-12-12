@@ -24,7 +24,7 @@ import { ApiError, forbidden, notFound } from "../../hono";
 import { can } from "../../policy";
 import { defaultPublishedTemplate, publishedTemplateVersion } from "../settings/document-templates";
 import { draftValuesFor } from "../sales/proposal-drafts";
-import { liveDrinks, rentalsFromLinked } from "../sales/proposal-structured";
+import { liveDrinks, profileOf, rentalsFromLinked } from "../sales/proposal-structured";
 import { findVisibleEvent, lockVisibleEvent } from "../events/events";
 import { getTimeline } from "../events/event-timeline";
 import type { EventTimeline } from "../../../shared/event-timeline";
@@ -189,6 +189,7 @@ export async function getStructuredBeo(db: Db, actor: Actor, env: Partial<Bindin
       values,
       guestCount: event?.guestCount ?? null,
       salesperson: null,
+      you: (await profileOf(db, actor.userId))[0] ?? null,
       pictures: await pictureUrls(db, actor, env, [
         ...[template.content.style.logo, template.content.style.watermark].flatMap((one) => (one ? [one.attachmentId] : [])),
         ...document.photos.map((photo) => photo.attachmentId),

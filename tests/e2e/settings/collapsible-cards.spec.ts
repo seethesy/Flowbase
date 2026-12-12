@@ -11,7 +11,7 @@ test("every Settings card folds to its title bar and back, by mouse and keyboard
   for (const [path, titles] of [
     // FLOW-745/746: Company and Staff cards are on sub-tabs.
     ["/settings", ["Company profile"]],
-    ["/settings?view=company&tab=notifications", ["My notifications"]],
+    ["/settings?view=notifications", ["My notifications"]],
     ["/settings?view=company&tab=defaults", ["Defaults"]],
     ["/settings?view=company&tab=sms", ["SMS settings"]],
     ["/settings?view=staff", ["Invite a user", "Staff access", "Time tracking"]],

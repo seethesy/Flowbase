@@ -12,6 +12,7 @@ import {
   socialLeadListSchema,
 } from "../../shared/influencers";
 import { responseSchema } from "../e2e/response-contracts";
+import { appearanceSchema } from "../../shared/appearance";
 import { juniper } from "../e2e/fixtures";
 import { productionListSchema, productionOverviewSchema } from "../../shared/production";
 import { readinessCheckSchema } from "../../shared/readiness";
@@ -113,8 +114,15 @@ it("maps the email template responses to their shared contracts (FLOW-807)", asy
   expect(responseSchema("/api/email-templates", "GET", 200)).toEqual(emailTemplateSchema.array());
   expect(responseSchema("/api/email-templates", "POST", 201)).toBe(emailTemplateSchema);
   expect(responseSchema(`/api/email-templates/${templateId}`, "PUT", 200)).toBe(emailTemplateSchema);
+  expect(responseSchema(`/api/email-templates/${templateId}/promote`, "POST", 201)).toBe(emailTemplateSchema);
   expect(responseSchema("/api/email-templates/fill", "GET", 200)).toBe(emailFillSchema);
   // FLOW-809: an event's draft answers the communication, an influencer's the activity entry.
   const used = responseSchema(`/api/email-templates/${templateId}/used`, "POST", 201) as z.ZodUnion<[z.ZodTypeAny, z.ZodTypeAny]>;
   expect(used.options).toContain(communicationSchema);
+});
+
+// FLOW-816: My settings › Appearance.
+it("maps the Appearance setting to its shared contract", () => {
+  expect(responseSchema("/api/auth/appearance", "GET", 200)).toBe(appearanceSchema);
+  expect(responseSchema("/api/auth/appearance", "PUT", 200)).toBe(appearanceSchema);
 });
