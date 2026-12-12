@@ -75,8 +75,8 @@ export function SettingsPage() {
         const next = views.find((entry) => entry.name === name) ?? views[0];
         setParams(next === views[0] ? {} : { view: next.view });
       }} />
-    <PageHeader pageKey={`settings.${current.view}`} title={manage ? titles[current.view] : titles[MY_SETTINGS_VIEW]}
-      subtitle={current.view !== MY_SETTINGS_VIEW
+    <PageHeader pageKey={`settings.${current.view}`} title={titles[current.view]}
+      subtitle={manage && current.view !== MY_SETTINGS_VIEW
         ? <T id="settings.settings-page.how-flowbase-works-for-the">How Flowbase works for the business. Changes apply without a deploy.</T>
         : <T id="settings.settings-page.how-flowbase-works-for-you">How Flowbase works for you.</T>} />
     <div id="record-panel" role="tabpanel" aria-label={current.name}>{current.page}</div>

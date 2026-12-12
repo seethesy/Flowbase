@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Block, PageGrid } from "../../../app/live-edit/page-grid";
 import { Button, ErrorText, Section } from "../../../components/shared";
@@ -46,8 +46,16 @@ const connectResults: Record<GoogleConnectResult, ReactNode> = {
 // hiding the "My Google Calendar" layer stays on the calendar.
 function GoogleCalendarCard() {
   const status = useGoogleCalendarStatus();
-  const [params] = useSearchParams();
-  const result = params.get("google") as GoogleConnectResult | null;
+  const [params, setParams] = useSearchParams();
+  // The OAuth callback's result shows once: it leaves the address so a reload
+  // or Back doesn't show it again.
+  const [result] = useState(() => params.get("google") as GoogleConnectResult | null);
+  useEffect(() => {
+    if (!params.has("google")) return;
+    const next = new URLSearchParams(params);
+    next.delete("google");
+    setParams(next, { replace: true });
+  }, [params, setParams]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const data = status.data;
