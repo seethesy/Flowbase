@@ -167,6 +167,10 @@
 }
 /* Google Calendar needs reconnecting: one line under the filter bar. */
 .calendar-google-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
   margin: 0 0 var(--space-2);
   color: var(--warning);
 }
