@@ -237,8 +237,9 @@ describe("the influencer Email button (FLOW-809)", () => {
     expect(note).toMatchObject({ kind: "email", summary: "Email drafted from Invitation to an event", actorName: "Synthetic Marketer" });
     const activity = await partTimer.send<InfluencerActivity[]>("GET", `/api/influencers/${influencer.id}/activity`);
     expect(activity.map((entry) => entry.summary)).toEqual(["Email drafted from Invitation to an event"]);
-    // Only Influencers templates are drafted from an influencer.
-    expect((await marketer.call("POST", `/api/email-templates/${clientsTemplate.id}/used`, { influencerId: influencer.id })).status).toBe(400);
+    // Only Influencers templates are drafted from an influencer; a Clients
+    // template is not even visible to someone without clients.read.
+    expect((await marketer.call("POST", `/api/email-templates/${clientsTemplate.id}/used`, { influencerId: influencer.id })).status).toBe(404);
     expect((await marketer.call("GET", "/api/email-templates/fill?influencerId=not-an-id")).status).toBe(400);
   });
 });
