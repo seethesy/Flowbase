@@ -45,6 +45,8 @@ const fieldLabels: Record<string, string> = {
   internalNotes: "Internal notes",
   // FLOW-678: rich text, so History only says that it changed.
   eventNotes: "Notes",
+  // FLOW-813: the Notes card's Restore, with the time of the version.
+  notesRestoredFrom: "Notes restored from",
   // FLOW-681: a document made from the Documents menu.
   proposal: "Proposal",
   beo: "BEO",
@@ -69,6 +71,7 @@ const actionLabels: Record<HistoryEntry["action"], string> = {
 // which means nothing on screen, so those only say that they changed.
 function shown(field: string, value: unknown): ReactNode {
   if (value === null || value === undefined || value === "") return "—";
+  if (field === "notesRestoredFrom" && typeof value === "string") return formatBusinessDateTime(value);
   if (field === "status" && typeof value === "string") {
     const label = eventStatusDetailLabels[value as EventStatus];
     return label ? <LabelT id="labels.pipeline-status" value={value}>{label}</LabelT> : value;
@@ -196,7 +199,9 @@ export function EventHistorySection({
                         {fieldLabels[field] ? <LabelT id="event-activity.field" value={field}>{fieldLabels[field]}</LabelT> : field}
                         {onlyChanged(field)
                           ? <T id="event-activity.event-history-section.changed">{" changed"}</T>
-                          : <>: {shown(field, change.before)} → {shown(field, change.after)}</>}
+                          : field === "notesRestoredFrom"
+                            ? <>: {shown(field, change.after)}</>
+                            : <>: {shown(field, change.before)} → {shown(field, change.after)}</>}
                       </li>
                     ))}
                   </ul>

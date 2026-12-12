@@ -50,6 +50,8 @@ import {
   utcToBusinessTime,
 } from "../../../shared/time";
 import { listHistoryPage, writeAudit } from "../../audit/log";
+import { listVersions, readVersion, type VersionSource } from "../../audit/versions";
+import type { VersionContent, VersionEntry, VersionRestore } from "../../../shared/version-history";
 import type { Db, DbLike } from "../../db/client";
 import { markPlanningStale } from "./planning-stale";
 import {
@@ -343,6 +345,41 @@ export async function eventSnapshot(db: DbLike, id: string) {
 export async function eventHistory(db: DbLike, actor: Actor, id: string, page: PageRequest = {}) {
   await findVisibleEvent(db, actor, id);
   return listHistoryPage(db, "event", id, (changes) => changes, page);
+}
+
+// The Notes card's History (FLOW-813): only the event's audit rows that
+// changed its notes, grouped into sittings like a notes doc's (FLOW-812).
+const notesSource = (id: string): VersionSource => ({ entityType: "event", entityId: id, field: "eventNotes", fieldOnly: true, restoredKey: "notesRestoredFrom" });
+
+export async function eventNotesHistory(db: DbLike, actor: Actor, id: string, cursor?: string): Promise<Page<VersionEntry>> {
+  await findVisibleEvent(db, actor, id);
+  return listVersions(db, notesSource(id), cursor);
+}
+
+export async function eventNotesVersion(db: DbLike, actor: Actor, id: string, versionId: string): Promise<VersionContent> {
+  await findVisibleEvent(db, actor, id);
+  return readVersion(db, notesSource(id), versionId);
+}
+
+// Restore puts an earlier version of the notes back as an edit of the event
+// (the route needs Events write, like the event's own Save): version-checked,
+// audited and announced like any other change, so it shows in the event's
+// History too, as "Notes restored from <time>".
+export async function restoreEventNotes(db: Db, actor: Actor, id: string, versionId: string, input: VersionRestore): Promise<FlowEvent> {
+  await db.transaction(async (tx) => {
+    const current = await lockVisibleEvent(tx, actor, id);
+    requireVersion(current.updatedAt, input.updatedAt, "event");
+    const version = await readVersion(tx, notesSource(id), versionId);
+    const before = await eventSnapshot(tx, id);
+    await tx.update(events).set({ eventNotes: version.content as EventRow["eventNotes"], updatedBy: actor.userId }).where(eq(events.id, id));
+    // `notesRestoredFrom` marks the edit as a restore in both histories.
+    await writeAudit(tx, actor, {
+      entityType: "event", entityId: id, action: "update",
+      before: { ...before, notesRestoredFrom: null }, after: { ...(await eventSnapshot(tx, id)), notesRestoredFrom: version.at },
+    });
+    await emitDomainEvent(tx, { name: "event.updated", entityId: id });
+  });
+  return getEvent(db, actor, id);
 }
 
 // Hub sections whose module exists (FLOW-57), in display order. Each module ticket

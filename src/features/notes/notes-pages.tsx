@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Pin, PinOff, Undo2, X } from "lucide-react";
 import type { NoteDocSummary } from "../../../shared/notes";
@@ -9,7 +9,8 @@ import { useResource } from "../../app/useResource";
 import { queryClient } from "../../app/queryClient";
 import { Button, EmptyState, ErrorText, LoadingSkeleton, PageHeader, Section } from "../../components/shared";
 import { notesApi } from "../../services/notes";
-import { NoteBody, PinnedNotesCard } from "./note-doc";
+import { NoteBody, noteHistorySource, PinnedNotesCard } from "./note-doc";
+import { VersionHistoryButton, VersionHistoryList } from "./version-history";
 import { RecordPageLayout } from "../../app/live-edit/record-page";
 
 // Notes (FLOW-355/356): the Notes tab on Staffing, Marketing and Documents
@@ -72,8 +73,12 @@ function NoteRow({ note, onDeleted }: { note: NoteDocSummary; onDeleted: (note: 
           <T id="notes.list.edited" values={{ name: note.updatedBy ?? "—", when: formatBusinessDateTime(note.updatedAt) }}>{"Last edited by {name}, {when}"}</T>
         </small>
       </div>
-      {note.canEdit && renaming === null && (
+      {renaming === null && (
         <div className="notes-list__actions">
+          {/* FLOW-812: everyone who reads a note sees its History. */}
+          <VersionHistoryButton title={note.title} canRestore={note.canEdit}
+            source={noteHistorySource(note.id, () => note, () => undefined, () => void refreshNotes())} />
+          {note.canEdit && <>
           <Button variant="ghost" onClick={() => setRenaming(note.title)}><T id="notes.list.rename">Rename</T></Button>
           {note.pinned ? (
             <Button variant="ghost" onClick={() => void act(() => notesApi.unpin(note.id))}>
@@ -87,6 +92,7 @@ function NoteRow({ note, onDeleted }: { note: NoteDocSummary; onDeleted: (note: 
           <Button variant="destructive-outline" onClick={() => void act(async () => { await notesApi.archive(note.id); onDeleted(note); })}>
             <T id="notes.list.delete">Delete</T>
           </Button>
+          </>}
         </div>
       )}
       <ErrorText message={error} />
@@ -180,6 +186,11 @@ export function NoteDocPage() {
   const { id = "" } = useParams();
   const note = useResource(["notes", "doc", id], () => notesApi.get(id));
   const doc = note.data;
+  // FLOW-812: a restore from the History card puts the note back to that
+  // version: the editor starts again from it.
+  const [restored, setRestored] = useState(0);
+  const latest = useRef(doc);
+  latest.current = doc;
   return (
     <>
       <PageHeader pageKey="notes.doc" eyebrow={<T id="notes.doc.eyebrow">Notes</T>} title={doc?.title ?? <T id="notes.doc.loading">Note</T>}
@@ -190,7 +201,7 @@ export function NoteDocPage() {
           <section className="panel note-doc-page">
             <ErrorText message={note.error} />
             {!doc && !note.error && <LoadingSkeleton />}
-            {doc && <NoteBody doc={doc} onSaved={note.replace} />}
+            {doc && <NoteBody key={restored} doc={doc} onSaved={note.replace} history={false} />}
           </section>
         </Block>
         <Block id="linked-records" name="Linked records" h={6}>
@@ -202,9 +213,15 @@ export function NoteDocPage() {
             </ul>}
           </Section>
         </Block>
-        <Block id="history" name="History" h={6}>
+        <Block id="history" name="History" h={12}>
           <Section title={<T id="notes.doc.history">History</T>}>
             {doc && <p><T id="notes.list.edited" values={{ name: doc.updatedBy ?? "—", when: formatBusinessDateTime(doc.updatedAt) }}>{"Last edited by {name}, {when}"}</T></p>}
+            {/* FLOW-812: every saved version, grouped by person and sitting. */}
+            {doc && <VersionHistoryList canRestore={doc.canEdit}
+              source={noteHistorySource(doc.id, () => latest.current ?? doc, (saved) => {
+                note.replace(saved);
+                setRestored((count) => count + 1);
+              }, () => void note.refresh().then(() => setRestored((count) => count + 1)))} />}
           </Section>
         </Block>
       </PageGrid>

@@ -25,6 +25,7 @@ import {
 } from "../../shared/core-records";
 import { eventDocLinkSchema, eventDocsSchema, eventHubSchema, type CreatableEventDocType } from "../../shared/event-hub";
 import { historyEntrySchema } from "../../shared/audit";
+import { versionContentSchema, versionEntrySchema, type VersionRestore } from "../../shared/version-history";
 import { calendarSchema, calendarViewsSchema, type CalendarFilter } from "../../shared/calendar";
 import type { Role } from "../../shared/access";
 import {
@@ -274,6 +275,13 @@ export const eventsApi = {
       historyEntrySchema,
       `${at("events", id, "history")}${query({ cursor })}`,
     ),
+  // The Notes card's History (FLOW-813): versions of the notes, newest first.
+  notesHistory: (id: string, cursor?: string) =>
+    requestPage(versionEntrySchema, `${at("events", id, "notes-history")}${query({ cursor })}`),
+  notesVersion: (id: string, versionId: string) =>
+    request(versionContentSchema, `${at("events", id, "notes-versions")}/${versionId}`),
+  restoreNotes: (id: string, versionId: string, input: VersionRestore) =>
+    request(eventSchema, `${at("events", id, "notes-versions")}/${versionId}/restore`, "POST", input),
 };
 
 // Basic calendar (FLOW-63): events and the caller's task due dates between two

@@ -9,6 +9,7 @@ import type { RunWithDb } from "../../../worker/hono";
 import type { Actor, Role } from "../../../shared/access";
 import { emptyLayout, type LayoutDoc, type LayoutDocV6 } from "../../../shared/layout";
 import { noteFromText, type NoteDoc, type NoteDocSummary } from "../../../shared/notes";
+import type { VersionContent, VersionEntry } from "../../../shared/version-history";
 
 // Notes docs (FLOW-355/356) through the real API and database: per-note edit
 // roles enforced on every write, static notes converted on read, the stale-save
@@ -35,7 +36,7 @@ const as = (userId: string, role: Role) => {
     expect(response.status, await response.clone().text()).toBe(status);
     return (await response.json()) as T;
   };
-  return { call, send };
+  return { id: userId, call, send };
 };
 const admin = as("c3550000-0000-4000-8000-000000000001", "admin");
 const marketer = as("c3550000-0000-4000-8000-000000000002", "marketing");
@@ -138,5 +139,88 @@ describe("notes docs (FLOW-355/356)", () => {
     expect(await staff.send("GET", "/api/notes/pinned")).toBeNull();
     await admin.send("POST", `/api/notes/${alpha.id}/restore`);
     expect((await staff.send<NoteDocSummary[]>("GET", "/api/notes")).map((note) => note.title)).toEqual(["Alpha", "Beta"]);
+  });
+});
+
+// Note History (FLOW-812): saved versions grouped into sittings, read from the
+// audit rows every save already writes; View and Restore.
+describe("note history (FLOW-812)", () => {
+  const history = (who: ReturnType<typeof as>, id: string, cursor?: string) =>
+    who.send<VersionEntry[]>("GET", `/api/notes/${id}/history${cursor ? `?cursor=${cursor}` : ""}`);
+  const text = (content: unknown) => JSON.stringify(content);
+
+  it("groups one person's autosaves into one entry and another person's into the next (AC1, AC2)", async () => {
+    let doc = await admin.send<NoteDoc>("POST", "/api/notes", { title: "Weekly" }, 201);
+    for (const value of ["One", "One two", "One two three"])
+      doc = await manager.send<NoteDoc>("PUT", `/api/notes/${doc.id}`, { content: body(value), updatedAt: doc.updatedAt });
+    doc = await technical.send<NoteDoc>("PUT", `/api/notes/${doc.id}`, { content: body("Four"), updatedAt: doc.updatedAt });
+    const entries = await history(staff, doc.id);
+    expect(entries.map((entry) => [entry.kind, entry.actorId, entry.saves])).toEqual([
+      ["edit", technical.id, 1],
+      ["edit", manager.id, 3],
+      ["create", admin.id, 1],
+    ]);
+    // A sitting's version is its final text.
+    const version = await staff.send<VersionContent>("GET", `/api/notes/${doc.id}/versions/${entries[1].id}`);
+    expect(text(version.content)).toContain("One two three");
+    // A rename is its own line, with no version.
+    await admin.send("PATCH", `/api/notes/${doc.id}`, { title: "Weekly plan" });
+    const [renamed] = await history(staff, doc.id);
+    expect(renamed).toMatchObject({ kind: "rename", title: "Weekly plan", hasVersion: false });
+    expect((await staff.call("GET", `/api/notes/${doc.id}/versions/${renamed.id}`)).status).toBe(404);
+  });
+
+  it("restores an older version as a new save, which can itself be undone (AC3)", async () => {
+    let doc = await admin.send<NoteDoc>("POST", "/api/notes", { title: "Bar" }, 201);
+    doc = await manager.send<NoteDoc>("PUT", `/api/notes/${doc.id}`, { content: body("Old rules"), updatedAt: doc.updatedAt });
+    doc = await technical.send<NoteDoc>("PUT", `/api/notes/${doc.id}`, { content: body("New rules"), updatedAt: doc.updatedAt });
+    const [newer, older] = await history(staff, doc.id);
+    const restored = await manager.send<NoteDoc>("POST", `/api/notes/${doc.id}/versions/${older.id}/restore`, { updatedAt: doc.updatedAt });
+    expect(text(restored.content)).toContain("Old rules");
+    const [entry] = await history(staff, doc.id);
+    expect(entry).toMatchObject({ kind: "restore", actorId: manager.id, restoredFrom: older.to, hasVersion: true });
+    // Restoring the newer entry brings its text back.
+    const back = await manager.send<NoteDoc>("POST", `/api/notes/${doc.id}/versions/${newer.id}/restore`, { updatedAt: restored.updatedAt });
+    expect(text(back.content)).toContain("New rules");
+    // A restore from an older version follows the stale-save rule.
+    const stale = await technical.call("POST", `/api/notes/${doc.id}/versions/${older.id}/restore`, { updatedAt: restored.updatedAt });
+    expect(stale.status).toBe(409);
+    expect(((await stale.json()) as { error: { code: string } }).error.code).toBe("STALE");
+    const forced = await technical.send<NoteDoc>("POST", `/api/notes/${doc.id}/versions/${older.id}/restore`, { updatedAt: restored.updatedAt, force: true });
+    expect(text(forced.content)).toContain("Old rules");
+  });
+
+  it("shows History and View to a reader but refuses their Restore (AC4)", async () => {
+    let doc = await admin.send<NoteDoc>("POST", "/api/notes", { title: "Kitchen" }, 201);
+    doc = await admin.send<NoteDoc>("PUT", `/api/notes/${doc.id}`, { content: body("Clean as you go"), updatedAt: doc.updatedAt });
+    const [entry] = await history(staff, doc.id);
+    expect((await staff.send<VersionContent>("GET", `/api/notes/${doc.id}/versions/${entry.id}`)).id).toBe(entry.id);
+    expect((await staff.call("POST", `/api/notes/${doc.id}/versions/${entry.id}/restore`, { updatedAt: doc.updatedAt })).status).toBe(403);
+    // A version of another note is not this note's.
+    const other = await admin.send<NoteDoc>("POST", "/api/notes", { title: "Other" }, 201);
+    expect((await admin.call("GET", `/api/notes/${other.id}/versions/${entry.id}`)).status).toBe(404);
+  });
+
+  it("reads versions saved before History existed, 20 entries a page (AC5)", async () => {
+    const doc = await admin.send<NoteDoc>("POST", "/api/notes", { title: "Archive" }, 201);
+    // 25 saves an hour apart, as the audit log already holds them.
+    const start = Date.parse("2026-11-01T14:00:00.000Z");
+    await db.insert(schema.auditLog).values(Array.from({ length: 25 }, (_, index) => ({
+      entityType: "notes_doc", entityId: doc.id, action: "update" as const,
+      changes: { content: { before: body(`Text ${index}`), after: body(`Text ${index + 1}`) } },
+      createdBy: manager.id, createdAt: new Date(start + index * 60 * 60_000),
+    })));
+    const response = await staff.call("GET", `/api/notes/${doc.id}/history`);
+    const first = (await response.json()) as VersionEntry[];
+    expect(first).toHaveLength(20);
+    expect(response.headers.get("X-Has-More")).toBe("true");
+    // The newest is the create (now); then the November saves, newest first.
+    expect(first[0].kind).toBe("create");
+    expect(text((await staff.send<VersionContent>("GET", `/api/notes/${doc.id}/versions/${first[1].id}`)).content)).toContain("Text 25");
+    const rest = await history(staff, doc.id, response.headers.get("X-Next-Cursor")!);
+    expect(rest).toHaveLength(6);
+    expect(new Set([...first, ...rest].map((entry) => entry.id)).size).toBe(26);
+    expect(rest.at(-1)!.from).toBe(new Date(start).toISOString());
+    expect((await staff.call("GET", `/api/notes/${doc.id}/history?cursor=not-a-cursor`)).status).toBe(400);
   });
 });

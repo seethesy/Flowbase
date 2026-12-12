@@ -53,6 +53,7 @@ import { askStatusReason, InternalTag, statusOptionsFor } from "./internal-event
 import { RecordWarnings } from "./record-warnings";
 import { leadsApi } from "../../services/leads";
 import { EventNotesBody } from "./event-notes";
+import { VersionHistoryButton, type VersionHistorySource } from "../notes/version-history";
 import { QuickClient } from "./quick-client";
 import { confirmArchive, confirmClientEvent, confirmInternalSwitch } from "./record-confirm";
 import { usePermissions } from "../../app/permissions";
@@ -518,6 +519,15 @@ export function EventDetail() {
       ))}
     </div>
   );
+  const notesHistory: VersionHistorySource = {
+    what: "event",
+    queryKey: ["event-notes-history", e.id],
+    load: (cursor) => eventsApi.notesHistory(e.id, cursor),
+    loadVersion: (versionId) => eventsApi.notesVersion(e.id, versionId),
+    restore: async (entry) => setEvent(await eventsApi.restoreNotes(e.id, entry.id, { updatedAt: e.updatedAt })),
+    stale: "reload",
+    onReload: hub.reload,
+  };
   // FLOW-429: the hub's Details section is three cards, each its own block
   // (moved, resized, styled and folded on its own): Event details, Notes and
   // the Communication log. Never combine cards into one block.
@@ -536,7 +546,15 @@ export function EventDetail() {
           </FieldCard></RecordEditing>
     ) },
     { id: "event-notes", name: "Notes", h: 2, open: true, render: () => (
-          <Section title={<T id="events.event-detail.notes">Notes</T>}>
+          <Section title={<T id="events.event-detail.notes">Notes</T>} action={
+            // FLOW-813: earlier versions of the notes. Restore saves one as an
+            // edit of the event, for whoever may edit it, outside Edit (whose
+            // Save would otherwise meet a newer version).
+            <LayoutItem id="events.event-detail.notes-history" name="Notes history">
+              <VersionHistoryButton source={notesHistory} canRestore={canEdit && !editing}
+                title={<T id="events.event-detail.notes-history-title">Event notes</T>} />
+            </LayoutItem>
+          }>
             {/* FLOW-531: the notes are one part of the card, restyled or moved as one. */}
             <LayoutItem id="events.event-detail.notes-body" name="Notes body"><div className="event-notes-body">
             {/* FLOW-678: one rich-text block, no built-in headings. */}
