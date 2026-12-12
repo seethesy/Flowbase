@@ -4,7 +4,6 @@ import { databaseTest as test, expect, mockBrowserAuth } from "../auth-fixture";
 import { fallGala, juniper } from "../fixtures";
 import { browserDb, seedRecords } from "../database";
 import { choose } from "../dropdown";
-import { startEditing } from "../live-edit";
 import { expectNoCrowding } from "../no-crowding";
 import { seedUsers } from "../../../worker/db/seed";
 import { documentTemplates, documentTemplateVersions, proposals, proposalVersions } from "../../../worker/db/schema";
@@ -42,11 +41,11 @@ test("AC1: a salesperson copies the default proposal template, publishes it and 
   await expect(page.getByText("Body font")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Make default" })).toHaveCount(0);
   await page.getByRole("button", { name: "Remove Photos" }).click();
-  await page.getByRole("button", { name: "Publish" }).click();
+  await page.getByRole("button", { name: "Publish", exact: true }).click();
   await expect(page.getByText("Live version 1")).toBeVisible();
 
-  // 1280×800 with the editor open: the builder's head and the list don't crowd.
-  await startEditing(page);
+  // 1280×800: the builder's head and the list don't crowd (Edit page is the
+  // Admin's, so a salesperson has no editor to open here).
   await expect(page.getByRole("textbox", { name: "Template name" })).toHaveValue("Sam's proposal");
   await expectNoCrowding(page.locator(".template-builder-head"));
   await expectNoCrowding(mine);

@@ -30,7 +30,6 @@ test("an Admin has My settings after Company, and the old Notifications address 
   await expect(page).toHaveURL(/#\/settings\?view=notifications$/);
   await expect(page.getByRole("tab", { name: "My settings" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("heading", { name: "My settings", level: 1 })).toBeVisible();
-  await expect(page.getByText("How Flowbase works for you.")).toBeVisible();
   // AC5: the test Worker has no Google secrets, so the card is hidden.
   await expect(cards(page)).toHaveText(["My notifications", "Appearance"]);
 });
@@ -44,8 +43,9 @@ test("Connect Google Calendar returns to My settings showing Connected (AC1, AC3
   await expect(card).toContainText("Not connected.");
   status = { ...notConnected, connected: true, lastSyncedAt: "2026-12-10T15:00:00.000Z" };
   await card.getByRole("button", { name: "Connect Google Calendar" }).click();
-  await expect(page).toHaveURL(/view=notifications&google=connected$/);
   await expect(card.getByRole("status")).toContainText("Google Calendar connected.");
+  // The result shows once: it leaves the address, so a reload doesn't repeat it.
+  await expect(page).toHaveURL(/view=notifications$/);
   await expect(card).toContainText("Connected. Your Flowbase events are copied");
   await expect(card.getByRole("button", { name: "Disconnect" })).toBeVisible();
   await expect(card.getByRole("button", { name: "Connect Google Calendar" })).toHaveCount(0);

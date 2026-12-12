@@ -158,7 +158,6 @@ test("Your fields in the Insert field menu; 1280×800 with the editor open the m
   await seed();
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/#/settings?view=templates");
-  await startEditing(page);
   const section = page.getByRole("region", { name: "Email templates" });
   await section.getByRole("button", { name: "New email template" }).click();
   const card = page.getByRole("dialog", { name: "New email template" });
@@ -167,6 +166,11 @@ test("Your fields in the Insert field menu; 1280×800 with the editor open the m
   await expectNoCrowding(insert.locator(".."));
   await choose(insert, "Your name");
   await expect(card.getByRole("textbox", { name: "Subject" })).toHaveValue("{{your_name}}");
+  await card.getByRole("button", { name: "Cancel" }).click();
+  await expect(card).toHaveCount(0);
+  // With the editor open, the list's New button row doesn't crowd.
+  await startEditing(page);
+  await expectNoCrowding(section.getByRole("button", { name: "New email template" }).locator(".."));
 });
 
 // Personal templates: everyone who drafts keeps their own beside the company's.
@@ -191,8 +195,8 @@ databaseTest("a Salesperson makes a personal template in Settings › Templates 
   await expect(card).toHaveCount(0);
   const mine = section.getByRole("group", { name: "My templates" });
   await expect(mine.getByText("My proposal note")).toBeVisible();
-  // 1280×800 with the editor open, the row's buttons don't crowd.
-  await startEditing(page);
+  // 1280×800, the row's buttons don't crowd (Edit page is the Admin's; the
+  // editor-open check is the Admin test above).
   await expectNoCrowding(company.getByRole("listitem").filter({ hasText: "Proposal sent" }));
   await expectNoCrowding(mine.getByRole("listitem").filter({ hasText: "My proposal note" }));
 
