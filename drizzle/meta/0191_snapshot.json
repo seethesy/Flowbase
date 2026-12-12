@@ -1,6 +1,6 @@
 {
-  "id": "b7204635-70fe-42a6-8e3d-ffb7837b3126",
-  "prevId": "8385c266-c57d-454e-b92f-cc317bd5b8c3",
+  "id": "716d2d05-436a-448d-81d2-52f15c940e26",
+  "prevId": "b7204635-70fe-42a6-8e3d-ffb7837b3126",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -474,6 +474,13 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "appearance": {
+          "name": "appearance",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'light'"
         }
       },
       "indexes": {
@@ -524,6 +531,10 @@
         "users_status_check": {
           "name": "users_status_check",
           "value": "\"users\".\"status\" in ('pending', 'active', 'deactivated', 'revoked')"
+        },
+        "users_appearance_check": {
+          "name": "users_appearance_check",
+          "value": "\"users\".\"appearance\" in ('light', 'dark', 'system')"
         }
       },
       "isRLSEnabled": true

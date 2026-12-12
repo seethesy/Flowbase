@@ -47,7 +47,7 @@
   padding: 0 6px;
   border-radius: 999px;
   background: var(--primary);
-  color: var(--primary-contrast, #fff);
+  color: var(--on-fill);
   font-size: 0.68rem;
   font-weight: 600;
   letter-spacing: 0.02em;
@@ -68,7 +68,7 @@
   cursor: pointer;
 }
 .salespeople-bubble__star:hover,
-.salespeople-bubble__star:focus-visible { color: var(--primary); background: color-mix(in srgb, var(--primary) 12%, transparent); }
+.salespeople-bubble__star:focus-visible { color: var(--primary-text); background: color-mix(in srgb, var(--primary) 12%, transparent); }
 .salespeople-bubble__remove:hover,
 .salespeople-bubble__remove:focus-visible { color: var(--error); background: color-mix(in srgb, var(--error) 12%, transparent); }
 .salespeople-search {
@@ -95,7 +95,7 @@
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
-  box-shadow: 0 10px 30px rgb(0 0 0 / 14%);
+  box-shadow: 0 10px 30px var(--popover-shadow);
   z-index: var(--z-popover);
 }
 .salespeople-list {
@@ -115,8 +115,8 @@
 }
 .salespeople-option.is-active,
 .salespeople-option:hover { background: var(--soft); }
-.salespeople-option.is-picked { color: var(--primary); }
-.salespeople-option__check { display: inline-flex; width: 16px; justify-content: center; color: var(--primary); }
+.salespeople-option.is-picked { color: var(--primary-text); }
+.salespeople-option__check { display: inline-flex; width: 16px; justify-content: center; color: var(--primary-text); }
 .salespeople-option .avatar { width: 22px; height: 22px; font-size: 9px; }
 .salespeople-option__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .salespeople-none { margin: 0; padding: 6px 8px; color: var(--muted); font-size: 0.85rem; }

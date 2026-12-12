@@ -20,4 +20,24 @@ describe("lint rules (FLOW-546)", () => {
     expect(await rulesHit(".menu { z-index: var(--z-popover); }\n.under { z-index: auto; }\n", "src/features/fixture/menu.css")).toEqual([]);
     expect(await rulesHit(":root { --z-popover: 50; }\n.x { z-index: 50; }\n", "src/styles/tokens.css")).toEqual([]);
   });
+
+  // FLOW-815 AC2: a new hard-coded colour outside tokens.css fails the lint.
+  it("fails on color: #123456 in a component stylesheet, not on a token, in tokens.css, in print rules or a document renderer", async () => {
+    const file = "src/features/fixture/card.css";
+    expect(await rulesHit(".card { color: #123456; }\n", file)).toEqual(["flowbase-colors/no-raw-color"]);
+    for (const value of ["rgb(0 0 0 / 12%)", "rgba(1, 2, 3, 0.5)", "hsl(120 50% 50%)", "white", "0 2px 8px #0002"])
+      expect(await rulesHit(`.card { box-shadow: ${value}; }\n`, file), value).toEqual(["flowbase-colors/no-raw-color"]);
+    expect(await rulesHit(".card { --card-bg: #fff; }\n", file)).toEqual(["flowbase-colors/no-raw-color"]);
+    expect(await rulesHit(".card { color: var(--text); background: var(--surface, var(--soft)); border-color: transparent; }\n.x { color: currentColor; content: \"#fff white\"; }\n", file)).toEqual([]);
+    expect(await rulesHit(".card { background: var(--picker-white); grid-area: blue-sidebar; }\n", file)).toEqual([]);
+    expect(await rulesHit("@media print { .card { color: #000; } }\n@page { @bottom-right { color: #666; } }\n", file)).toEqual([]);
+    expect(await rulesHit(":root { --text: #123456; }\n", "src/styles/tokens.css")).toEqual([]);
+    expect(await rulesHit(".page { color: #123456; }\n", "src/features/documents/render/fixture.css")).toEqual([]);
+  });
+
+  it("fails on a colour literal in a component's inline style", async () => {
+    const file = "src/features/fixture/badge.tsx";
+    expect(await rulesHit('export const B = () => <b style={{ color: "#123456" }}>x</b>;\n', file)).toContain("flowbase-colors/no-inline-color");
+    expect(await rulesHit('export const B = () => <b style={{ background: "var(--surface)", width: 2 }}>x</b>;\n', file)).not.toContain("flowbase-colors/no-inline-color");
+  });
 });

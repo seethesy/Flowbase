@@ -23,7 +23,7 @@
   display: flex;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: #fff;
+  background: var(--surface);
   padding: 3px;
   margin-left: auto;
 }
@@ -55,16 +55,16 @@
 .kanban-column {
   min-width: 235px;
   flex: 1;
-  background: #eef2eb;
-  border: 1px solid #e5ebe0;
+  background: var(--kanban-column-bg);
+  border: 1px solid var(--kanban-column-border);
   border-radius: 10px;
   min-height: 450px;
   padding: 12px;
   transition: background 0.15s;
 }
 .drop-active {
-  background: #dcead6;
-  border-color: #82a57b;
+  background: var(--drop-active-bg);
+  border-color: var(--drop-active-border);
 }
 .kanban-heading {
   padding: 2px 1px 14px;
@@ -73,23 +73,23 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #aebbae;
+  background: var(--stage-dot-bg);
 }
 .proposal-card {
-  background: #fff;
-  border: 1px solid #e0e7dc;
+  background: var(--surface);
+  border: 1px solid var(--proposal-card-border);
   border-radius: 8px;
   padding: 13px;
   margin-bottom: 10px;
   position: relative;
-  box-shadow: 0 1px 2px #20332603;
+  box-shadow: 0 1px 2px var(--proposal-card-shadow);
 }
 .proposal-card:hover {
-  border-color: #a8bda0;
+  border-color: var(--proposal-card-hover-border);
 }
 .proposal-card.dragging {
   z-index: var(--z-lifted);
-  box-shadow: 0 6px 20px #223c2b20;
+  box-shadow: 0 6px 20px var(--proposal-card-drag-shadow);
   opacity: 0.85;
 }
 .proposal-card-top {
@@ -97,12 +97,12 @@
   align-items: center;
   justify-content: space-between;
   font-size: 8px;
-  color: #72816a;
+  color: var(--proposal-card-top-fg);
   letter-spacing: 0.4px;
 }
 .drag-handle {
   display: flex;
-  color: #8fa184;
+  color: var(--drag-handle-fg);
   touch-action: none;
 }
 .proposal-card-title {

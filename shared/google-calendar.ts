@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { localDate } from "./schema-primitives";
+import { mySettingsLink } from "./settings-tabs";
 
 // Per-user Google Calendar sync (FLOW-268). Each person may connect their own
 // Google account: their own Google events show on the Flowbase calendar for
@@ -33,6 +34,12 @@ export const googleCalendarStatusSchema = z.object({
 export type GoogleCalendarStatus = z.infer<typeof googleCalendarStatusSchema>;
 
 export const googleConnectSchema = z.object({ url: z.url() });
+
+// Where Google's OAuth callback sends the browser back to: My settings, with
+// the outcome for its Google Calendar card to show.
+export const googleConnectResults = ["connected", "cancelled", "failed"] as const;
+export type GoogleConnectResult = (typeof googleConnectResults)[number];
+export const googleConnectResultPath = (result: GoogleConnectResult) => `/#${mySettingsLink}&google=${result}`;
 
 const wallClock = z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
 // One of the user's own Google events, in New York wall-clock time like the

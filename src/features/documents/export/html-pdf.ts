@@ -16,6 +16,8 @@ const BREAKABLE = "h1, h2, h3, h4, p, li, tr, img, section, .beo-print-area, .pr
 export async function withOffscreenHost<T>(width: number, run: (host: HTMLElement) => Promise<T>): Promise<T> {
   const host = document.createElement("div");
   host.setAttribute("aria-hidden", "true");
+  // Paper in every mode: the light colours, whatever the person's appearance.
+  host.className = "theme-light";
   Object.assign(host.style, { position: "fixed", left: "-20000px", top: "0", width: `${width}px`, background: "#fff", pointerEvents: "none" });
   document.body.appendChild(host);
   try {

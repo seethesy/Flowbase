@@ -112,7 +112,7 @@ Start only when the developer prompts you with a ticket key (or several keys, se
   | `SizePick` (S / M / L) | `src/app/live-edit/inspector-controls.tsx` | Every small / medium / large choice, with an optional exact value. |
   | `SpacingField` | `src/app/live-edit/inspector-controls.tsx` | Margin, padding and border spacing (Compact / Fit / Spacious / Custom). |
   | `Choice`, `Stepper` | `src/app/live-edit/inspector-controls.tsx` | A row of exclusive options; a clamped integer. |
-  | Design tokens | `src/styles/tokens.css` | Colors, radius, shadows, spacing and every `z-index` (`var(--z-…)`). A raw `z-index` number in a stylesheet is a lint error. |
+  | Design tokens | `src/styles/tokens.css` | Colors, radius, shadows, spacing and every `z-index` (`var(--z-…)`). A raw `z-index` number or a colour literal (hex, `rgb()`, named) in a stylesheet or inline style is a lint error. |
   | `expectNoCrowding` | `tests/e2e/no-crowding.ts` | The Playwright check that controls don't overlap, touch or spill out of their container. |
 - npm: run `npm ci` and the `npm run` scripts this document names. Use `npm install <pkg>` only to add a dependency the ticket requires, and justify it in the PR.
 - Screen wording is editable live by the Admin: wrap new or changed screen text in `<T id="area.screen.element">`, `<Plural>` or `useCopy` (placeholders), never a bare string. `npm run lint` fails on unwrapped text. Key convention and exceptions: `docs/live-text-editing.md`.

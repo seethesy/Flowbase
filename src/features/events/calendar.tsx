@@ -31,6 +31,7 @@ import { calendarApi, eventsApi } from "../../services/core";
 import { roleLabel } from "../../services/users";
 import { googleCalendarApi } from "../../services/google-calendar";
 import type { GoogleEvent } from "../../../shared/google-calendar";
+import { GoogleReconnectNotice } from "./google-reconnect-notice";
 import { leadsApi } from "../../services/leads";
 import { useResource } from "../../app/useResource";
 import { usePagedList, usePagedSearch } from "../../app/paging";
@@ -99,66 +100,6 @@ function toGoogleEntries(events: GoogleEvent[]) {
     extendedProps: { href: event.htmlLink, layer: "google" },
   }));
 }
-
-// Connect, reconnect and disconnect the viewer's own Google Calendar. Hidden
-// until Google sign-in is set up for Flowbase. Showing or hiding it is an option
-// in the layers dropdown (FLOW-332).
-function GoogleCalendarControls() {
-  const status = useResource(["google-calendar"], googleCalendarApi.status);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const data = status.data;
-  if (!data?.configured) return null;
-  const connect = async () => {
-    setBusy(true);
-    setError("");
-    try {
-      window.location.assign((await googleCalendarApi.connect()).url);
-    } catch (cause) {
-      setError((cause as Error).message);
-      setBusy(false);
-    }
-  };
-  const disconnect = async () => {
-    setBusy(true);
-    setError("");
-    try {
-      await googleCalendarApi.disconnect();
-      status.reload();
-    } catch (cause) {
-      setError((cause as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <span className="calendar-google-controls">
-      {!data.connected && (
-        <Button variant="outline" disabled={busy} onClick={() => void connect()}>
-          <T id="calendar.google.connect">Connect Google Calendar</T>
-        </Button>
-      )}
-      {data.connected && data.needsReconnect && (
-        <Button variant="outline" disabled={busy} onClick={() => void connect()}>
-          <T id="calendar.google.reconnect">Reconnect Google Calendar</T>
-        </Button>
-      )}
-      {data.connected && (
-        <Button variant="ghost" disabled={busy} onClick={() => void disconnect()}>
-          <T id="calendar.google.disconnect">Disconnect Google</T>
-        </Button>
-      )}
-      {error && <span role="alert" className="error-message">{error}</span>}
-    </span>
-  );
-}
-
-const googleResults: Record<string, string> = {
-  connected: "Google Calendar connected. Your Flowbase events are being copied to the \"Flowbase events\" calendar in Google.",
-  cancelled: "Google Calendar wasn't connected.",
-  failed: "Google Calendar couldn't be connected. Try again.",
-};
-
 
 // An event chip: time and name, in the status color (FLOW-251). A pending event
 // has no fill and a dot in its status color first (FLOW-294). Layer entries draw
@@ -536,11 +477,8 @@ export function CalendarPage() {
           ]}
           onValueChange={chooseLayers}
         />
-        <GoogleCalendarControls />
       </FilterBar>
-      {googleResults[googleResult] && (
-        <p role="status" className="muted">{googleResults[googleResult]}</p>
-      )}
+      <GoogleReconnectNotice />
       {googleShown && googleEvents.error && <ErrorText message={googleEvents.error} />}
       <div className="calendar-toolbar">
         {/* FLOW-432: the date controls and the view switch swap sides in live edit. */}

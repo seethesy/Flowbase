@@ -1260,7 +1260,7 @@ export function Tabs({
   // Prefix of the tab names' text keys (FLOW-240): <copyKey>.tab.<name>.
   copyKey?: string;
   // FLOW-745: a second row of tabs inside a tab's page (Settings › Company's
-  // Company, Notifications, Defaults and SMS): smaller pills, their own ids and
+  // Company, Defaults and SMS): smaller pills, their own ids and
   // panel (`sub-panel`).
   sub?: boolean;
   // The tab list's accessible name, when a page has two rows of tabs.

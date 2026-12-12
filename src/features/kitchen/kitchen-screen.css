@@ -33,9 +33,9 @@
   text-transform: uppercase;
   color: var(--muted);
 }
-.menu-card-cover--event { background: #f7efe6; }
-.menu-card-cover--seasonal { background: #eef2f6; }
-.menu-card-cover--recipe_book { background: #f3f3ef; }
+.menu-card-cover--event { background: var(--menu-card-cover-event-bg); }
+.menu-card-cover--seasonal { background: var(--menu-card-cover-seasonal-bg); }
+.menu-card-cover--recipe_book { background: var(--menu-card-cover-recipe-book-bg); }
 /* FLOW-301: the PDF's first page as the cover. */
 .menu-card-cover--page {
   height: 180px;
@@ -43,7 +43,7 @@
   padding: 0;
   overflow: hidden;
   align-content: start;
-  background: #f4f4f2;
+  background: var(--menu-card-cover-page-bg);
 }
 .menu-card-cover--page img {
   display: block;

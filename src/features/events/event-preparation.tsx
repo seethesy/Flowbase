@@ -806,7 +806,7 @@ function PullPrintSheet({ event, data }: { event: FlowEvent; data: PullList }) {
     <T id="event-preparation.pull-print-sheet.printed" values={{ at: printedAt }}>{"Printed {at}"}</T>,
   ].filter((fact) => fact !== null && fact !== "");
   return (
-    <article className="pull-print-sheet" aria-label="Pull list printout">
+    <article className="pull-print-sheet theme-light" aria-label="Pull list printout">
       <header className="pull-print-head">
         <h1><T id="event-preparation.pull-print-sheet.title" values={{ title: event.title }}>{"{title} — pull list"}</T></h1>
         <p className="pull-print-facts">{facts.map((fact, index) => <span key={index}>{index > 0 && " · "}{fact}</span>)}</p>

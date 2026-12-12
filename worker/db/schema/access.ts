@@ -4,6 +4,7 @@ import { boolean, integer, jsonb, pgTable, text, uniqueIndex, uuid } from "drizz
 import { roles } from "../../../shared/access";
 import { areaKeys, levels } from "../../../shared/role-permissions";
 import { userStatuses } from "../../../shared/users";
+import { appearances } from "../../../shared/appearance";
 import { baseColumns, oneOf, timestamptz } from "../conventions";
 
 // Every table: spread baseColumns() and finish with .enableRLS() (see conventions.ts).
@@ -67,11 +68,15 @@ export const users = pgTable(
     // FLOW-798: the newest version whose after-update note this person has seen
     // or closed (null: never recorded), so it shows once per version.
     seenVersion: text("seen_version"),
+    // FLOW-816: how Flowbase looks for this person (Light, Dark or Match my
+    // device), on their user so it follows them to every device.
+    appearance: text("appearance", { enum: appearances }).notNull().default("light"),
   },
   (table) => [
     // Staff without accounts have no email, so only real addresses are unique.
     uniqueIndex("users_email_idx").on(sql`lower(${table.email})`).where(sql`${table.email} <> ''`),
     oneOf("users_status_check", table.status, userStatuses),
+    oneOf("users_appearance_check", table.appearance, appearances),
   ],
 ).enableRLS();
 // Roles and permissions (FLOW-269): the level (none, read, own, write) each role

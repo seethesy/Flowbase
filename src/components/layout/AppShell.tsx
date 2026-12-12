@@ -62,6 +62,7 @@ import {
   type RecordKind,
 } from "../../app/navigation";
 import { navHidden, navHiddenBy } from "../../../shared/nav-visibility";
+import { useSavedAppearance } from "../../app/appearance";
 import { roles } from "../../../shared/access";
 // Headings, tabs and crumbs share one key per name (nav.<name>, FLOW-240), so an
 // edited name reads the same in the sidebar, the tabs and the breadcrumb.
@@ -517,6 +518,8 @@ export function AppShell() {
   const [collapsed, setCollapsedState] = useState(storedCollapsed);
   const [mobile, setMobile] = useState(false);
   useActivityTracking();
+  // FLOW-816: the Appearance saved on the person's user (Light, Dark, Match my device).
+  useSavedAppearance();
   const guideOverlay = useGuideOverlay();
   // FLOW-614: Back returns to a list at the scroll position it was left at.
   useBackScroll();

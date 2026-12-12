@@ -6,7 +6,7 @@
   border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface);
   color: var(--text); font: inherit; font-weight: 600; text-decoration: none; cursor: pointer;
 }
-.social-button:hover { border-color: var(--primary); color: var(--primary); }
+.social-button:hover { border-color: var(--primary); color: var(--primary-text); }
 .social-button--empty { border-style: dashed; color: var(--muted); font-weight: 500; }
 .social-button--empty small { color: var(--muted); font-weight: 400; }
 .social-buttons--compact { gap: 8px; }
@@ -23,13 +23,13 @@
 }
 .canva-design { position: relative; display: grid; gap: 4px; min-width: 0; }
 .canva-design__link { display: grid; gap: 6px; color: var(--text); text-decoration: none; }
-.canva-design__link:hover .canva-design__title { color: var(--primary); text-decoration: underline; }
+.canva-design__link:hover .canva-design__title { color: var(--primary-text); text-decoration: underline; }
 .canva-design__preview,
 .canva-design__placeholder {
   width: 100%; aspect-ratio: 1; border: 1px solid var(--border); border-radius: var(--radius);
   background: var(--soft); object-fit: cover;
 }
-.canva-design__placeholder { display: grid; place-items: center; color: var(--primary); }
+.canva-design__placeholder { display: grid; place-items: center; color: var(--primary-text); }
 .canva-design__title { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .canva-design__event { overflow: hidden; color: var(--muted); font-size: 0.8125rem; text-overflow: ellipsis; white-space: nowrap; }
 .canva-design > .btn-icon { position: absolute; top: 6px; right: 6px; background: var(--surface); }

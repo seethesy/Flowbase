@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { Tabs } from "../../../components/shared";
 
 // FLOW-745: a tab's page split into sub-tabs (Settings › Company: Company,
-// Notifications, Defaults, SMS), a second row under the page title. The sub-tab
+// Defaults, SMS), a second row under the page title. The sub-tab
 // is in the URL (`?tab=`, the first when absent) beside the other parameters,
 // so a link opens it and Back returns to the one before. Each sub-tab is its
 // own page grid. A form with unsaved changes asks before another sub-tab opens

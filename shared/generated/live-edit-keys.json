@@ -335,10 +335,9 @@
     "calendar.day-panel.until": [
       "time"
     ],
-    "calendar.google.connect": [],
-    "calendar.google.disconnect": [],
     "calendar.google.my-google-calendar": [],
-    "calendar.google.reconnect": [],
+    "calendar.google.needs-reconnecting": [],
+    "calendar.google.reconnect-in-my-settings": [],
     "calendar.schedule.empty": [],
     "calendar.week-card.count.one": [
       "count"
@@ -4015,6 +4014,11 @@
     "settings-fields.table.column.available": [],
     "settings-fields.table.column.field": [],
     "settings-fields.table.required": [],
+    "settings.appearance.dark": [],
+    "settings.appearance.hint": [],
+    "settings.appearance.light": [],
+    "settings.appearance.system": [],
+    "settings.appearance.title": [],
     "settings.company-settings.address": [],
     "settings.company-settings.company-email": [],
     "settings.company-settings.company-name": [],
@@ -4191,6 +4195,17 @@
     "settings.event-cards.title": [],
     "settings.events.title": [],
     "settings.fields-grid.reset": [],
+    "settings.google-calendar.connect": [],
+    "settings.google-calendar.connected": [],
+    "settings.google-calendar.disconnect": [],
+    "settings.google-calendar.last-synced": [],
+    "settings.google-calendar.needs-reconnect": [],
+    "settings.google-calendar.not-connected": [],
+    "settings.google-calendar.reconnect": [],
+    "settings.google-calendar.result-cancelled": [],
+    "settings.google-calendar.result-connected": [],
+    "settings.google-calendar.result-failed": [],
+    "settings.google-calendar.title": [],
     "settings.history.title": [],
     "settings.imports.title": [],
     "settings.inventory.title": [],
@@ -6203,7 +6218,9 @@
     },
     "settings.notifications": {
       "blocks": [
-        "email-settings"
+        "appearance",
+        "email-settings",
+        "google-calendar"
       ],
       "fieldCards": []
     },

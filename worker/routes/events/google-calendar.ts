@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { STATE_TTL_MS } from "../../google/crypto";
 import { calendarRangeSchema } from "../../../shared/calendar";
+import { googleConnectResultPath } from "../../../shared/google-calendar";
 import { requirePermission } from "../../auth";
 import { ApiError, recordRunner, runDb, type AppEnv, type RunWithDb } from "../../hono";
 import {
@@ -35,7 +36,7 @@ export function googleCalendarRoutes(options: { withDb?: RunWithDb }) {
       }),
     ).catch((error) => {
       console.error("google_connect_failed", error instanceof Error ? error.message : String(error));
-      return "/#/events/overview?google=failed";
+      return googleConnectResultPath("failed");
     });
     deleteCookie(c, BROWSER_COOKIE, { path: CALLBACK_PATH, secure: true, httpOnly: true, sameSite: "Lax" });
     const base = (c.env?.APP_URL ?? "").replace(/\/$/, "");

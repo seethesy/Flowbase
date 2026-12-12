@@ -19,7 +19,7 @@
 .structured-beo .structured-editor-head { padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
 
 /* The document canvas. */
-.structured-beo-page { display: flex; flex-direction: column; gap: 18px; min-width: 0; padding: 20px 24px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 1px 3px rgb(0 0 0 / 0.06); }
+.structured-beo-page { display: flex; flex-direction: column; gap: 18px; min-width: 0; padding: 20px 24px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 1px 3px var(--paper-shadow-soft); }
 .structured-beo-locked { border: 1px dashed var(--doc-locked); border-left-width: 3px; border-radius: 6px; padding: 8px 12px; background: var(--soft); }
 .structured-beo-section { border-left: 3px solid var(--kind-color, var(--border)); padding: 2px 0 2px 14px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .structured-beo-section.structured-kind-overridden { border-left-style: dashed; }

@@ -1,9 +1,4 @@
 /* Basic calendar (FLOW-63). FullCalendar brings its own layout styles. */
-:root {
-  /* Done (FLOW-354): a darker version of Finished's #e2e8e3. */
-  --calendar-done-bg: #4b5a53;
-  --calendar-done-fg: #ffffff;
-}
 .calendar-panel {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -24,7 +19,7 @@
 }
 /* Calendar statuses (FLOW-354): Pending in Negotiation's color, Confirmed in
    Closed's, Done a darker Finished (white text, 7:1). */
-.calendar-panel .calendar-group-pending { --status-bg: var(--status-negotiation-bg); --status-fg: var(--status-negotiation-fg); --status-dot: #d9a514; }
+.calendar-panel .calendar-group-pending { --status-bg: var(--status-negotiation-bg); --status-fg: var(--status-negotiation-fg); --status-dot: var(--calendar-pending-dot); }
 .calendar-panel .calendar-group-confirmed { --status-bg: var(--status-closed-bg); --status-fg: var(--status-closed-fg); }
 .calendar-panel .calendar-group-done { --status-bg: var(--calendar-done-bg); --status-fg: var(--calendar-done-fg); }
 /* Pending events (FLOW-294): no fill, a dot in the status color before the
@@ -63,13 +58,13 @@
   text-overflow: ellipsis;
 }
 .calendar-panel .calendar-task {
-  background: #fef3c7;
-  border-color: #f59e0b;
-  color: #78350f;
+  background: var(--calendar-task-bg);
+  border-color: var(--calendar-task-border);
+  color: var(--calendar-task-fg);
 }
 .calendar-panel .calendar-task .fc-event-title,
 .calendar-panel .calendar-task .fc-event-time {
-  color: #78350f;
+  color: var(--calendar-task-fg);
 }
 /* The toolbar: stepper and title, Month | Week | Day. */
 .calendar-toolbar {
@@ -104,7 +99,7 @@
   cursor: pointer;
 }
 .calendar-view-switch button[aria-pressed="true"] {
-  background: var(--surface-muted, #eef2ef);
+  background: var(--surface-muted);
   color: var(--text);
   font-weight: 600;
 }
@@ -125,7 +120,7 @@
 /* The legend's and filter's calendar status pills (FLOW-354). */
 .status-pill--calendar-pending { --status-bg: var(--status-negotiation-bg); --status-fg: var(--status-negotiation-fg); }
 .status-pill--calendar-confirmed { --status-bg: var(--status-closed-bg); --status-fg: var(--status-closed-fg); }
-.status-pill--calendar-preparation { --status-bg: #edf3ee; --status-fg: #20543f; }
+.status-pill--calendar-preparation { --status-bg: var(--soft); --status-fg: var(--status-preparation-fg); }
 .status-pill--calendar-done { --status-bg: var(--calendar-done-bg); --status-fg: var(--calendar-done-fg); }
 .calendar-legend {
   display: flex;
@@ -163,29 +158,29 @@
    blue so they never read as Flowbase events. */
 .calendar-panel .calendar-google {
   background: var(--surface);
-  border: 1px solid #1a73e8;
-  color: #1a73e8;
+  border: 1px solid var(--calendar-google);
+  color: var(--calendar-google);
 }
 .calendar-panel .calendar-google .fc-event-title,
 .calendar-panel .calendar-google .fc-event-time {
-  color: #1a73e8;
+  color: var(--calendar-google);
 }
-.calendar-google-controls {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
+/* Google Calendar needs reconnecting: one line under the filter bar. */
+.calendar-google-notice {
+  margin: 0 0 var(--space-2);
+  color: var(--warning);
 }
 /* Layer colors (FLOW-408): each layer's entries and its swatch in the Layers
    filter share a color. Tasks keep their amber. */
-.calendar-panel .calendar-production { background: #e0ecff; border-color: #3b6fd8; color: #1d3f86; }
-.calendar-panel .calendar-shift { background: #efe7fb; border-color: #7c4dce; color: #46237f; }
-.calendar-panel .calendar-kitchen { background: #fde8e4; border-color: #d4553b; color: #7a2615; }
+.calendar-panel .calendar-production { background: var(--calendar-production-bg); border-color: var(--calendar-production-border); color: var(--calendar-production-fg); }
+.calendar-panel .calendar-shift { background: var(--calendar-shift-bg); border-color: var(--calendar-shift-border); color: var(--calendar-shift-fg); }
+.calendar-panel .calendar-kitchen { background: var(--calendar-kitchen-bg); border-color: var(--calendar-kitchen-border); color: var(--calendar-kitchen-fg); }
 .calendar-panel .calendar-production .fc-event-title,
-.calendar-panel .calendar-production .fc-event-time { color: #1d3f86; }
+.calendar-panel .calendar-production .fc-event-time { color: var(--calendar-production-fg); }
 .calendar-panel .calendar-shift .fc-event-title,
-.calendar-panel .calendar-shift .fc-event-time { color: #46237f; }
+.calendar-panel .calendar-shift .fc-event-time { color: var(--calendar-shift-fg); }
 .calendar-panel .calendar-kitchen .fc-event-title,
-.calendar-panel .calendar-kitchen .fc-event-time { color: #7a2615; }
+.calendar-panel .calendar-kitchen .fc-event-time { color: var(--calendar-kitchen-fg); }
 .calendar-layer-option {
   display: inline-flex;
   align-items: center;
@@ -197,10 +192,10 @@
   border-radius: 2px;
   border: 1px solid;
 }
-.calendar-swatch-production { background: #e0ecff; border-color: #3b6fd8; }
-.calendar-swatch-shifts { background: #efe7fb; border-color: #7c4dce; }
-.calendar-swatch-kitchen { background: #fde8e4; border-color: #d4553b; }
-.calendar-swatch-tasks { background: #fef3c7; border-color: #f59e0b; }
+.calendar-swatch-production { background: var(--calendar-production-bg); border-color: var(--calendar-production-border); }
+.calendar-swatch-shifts { background: var(--calendar-shift-bg); border-color: var(--calendar-shift-border); }
+.calendar-swatch-kitchen { background: var(--calendar-kitchen-bg); border-color: var(--calendar-kitchen-border); }
+.calendar-swatch-tasks { background: var(--calendar-task-bg); border-color: var(--calendar-task-border); }
 /* Default views (FLOW-66): save my view, clear it, and the Admin's role default. */
 .calendar-views {
   display: flex;
@@ -240,7 +235,7 @@
   margin: 1px 2px;
   border-radius: 50%;
   padding: 0;
-  background: var(--status-dot, var(--status-bg, #9aa5a0));
+  background: var(--status-dot, var(--status-bg, var(--calendar-dot-fallback)));
 }
 .calendar-panel.calendar-month-small .fc-daygrid-day-number {
   padding: 2px;
@@ -391,14 +386,14 @@
   transform: translate(-50%, -100%);
   padding: 6px 8px;
   border-radius: var(--radius);
-  background: #1f2a24;
-  color: #ffffff;
+  background: var(--tooltip-bg);
+  color: var(--on-fill);
   font-size: 12px;
   line-height: 1.4;
   white-space: pre-line;
   overflow-wrap: anywhere;
   pointer-events: none;
-  box-shadow: 0 2px 8px rgb(0 0 0 / 0.2);
+  box-shadow: 0 2px 8px var(--float-shadow);
 }
 .calendar-tooltip--below {
   transform: translate(-50%, 0);
@@ -448,4 +443,15 @@
   .calendar-week-table td:nth-child(-n + 2) {
     white-space: nowrap;
   }
+}
+/* Dark mode (FLOW-816): FullCalendar's own colours follow the app's tokens. */
+:root[data-theme="dark"] .fc {
+  --fc-border-color: var(--border);
+  --fc-page-bg-color: var(--surface);
+  --fc-neutral-bg-color: var(--soft);
+  --fc-neutral-text-color: var(--muted);
+  --fc-list-event-hover-bg-color: var(--table-row-hover);
+  --fc-more-link-bg-color: var(--soft);
+  --fc-non-business-color: var(--hover-tint);
+  --fc-highlight-color: var(--primary-soft-strong);
 }

@@ -11,13 +11,13 @@ test("Admin Settings tabs keep their URL and show only their own cards", async (
   await page.goto("/#/settings");
   await expect(page.getByRole("heading", { name: "Business settings", level: 1 })).toHaveCount(1);
   // FLOW-626: Lists, Events, Inventory and Imports replace Records; FLOW-627: Connections.
-  await expect(page.getByRole("tablist").first().getByRole("tab")).toHaveText(["Company", "Staff", "Lists", "Events", "Inventory", "Imports", "Templates", "Connections", "History", "Navigation"]);
+  await expect(page.getByRole("tablist").first().getByRole("tab")).toHaveText(["Company", "My settings", "Staff", "Lists", "Events", "Inventory", "Imports", "Templates", "Connections", "History", "Navigation"]);
   const cards = page.locator("#record-panel section.panel h2");
   // FLOW-745: Company's cards are sub-tabs, one card each.
   const sections = page.getByRole("tablist", { name: "Sections" });
-  await expect(sections.getByRole("tab")).toHaveText(["Company", "Notifications", "Defaults", "SMS"]);
+  await expect(sections.getByRole("tab")).toHaveText(["Company", "Defaults", "SMS"]);
   await expect(cards).toHaveText(["Company profile"]);
-  for (const [tab, card] of [["Notifications", "My notifications"], ["Defaults", "Defaults"], ["SMS", "SMS settings"]]) {
+  for (const [tab, card] of [["Defaults", "Defaults"], ["SMS", "SMS settings"]]) {
     await sections.getByRole("tab", { name: tab }).click();
     await expect(page).toHaveURL(new RegExp(`tab=${tab.toLowerCase()}$`));
     await expect(cards).toHaveText([card]);
@@ -92,8 +92,8 @@ test("FLOW-626: each new tab fits at 1280×800 with the editor open", async ({ p
   }
 });
 
-// FLOW-745: anyone but an Admin has "My settings" with one tab, My notifications.
-test("staff see My settings with only My notifications and an inaccessible view falls back", async ({ browser }) => {
+// FLOW-745/814: anyone but an Admin has "My settings" as their only tab.
+test("staff see only My settings and an inaccessible view falls back", async ({ browser }) => {
   const context = await browser.newContext();
   const page = await context.newPage();
   try {
@@ -101,8 +101,8 @@ test("staff see My settings with only My notifications and an inaccessible view 
     await mockBrowserAuth(page, { userId: staff.id });
     await page.goto("/#/settings?view=records");
     await expect(page.getByRole("heading", { name: "My settings", level: 1 })).toBeVisible();
-    await expect(page.getByRole("tab")).toHaveText(["My notifications"]);
-    await expect(page.getByRole("tab", { name: "My notifications" })).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("tab")).toHaveText(["My settings"]);
+    await expect(page.getByRole("tab", { name: "My settings" })).toHaveAttribute("aria-selected", "true");
     await expect(page.getByRole("heading", { name: "My notifications" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Company profile" })).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "Time tracking" })).toHaveCount(0);
@@ -148,8 +148,8 @@ test("Company profile, Defaults, SMS and My notifications each save from their s
   await page.getByLabel("Monthly SMS cap").fill("321");
   await page.getByRole("button", { name: "Save SMS settings" }).click();
   await expect(page.getByRole("status").filter({ hasText: "SMS settings saved." })).toBeVisible();
-  await section(page, "Notifications").click();
-  await expect(page.locator("#sub-panel").getByRole("button", { name: /^Save\b/ })).toHaveCount(1);
+  await page.getByRole("tablist").first().getByRole("tab", { name: "My settings" }).click();
+  await expect(page.locator("#record-panel").getByRole("button", { name: /^Save\b/ })).toHaveCount(1);
   await page.getByRole("button", { name: "Save notification settings" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Notification settings saved." })).toBeVisible();
   await page.goto("/#/settings");
@@ -201,7 +201,7 @@ test("leaving a Company sub-tab with unsaved changes asks first", async ({ page 
 // Company and Staff sub-tab fits at 1280×800 with the editor open.
 test("each Staff sub-tab is under 2,000px and every Company and Staff sub-tab fits with the editor open", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  for (const path of ["company", "company&tab=notifications", "company&tab=defaults", "company&tab=sms",
+  for (const path of ["company", "company&tab=defaults", "company&tab=sms",
     "staff", "staff&tab=roles", "staff&tab=navigation"]) {
     await page.goto(`/#/settings?view=${path}`);
     const panel = page.locator("#sub-panel");

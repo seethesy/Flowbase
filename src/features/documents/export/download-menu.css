@@ -5,10 +5,10 @@
 .download-menu-items {
   position: absolute; z-index: var(--z-page-menu); top: calc(100% + 4px); left: 0; min-width: 200px; max-width: calc(100vw - 24px);
   display: flex; flex-direction: column; gap: 4px; padding: 8px;
-  border: 1px solid var(--border); border-radius: 10px; background: var(--surface, white);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 12%);
+  border: 1px solid var(--border); border-radius: 10px; background: var(--surface);
+  box-shadow: 0 8px 24px var(--popover-shadow-soft);
 }
 .download-menu-items > button { text-align: left; padding: 6px 8px; border: 0; border-radius: 6px; background: transparent; cursor: pointer; }
-.download-menu-items > button:hover:not(:disabled) { background: var(--hover, #f1f3f2); }
+.download-menu-items > button:hover:not(:disabled) { background: var(--menu-item-hover); }
 .download-menu-items > small { max-width: 240px; line-height: 1.3; }
 @media print { .download-menu { display: none; } }

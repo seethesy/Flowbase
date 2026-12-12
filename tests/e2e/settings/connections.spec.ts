@@ -51,8 +51,8 @@ test("FLOW-627 AC1: a Sales Manager has no Connections tab and the API refuses t
     const anyApi = page.waitForRequest((request) => request.url().includes("/api/") && Boolean(request.headers().authorization));
     await page.goto("/#/settings?view=connections");
     const authorization = (await anyApi).headers().authorization ?? "";
-    // FLOW-745: their Settings is My settings, one tab.
-    await expect(page.getByRole("tab", { name: "My notifications" })).toHaveAttribute("aria-selected", "true");
+    // FLOW-745/814: their Settings opens on My settings.
+    await expect(page.getByRole("tab", { name: "My settings" })).toHaveAttribute("aria-selected", "true");
     await expect(page.getByRole("tab", { name: "Connections" })).toHaveCount(0);
     const refused = await page.request.get("/api/admin/connections", { headers: { authorization } });
     expect(refused.status()).toBe(403);

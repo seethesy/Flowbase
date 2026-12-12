@@ -62,11 +62,11 @@
 .beo-changed {
   margin: 0 0 4px;
   padding: 2px 6px;
-  border-left: 3px solid #b54708;
-  background: rgb(181 71 8 / 8%);
+  border-left: 3px solid var(--beo-changed);
+  background: var(--beo-changed-tint);
 }
 .beo-log li[data-marked] {
-  border-left: 3px solid #b54708;
+  border-left: 3px solid var(--beo-changed);
   padding-left: 6px;
 }
 .beo-edit {
@@ -85,8 +85,8 @@
 .beo-setup-block {
   margin: 0 0 8px;
   padding: 6px 8px;
-  border-left: 3px solid #175cd3;
-  background: rgb(23 92 211 / 6%);
+  border-left: 3px solid var(--beo-setup);
+  background: var(--beo-setup-tint);
 }
 .beo-areas {
   display: grid;
@@ -95,7 +95,7 @@
 }
 .beo-area {
   padding: 8px;
-  border: 1px solid var(--border, #e4e7ec);
+  border: 1px solid var(--border);
   border-radius: 8px;
 }
 .beo-area-actions,
@@ -134,7 +134,7 @@
   display: flex;
   flex-direction: column;
   padding: 8px;
-  background: #fff;
+  background: var(--paper);
 }
 .beo-excalidraw {
   flex: 1;

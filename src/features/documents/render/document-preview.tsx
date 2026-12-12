@@ -57,7 +57,7 @@ export function LayoutPages({ layout }: { layout: Layout }) {
     return made;
   }, [layout]);
   return (
-    <div className="document-preview-pages">
+    <div className="document-preview-pages theme-light">
       <style>{previewFontFaces}</style>
       {layout.pages.map((page) => (
         <svg key={page.number} className="document-preview-page" viewBox={`0 0 ${LETTER.width} ${LETTER.height}`} role="img"

@@ -27,7 +27,7 @@
   font-weight: 600;
 }
 .count-line {
-  background: var(--surface, #fff);
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 10px;
   padding: 12px;
@@ -71,7 +71,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  color: var(--success, #3f7d4e);
+  color: var(--success);
   font-weight: 600;
 }
 .count-reason { flex-basis: 100%; }

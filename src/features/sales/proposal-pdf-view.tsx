@@ -123,7 +123,7 @@ export function ProposalPdfView({ pdf, error, loading, loadingLabel, label = "Pr
   const failed = error || renderError;
   const waiting = !failed && (loading || (pdf !== null && drawn !== pdf));
   return (
-    <div className="proposal-pdf" aria-label={label} aria-busy={waiting} data-pages={pages || undefined}>
+    <div className="proposal-pdf theme-light" aria-label={label} aria-busy={waiting} data-pages={pages || undefined}>
       {waiting && <LoadingIndicator label={loadingLabel ?? <T id="proposal-page.pdf.loading-proposal">Loading proposal…</T>} />}
       <ErrorText message={failed} />
       <div ref={container} className="proposal-pdf-pages" />
