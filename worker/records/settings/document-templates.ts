@@ -338,8 +338,10 @@ async function restyleCopies(tx: DbLike, actor: Actor, sourceId: string, style: 
 // AC5: a type always has exactly one default.
 export async function setDefaultTemplate(db: Db, actor: Actor, id: string, env: Partial<Bindings> = {}) {
   const row = await db.transaction(async (tx) => {
-    const target = await findEditable(tx, actor, id, true);
+    // A personal template is never the default (409), whoever asks.
+    const target = await findVisible(tx, actor, id, true);
     if (target.ownerId) throw new ApiError(409, "PERSONAL_TEMPLATE", "Only a company template can be the default.");
+    if (!mayEdit(actor, target)) throw forbidden();
     if (!target.liveVersionId)
       throw new ApiError(409, "NOT_PUBLISHED", "Publish this template before making it the default.");
     if (target.isDefault) return target;
