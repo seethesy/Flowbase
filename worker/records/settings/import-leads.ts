@@ -27,7 +27,7 @@ export async function createImportedLead(db: Db, actor: Actor, input: z.output<t
       address: input.address,
       eventType: input.eventType,
       status: input.status,
-    }));
+    }), "import");
     const client = await linkImportedClient(tx, actor, eventId, input.client);
     return { eventId, ...client };
   });

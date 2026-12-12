@@ -21,6 +21,7 @@ import "./sales.css";
 import { RoundCheck } from "../../components/ui/round-check";
 import { formatBusinessDate } from "../../../shared/time";
 import { T, useCopy } from "../../app/copy";
+import { SalespeopleNames, salespeopleText } from "../events/event-salesperson";
 
 const dollars = (cents: number | null) => cents === null ? "—" : new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(cents / 100);
 // FLOW-734: "Dec 8, 2026", as every date in the app.
@@ -211,6 +212,12 @@ function salesColumns(edits: ReturnType<typeof useProposalEdits>): ColumnDef<Sal
             ...(row.ownerId && !edits.people.some((person) => person.value === row.ownerId) ? [{ value: row.ownerId, label: row.owner ?? "" }] : [])]}
           save={(_row, value) => edits.save(row.id, { assignedSalespersonId: value || null })} />
         : row.owner ?? "—",
+    },
+    // FLOW-811: the event's salespeople, read-only; a proposal keeps its own one
+    // Salesperson (its writer) in the column before.
+    {
+      id: "eventSalespeople", header: "Event salespeople", accessorFn: (row) => salespeopleText(row.eventSalespeople),
+      cell: ({ row: { original: row } }) => <SalespeopleNames people={row.eventSalespeople} oneLine empty="—" />,
     },
     { id: "source", header: "Source", accessorFn: (row) => row.source ?? "—" },
     { id: "total", header: "Total", accessorFn: (row) => row.totalCents, cell: ({ row }) => dollars(row.original.totalCents), meta: { numeric: true } },

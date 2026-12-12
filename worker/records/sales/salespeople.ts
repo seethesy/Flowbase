@@ -2,7 +2,7 @@ import { and, asc, eq, inArray, isNull, sql, type SQL } from "drizzle-orm";
 import type { Actor } from "../../../shared/access";
 import { salespersonRoleKeys } from "../../../shared/role-permissions";
 import type { DbLike } from "../../db/client";
-import { events, eventSalespeople, users } from "../../db/schema";
+import { clients, clientSalespeople, events, eventSalespeople, users } from "../../db/schema";
 import { ApiError } from "../../hono";
 
 // Who may be picked as a client's, lead's or event's salesperson (FLOW-793):
@@ -112,4 +112,66 @@ export async function setLeadSalesperson(tx: DbLike, actor: Actor | null, eventI
   const current = await salespersonIdsOf(tx, eventId);
   const next = userId === null ? [] : [userId, ...current.filter((id) => id !== userId)];
   return writeEventSalespeople(tx, actor, eventId, next);
+}
+
+// FLOW-811: a client has a list of salespeople too (client_salespeople), in
+// order; the first is the lead salesperson, which clients.assigned_salesperson_id
+// mirrors for one release (migration 0192's clients_sync_salespeople trigger
+// keeps a row written only through the column in step). Everyone listed counts
+// as the client's salesperson: own-scope access, client matching, duplicates.
+
+// Each client's salespeople, in order, by client id (no entry: none).
+export async function clientSalespeopleOf(db: DbLike, clientIds: readonly string[]): Promise<Map<string, SalespersonRef[]>> {
+  const result = new Map<string, SalespersonRef[]>();
+  if (!clientIds.length) return result;
+  const rows = await db
+    .select({ clientId: clientSalespeople.clientId, id: clientSalespeople.userId, name: users.name, email: users.email })
+    .from(clientSalespeople)
+    .leftJoin(users, eq(users.id, clientSalespeople.userId))
+    .where(inArray(clientSalespeople.clientId, [...new Set(clientIds)]))
+    .orderBy(asc(clientSalespeople.clientId), asc(clientSalespeople.position), asc(clientSalespeople.createdAt), asc(clientSalespeople.id));
+  for (const row of rows) {
+    const list = result.get(row.clientId) ?? [];
+    list.push({ id: row.id, name: row.name?.trim() || row.email || "" });
+    result.set(row.clientId, list);
+  }
+  return result;
+}
+
+// The ids of one client's salespeople, in order.
+export async function clientSalespersonIdsOf(db: DbLike, clientId: string): Promise<string[]> {
+  return (await clientSalespeopleOf(db, [clientId])).get(clientId)?.map((person) => person.id) ?? [];
+}
+
+// In a query on `clients`: the client's salespeople as a JSON list of user ids, in order.
+export const clientSalespersonIdsSql = sql<string[]>`(select coalesce(json_agg(${clientSalespeople.userId} order by ${clientSalespeople.position}, ${clientSalespeople.createdAt}, ${clientSalespeople.id}), '[]'::json) from ${clientSalespeople} where ${clientSalespeople.clientId} = ${clients.id})`;
+
+// In a query on `clients`: the client has this person among its salespeople.
+export const clientHasSalesperson = (userId: string): SQL =>
+  sql`exists (select 1 from ${clientSalespeople} where ${clientSalespeople.clientId} = ${clients.id} and ${clientSalespeople.userId} = ${userId})`;
+
+// Replaces the client's list with these people, in this order, and sets the
+// column to the first (null for none). Inside the caller's transaction, with
+// the client locked; the caller audits. `validate` checks the people against
+// salespersonUsers (off for a copy of an event's salespeople by the system).
+export async function writeClientSalespeople(
+  tx: DbLike,
+  actor: Actor | null,
+  clientId: string,
+  userIds: readonly string[],
+  options: { validate?: boolean } = {},
+): Promise<{ previous: string[]; next: string[] }> {
+  const next = distinctIds(userIds);
+  if (options.validate) await requireSalespeople(tx, next);
+  const previous = await clientSalespersonIdsOf(tx, clientId);
+  if (previous.join(",") !== next.join(",")) {
+    await tx.delete(clientSalespeople).where(eq(clientSalespeople.clientId, clientId));
+    if (next.length)
+      await tx.insert(clientSalespeople).values(next.map((userId, position) => ({
+        clientId, userId, position, createdBy: actor?.userId ?? null, updatedBy: actor?.userId ?? null,
+      })));
+  }
+  await tx.update(clients).set({ assignedSalespersonId: next[0] ?? null, ...(actor && { updatedBy: actor.userId }) })
+    .where(and(eq(clients.id, clientId), sql`${clients.assignedSalespersonId} is distinct from ${next[0] ?? null}::uuid`));
+  return { previous, next };
 }

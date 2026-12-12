@@ -1,6 +1,7 @@
 import { and, eq, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
 import type { Actor } from "../../../shared/access";
 import {
+  leadOriginChannels,
   leadWarningLabels,
   needsReviewCauseLabels,
   needsReviewCausesOf,
@@ -23,7 +24,8 @@ import type { LeadRow } from "./lead-columns";
 // cause and shows.
 
 // FLOW-775: an internal event never has a warning.
-type WarningSource = Pick<LeadRow, "id" | "eventDate" | "email" | "phone"> & { internal?: boolean };
+// Records added in the app or imported never need review (cameAsLead).
+type WarningSource = Pick<LeadRow, "id" | "eventDate" | "email" | "phone" | "channel"> & { internal?: boolean };
 
 // Every current cause of each record's warnings, dismissed or not.
 async function currentCauses(db: DbLike, rows: WarningSource[]) {
@@ -92,6 +94,7 @@ const notDismissed = (cause: NeedsReviewCause) => sql`not exists (select 1 from 
   and ${leadWarningDismissals.warning} = 'needs_review' and ${leadWarningDismissals.cause} = ${cause})`;
 export const needsReviewFilter: SQL = and(
   eq(events.internal, false),
+  inArray(events.channel, [...leadOriginChannels]),
   or(
     and(eq(events.dateTbd, true), notDismissed("no_date")),
     and(sql`btrim(${events.contactEmail}) = ''`, sql`btrim(${events.contactPhone}) = ''`, notDismissed("no_contact")),

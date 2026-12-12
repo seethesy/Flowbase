@@ -64,9 +64,11 @@ import { initials, hidden } from "../../components/record-display";
 import { RoundCheck } from "../../components/ui/round-check";
 import { useTableWhere } from "../../components/table-filters";
 import { T, useCopy, LabelT } from "../../app/copy";
-import { canBeSalesperson } from "../../../shared/role-permissions";
 import { clientScope } from "../../../shared/policy";
-import { useActiveStaff } from "../tasks/task-form";
+import { SalespeopleNames, SalespeoplePicker, salespeopleText } from "../events/event-salesperson";
+
+// FLOW-811: a client's salespeople (the first is the lead one) as ids.
+const salespersonIds = (client: Client) => (client.salespeople ?? []).map((person) => person.id);
 
 const primaryContact = (client: Client) =>
   client.contacts.find((contact) => contact.role === "primary_poc") ??
@@ -75,12 +77,13 @@ const primaryContact = (client: Client) =>
 // One field of a client saved from a table or the Account info card: the rest is
 // read back first so the save never undoes someone else's change.
 type ClientChange = { name?: string; kind?: Client["kind"]; tags?: string[]; notes?: string;
-  assignedSalespersonId?: string | null; contactName?: string; contactEmail?: string; contactPhone?: string };
+  salespeopleIds?: string[]; contactName?: string; contactEmail?: string; contactPhone?: string };
 async function saveClientChange(client: Client, change: ClientChange): Promise<Client> {
   const current = await clientsApi.get(client.id);
   return clientsApi.update(client.id, {
     name: change.name ?? current.name, kind: change.kind ?? current.kind,
-    assignedSalespersonId: change.assignedSalespersonId !== undefined ? change.assignedSalespersonId : current.assignedSalespersonId,
+    // Omitted keeps the saved salespeople.
+    ...(change.salespeopleIds && { salespeopleIds: change.salespeopleIds }),
     notes: change.notes ?? current.notes, tags: change.tags ?? current.tags,
     contacts: current.contacts.map((contact) => ({ id: contact.id,
       name: contact.id === primaryContact(current)?.id ? change.contactName ?? contact.name : contact.name,
@@ -95,17 +98,14 @@ const splitTags = (value: string) => value.split(",").map((tag) => tag.trim()).f
 
 // The client page's Account info card (FLOW-372): every field edits in place.
 // A Person client's name is its Primary POC's (FLOW-352), so editing it renames
-// that contact. Only managers reassign the Salesperson, to an active person
-// whose role can own Leads or Events (FLOW-688).
+// that contact. Only managers change the Salespeople (FLOW-811: several, the
+// first the lead one), to active people whose role may be a salesperson.
 function AccountInfo({ client, onSaved, edit }: { client: Client; onSaved: (client: Client) => void; edit?: ClientEdit | null }) {
   const { actor, can } = usePermissions();
-  const staff = useActiveStaff();
   const writable = can("clients.write");
   const reassigns = writable && actor !== null && clientScope(actor) === "all";
-  const salespeople = staff
-    .filter((member) => member.role !== null && member.hasAccount && canBeSalesperson(member.role))
-    .map((member) => ({ value: member.id, label: member.name }));
-  const owner = staff.find((member) => member.id === client.assignedSalespersonId);
+  const [assigning, setAssigning] = useState(false);
+  const [assignError, setAssignError] = useState("");
   const save = (change: (value: string) => ClientChange) => async (_row: Client, value: string) =>
     onSaved(await saveClientChange(client, change(value)));
   const field = (label: ReactNode, value: ReactNode, editor: ReactNode | false) => (
@@ -127,8 +127,8 @@ function AccountInfo({ client, onSaved, edit }: { client: Client; onSaved: (clie
           <InfoItem label={<T id="clients.client-detail.type">Type</T>} editing input={inputs.kind ?? undefined}>
             {client.kind === "person" ? <T id="clients.client-detail.person">Person</T> : <T id="clients.client-detail.organization">Organization</T>}
           </InfoItem>
-          <InfoItem label={<T id="clients.client-detail.salesperson">Salesperson</T>} editing input={inputs.assignedSalespersonId ?? undefined}>
-            {owner?.name ?? <T id="clients.client-detail.none">None</T>}
+          <InfoItem label={<T id="clients.client-detail.salespeople">Salespeople</T>} editing input={inputs.salespeople ?? undefined}>
+            <SalespeopleNames people={client.salespeople} empty={<T id="clients.client-detail.none">None</T>} />
           </InfoItem>
           <InfoItem label={<T id="clients.client-detail.tags">Tags</T>} editing input={inputs.tags ?? undefined}>
             {client.tags.join(", ") || <T id="clients.client-detail.none">None</T>}
@@ -155,11 +155,19 @@ function AccountInfo({ client, onSaved, edit }: { client: Client; onSaved: (clie
               options={[{ value: "person", label: "Person" }, { value: "organization", label: "Organization" }]}
               save={save((value) => ({ kind: value === "person" ? "person" : "organization" }))} />
           ))}
-        {fieldAvailable("clients", "assignedSalespersonId") && field(<T id="clients.client-detail.salesperson">Salesperson</T>, owner?.name ?? <T id="clients.client-detail.none">None</T>, reassigns && (
-          <EditableCell label="Salesperson" row={client} edit="select" value={client.assignedSalespersonId ?? ""}
-            options={[{ value: "", label: "None" }, ...salespeople]}
-            displayText={owner?.name ?? <T id="clients.client-detail.none">None</T>}
-            save={save((value) => ({ assignedSalespersonId: value || null }))} />
+        {/* FLOW-811: the client's salespeople as bubbles; a manager changes
+            them with the events' Salespeople picker, each change saved at once. */}
+        {fieldAvailable("clients", "assignedSalespersonId") && field(<T id="clients.client-detail.salespeople">Salespeople</T>,
+          <SalespeopleNames people={client.salespeople} empty={<T id="clients.client-detail.none">None</T>} />, reassigns && (
+          <>
+            <SalespeoplePicker value={salespersonIds(client)} disabled={assigning}
+              onChange={(ids) => {
+                setAssigning(true); setAssignError("");
+                void saveClientChange(client, { salespeopleIds: ids }).then(onSaved, (cause: Error) => setAssignError(cause.message))
+                  .finally(() => setAssigning(false));
+              }} />
+            <ErrorText message={assignError} />
+          </>
         ))}
         {field(<T id="clients.client-detail.tags">Tags</T>, client.tags.join(", ") || <T id="clients.client-detail.none">None</T>, writable && (
           <EditableCell label="Tags" row={client} edit="text" value={client.tags.join(", ")}
@@ -272,6 +280,13 @@ export function ClientList() {
         edit: "text", canEdit: (row) => can("clients.write") && primaryContact(row)?.phone != null,
         onEdit: (row, value) => editClient(row, { contactPhone: value }),
       },
+    },
+    // FLOW-811: every salesperson, two by name and then +N.
+    {
+      id: "salespeople",
+      header: "Salespeople",
+      accessorFn: (client) => salespeopleText(client.salespeople),
+      cell: ({ row }) => <SalespeopleNames people={row.original.salespeople} oneLine empty="—" />,
     },
     {
       id: "tags",
@@ -397,6 +412,11 @@ function ClientFormFields({
   );
   const [tags, setTags] = useState(client?.tags.join(", ") ?? "");
   const [notes, setNotes] = useState(client?.notes ?? "");
+  // FLOW-811: a manager picks a new client's salespeople; someone who sees only
+  // their own clients is the new client's salesperson.
+  const { actor } = usePermissions();
+  const picksSalespeople = !client && actor !== null && clientScope(actor) === "all";
+  const [salespeopleIds, setSalespeopleIds] = useState<string[]>([]);
   const [contacts, setContacts] = useState<ContactDraft[]>(
     client?.contacts.map(draftOf) ?? [
       {
@@ -443,6 +463,7 @@ function ClientFormFields({
         notes: contact.notes,
       })),
       allowDuplicate,
+      ...(picksSalespeople && { salespeopleIds }),
     };
     setSaving(true);
     setError("");
@@ -528,6 +549,11 @@ function ClientFormFields({
           <input value={tags} onChange={(e) => setTags(e.target.value)} />
         </FormField>
       </div>
+      {picksSalespeople && (
+        <FormField label={<T id="clients.client-form-fields.salespeople">Salespeople</T>}>
+          <SalespeoplePicker value={salespeopleIds} onChange={setSalespeopleIds} />
+        </FormField>
+      )}
       {shows("notes") && (<FormField label={<T id="clients.client-form-fields.notes">Notes</T>}>
         <textarea
           rows={3}
@@ -546,7 +572,7 @@ function ClientFormFields({
 type ClientDraft = {
   name: string;
   kind: Client["kind"];
-  assignedSalespersonId: string | null;
+  salespeopleIds: string[];
   tags: string;
   notes: string;
   contacts: ContactDraft[];
@@ -555,7 +581,7 @@ type ClientEdit = { draft: ClientDraft; inputs: Partial<Record<string, ReactNode
 const clientDraftOf = (client: Client): ClientDraft => ({
   name: client.name,
   kind: client.kind,
-  assignedSalespersonId: client.assignedSalespersonId ?? null,
+  salespeopleIds: salespersonIds(client),
   tags: client.tags.join(", "),
   notes: client.notes,
   contacts: client.contacts.map(draftOf),
@@ -571,7 +597,7 @@ const saveClientDraft = (client: Client, draft: ClientDraft) =>
   clientsApi.update(client.id, {
     name: clientNameFor(draft),
     kind: draft.kind,
-    assignedSalespersonId: draft.assignedSalespersonId,
+    salespeopleIds: draft.salespeopleIds,
     notes: draft.notes,
     tags: splitTags(draft.tags),
     contacts: draft.contacts.map((contact) => ({
@@ -703,7 +729,6 @@ export function ClientDetail() {
   const lastContact = useResource(["communications", "clientId", id, "last"], async () => (await communicationsApi.list({ clientId: id })).rows[0] ?? null);
   const [archive, setArchive] = useOpenFor(id);
   const { actor, can } = usePermissions();
-  const staff = useActiveStaff();
   const edit = useRecordEdit({
     record: client.data,
     draftOf: clientDraftOf,
@@ -721,9 +746,10 @@ export function ClientDetail() {
   if (!c) return <LoadingSkeleton />;
   const { draft, set } = edit;
   const reassigns = can("clients.write") && actor !== null && clientScope(actor) === "all";
-  const salespeople = staff
-    .filter((member) => member.role !== null && member.hasAccount && canBeSalesperson(member.role))
-    .map((member) => ({ value: member.id, label: member.name }));
+  // FLOW-811: the Salespeople picker, for the list and the older lead field.
+  const salespeoplePicker = reassigns && draft
+    ? <SalespeoplePicker value={draft.salespeopleIds} onChange={(ids) => set("salespeopleIds", ids)} />
+    : null;
   // Each field's input; a Person client's name is its Primary POC's, edited
   // in Contacts. Created is calculated.
   const inputs: Partial<Record<string, ReactNode | null>> = draft
@@ -739,11 +765,8 @@ export function ClientDetail() {
               set("kind", kind);
             }} />
         ),
-        assignedSalespersonId: reassigns ? (
-          <Dropdown aria-label="Salesperson" variant="field" value={draft.assignedSalespersonId ?? ""}
-            options={[{ value: "", label: "None" }, ...salespeople]}
-            onValueChange={(next) => set("assignedSalespersonId", next || null)} />
-        ) : null,
+        salespeople: salespeoplePicker,
+        assignedSalespersonId: salespeoplePicker,
         tags: <input aria-label="Tags" value={draft.tags} onChange={(event) => set("tags", event.target.value)} />,
         notes: <textarea aria-label="Notes" rows={3} value={draft.notes} onChange={(event) => set("notes", event.target.value)} />,
         createdAt: null,
@@ -758,7 +781,6 @@ export function ClientDetail() {
       <CardEditActions edit={edit} card={card} onSave={() => void edit.submit(clientDraftProblem)} />
     </Allowed>
   );
-  const owner = staff.find((member) => member.id === c.assignedSalespersonId);
   const row = c as unknown as Record<string, unknown>;
   return (
     <>
@@ -810,10 +832,10 @@ export function ClientDetail() {
           columns={{ above: ["at-a-glance", "events"], columns: [["contacts", "communications"], ["client-facts", "files"]], weights: [2, 1] }}>
           <Block id="at-a-glance" name="At a glance" h={4}>
             <AtAGlance source="clients" row={row} values={{
-              assignedSalespersonId: owner?.name ?? <T id="clients.client-detail.none">None</T>,
+              assignedSalespersonId: <SalespeopleNames people={c.salespeople} empty={<T id="clients.client-detail.none">None</T>} />,
               eventCount: events.data ? events.data.length : "—",
               lastContactAt: lastContact.data === undefined ? "—" : lastContact.data ? formatBusinessDate(lastContact.data.occurredAt) : <T id="clients.glance.no-contact-yet">None yet</T>,
-            }} sublines={{
+            }} labels={{ assignedSalespersonId: <T id="clients.client-detail.salespeople">Salespeople</T> }} sublines={{
               lastContactAt: lastContact.data && <LabelT id="labels.communication-kind" value={lastContact.data.kind}>{communicationKindLabels[lastContact.data.kind]}</LabelT>,
             }} />
           </Block>
@@ -822,7 +844,7 @@ export function ClientDetail() {
             <FieldCard cardKey="client-facts" source="clients" row={row}
               title={<T id="clients.client-detail.account-info">Client facts</T>}
               action={cardActions("client-facts")}
-              fields={["name", "kind", "assignedSalespersonId", "notes", "createdAt"]}>
+              fields={["name", "kind", "salespeople", "notes", "createdAt"]}>
               <Section title={<T id="clients.client-detail.account-info">Client facts</T>} action={cardActions("client-facts")}>
                 <div className="contact-profile client-facts-avatar">
                   <span className="company-avatar large">{initials(c.name)}</span>

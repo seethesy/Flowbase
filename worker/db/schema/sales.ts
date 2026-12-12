@@ -48,6 +48,25 @@ export const clients = pgTable(
     oneOf("clients_kind_check", table.kind, clientKinds),
   ],
 ).enableRLS();
+// A client's salespeople, in order (as event_salespeople is an event's); the
+// first is the lead salesperson, which clients.assigned_salesperson_id mirrors
+// for one release. The clients_sync_salespeople trigger keeps a row written
+// only through that column in step (one entry).
+export const clientSalespeople = pgTable(
+  "client_salespeople",
+  {
+    ...baseColumns(),
+    clientId: uuid("client_id")
+      .notNull()
+      .references(() => clients.id),
+    userId: uuid("user_id").notNull(),
+    position: integer("position").notNull().default(0),
+  },
+  (table) => [
+    uniqueIndex("client_salespeople_client_user_idx").on(table.clientId, table.userId),
+    index("client_salespeople_user_idx").on(table.userId),
+  ],
+).enableRLS();
 export const clientContacts = pgTable(
   "client_contacts",
   {

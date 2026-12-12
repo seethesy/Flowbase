@@ -20,6 +20,7 @@ import { ErrorText } from "../../components/shared";
 import { guardPage } from "./edit-guard";
 import { blocksEditorMove } from "./edit-navigation";
 import { useEditor } from "./editor-context";
+import { useEditorFits } from "./editor-width";
 
 // The wording editor loads with the first text the Admin opens (FLOW-457), so
 // the app's first load stays under the chunk budget.
@@ -36,7 +37,9 @@ const CopyEditor = lazy(() => import("./copy-editor").then((module) => ({ defaul
 // Cancel (editor-shell.tsx).
 export function LiveEditControls() {
   const live = useLiveEdit();
-  if (!live.canEdit || live.editing) return null;
+  const fits = useEditorFits();
+  // No page editing on a phone or tablet-width window (editor-width.ts).
+  if (!live.canEdit || live.editing || !fits) return null;
   return (
     <button type="button" className="live-edit-toggle" aria-label="Edit page" title="Edit page" onClick={() => live.setEditing(true)}>
       <Pencil size={16} aria-hidden="true" />

@@ -12,7 +12,7 @@ import {
   type SQL,
 } from "drizzle-orm";
 import type { Actor } from "../../../shared/access";
-import { salespersonUsers } from "./salespeople";
+import { clientHasSalesperson, clientSalespeopleOf, clientSalespersonIdsOf, clientSalespersonIdsSql, requireSalespeople, writeClientSalespeople } from "./salespeople";
 import {
   clientCreateSchema,
   clientInputSchema,
@@ -23,7 +23,7 @@ import type { z } from "zod";
 import type { Version } from "../../../shared/schema-primitives";
 import { fullView, listHistoryPage, writeAudit } from "../../audit/log";
 import type { Db, DbLike } from "../../db/client";
-import { clientContacts, clients, users } from "../../db/schema";
+import { clientContacts, clients } from "../../db/schema";
 import { ApiError, forbidden, notFound, requireVersion } from "../../hono";
 import { emitDomainEvent } from "../../jobs/queue";
 import { clientScope, type Scope } from "../../policy";
@@ -45,11 +45,12 @@ type ClientUpdate = z.output<typeof clientInputSchema> & Partial<Version>;
 type ContactInput = ClientUpdate["contacts"][number];
 
 // Clients the actor may see (FLOW-53): all for Admin, Technical and Sales Manager,
-// their own for a salesperson, none for other roles.
+// their own for a salesperson (FLOW-811: every client they are listed on),
+// none for other roles.
 export function visibleClients(actor: Actor): SQL | undefined {
   const scope = clientScope(actor);
   if (scope === "all") return undefined;
-  if (scope === "own") return eq(clients.assignedSalespersonId, actor.userId);
+  if (scope === "own") return or(eq(clients.assignedSalespersonId, actor.userId), clientHasSalesperson(actor.userId));
   return sql`false`;
 }
 
@@ -95,12 +96,14 @@ async function toClients(db: DbLike, actor: Actor, rows: ClientRow[]) {
       : [];
   const contactsByClient = groupBy(contacts, (contact) => contact.clientId);
   const duplicateById = indexBy(duplicates, (duplicate) => duplicate.id);
+  const salespeople = await clientSalespeopleOf(db, ids);
   return rows.map((row): Client =>
     serializeFields<Client>(actor, "client", {
       id: row.id,
       name: row.name,
       kind: row.kind,
       assignedSalespersonId: row.assignedSalespersonId,
+      salespeople: salespeople.get(row.id) ?? [],
       notes: row.notes,
       tags: row.tags,
       contacts: (contactsByClient.get(row.id) ?? []).map((contact) =>
@@ -220,7 +223,7 @@ async function findDuplicates(db: DbLike, contacts: ContactInput[]) {
     .selectDistinct({
       id: clients.id,
       name: clients.name,
-      assignedSalespersonId: clients.assignedSalespersonId,
+      salespeople: sql<string[]>`${clientSalespersonIdsSql}::jsonb`,
     })
     .from(clientContacts)
     .innerJoin(clients, eq(clientContacts.clientId, clients.id))
@@ -306,7 +309,7 @@ export async function checkDuplicates(
   const visible =
     scope === "all"
       ? matches
-      : matches.filter((match) => match.assignedSalespersonId === actor.userId);
+      : matches.filter((match) => match.salespeople.includes(actor.userId));
   const hidden = matches.filter((match) => !visible.includes(match));
   return {
     visible: visible.map(({ id, name }) => ({ id, name })),
@@ -332,9 +335,16 @@ export async function insertClient(
   input: Pick<
     ClientCreate,
     "name" | "kind" | "notes" | "tags" | "contacts" | "assignedSalespersonId"
-  >,
+  > & { salespeopleIds?: string[] },
   hidden: ClientDuplicates["hidden"],
 ): Promise<string> {
+  // FLOW-811: someone who sees only their own clients is the new client's only
+  // salesperson; anyone else picks the list (checked like an event's), and the
+  // system copies the salesperson it is given.
+  const salespeople =
+    scope === "own" && actor ? [actor.userId]
+    : input.salespeopleIds ?? (input.assignedSalespersonId ? [input.assignedSalespersonId] : []);
+  if (actor && scope === "all" && input.salespeopleIds) await requireSalespeople(tx, input.salespeopleIds);
   const [row] = await tx
     .insert(clients)
     .values({
@@ -343,13 +353,13 @@ export async function insertClient(
       kind: input.kind,
       notes: input.notes,
       tags: input.tags,
-      assignedSalespersonId:
-        scope === "own" && actor ? actor.userId : (input.assignedSalespersonId ?? null),
+      assignedSalespersonId: salespeople[0] ?? null,
       possibleDuplicateOfId: hidden[0]?.id ?? null,
       createdBy: actor?.userId ?? null,
       updatedBy: actor?.userId ?? null,
     })
     .returning({ id: clients.id });
+  await writeClientSalespeople(tx, actor, row.id, salespeople);
   await syncContacts(tx, row.id, input.contacts);
   await writeAudit(tx, actor, {
     entityType: "client",
@@ -405,14 +415,19 @@ export async function updateClient(
     const current = await findVisibleClient(tx, actor, id, "update");
     requireVersion(current.updatedAt, input.updatedAt, "client");
     const before = await clientSnapshot(tx, id);
-    // A new Salesperson must be someone the Salesperson picker offers (FLOW-372,
-    // FLOW-688); keeping the current one is always allowed.
-    const salesperson = input.assignedSalespersonId;
-    if (scope === "all" && salesperson && salesperson !== current.assignedSalespersonId) {
-      const [owner] = await tx.select({ id: users.id }).from(users).where(and(
-        eq(users.id, salesperson), salespersonUsers()));
-      if (!owner) throw new ApiError(400, "INVALID_OWNER", "Choose an active person whose role can own Leads or Events.");
-    }
+    // FLOW-811: only managers change the salespeople; a salesperson keeps the
+    // client as it is. `salespeopleIds` replaces the list; an older caller's
+    // `assignedSalespersonId` keeps it when unchanged, else makes a list of one.
+    const previous = await clientSalespersonIdsOf(tx, id);
+    const next =
+      scope !== "all" ? undefined
+      : input.salespeopleIds !== undefined ? input.salespeopleIds
+      : input.assignedSalespersonId !== undefined && input.assignedSalespersonId !== current.assignedSalespersonId
+        ? (input.assignedSalespersonId ? [input.assignedSalespersonId] : [])
+        : undefined;
+    // Someone new must be someone the Salespeople picker offers (FLOW-372,
+    // FLOW-688, FLOW-793); keeping someone already listed is always allowed.
+    if (next) await requireSalespeople(tx, next.filter((person) => !previous.includes(person)));
     await tx
       .update(clients)
       .set({
@@ -422,14 +437,10 @@ export async function updateClient(
         kind: input.kind,
         notes: input.notes,
         tags: input.tags,
-        // Only managers reassign; a salesperson keeps the client on themself.
-        assignedSalespersonId:
-          scope === "all" && input.assignedSalespersonId !== undefined
-            ? input.assignedSalespersonId
-            : current.assignedSalespersonId,
         updatedBy: actor.userId,
       })
       .where(eq(clients.id, id));
+    if (next) await writeClientSalespeople(tx, actor, id, next);
     await syncContacts(tx, id, input.contacts);
     await writeAudit(tx, actor, {
       entityType: "client",

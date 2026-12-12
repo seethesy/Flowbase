@@ -15,6 +15,7 @@ import { roleLabel } from "../../services/users";
 import { T, useLiveEdit } from "../copy";
 import { canSee, type NavGroup, type NavTab } from "../navigation";
 import { usePermissions } from "../permissions";
+import { useEditorFits } from "./editor-width";
 
 // Who sees each sidebar heading and tab (FLOW-284): the reach rules that the
 // Settings grid and the live-edit "Who sees this" popover share. Admin
@@ -130,6 +131,7 @@ export async function saveNavHidden(next: NavHidden) {
 // role's first visible page. The API still answers by area permissions.
 export function HiddenPage({ first }: { first: string | null }) {
   const live = useLiveEdit();
+  const fits = useEditorFits();
   return (
     <section className="panel hidden-page">
       <EmptyState
@@ -144,7 +146,7 @@ export function HiddenPage({ first }: { first: string | null }) {
         </p>
       )}
       {/* An Admin can always reach it in live edit, which shows everything (FLOW-406). */}
-      {live.canEditLayout && (
+      {live.canEditLayout && fits && (
         <p className="hidden-page-link">
           <button type="button" className="link-button" onClick={() => live.setEditing(true)}>
             <T id="app-shell.hidden-page.show-in-live-edit">Show in live edit</T>

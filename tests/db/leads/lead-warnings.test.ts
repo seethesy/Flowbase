@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import postgres from "postgres";
 import { sql } from "drizzle-orm";
@@ -9,6 +10,7 @@ import { createLead } from "../../../worker/records/leads/leads";
 import type { RunWithDb } from "../../../worker/hono";
 import type { Actor, Role } from "../../../shared/access";
 import type { Lead, LeadIntake } from "../../../shared/leads";
+import type { FlowEvent } from "../../../shared/core-records";
 
 // A record's warnings (FLOW-436): Needs review and Possible duplicate, each
 // dismissed for everyone and logged in the record's history. Q1 B: a dismissed
@@ -71,7 +73,7 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   await db.execute(
-    sql`truncate table influencer_posts, event_influencers, influencer_activity, influencer_channels, influencers, marketing_orders, canva_designs, invoices, event_inventory_links, event_card_choices, event_drinks, pull_list_pullers, closeout_lines, event_closeouts, truck_assignments, event_planning_outputs, pull_list_lines, pull_lists, beo_checklist_items, beo_run_of_show, beo_areas, beo_changes, beos, kitchen_menu_lines, kitchen_menus, event_planning_steps, event_planning, consumable_allocations, event_requirements, event_bar_tiers, reservation_conflicts, reservations, lead_warning_dismissals, lead_duplicates, leads, audit_log, event_status_history, event_staff_slots, event_shifts, proposal_mappings, proposal_change_log, proposal_version_mappings, contracts, addendums, proposal_versions, proposal_stage_history, proposals, event_areas, event_timeline_entries, payment_schedule_items, payments, event_salespeople, events, venue_contacts, venue_areas, venues, client_contacts, clients, ingest_receipts, jobs`,
+    sql`truncate table influencer_posts, event_influencers, influencer_activity, influencer_channels, influencers, marketing_orders, canva_designs, invoices, event_inventory_links, event_card_choices, event_drinks, pull_list_pullers, closeout_lines, event_closeouts, truck_assignments, event_planning_outputs, pull_list_lines, pull_lists, beo_checklist_items, beo_run_of_show, beo_areas, beo_changes, beos, kitchen_menu_lines, kitchen_menus, event_planning_steps, event_planning, consumable_allocations, event_requirements, event_bar_tiers, reservation_conflicts, reservations, lead_warning_dismissals, lead_duplicates, leads, audit_log, event_status_history, event_staff_slots, event_shifts, proposal_mappings, proposal_change_log, proposal_version_mappings, contracts, addendums, proposal_versions, proposal_stage_history, proposals, event_areas, event_timeline_entries, payment_schedule_items, payments, event_salespeople, events, venue_contacts, venue_areas, venues, client_contacts, client_salespeople, clients, ingest_receipts, jobs`,
   );
   await db.insert(schema.users).values(
     ([["admin", "admin"], ["manager", "sales_manager"], ["kitchen", "kitchen_lead"]] as const).map(([name, role], i) => ({
@@ -155,5 +157,56 @@ describe("record warnings (FLOW-436)", () => {
     expect((await admin.dismiss(id, "nonsense")).status).toBe(404);
     expect((await admin.dismiss(id, "possible_duplicate")).status).toBe(409);
     expect(await warnings(id)).toEqual([{ kind: "needs_review", causes: ["no_date"] }]);
+  });
+});
+
+// FLOW-810: only records that came in as leads are ever flagged Needs review.
+// New event saves "app" (Added in app), BEO import "import"; neither is
+// flagged, whatever it is missing.
+describe("event origin (FLOW-810)", () => {
+  const channelOf = async (id: string) =>
+    (await db.select({ channel: schema.events.channel }).from(schema.events).where(sql`${schema.events.id} = ${id}`))[0].channel;
+  const json = async <T>(response: Response, status = 201) => {
+    expect(response.status, await response.clone().text()).toBe(status);
+    return (await response.json()) as T;
+  };
+
+  it("AC1: a New event with no client, email or phone is Added in app and never needs review", async () => {
+    const event = await json<FlowEvent>(await admin.call("POST", "/api/events", { title: "Bare dinner", date: "2026-12-12", startTime: "18:00" }));
+    expect(await channelOf(event.id)).toBe("app");
+    const lead = await admin.get<Lead>(`/api/leads/${event.id}`);
+    expect(lead).toMatchObject({ channel: "app", source: "", needsReview: false, warnings: [] });
+    expect(await needsReviewList()).toEqual([]);
+    const listed = (await admin.get<Lead[]>("/api/leads")).find((row) => row.id === event.id);
+    expect(listed?.warnings ?? []).toEqual([]);
+  });
+
+  it("AC2: an event made by BEO import is saved as import and never needs review", async () => {
+    const result = await json<{ eventId: string }>(await admin.call("POST", "/api/beos/import", {
+      newEvent: { title: "Sample Harbor Reunion", date: "2026-12-20", startTime: "17:00" },
+      fileName: "reunion.docx",
+    }));
+    expect(await channelOf(result.eventId)).toBe("import");
+    expect(await warnings(result.eventId)).toEqual([]);
+    expect(await needsReviewList()).toEqual([]);
+  });
+
+  it("AC3: a New lead with no date and no email or phone still needs review", async () => {
+    const lead = await json<Lead>(await admin.call("POST", "/api/leads", { source: "Phone", name: "Walk-in" }));
+    expect(await channelOf(lead.id)).toBe("manual");
+    expect(await warnings(lead.id)).toEqual([{ kind: "needs_review", causes: ["no_date", "no_contact"] }]);
+    expect(await needsReviewList()).toEqual([lead.id]);
+  });
+
+  it("AC4: the backfill makes a manual event with no lead-create audit row Added in app and keeps a New lead manual", async () => {
+    const lead = await json<Lead>(await admin.call("POST", "/api/leads", { source: "Phone", name: "Caller" }));
+    const event = await json<FlowEvent>(await admin.call("POST", "/api/events", { title: "Old event", date: "2026-12-12", startTime: "18:00" }));
+    // Saved before this change: New event wrote "manual", as New lead does.
+    await db.update(schema.events).set({ channel: "manual" }).where(sql`${schema.events.id} = ${event.id}`);
+    expect(await needsReviewList()).toEqual(expect.arrayContaining([lead.id, event.id]));
+    await client.unsafe(await readFile("drizzle/0190_flow_810_event_origin_backfill.sql", "utf8"));
+    expect(await channelOf(event.id)).toBe("app");
+    expect(await channelOf(lead.id)).toBe("manual");
+    expect(await needsReviewList()).toEqual([lead.id]);
   });
 });

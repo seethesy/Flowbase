@@ -6,6 +6,7 @@ import { seedRecords } from "../database";
 import { seedUsers } from "../../../worker/db/seed";
 import type { Page } from "@playwright/test";
 import { editEvent, eventBasics, saveEvent } from "../event-page";
+import { openSalespeople } from "../salespeople-picker";
 
 // FLOW-607: no page-wide Edit; each fact card has its own Edit, Cancel and Save.
 const card = (page: Page, id: string) => page.locator(`[data-block-id="${id}"]`);
@@ -188,7 +189,7 @@ test("a Person client takes its POC's name, and renaming the POC renames it (FLO
 });
 
 // FLOW-372: one page of cards, no tabs or Proposal tracker; Client facts (FLOW-607) edits
-// in place; the Salesperson picker lists people by their role's levels (FLOW-688).
+// in place; the Salespeople picker lists people by their role's levels (FLOW-688).
 test("client page: cards on one page, Client facts edits in place", async ({ page }) => {
   await seedRecords({ clients: [juniper()] });
   await page.goto(`/#/clients/${juniper().id}`);
@@ -203,8 +204,8 @@ test("client page: cards on one page, Client facts edits in place", async ({ pag
   await page.keyboard.press("Enter");
   await expect(page.getByTitle("Tags", { exact: true })).toHaveText("vip, gala");
 
-  await page.getByTitle("Salesperson", { exact: true }).click();
-  const options = await page.getByRole("listbox").last().getByRole("option").allTextContents();
+  // FLOW-811: the client's Salespeople picker.
+  const options = await (await openSalespeople(page.locator(".account-info"))).getByRole("option").allTextContents();
   // FLOW-793: the picker follows the role, not the Leads and Events levels:
   // Sales Managers, Salespeople and Marketing are offered, the other roles not.
   const offered = ["sales_manager", "salesperson", "marketing"];

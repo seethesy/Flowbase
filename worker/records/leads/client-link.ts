@@ -6,6 +6,7 @@ import { clientContacts, clients, events, leadDuplicates } from "../../db/schema
 import { phoneDigits } from "../core/sync";
 import { eventSnapshot } from "../events/events";
 import { insertClient } from "../sales/clients";
+import { clientSalespersonIdsSql } from "../sales/salespeople";
 
 // A record's client from its lead contact (FLOW-417). A new lead is linked to the
 // one client whose contact has its email (any case) or phone (digits only); a
@@ -19,7 +20,8 @@ export type ClientLink =
   | { outcome: "linked"; clientId: string }
   | { outcome: "already" | "none" | "ambiguous" | "cross_owner" };
 
-type ContactMatch = { clientId: string; contactId: string; byEmail: boolean; owner: string | null };
+// FLOW-811: `owners` is every salesperson listed on the client.
+type ContactMatch = { clientId: string; contactId: string; byEmail: boolean; owners: string[] };
 
 // Active client contacts matching the record's contact, by client.
 async function matchingClients(tx: DbLike, email: string, phone: string) {
@@ -34,7 +36,7 @@ async function matchingClients(tx: DbLike, email: string, phone: string) {
       clientId: clients.id,
       contactId: clientContacts.id,
       byEmail: address ? sql<boolean>`lower(${clientContacts.email}) = ${address}` : sql<boolean>`false`,
-      owner: clients.assignedSalespersonId,
+      owners: clientSalespersonIdsSql,
       role: clientContacts.role,
     })
     .from(clientContacts)
@@ -50,11 +52,12 @@ async function matchingClients(tx: DbLike, email: string, phone: string) {
   return byClient;
 }
 
-// May the record be linked to a client owned by `owner`? Its own salesperson's
-// client, an unowned one, or any while the record has no salesperson yet (only
-// Admin and the Sales Manager, who see every client, see unassigned records).
-const sameOwner = (recordOwner: string | null, clientOwner: string | null) =>
-  clientOwner === null || recordOwner === null || clientOwner === recordOwner;
+// May the record be linked to a client with these salespeople? A client its
+// own salesperson is listed on (FLOW-811: any of the client's salespeople), an
+// unowned one, or any while the record has no salesperson yet (only Admin and
+// the Sales Manager, who see every client, see unassigned records).
+const sameOwner = (recordOwner: string | null, clientOwners: readonly string[]) =>
+  clientOwners.length === 0 || recordOwner === null || clientOwners.includes(recordOwner);
 
 async function setClient(tx: DbLike, actor: Actor | null, eventId: string, clientId: string, contactId: string | null) {
   const before = await eventSnapshot(tx, eventId);
@@ -78,7 +81,7 @@ export async function linkMatchingClient(tx: DbLike, actor: Actor | null, eventI
   if (matches.size === 0) return { outcome: "none" };
   if (matches.size > 1) return { outcome: "ambiguous" };
   const [match] = matches.values();
-  if (!sameOwner(event.assignedSalespersonId, match.owner)) return { outcome: "cross_owner" };
+  if (!sameOwner(event.assignedSalespersonId, match.owners)) return { outcome: "cross_owner" };
   await setClient(tx, actor, eventId, match.clientId, match.contactId);
   return { outcome: "linked", clientId: match.clientId };
 }

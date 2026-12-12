@@ -16,6 +16,7 @@ import { writeAudit } from "../../audit/log";
 import { can, clientScope, leadScope } from "../../policy";
 import { auditLead, leadSnapshot } from "./lead-audit";
 import { keyset, type Page, type PageRequest } from "../core/paging";
+import { clientSalespersonIdsSql } from "../sales/salespeople";
 
 // Lead duplicate detection and merge (FLOW-110). A new lead is matched against
 // earlier leads and clients by email or phone, then by name and event date (the
@@ -24,7 +25,8 @@ import { keyset, type Page, type PageRequest } from "../core/paging";
 // it. A match the caller can't see is never described to them: a salesperson only
 // sees no indication that another salesperson's records exist (FLOW-38).
 type DuplicateRow = typeof leadDuplicates.$inferSelect;
-type ClientRef = { id: string; name: string; assignedSalespersonId: string | null };
+// FLOW-811: every salesperson listed on the client counts as its salesperson.
+type ClientRef = { id: string; name: string; assignedSalespersonId: string | null; salespeople: string[] };
 
 // pg_trgm similarity of two names: "Maya Ortiz" and "Maya Ortíz" match, "Maya
 // Ortiz" and "Maya Chen" don't.
@@ -46,9 +48,9 @@ const leadVisibleTo = (actor: Actor, row: Pick<LeadRow, "assignedSalespersonId">
   const scope = leadScope(actor);
   return scope === "all" || (scope === "own" && row.assignedSalespersonId === actor.userId);
 };
-const clientVisibleTo = (actor: Actor, row: Pick<ClientRef, "assignedSalespersonId">) => {
+const clientVisibleTo = (actor: Actor, row: Pick<ClientRef, "assignedSalespersonId" | "salespeople">) => {
   const scope = clientScope(actor);
-  return scope === "all" || (scope === "own" && row.assignedSalespersonId === actor.userId);
+  return scope === "all" || (scope === "own" && (row.assignedSalespersonId === actor.userId || row.salespeople.includes(actor.userId)));
 };
 // Finds and stores the new lead's possible duplicates, inside createLead's
 // transaction. Emits lead.duplicates_found when there are any.
@@ -152,6 +154,7 @@ async function clientsById(db: DbLike, ids: string[]) {
           id: clients.id,
           name: clients.name,
           assignedSalespersonId: clients.assignedSalespersonId,
+          salespeople: clientSalespersonIdsSql,
         })
         .from(clients)
         .where(and(inArray(clients.id, unique), isNull(clients.archivedAt)))
@@ -292,7 +295,9 @@ async function visibleDuplicates(
       crossOwner:
         lead.assignedSalespersonId !== null &&
         match.assignedSalespersonId !== null &&
-        lead.assignedSalespersonId !== match.assignedSalespersonId,
+        (client
+          ? !client.salespeople.includes(lead.assignedSalespersonId) && client.assignedSalespersonId !== lead.assignedSalespersonId
+          : lead.assignedSalespersonId !== match.assignedSalespersonId),
       createdAt: row.createdAt.toISOString(),
     });
   }

@@ -5,6 +5,7 @@ import type { DbLike } from "../../db/client";
 import { approvalRequests, auditLog, clients, communications, events, payments, tasks, paymentScheduleItems, proposalMappings, proposals, proposalVersionMappings, proposalVersions, users, salesViews } from "../../db/schema";
 import { forbidden, notFound, ApiError } from "../../hono";
 import { visibleClients } from "./clients";
+import { salespeopleOf } from "./salespeople";
 import { visibleEvents } from "../events/events";
 import { clientScope } from "../../policy";
 import { salesFilterSchema, type SalesFilter } from "../../../shared/sales";
@@ -110,12 +111,13 @@ export async function salesDataset(db: DbLike, actor: Actor) {
       ?? choices.find((proposal) => proposal.stage !== "lost");
     return selected ? proposalTotal(selected) : null;
   };
+  const salespeople = await salespeopleOf(db, recordRows.map((row) => row.id));
   const rows: SalesRow[] = [];
   for (const lead of leadRows) if (lead.status !== "lost") rows.push({
     id: lead.id, kind: "lead", clientId: lead.clientId, client: lead.contactName,
     eventId: lead.id, title: lead.contactName || lead.title, eventDate: lead.dateTbd ? null : utcToBusinessTime(lead.startsAt).date,
     eventType: lead.eventType, stage: lead.status, ownerId: lead.assignedSalespersonId,
-    owner: owners.get(lead.assignedSalespersonId ?? "") ?? null, source: lead.source,
+    owner: owners.get(lead.assignedSalespersonId ?? "") ?? null, eventSalespeople: salespeople.get(lead.id) ?? [], source: lead.source,
     totalCents: null, receivedCents: null, balanceCents: null,
     lastActivity: [last("lead", lead.id, lead.updatedAt), last("event", lead.id, lead.updatedAt)].sort().at(-1)!,
     nextFollowUp: nextFollowUp("event", lead.id), bookedAt: null,
@@ -135,6 +137,7 @@ export async function salesDataset(db: DbLike, actor: Actor) {
       clientId: event.clientId, client: event.clientId ? clientNames.get(event.clientId) ?? "Client" : event.contactName || "Lead",
       eventId: event.id, eventDate: utcToBusinessTime(event.startsAt).date,
       eventType: event.eventType, source: event.source || null,
+      eventSalespeople: salespeople.get(event.id) ?? [],
       bookedAt: event.bookedAt?.toISOString() ?? null, eventStatus: event.status,
       leadStatus: null,
     };

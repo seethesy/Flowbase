@@ -1,0 +1,2 @@
+ALTER TABLE "events" DROP CONSTRAINT "events_channel_check";--> statement-breakpoint
+ALTER TABLE "events" ADD CONSTRAINT "events_channel_check" CHECK ("events"."channel" in ('collector', 'webhook', 'manual', 'import', 'app'));

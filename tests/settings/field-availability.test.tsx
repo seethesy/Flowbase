@@ -56,6 +56,6 @@ describe("field availability", () => {
       </TestAuth>,
     );
     expect(screen.queryByRole("checkbox", { name: "Show Notes" })).toBeNull();
-    expect(screen.getByRole("checkbox", { name: "Show Salesperson" })).toBeTruthy();
+    expect(screen.getByRole("checkbox", { name: "Show Salespeople" })).toBeTruthy();
   });
 });

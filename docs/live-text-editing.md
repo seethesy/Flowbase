@@ -22,6 +22,13 @@ for anyone adding or changing screen text.
   the sidebar together (docs/page-layouts.md, "The editor (Workspace Builder)").
   Leaving a page with unsaved edits asks Save, Discard or Stay. Saved wording
   shows for everyone at once.
+- The page editor needs a window at least 1024px wide (`EDITOR_MIN_WIDTH` in
+  `src/app/live-edit/editor-width.ts`, the one place to change it). Narrower,
+  the Edit page button is hidden and `setEditing(true)` does nothing, whichever
+  button or link asks. Narrowing the window while editing keeps the editor and
+  its unsaved changes and shows "Editing needs a wider window. Widen the window,
+  or Save or Cancel."; Save and Cancel still work. Other editing (forms, a
+  record's Edit, table cells, Notes) works at any width.
 
 Out of scope: record data, print and PDF documents (`/print/*`,
 `src/components/print`, `print-sample`, `beo-print`, `offline-beos`, recipe print
