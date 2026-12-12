@@ -459,3 +459,11 @@
   --fc-non-business-color: var(--hover-tint);
   --fc-highlight-color: var(--primary-soft-strong);
 }
+/* The day panel is a <section> straight in the calendar's block, where a card
+   would stretch to fill the cell: it keeps its own height and spacing so This
+   week stays below it. */
+.page-grid-block > section.calendar-day-panel {
+  flex: none;
+  min-height: 0;
+  margin-top: 12px;
+}
