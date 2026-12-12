@@ -1,14 +1,18 @@
 import { Hono } from "hono";
 import { noteCreateSchema, noteRenameSchema, noteSaveSchema, noteSourceSchema } from "../../shared/notes";
+import { versionRestoreSchema } from "../../shared/version-history";
 import { requirePermission } from "../auth";
-import { idParam, parseBody, recordRunner, type AppEnv, type RunWithDb } from "../hono";
+import { idParam, parseBody, queryParam, recordRunner, sendPage, type AppEnv, type RunWithDb } from "../hono";
 import {
   createNote,
   ensureSourceNote,
   getNote,
   getPinnedNote,
   listNotes,
+  noteHistory,
+  noteVersion,
   renameNote,
+  restoreNoteVersion,
   saveNote,
   setNoteArchived,
   setNotePinned,
@@ -54,5 +58,22 @@ export function notesRoutes(options: { withDb?: RunWithDb }) {
       const id = idParam(c, "Note");
       return c.json(await record(c, (db, actor) => setNotePinned(db, actor, id, value)));
     });
+  // History (FLOW-812): saved versions grouped into sittings, 20 entries a
+  // page; a version's text; Restore (the doc's edit roles, 403 otherwise).
+  routes.get("/:id/history", signedIn, async (c) => {
+    const id = idParam(c, "Note");
+    return sendPage(c, await record(c, (db) => noteHistory(db, id, queryParam(c, "cursor"))));
+  });
+  routes.get("/:id/versions/:versionId", signedIn, async (c) => {
+    const id = idParam(c, "Note");
+    const versionId = idParam(c, "Version", "versionId");
+    return c.json(await record(c, (db) => noteVersion(db, id, versionId)));
+  });
+  routes.post("/:id/versions/:versionId/restore", signedIn, async (c) => {
+    const id = idParam(c, "Note");
+    const versionId = idParam(c, "Version", "versionId");
+    const input = await parseBody(c, versionRestoreSchema);
+    return c.json(await record(c, (db, actor) => restoreNoteVersion(db, actor, id, versionId, input)));
+  });
   return routes;
 }

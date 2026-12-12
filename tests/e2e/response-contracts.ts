@@ -1,6 +1,7 @@
 import { systemStatusSchema } from "../../shared/system-health";
 import { invoiceSchema } from "../../shared/invoices";
 import { noteDocSchema, noteDocSummarySchema } from "../../shared/notes";
+import { versionContentSchema, versionEntrySchema } from "../../shared/version-history";
 import { documentTemplateSchema, proposalTemplateChoiceSchema, templateSummarySchema } from "../../shared/document-template";
 import { structuredCatalogSchema, structuredContextSchema, structuredDocumentSchema, structuredDrinksSchema, structuredRentalsSchema } from "../../shared/structured-document";
 import { z } from "zod";
@@ -345,6 +346,9 @@ export function responseSchema(
     if (resource === "events" && id === "payments" && action === "all") return paymentListRowSchema.array();
     if (action === "history") return historyEntrySchema.array();
     if (action === "status-history") return eventStatusChangeSchema.array();
+    // The Notes card's History (FLOW-813); Restore answers with the event.
+    if (resource === "events" && action === "notes-history") return versionEntrySchema.array();
+    if (resource === "events" && action === "notes-versions") return path.endsWith("/restore") ? eventSchema : versionContentSchema;
     if (action === "hub") return eventHubSchema;
     // FLOW-775: what turning Internal on would archive, for the confirm.
     if (resource === "events" && action === "internal-archive") return internalArchiveSchema;
@@ -573,6 +577,9 @@ export function responseSchema(
   if (resource === "notes") {
     if (!id && method === "GET") return noteDocSummarySchema.array();
     if (id === "pinned") return noteDocSchema.nullable();
+    // History (FLOW-812): sittings, a version's text; Restore answers with the doc.
+    if (action === "history") return versionEntrySchema.array();
+    if (action === "versions") return path.endsWith("/restore") ? noteDocSchema : versionContentSchema;
     if (path.endsWith("/archive") || path.endsWith("/restore")) return noteDocSummarySchema;
     return noteDocSchema;
   }

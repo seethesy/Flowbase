@@ -4,12 +4,14 @@ import type { NoteDoc } from "../../../shared/notes";
 import { formatBusinessDateTime } from "../../../shared/time";
 import { T } from "../../app/copy";
 import { useResource } from "../../app/useResource";
+import { queryClient } from "../../app/queryClient";
 import { Button, ErrorText, LoadingSkeleton, UnsavedLeaveGuard } from "../../components/shared";
 import { RichTextEditor } from "../../components/rich-text/RichTextEditor";
 import { RichTextView } from "../../components/rich-text/RichTextView";
 import type { RichTextDoc } from "../../components/rich-text/extensions";
 import { ApiRequestError } from "../../services/core";
 import { notesApi } from "../../services/notes";
+import { VersionHistoryButton, type VersionHistorySource } from "./version-history";
 
 // A notes doc as a page shows it (FLOW-355). Someone the doc's edit roles let
 // edit changes it in place: it saves every minute while changed, when the
@@ -21,7 +23,34 @@ import { notesApi } from "../../services/notes";
 
 export const AUTOSAVE_MS = 60_000;
 
-export function NoteBody({ doc, onSaved, label }: { doc: NoteDoc; onSaved: (doc: NoteDoc) => void; label?: string }) {
+// A note's History (FLOW-812). `current` reads the version the screen holds
+// at the moment of the restore, so a save made just before (leaving the
+// editor saves) isn't mistaken for someone else's.
+export function noteHistorySource(id: string, current: () => { updatedAt: string }, onRestored: (doc: NoteDoc) => void, onReload: () => void): VersionHistorySource {
+  return {
+    what: "note",
+    queryKey: ["notes", "history", id],
+    load: (cursor) => notesApi.history(id, cursor),
+    loadVersion: (versionId) => notesApi.version(id, versionId),
+    restore: async (entry, force) => {
+      const saved = await notesApi.restoreVersion(id, entry.id, { updatedAt: current().updatedAt, ...(force && { force: true }) });
+      onRestored(saved);
+      // Every Notes screen shows who edited it last (FLOW-356 AC2).
+      void queryClient.invalidateQueries({ queryKey: ["notes"] });
+    },
+    stale: "choice",
+    onReload,
+  };
+}
+
+export function NoteBody({ doc, onSaved, label, history = true }: {
+  doc: NoteDoc;
+  onSaved: (doc: NoteDoc) => void;
+  label?: string;
+  // FLOW-812: a History button under the note; off where the page lists the
+  // history itself (the note's own page).
+  history?: boolean;
+}) {
   const [draft, setDraft] = useState<RichTextDoc | null>(null);
   const [saving, setSaving] = useState(false);
   const [stale, setStale] = useState(false);
@@ -72,7 +101,24 @@ export function NoteBody({ doc, onSaved, label }: { doc: NoteDoc; onSaved: (doc:
     setEditorKey((key) => key + 1);
   };
 
-  if (!doc.canEdit) return <RichTextView doc={doc.content} className="note-doc-view" />;
+  const historyButton = history && (
+    <VersionHistoryButton title={doc.title} canRestore={doc.canEdit}
+      source={noteHistorySource(doc.id, () => latest.current.doc, (restored) => {
+        setDraft(null);
+        setStale(false);
+        setSavedAt(restored.updatedAt);
+        onSaved(restored);
+        setEditorKey((key) => key + 1);
+      }, () => void reload())} />
+  );
+
+  if (!doc.canEdit)
+    return (
+      <>
+        <RichTextView doc={doc.content} className="note-doc-view" />
+        {historyButton && <div className="note-doc-footer">{historyButton}</div>}
+      </>
+    );
   return (
     <div
       className="note-doc-editor"
@@ -88,15 +134,18 @@ export function NoteBody({ doc, onSaved, label }: { doc: NoteDoc; onSaved: (doc:
     >
       {dirty && <UnsavedLeaveGuard dirty message="This note has unsaved changes. Leave anyway?" />}
       <RichTextEditor key={editorKey} label={label ?? doc.title} value={doc.content} onChange={setDraft} />
-      <p className="note-doc-status muted" role="status">
-        {saving ? (
-          <T id="notes.note-body.saving">Saving…</T>
-        ) : dirty ? (
-          <T id="notes.note-body.unsaved">Unsaved changes</T>
-        ) : (
-          <T id="notes.note-body.saved-at" values={{ at: formatBusinessDateTime(savedAt ?? doc.updatedAt) }}>{"Saved at {at}"}</T>
-        )}
-      </p>
+      <div className="note-doc-footer">
+        <p className="note-doc-status muted" role="status">
+          {saving ? (
+            <T id="notes.note-body.saving">Saving…</T>
+          ) : dirty ? (
+            <T id="notes.note-body.unsaved">Unsaved changes</T>
+          ) : (
+            <T id="notes.note-body.saved-at" values={{ at: formatBusinessDateTime(savedAt ?? doc.updatedAt) }}>{"Saved at {at}"}</T>
+          )}
+        </p>
+        {historyButton}
+      </div>
       {stale && (
         <div className="note-doc-stale" role="alert">
           <p><T id="notes.note-body.stale">Someone else saved this note since you opened it.</T></p>

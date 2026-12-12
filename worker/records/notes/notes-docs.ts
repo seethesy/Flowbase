@@ -15,10 +15,13 @@ import {
   defaultNoteEditRoles,
   mayChangeNoteAccess,
 } from "../../../shared/notes";
+import type { VersionContent, VersionEntry, VersionRestore } from "../../../shared/version-history";
 import { writeAudit } from "../../audit/log";
+import { listVersions, readVersion, type VersionSource } from "../../audit/versions";
 import type { Db, DbLike } from "../../db/client";
 import { notesDocs, uiLayout, users } from "../../db/schema";
 import { ApiError, forbidden, notFound } from "../../hono";
+import type { Page } from "../core/paging";
 
 // Notes docs (FLOW-355/356). Everyone signed in who can see the page reads a
 // doc; its edit roles say who may change it, checked here on every write
@@ -100,16 +103,62 @@ export async function createNote(db: Db, actor: Actor, input: { title: string })
 
 // A body save (autosave, Ctrl/Cmd+S). A save made from an older version is
 // refused with 409 STALE (AC5) unless the person chose to overwrite.
+const refuseStale = (current: Row, input: { updatedAt: string; force?: boolean }) => {
+  if (!input.force && current.updatedAt.getTime() !== Date.parse(input.updatedAt))
+    throw new ApiError(409, "STALE", "Someone else saved this note since you opened it. Reload it, or overwrite it with your version.");
+};
+
 export async function saveNote(db: Db, actor: Actor, id: string, input: NoteSave): Promise<NoteDoc> {
   const row = await db.transaction(async (tx) => {
     const current = await lockNote(tx, id);
     requireEdit(actor, current);
-    if (!input.force && current.updatedAt.getTime() !== Date.parse(input.updatedAt))
-      throw new ApiError(409, "STALE", "Someone else saved this note since you opened it. Reload it, or overwrite it with your version.");
+    refuseStale(current, input);
     const [updated] = await tx.update(notesDocs)
       .set({ content: input.content, updatedBy: actor.userId, updatedAt: sql`now()` })
       .where(eq(notesDocs.id, id)).returning();
     await writeAudit(tx, actor, { entityType: "notes_doc", entityId: id, action: "update", before: snapshot(current), after: snapshot(updated) });
+    return updated;
+  });
+  return toDoc(db, actor, row);
+}
+
+// History (FLOW-812): the doc's saved versions grouped into sittings, with its
+// renames, pins and deletes, read from its audit rows. Anyone who can read the
+// doc sees it; only its edit roles restore.
+const versionSource = (id: string): VersionSource => ({ entityType: "notes_doc", entityId: id, field: "content", restoredKey: "restoredFrom" });
+
+async function readableNote(db: DbLike, id: string) {
+  const [row] = await db.select({ id: notesDocs.id }).from(notesDocs).where(and(eq(notesDocs.id, id), isNull(notesDocs.archivedAt)));
+  if (!row) throw notFound("Note");
+}
+
+export async function noteHistory(db: DbLike, id: string, cursor?: string): Promise<Page<VersionEntry>> {
+  await readableNote(db, id);
+  return listVersions(db, versionSource(id), cursor);
+}
+
+export async function noteVersion(db: DbLike, id: string, versionId: string): Promise<VersionContent> {
+  await readableNote(db, id);
+  return readVersion(db, versionSource(id), versionId);
+}
+
+// Restore saves the chosen version as a new save, version-checked like any
+// save, and records which version it brought back (`restoredFrom`), so the
+// text it replaced stays in the history and can be restored in turn.
+export async function restoreNoteVersion(db: Db, actor: Actor, id: string, versionId: string, input: VersionRestore): Promise<NoteDoc> {
+  const row = await db.transaction(async (tx) => {
+    const current = await lockNote(tx, id);
+    requireEdit(actor, current);
+    refuseStale(current, input);
+    const version = await readVersion(tx, versionSource(id), versionId);
+    const content = version.content ?? emptyNote();
+    const [updated] = await tx.update(notesDocs)
+      .set({ content, updatedBy: actor.userId, updatedAt: sql`now()` })
+      .where(eq(notesDocs.id, id)).returning();
+    await writeAudit(tx, actor, {
+      entityType: "notes_doc", entityId: id, action: "update",
+      before: { ...snapshot(current), restoredFrom: null }, after: { ...snapshot(updated), restoredFrom: version.at },
+    });
     return updated;
   });
   return toDoc(db, actor, row);

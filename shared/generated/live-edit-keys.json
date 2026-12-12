@@ -1519,6 +1519,7 @@
     "events.event-detail.no-venue-use-address": [],
     "events.event-detail.not-set": [],
     "events.event-detail.notes": [],
+    "events.event-detail.notes-history-title": [],
     "events.event-detail.organization": [
       "value"
     ],
@@ -3045,6 +3046,46 @@
     "notes.doc.pinned-cards": [],
     "notes.doc.placed-on": [
       "page"
+    ],
+    "notes.history.close": [],
+    "notes.history.current": [],
+    "notes.history.empty": [],
+    "notes.history.flowbase": [],
+    "notes.history.kind.access": [],
+    "notes.history.kind.archive": [],
+    "notes.history.kind.change": [],
+    "notes.history.kind.create": [],
+    "notes.history.kind.create-event": [],
+    "notes.history.kind.edit": [],
+    "notes.history.kind.edit-event": [],
+    "notes.history.kind.pin": [],
+    "notes.history.kind.rename": [
+      "title"
+    ],
+    "notes.history.kind.restore": [
+      "at"
+    ],
+    "notes.history.kind.restore-any": [],
+    "notes.history.kind.unarchive": [],
+    "notes.history.kind.unpin": [],
+    "notes.history.older": [],
+    "notes.history.open": [],
+    "notes.history.restore": [],
+    "notes.history.saves": [
+      "count"
+    ],
+    "notes.history.someone": [],
+    "notes.history.title": [
+      "title"
+    ],
+    "notes.history.view": [],
+    "notes.history.view.by": [
+      "name"
+    ],
+    "notes.history.view.close": [],
+    "notes.history.view.empty": [],
+    "notes.history.view.title": [
+      "at"
     ],
     "notes.list.cancel": [],
     "notes.list.delete": [],
